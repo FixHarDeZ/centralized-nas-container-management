@@ -14,6 +14,11 @@ LEAVE_KEYWORDS = [
     "วันนี้ขอหยุด",
     "ลาครึ่งวัน",
     "ลาครึ่ง",
+    # Advance leave (target date = tomorrow, see TOMORROW_KEYWORDS)
+    "พรุ่งนี้ลา",
+    "ลาพรุ่งนี้",
+    "พรุ่งนี้หยุด",
+    "หยุดพรุ่งนี้",
     # English
     "take leave",
     "taking leave",
@@ -23,6 +28,8 @@ LEAVE_KEYWORDS = [
     "on leave",
     "half day leave",
     "half day off",
+    "leave tomorrow",
+    "off tomorrow",
 ]
 
 COMP_KEYWORDS = [
@@ -138,4 +145,13 @@ YESTERDAY_KEYWORDS = [
     "เมื่อวานนี้",
     # English
     "yesterday",
+]
+
+# Advance leave: message refers to tomorrow. Leave only — compensatory is
+# recorded after the day is actually worked, so the webhook rejects it.
+TOMORROW_KEYWORDS = [
+    # Thai
+    "พรุ่งนี้",
+    # English
+    "tomorrow",
 ]

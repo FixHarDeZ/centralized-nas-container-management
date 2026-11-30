@@ -158,7 +158,10 @@ Notifications are **opt-in** — if `MAID_LINE_CHANNEL_ACCESS_TOKEN` or `MAID_LI
 | `ขอหยุด` / `หยุดวันนี้` / `วันนี้หยุด` | Full-day leave |
 | `take leave` / `taking leave` / `leave today` / `on leave` | Full-day leave |
 | `day off` / `off today` / `half day leave` / `half day off` | Full-day leave |
+| `พรุ่งนี้ลา` / `ลาพรุ่งนี้` / `พรุ่งนี้หยุด` / `หยุดพรุ่งนี้` / `leave tomorrow` / `off tomorrow` | **Advance leave for tomorrow** |
 | + `ครึ่งวัน` / `half day` / `half-day` anywhere in the message | Half-day leave |
+| + `พรุ่งนี้` / `tomorrow` anywhere in a leave message (e.g. `พรุ่งนี้ขอลา`) | Records tomorrow instead of today |
+| + `เมื่อวาน` / `yesterday` anywhere in the message | Records yesterday |
 
 **Compensatory keywords** (Sunday worked / extra day):
 
@@ -185,6 +188,7 @@ Notifications are **opt-in** — if `MAID_LINE_CHANNEL_ACCESS_TOKEN` or `MAID_LI
 - If today is Sunday and status is leave → notifies and skips (Sunday is already a holiday, no leave needed)
 - If today is a workday (Mon–Sat) and status is compensatory → notifies and skips (compensatory only applies on Sundays worked)
 - If the same status is already recorded for today → notifies and skips (no duplicate)
+- **Advance leave** (`พรุ่งนี้…`): leave only — compensatory for tomorrow is refused (record it on the day actually worked). Same Sunday/probation/duplicate rules apply to tomorrow's date; the reply's balance counts up to tomorrow so it includes the booked day
 - Before recording → bot sends an acknowledgment first (e.g. "กำลังบันทึกลาเต็มวันในระบบให้นะคะ...") so the group knows action is in progress
 - On success → sends the full attendance notification with cumulative balance
 
@@ -539,7 +543,12 @@ reminders (
 | `ขอหยุด` / `หยุดวันนี้` / `วันนี้หยุด` | ลาเต็มวัน |
 | `take leave` / `taking leave` / `leave today` / `on leave` | ลาเต็มวัน |
 | `day off` / `off today` / `half day leave` / `half day off` | ลาเต็มวัน |
+| `พรุ่งนี้ลา` / `ลาพรุ่งนี้` / `พรุ่งนี้หยุด` / `หยุดพรุ่งนี้` / `leave tomorrow` / `off tomorrow` | **ลาล่วงหน้า ของพรุ่งนี้** |
 | + `ครึ่งวัน` / `half day` / `half-day` ในข้อความ | ลาครึ่งวัน |
+| + `พรุ่งนี้` / `tomorrow` ในข้อความลา (เช่น `พรุ่งนี้ขอลา`) | บันทึกเป็นวันพรุ่งนี้ ไม่ใช่วันนี้ |
+| + `เมื่อวาน` / `yesterday` ในข้อความ | บันทึกเป็นเมื่อวาน |
+
+ลาล่วงหน้ารับเฉพาะ **ลา** — ชดเชยของพรุ่งนี้บอทปฏิเสธ (ให้แจ้งวันที่มาทำงานจริง). กฎวันอาทิตย์/ทดลองงาน/บันทึกซ้ำ ใช้กับวันพรุ่งนี้เหมือนเดิม
 
 **Keyword ชดเชย** (ทำงานวันหยุด):
 

@@ -1,6 +1,6 @@
 # maid-tracker — Index (Memory File)
 
-อัปเดตล่าสุด: 2026-10-05
+อัปเดตล่าสุด: 2026-11-30
 
 สถานะงาน: ปิดงาน redesign UI, เงินพิเศษ และ Payment Summary เมื่อ 2026-10-05; ฟีเจอร์และบันทึก deploy push เข้า `origin/main` แล้ว, NAS deploy ผ่านและตรวจสุขภาพระบบแล้ว. ไม่มีงานค้างในขอบเขตนี้; ข้อมูลเงินเดือนเก่าที่ไม่มี snapshot ยังคงแสดงเป็นยอดประมาณย้อนหลัง
 
@@ -40,7 +40,7 @@ Release ล่าสุด: `64bef8c` บน `origin/main`; deploy NAS 2026-10-0
 | `line_notify.py` | LINE Messaging API push functions (+ `_append_tr` แนบคำแปล, `_reminder_body`) |
 | `i18n.py` | Static fragment translations (`translate_block`) สำหรับ notify แม่บ้าน — my/lo/km machine-generated (ยังไม่ผ่าน native review) |
 | `reminder_i18n.py` | Static hand-maintained dict (`REMINDERS`) แปล reminder text คงที่ — `lookup(text) -> dict\|None`. เพิ่ม reminder text ใหม่ = เพิ่ม entry เอง ไม่งั้น fallback Thai-only |
-| `keywords.py` | LINE keyword lists — แก้ที่นี่เพื่อเพิ่ม/ลด trigger phrase |
+| `keywords.py` | LINE keyword lists — แก้ที่นี่เพื่อเพิ่ม/ลด trigger phrase. วันที่เป้าหมาย: `YESTERDAY_KEYWORDS` (−1), `TOMORROW_KEYWORDS` (+1 = ลาล่วงหน้า, ลาเท่านั้น ชดเชยล่วงหน้าถูกปฏิเสธ) ใน `_parse_target_date` |
 | `static/app.js` | SPA frontend — routing, views, i18n (TH/EN) |
 | `static/style.css` | Custom styles + calendar grid |
 | `docker-compose.yml` | port `5055:8000`, volume, env_file `../.env` |

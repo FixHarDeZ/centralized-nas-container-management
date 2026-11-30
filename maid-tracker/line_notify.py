@@ -205,8 +205,13 @@ def notify_attendance(
     start_date: date,
     monthly_salary: float,
     language: str = "th",
+    balance_as_of: date | None = None,
 ) -> None:
-    """Call after saving a leave or compensatory attendance record."""
+    """Call after saving a leave or compensatory attendance record.
+
+    balance_as_of: count the balance up to this date (default today) — set for
+    advance leave so the reply reflects the future day just recorded.
+    """
     if not TOKEN or not GROUP_ID:
         return
 
@@ -218,7 +223,7 @@ def notify_attendance(
     status_label = STATUS_LABEL.get(status, status) + half_label
 
     try:
-        b = balance_snapshot(emp_id)
+        b = balance_snapshot(emp_id, up_to=balance_as_of)
         msg = (
             f"📋 บันทึกการทำงาน — {emp_name}\n"
             f"📅 {work_date}:  {status_label}\n"

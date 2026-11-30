@@ -44,6 +44,7 @@ from keywords import (
     PAYMENT_KEYWORDS,
     PAYMENT_PERIOD1_KEYWORDS,
     PAYMENT_PERIOD2_KEYWORDS,
+    TOMORROW_KEYWORDS,
     YESTERDAY_KEYWORDS,
 )
 from pydantic import BaseModel
@@ -254,6 +255,8 @@ def _parse_target_date(text: str, today: date) -> date:
     """Return the attendance date the message refers to. Default: today."""
     if any(kw in text for kw in YESTERDAY_KEYWORDS):
         return today - timedelta(days=1)
+    if any(kw in text for kw in TOMORROW_KEYWORDS):
+        return today + timedelta(days=1)
     return today
 
 
@@ -2534,7 +2537,20 @@ async def line_webhook(request: Request):
         target_date = _parse_target_date(text, today)
         target_date_str = target_date.isoformat()
         is_yesterday = target_date < today
-        date_label = f"วันที่ {target_date_str}" if is_yesterday else "วันนี้"
+        is_tomorrow = target_date > today
+        if is_yesterday:
+            date_label = f"วันที่ {target_date_str}"
+        elif is_tomorrow:
+            date_label = f"พรุ่งนี้ (วันที่ {target_date_str}) "
+        else:
+            date_label = "วันนี้"
+
+        if is_tomorrow and status == "compensatory":
+            line_notify.send_line(
+                f"ℹ️ บันทึกชดเชยล่วงหน้าไม่ได้นะคะ {emp['name']}\n"
+                f"กรุณาแจ้งชดเชยในวันที่มาทำงานจริงค่ะ",
+            )
+            continue
 
         if emp.get("employment_status") == "probation":
             line_notify.send_line(
@@ -2591,7 +2607,12 @@ async def line_webhook(request: Request):
         # Acknowledge intent before writing — lets the group know action is in progress
         STATUS_ACK = {"leave": "ลา", "compensatory": "ชดเชย"}
         half_ack = "ครึ่งวัน" if is_half_day else "เต็มวัน"
-        date_ack = f" (วันที่ {target_date_str})" if is_yesterday else ""
+        if is_yesterday:
+            date_ack = f" (วันที่ {target_date_str})"
+        elif is_tomorrow:
+            date_ack = f"ล่วงหน้า พรุ่งนี้ (วันที่ {target_date_str})"
+        else:
+            date_ack = ""
         line_notify.send_line(
             f"📝 รับทราบค่ะ — {emp['name']}\n"
             f"🔄 กำลังบันทึก{STATUS_ACK[status]}{half_ack}{date_ack}ในระบบให้นะคะ...",
@@ -2616,6 +2637,8 @@ async def line_webhook(request: Request):
             start_date=start_date,
             monthly_salary=emp["monthly_salary"],
             language=emp.get("notify_language", "th"),
+            # Advance leave: balance must include the day just booked
+            balance_as_of=target_date if is_tomorrow else None,
         )
 
     return {"status": "ok"}
