@@ -300,7 +300,7 @@ def settings_form_data(**extra):
             "char_0_id": "nong", "char_0_tag": "@Nong", "char_0_thai": "ผู้หญิงไทย 28 ปี",
             "char_0_english": "", "char_0_ready": "on",
             "char_1_id": "", "char_1_tag": "", "char_1_thai": "", "char_1_english": "",
-            "default_th": "nong", "default_en": "", "default_shop": "", "footage": "hook",
+            "default_th": "nong", "default_en": "", "footage": "hook",
             "characters_form": "1"}
     data.update(extra)
     return data
@@ -418,11 +418,11 @@ def test_pack_page_writes_nothing_under_data(client, data_dir):
     assert sorted(str(p.relative_to(data_dir)) for p in data_dir.rglob("*")) == before
 
 
-def test_upload_script_goes_through_the_shop_csrf(client, data_dir):
-    """The form posts to the Shop API, never to this app (WRITING_ROUTES).
+def test_upload_script_goes_through_the_inbox_csrf(client, data_dir):
+    """The form posts to the inbox service, never to this app (WRITING_ROUTES).
 
-    The Shop middleware wants a same-origin `Origin`, the `shop_csrf` cookie and
-    the same value in `X-CSRF-Token`; the token comes from /shop/api/session.
+    The inbox middleware wants a same-origin `Origin`, the `inbox_csrf` cookie
+    and the same value in `X-CSRF-Token`; the token comes from /inbox/session.
     """
     write_pack(data_dir, None)
     page = client.get("/storyboard/20261015-170226-065").text
@@ -430,7 +430,7 @@ def test_upload_script_goes_through_the_shop_csrf(client, data_dir):
     assert 'method="post"' not in page.split('id="studio-upload"')[1].split(">")[0]
     script = client.get("/static/studio.js")
     assert script.status_code == 200
-    for needle in ("/shop/api/session", "X-CSRF-Token", "/shop/api/studio-inbox/", "same-origin"):
+    for needle in ("/inbox/session", "X-CSRF-Token", "'/inbox/' +", "same-origin"):
         assert needle in script.text
 
 
@@ -440,7 +440,7 @@ def test_the_pack_page_upload_script_is_served(client):
     assert '<script src="/static/studio.js"' in page.read_text(encoding="utf-8")
     got = client.get("/static/studio.js")
     assert got.status_code == 200
-    assert "/shop/api/studio-inbox/" in got.text
+    assert "/inbox/session" in got.text
 
 
 def test_star_on_a_row_makes_it_the_studio_default(client, config_dir):
@@ -463,24 +463,3 @@ def test_studio_default_can_be_nobody_but_not_with_speak(client, config_dir):
     reply = client.post("/settings", data=settings_form_data(default_th="none", studio_speak="on"))
     assert reply.status_code == 400
     assert json.loads((config_dir / "characters.json").read_text(encoding="utf-8"))["speak"] is False
-
-
-def test_product_pack_shows_photos_and_serves_only_ref_names(client, data_dir):
-    where = data_dir / "studio" / "p261020150000"
-    (where / "refs").mkdir(parents=True)
-    (where / "refs" / "photo1.jpg").write_bytes(b"jpg")
-    (where / "pack.json").write_text(json.dumps({
-        "clip_id": "p261020150000", "token": "a1b2c3d4e5f6", "version": 1, "title": "หูฟัง",
-        "character": {"id": "", "tag": "@Lead", "flow_ready": False, "portrait": "P"},
-        "pending": [0], "shots": {"0": 1}, "total_shots": 1, "credits": 12, "speak": True,
-        "length": 8.0, "seconds": {"0": 8.0},
-        "product": {"name": "earbuds", "tag": "@Product", "refs": ["photo1.jpg"]},
-        "scenes": [{"n": 1, "card": 0, "image_prompt": "P1", "motion": "M", "narration": "พูด",
-                    "span": 5.0, "seconds": 8.0, "animate": "A1", "photo": 1}]},
-        ensure_ascii=False), encoding="utf-8")
-    (where / "script.md").write_text("Story Title: x\n", encoding="utf-8")
-    text = client.get("/storyboard/p261020150000").text
-    assert "/storyboard/p261020150000/refs/photo1.jpg" in text and "(2) @Product (เน้นรูป 1)" in text
-    assert client.get("/storyboard/p261020150000/refs/photo1.jpg").content == b"jpg"
-    for bad in ("photo2.jpg", "pack.json", "..%2Fpack.json"):
-        assert client.get(f"/storyboard/p261020150000/refs/{bad}").status_code == 404

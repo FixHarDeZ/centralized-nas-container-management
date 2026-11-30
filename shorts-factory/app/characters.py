@@ -16,7 +16,7 @@ import os
 import re
 from pathlib import Path
 
-CHANNELS = ("th", "en", "shop")
+CHANNELS = ("th", "en")
 FLOW, PEXELS = "flow", "pexels"
 RULES = ("hook", "none", "all")
 # A channel default meaning "nobody on camera" — the pack's 🚫 button.

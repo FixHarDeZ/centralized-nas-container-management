@@ -180,4 +180,3 @@ AI Deck can clone GitHub repositories into persistent task branches via its opti
 
 ### Product video workspace
 
-shorts-factory Creator Studio includes a Shop Flow Studio workspace for manual Google Flow scene imports and mixed-video product clips. It uses dedicated private API/worker services on the existing authenticated port5071. Configure vault-managed `SHOP_AUTOMATION_TOKEN` and optional external-origin `SHOP_PUBLIC_URL`, then bind the inactive [n8n workflow](n8n/docs/shop-flow-studio.md). See [Shop usage](shorts-factory/docs/shop-flow-studio.md).

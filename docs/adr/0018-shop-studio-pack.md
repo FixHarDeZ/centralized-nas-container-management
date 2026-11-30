@@ -1,5 +1,7 @@
 # Product Clips can be made as Studio packs: Flow only, the character speaking
 
+> **Superseded 2026-11-30:** the shorts-factory `/shop` feature (Product Clips, their Studio pack, Creator Studio web, affiliate tracking) was removed; Shopee clips are made by the hermes-agent skills. Kept as a record of the decision.
+
 Status: accepted (2026-10-20). Amends 0015 (Product Clips), 0016 (Studio
 packs) and 0017 (characters speak) for Product Clips.
 

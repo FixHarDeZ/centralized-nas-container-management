@@ -136,8 +136,7 @@ with the drop-offs named by card), `/trends` (what Thailand is searching for
 and watching, turned into topics), `/storyboard` (a long-form storyboard from a
 one-line brief), `/say` (fix how a word is pronounced), `/redo` (render the
 last script again, unchanged), `/en <topic>` (write and render the same clip
-in English — see [Locales](#locales)), `/shop` (a Product Clip — see
-[Product Clips](#product-clips-shop)). Anything that is not a command is a
+in English — see [Locales](#locales)). Anything that is not a command is a
 Topic — except text starting with `/`, which is answered as an unknown command
 rather than written about, because a typo used to cost minutes of model time
 and left a manifest named after it.
@@ -155,120 +154,16 @@ score", "who won", "last night" and the like — in one regex rather than one pe
 Locale. `!` in front of the topic overrides it, for when the human knows
 better.
 
-## Product Clips (`/shop`)
+## Product Clips (`/shop`) — removed 2026-11-30
 
-A second kind of clip, for Shopee Affiliate (docs/adr/0015): the account has
-no Open API access, so the human brings the product and the bot makes the clip.
-`/shop`, then send 1-6 photos saved from the Shopee app and the listing text —
-affiliate link, name, price, anything copied from the page — and tap ✅. mimo
-writes a **Pitch** (3-6 beats + an end card), reviewed like a Script: type to
-rewrite, 🎬 to render, 🗑 to drop. The Clip comes back with a caption ready to
-paste (link, `#ad` disclosure, hashtags). There is no upload button; posting
-to Shopee Video / Facebook / YouTube is done by hand.
-
-- **The photo is the picture.** No Pexels, no scrim: a blurred copy fills the
-  frame, the photo sits on top and moves slowly, the badge and subtitle above
-  and below it stay still. The bottom quarter is empty because every vertical
-  feed lays its own caption and buttons there.
-- **Subtitles are burned in** — Shopee Video and Facebook take no `.srt`, and
-  shopping feeds are watched muted. The model splits each beat's narration
-  into at most two lines and `shop.validate()` sends back a Pitch whose lines
-  do not join to the narration, or whose line does not fit at 54px.
-- **Female voice**, `th-TH-PremwadeeNeural` (`SHOP_TTS_VOICE`), so it does
-  not sound like the explainer channel. "ครับ" is rejected.
-- **Every number must be in the Brief**, single digits included ("5 ดาว" is a
-  claim here, not a count). Numbers in `spoken` stay digits so the check sees
-  them, and must match the narration's. The model may not write a percentage
-  at all: the discount on the end card is computed from the two prices.
-- **Not a Short.** No Manifest, no `history`, no Experiment, no dashboard.
-  Files and the record (`shop.json`: Brief, link, Pitch, render) live in
-  `/volume1/shorts/shop/<id>/`; `backfill` skips that folder. The id doubles as
-  the suggested Sub ID for a link made by hand in the affiliate web dashboard.
-- **Holds the bot.** While a Brief is open (`mode: shop`), typed text belongs
-  to it, Topics and trends rounds wait, and it expires after
-  `REVIEW_LIFETIME_HOURS` without a tap. A restart mid-write or mid-render
-  puts it back in front of the human.
-
-A real run (2026-10-13): Pitch in 46s, render in 122s, 29.6s clip, 7 segments.
-
-### 🎞 Studio: the Pitch made in Flow (`docs/adr/0018`)
-
-The Pitch review also has **🎞 Studio (Flow + ตัวละครพูด)**: the same Studio
-pack flow as a Script's 🎞 (see Storyboard Studio packs below), with three things
-fixed by the owner:
-
-- **Every shot is Flow.** No Pexels and no photo segments.
-- **The character always speaks.** 🗣 is forced on and 🚫 is refused.
-- **There is no end card.** The closing line is the last shot.
-
-What happens:
-
-- **Shots.** One shot per beat, plus the closing line (`end_narration`) as the
-  last shot (`shop_studio.shots()`).
-- **Pace and fit.** The take is spoken with the shop voice to measure the pace.
-  A line too long for a 10 s shot is condensed with Shop's own rules
-  (`condense(spoken_rule=, check=)`):
-  - digits stay digits, with no ร้อย/พัน;
-  - every number comes from the Brief;
-  - no Latin, no "ครับ";
-  - the subtitle is rebuilt and stays at most two lines.
-- **The product is an Ingredient.** The scene prompts name it `@Product`, and
-  the model never describes its shape, colours, labels or brand. The pack
-  carries a `Products:` line, and the pack page shows the Brief's photos
-  (copied to `/data/studio/<shop_id>/refs/`, served by the read-only route
-  `/storyboard/<id>/refs/photoN.<ext>`). The human makes an `@Product` Asset
-  Profile from them and attaches the character + `@Product` to every shot.
-  Veo may still redraw packaging text. The page says so, and that shot is
-  regenerated.
-- **Character.** It comes from `/settings` (the 🛍 shop default) or 🤖. An
-  invented character must be a woman, because the Pitch says "ค่ะ".
-- **The Brief closes and the bot goes idle.** The pack takes the one
-  `clip_wait` slot (`kind: "studio"` + `product`: Brief text, link, photos,
-  Pitch). The inbox, reply, uneven/cut-evenly, expiry and adopt paths are
-  unchanged.
-- **Buttons.** The pack offers only the character choices, ↩️ (back to the
-  Pitch review; needs an idle bot) and 🗑. 🗑 writes no Manifest.
-- **Render** (`shop_studio.build`, off the loop, under the render lock). Each
-  shot uses its own Flow footage and its own voice (`studio.voice_piece`: head
-  kept, tail trimmed, loudnorm). It goes through `shop_render`'s video layout:
-  badge on top, subtitle at ~75 %. Segment length is the trimmed voice. BGM
-  is ducked under it, there is no TTS, and there is no end card.
-- **Filed like `/shop`.** Output goes to `/volume1/shorts/shop/<id>/` (mp4,
-  `caption.txt`, `shop.json` with `render.mode: "studio"`). The pack and its
-  files are dropped once the clip is sent, since there is no YouTube upload to
-  keep them for.
-
-**Creator Studio web `/shop` (phase 2).** A job has a `mode`, set on the
-product form. Use `scenes` for the per-scene flow (unchanged) or `studio`.
-It also has a `character`: a library id, or empty/`auto` for 🤖. The shop API
-mounts `/config:ro` to list the characters. Switching mode drops the plan.
-
-- **Plan.** `generate_plan` writes the Pitch, then
-  `shop_studio.measure`/`fit`/`plan`/`studio_plan`. The result is one Flow
-  scene per beat plus the closing line (3-7 scenes; `save_plan` allows 7 only
-  for studio). Each scene carries `seconds` (8/10), `span`, `photo`, and the
-  per-shot animate prompt as `flow_prompt`. `plan.studio` holds `script.md`,
-  the character, `@Product`, the length and the credits.
-- **Edits.** A page edit can only retitle. Narration, spoken text, lines,
-  reference, seconds and prompts are locked (`STUDIO_LOCKED`). `plan.studio`
-  is always the worker's.
-- **Export.** One upload, asset kind `export`, ≤100 MiB, only after
-  approval; per-scene uploads are refused. It goes through `probe_asset`, then
-  the worker command `cut_export`:
-  - If the length is outside ±0.5 s, the export is marked `uneven`.
-    `POST /shop/api/jobs/<id>/export/even` re-runs the cut with `even`.
-  - Otherwise `studio.cut_file` cuts each scene's video and voice.
-    `Store.set_export_result` (fenced on the command) files them as valid
-    `scene` + `voice` assets and sets `media_id`/`voice_id`.
-- **Render.** Acceptance per scene is unchanged. `request_render` snapshots
-  the voices too. `build_snapshot` branches to `shop_studio.build_shots` with
-  the character's voice, no TTS and no end card. `canonical_plan` validates
-  only the beats (the last scene is the closing line). The pack zip adds
-  `script.md`.
-- **Unchanged.** n8n dispatch, revision fencing and affiliate tracking.
-
-Step-by-step guide for the human (Thai, phone screenshots of the flow, where to
-post, why a Pitch gets sent back): [`docs/shop-guide.html`](docs/shop-guide.html).
+The `/shop` Product Clips (docs/adr/0015), their 🎞 Studio pack (ADR 0018), the
+Creator Studio web `/shop`, its API/worker and the affiliate tracking were
+removed: Shopee clips are made by the `hermes-agent` skills now. What is left
+on the NAS is data only — `/volume1/shorts/shop/` (old renders),
+`/volume1/shorts/shop-studio/` and the orphaned `shorts_factory_shop` volume
+(`shop.sqlite3`); `backfill` and `prune` still skip `shop/`. The code is in
+git history before this change. A state file still holding a Brief or a
+Product Studio wait is cleared at startup (`state.drop_shop_leftovers`).
 
 ## Locales
 
@@ -640,8 +535,9 @@ assembles the Short itself. `docs/adr/0016` has the reasoning.
 5. Send the export back either way:
    - **≤20 MB**: reply to the pack message *or* its `script.md` with the video.
    - **Bigger**: the upload form at the bottom of the pack page. It goes to
-     the Shop API (`POST /shop/api/studio-inbox/<token>`, same nginx basic
-     auth, Shop CSRF, 100 MiB cap) into `/output/studio-inbox/`, and the bot
+     the inbox service (`shorts-factory-inbox`, `POST /inbox/<token>`, same
+     nginx basic auth, same-origin CSRF from `/inbox/session`, 100 MiB cap)
+     into `/output/studio-inbox/`, and the bot
      picks it up on its next poll (~30 s). The bot still has no port.
 6. The bot checks the length. Within 0.5 s of `shots × 8` it cuts every 8 s
    (re-encoded, Flow exports carry a keyframe only every 3 s) and renders
@@ -1070,8 +966,7 @@ make secrets                    # render .env from vault + manifest
 | `TTS_VOICE_EN` | `en-US-AndrewNeural` | the English Locale's voice, used by `/en` and `/trends en` clips |
 | `TTS_ATTEMPTS` | `3` | tries per synthesis call; the endpoint drops whole calls at random (`No audio was received`) |
 | `TTS_BACKOFF_SECONDS` | `3` | wait before the next try, multiplied by the try number |
-| `SHOP_TTS_VOICE` | `th-TH-PremwadeeNeural` | voice of `/shop` Product Clips |
-| `SHOP_PITCH_TIMEOUT_SECONDS` | `MIMO_TIMEOUT_SECONDS` | cap on writing one Pitch, shared across retries |
+| `DASHBOARD_PUBLIC_URL` | empty | external dashboard origin for the Studio pack page link the bot sends (vault `stacks.shorts_factory.shop.public_url`); empty = relative path |
 
 The `/volume1/shorts` shared folder must exist on the NAS before first run;
 create it in DSM (Control Panel → Shared Folder), it is not created by the
@@ -1139,9 +1034,9 @@ htpasswd -cB shorts-factory/nginx/.htpasswd <username>   # gitignored; use the v
 
 This process cannot start a render, edit a Script, or touch YouTube — that
 all still happens in Telegram, on the phone. The one indirect path is the
-pack page's upload form, which `static/studio.js` posts to the Shop API
-(`/shop/api/studio-inbox/<token>`, same origin, with the `/shop/api/session`
-CSRF token); the bot then finds the file and renders.
+pack page's upload form, which `static/studio.js` posts to the inbox service
+(`/inbox/<token>`, same origin, with the `/inbox/session` CSRF token); the bot
+then finds the file and renders.
 
 `/healthz` sits behind the same basic auth as every other path on this
 dashboard, so an Uptime Kuma monitor pointed at it must be given the vault
@@ -1160,28 +1055,6 @@ The face is Waree Bold from `fonts-thai-tlwg`, chosen because it covers Thai
 and Latin in one file. Noto Sans Thai does not: its cmap has no A-Z or digits,
 so `เก็บ log ไว้` comes out with the English word as empty boxes.
 
-
-## Shop Flow Studio
-
-[คู่มือ Shopee Affiliate ตั้งแต่เลือกสินค้า ทำคลิป จนโพสต์ — HTML](docs/shop-flow-studio-guide.html)
+## Studio pack guide
 
 [คู่มือ 🎞 Studio Pack: ทำ hook ด้วย Flow Storyboard Studio — HTML](docs/studio-pack-guide.html)
-
-Creator Studio `/shop` adds persistent product jobs, editable scene plans, manual Google Flow prompts/reference packs, validated MP4/MOV uploads and mixed-video rendering. Thai narration, subtitles, price card and affiliate disclosure remain in shorts-factory. Original Telegram `/shop` stays available.
-
-See [usage and recovery](docs/shop-flow-studio.md) and [n8n setup](../n8n/docs/shop-flow-studio.md). The new private `shorts-factory-shop` API and `shorts-factory-shop-worker` services share dedicated `shorts_factory_shop` metadata storage and `/volume1/shorts/shop-studio` media. The dashboard keeps its read-only bot mount; nginx still publishes only port5071 with Basic Auth. Shop automation additionally requires vault-managed `SHOP_AUTOMATION_TOKEN`. `SHOP_PUBLIC_URL` is the external origin for Telegram links; no Flow password/API key is needed.
-
-### Affiliate tracking
-
-Section 4 of each Shop job and `/shop/revenue` follow a clip after it is posted. The account has no Shopee Open API (ADR 0015), so numbers come from reports you export yourself.
-
-- **Sub ID per job and channel.** Letters and digits only (`sf<8 hex of job id><sv|fb|yt>`). Created once, stored, never regenerated. Paste it into the Sub ID field when converting the link in the Affiliate Portal. Matching is case-insensitive across every Sub ID column, and tokens are split on non-alphanumerics because Shopee may join several Sub IDs into one cell. It is still unverified whether a product attached directly in Shopee Video carries the Sub ID; the UI says so.
-- **Posts.** Channel, date, URL and the render that went out. "โพสต์แล้ว" in the list is derived from post rows, never written to `job.status`, which the render pipeline owns.
-- **Report import** (`POST /shop/api/affiliate/imports`, CSV ≤20 MiB, UTF-8 or cp874). Headers are matched through an alias table in `app/shop_report.py`. **The aliases are a guess until a real Thai export is checked.** A file is rejected with the headers it had, never imported as zero rows, when it lacks any of these: order ID and commission, a Sub ID column, or, for conversions, a status column and an item ID column. Without status every order would stay pending; without item ID an overlapping re-import would duplicate rows. Each import records which header fed which field, and `/shop/revenue` shows that list so you can see if the wrong commission column (gross vs net) was picked. Conversions upsert on order + item + model, so a re-export moves pending → completed instead of double-counting. Order-level commission repeated on item rows counts once. Clicks dedupe on click ID. Rows with no matching Sub ID are kept and shown as unattributed; they match later if their Sub ID turns up. Manual per-post numbers are a fallback and are added on top, so they double-count when an import covers the same post.
-- **Product snapshot.** Product URL (shop/item IDs parsed for a same-item fallback), shop, category, commission % with dated history, campaign name and end date.
-- **Revenue summary.** Per product, channel, category and scene kind. Flow vs real-only is classified from the posted render's frozen snapshot, not the current plan. The comparison stays silent below 5 posted products per group.
-- **Alerts** go through the worker's hourly scan into the existing `notify` outbox (deduped per event): a non-Shopee post with no clicks 7 days after posting, judged only when an imported click report covers that week; and a campaign ending within 2 days on a posted job. The n8n workflow is unchanged.
-
-**Boundary:** affiliate data lives in its own tables (`affiliate`, `subids`, `posts`, `conversions`, `clicks`, `imports`) in the same `shop.sqlite3`, with its own revision. It never calls `update_job` or bumps `job.revision`. Bumping it would stop a running render from landing, reject approvals, and mark the clip outdated. `tests/test_shop_affiliate.py` locks this in.
-
-Back up metadata and media together. Deployment requires recreating the new services and nginx, binding the n8n Custom Auth credential and testing the inactive workflow before activation. A real Flow output and listening check remain necessary for product acceptance.

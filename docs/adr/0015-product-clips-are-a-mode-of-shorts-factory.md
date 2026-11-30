@@ -1,5 +1,7 @@
 # Product Clips are a mode of shorts-factory, not a stack of their own
 
+> **Superseded 2026-11-30:** the shorts-factory `/shop` feature (Product Clips, their Studio pack, Creator Studio web, affiliate tracking) was removed; Shopee clips are made by the hermes-agent skills. Kept as a record of the decision.
+
 The Shopee Affiliate account has no Open API access (2026-10-12: the
 `/open_api` page shows `AppID: --` and "คุณไม่ได้รับสิทธิ์ในการเข้าถึง Shopee
 Affiliate Open API Platform"), so the `shopee-short` plan

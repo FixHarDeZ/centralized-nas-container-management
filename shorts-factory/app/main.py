@@ -20,7 +20,7 @@ import httpx
 
 from app import (analytics, backfill, characters, experiment, history, locales, manifest,
                  model_choice, pronunciation, prune, research,
-                 render, retention, schedule, script as script_gen, shop, shop_render, shop_studio,
+                 render, retention, schedule, script as script_gen,
                  snapshots,
                  storyboard, studio, telegram, trends, youtube)
 from app.render_lock import render_slot
@@ -69,8 +69,6 @@ WAIT_CB = "wait"
 PICK_CB = "pick"
 # The ✋ button under an automatic list: `cancel:<suggested_at>`.
 CANCEL_CB = "cancel"
-# Buttons on a Product Brief: `shop:<go|render|drop>:<shop id>`.
-SHOP_CB = "shop"
 # When the bot goes looking for a Topic on its own, and how long the human has
 # to pick one before it picks for them, now live per Locale in app/schedule.py:
 # the dashboard edits them and `TRENDS_HOURS`/`AUTO_PICK_MINUTES` are only the
@@ -96,9 +94,6 @@ def output_dir(locale: str | None = None) -> Path:
 # Human-generated Footage lives beside the clips on /volume1/shorts: it cost
 # Flow credits, and the workdir is wiped after every render.
 FOOTAGE_DIR = OUTPUT_DIR / "footage"
-# Product Clips and everything they came from (docs/adr/0015). Kept apart from
-# the Locale folders so nothing that walks the Shorts output picks them up.
-SHOP_DIR = OUTPUT_DIR / "shop"
 # getFile on the cloud Bot API will not serve anything larger. Telegram's own
 # video compression lands well under it; "send as file" does not.
 TELEGRAM_FILE_LIMIT = 20 * 1024 * 1024
@@ -275,15 +270,6 @@ HELP = """🎬 shorts-factory
    เปิด-ปิดต่อช่อง · ตั้งได้หลายเวลา (0-23) · ตั้งเวลารอคนเลือกต่อช่อง
    แก้แล้วมีผลรอบถัดไปเลย ไม่ต้อง restart · ฝั่งอังกฤษปิดไว้ตั้งแต่ต้น เปิดเองเมื่อพร้อม
    ยิงทีละช่อง ตั้งเวลาชนกันได้ ช่องที่สองจะไปรอบถัดไป
-
-/shop — คลิปสินค้า (Shopee affiliate) เสียงผู้หญิง ไม่ใช้ Pexels ใช้รูปสินค้าจริง
-   ส่งรูป 1-6 รูป + ข้อความ (ลิงก์ ชื่อ ราคา รายละเอียด) แล้วกด ✅
-   บอทพูดได้แค่ที่ให้มา ตัวเลขที่ไม่อยู่ในข้อความถูกตีกลับ ส่วนลด % คำนวณจากราคาให้เอง
-   รีวิวเหมือนสคริปต์ปกติ: พิมพ์แก้ได้ · 🎬 render · 🗑 ทิ้ง
-   🎞 Studio = ทำใน Flow ทุก shot ตัวละครพูดเองถือสินค้า (@Product) ไม่มีการ์ดราคา
-   ได้ mp4 + caption พร้อมโพสต์ (มีลิงก์ + #ad) ไฟล์อยู่ที่ /volume1/shorts/shop
-   ไม่มีปุ่มอัป — โพสต์เองใน Shopee Video / Facebook / YouTube
-   ไม่นับเข้า /stats /experiment และไม่ขึ้น dashboard
 
 /help — หน้านี้"""
 
@@ -1532,9 +1518,6 @@ async def cancel_studio(client: httpx.AsyncClient, state: dict, wait: dict,
     if wait.get("working") or (state.get("clip_id") == clip_id and mode in st.HOLDING_MODES):
         await toast(client, query, "⏳ กำลังหั่น/render คลิปนี้อยู่ รอให้เสร็จก่อน")
         return
-    if wait.get("product"):
-        await cancel_product(client, state, wait, query, back)
-        return
     # The Manifest, not `uploads`: a channel with no YouTube credential never
     # gets an upload entry, and a rendered Script back in review renders twice.
     rendered = (manifest.load(clip_id) or {}).get("outcome") == "rendered"
@@ -1564,29 +1547,6 @@ async def cancel_studio(client: httpx.AsyncClient, state: dict, wait: dict,
         await say(client, f"🗑 เลิกทำคลิปนี้แล้ว: {title}\nลบ pack และ footage ที่เก็บไว้แล้ว"
                           + (PAIR_NOTE if wait.get("pair") else ""))
     # Markup only: the pack may be the script.md document, which has no text to edit.
-    await retire_buttons(client, tapped(query))
-
-
-async def cancel_product(client: httpx.AsyncClient, state: dict, wait: dict,
-                         query: dict | None, back: bool) -> None:
-    """↩️/🗑 on a Product Clip's pack: no Manifest to write off (ADR 0015)."""
-    if back and state.get("mode", "idle") != "idle":
-        await toast(client, query)
-        mode = state.get("mode", "idle")
-        busy = st.busy_note(mode) if mode in st.HOLDING_MODES else "ยังมีสคริปต์ค้างรีวิวอยู่"
-        await say(client, f"{busy}\nหรือจะเลิกทำคลิปนี้ไปเลยก็ได้",
-                  reply_markup={"inline_keyboard": [[
-                      {"text": "🗑 เลิกทำคลิปนี้", "callback_data": f"stq:{wait['clip_id']}"}]]})
-        return
-    await toast(client, query, "↩️ กลับไปรีวิว Pitch" if back else "🗑 เลิกทำคลิปนี้")
-    state.pop("clip_wait", None)
-    drop_studio_files(wait)
-    save_state(state)
-    if back:
-        await reopen_brief(client, state, wait)
-    else:
-        await say(client, f"🗑 เลิกทำคลิปสินค้านี้แล้ว: {wait['script']['title']}\n"
-                          "ลบ pack และ footage แล้ว (รูปสินค้ายังอยู่บน NAS)")
     await retire_buttons(client, tapped(query))
 
 
@@ -1633,7 +1593,7 @@ async def swap_wait(client: httpx.AsyncClient, state: dict, kind: str, old: str,
 # --- Storyboard Studio packs (docs/adr/0016) ----------------------------------
 
 def pack_url(clip_id: str) -> str:
-    base = os.environ.get("SHOP_PUBLIC_URL", "").rstrip("/")
+    base = os.environ.get("DASHBOARD_PUBLIC_URL", "").rstrip("/")
     return f"{base}/storyboard/{clip_id}" if base else f"/storyboard/{clip_id} บน dashboard"
 
 
@@ -1661,8 +1621,6 @@ def drop_studio_files(wait: dict) -> None:
 
 def studio_keyboard(wait: dict) -> dict:
     clip_id = wait["clip_id"]
-    if wait.get("product"):
-        return product_keyboard(wait)
     toggles = [{"text": f"{i + 1} {'🎬' if s == characters.FLOW else '🖼'}",
                 "callback_data": f"stt:{clip_id}:{i}"} for i, s in enumerate(wait["sources"])]
     rows = [toggles[i:i + 3] for i in range(0, len(toggles), 3)]
@@ -1679,21 +1637,6 @@ def studio_keyboard(wait: dict) -> dict:
     rows.append([{"text": "✅ Pexels ทั้งหมด — render เลย", "callback_data": f"stp:{clip_id}"},
                  {"text": "✂️ ย่อการ์ดยาว", "callback_data": f"stx:{clip_id}"}])
     rows.append([{"text": "↩️ ยกเลิก เลือกวิธีใหม่", "callback_data": f"stb:{clip_id}"},
-                 {"text": "🗑 เลิกทำคลิปนี้", "callback_data": f"stq:{clip_id}"}])
-    return {"inline_keyboard": rows}
-
-
-def product_keyboard(wait: dict) -> dict:
-    """A Product Clip's pack: every shot Flow, the character speaking (ADR 0018),
-    so the only choice left is who."""
-    clip_id = wait["clip_id"]
-    people = [{"text": f"{c['tag']}{' ✓' if wait['choice'] == c['id'] else ''}",
-               "callback_data": f"stc:{clip_id}:{c['id']}"}
-              for c in characters.stored()["characters"]]
-    people.append({"text": f"🤖 แต่งใหม่{' ✓' if wait['choice'] == 'auto' else ''}",
-                   "callback_data": f"stc:{clip_id}:auto"})
-    rows = [people[i:i + 3] for i in range(0, len(people), 3)]
-    rows.append([{"text": "↩️ กลับไปรีวิว Pitch", "callback_data": f"stb:{clip_id}"},
                  {"text": "🗑 เลิกทำคลิปนี้", "callback_data": f"stq:{clip_id}"}])
     return {"inline_keyboard": rows}
 
@@ -1829,11 +1772,6 @@ async def fit_speech(client: httpx.AsyncClient, state: dict, wait: dict,
     """
     done: list[int] = []
     locale = wait["locale"]
-    product = wait.get("product")
-    # A Product Clip keeps Shop's rules: digits stay digits, every number from
-    # the Brief, the subtitle still the line word for word (docs/adr/0018).
-    rules = ({"spoken_rule": shop_studio.SPOKEN_RULE,
-              "check": shop_studio.condense_check(product["text"])} if product else {})
     for _ in range(2):
         over = [c for c in pending if studio.speak_too_long(wait["spans"][c])]
         if not over:
@@ -1844,19 +1782,15 @@ async def fit_speech(client: httpx.AsyncClient, state: dict, wait: dict,
         await say(client, f"✂️ บทพูดการ์ด {', '.join(str(c + 1) for c in over)} ยาวเกิน 10 วิ "
                           "— กำลังย่อให้พูดทัน แล้วอัดเสียงวัดใหม่ (~2-6 นาที)")
         try:
-            shorter = await script_gen.condense(cards, targets, locale, **rules)
+            shorter = await script_gen.condense(cards, targets, locale)
             script = json.loads(json.dumps(wait["script"]))
             for c, text in shorter.items():
                 card = script["cards"][c]
-                if product:
-                    shop_studio.apply_condensed(card, text)
-                    continue
                 card.update(text)
                 card["pronunciation_checks"] = [
                     check for check in card.get("pronunciation_checks") or []
                     if check.get("term") in card["narration"] and check.get("spoken") in card["spoken"]]
-            meta = await studio.prepare_narration(script, locale, wait["clip_id"],
-                                                  voice=shop.VOICE if product else None)
+            meta = await studio.prepare_narration(script, locale, wait["clip_id"])
         except Exception as exc:
             logger.exception("condensing speaking lines failed")
             await say(client, f"ย่อบทพูดไม่สำเร็จ: {exc}\nใช้บทเดิมไปก่อน (กด ✂️ ย่อเองได้)")
@@ -1869,7 +1803,6 @@ async def fit_speech(client: httpx.AsyncClient, state: dict, wait: dict,
 
 async def _publish_version(client: httpx.AsyncClient, state: dict, wait: dict,
                            pending: list[int]) -> None:
-    product = wait.get("product")
     speak = bool(wait.get("speak"))
     shortened = await fit_speech(client, state, wait, pending) if speak else []
     clip_id, script, card_spans = wait["clip_id"], wait["script"], wait["spans"]
@@ -1883,12 +1816,9 @@ async def _publish_version(client: httpx.AsyncClient, state: dict, wait: dict,
     language = storyboard.SPEAK_LANGUAGE.get(wait["locale"], "Thai")
     try:
         choice, text, fixed, profile = await _character_for(wait["choice"])
-        if product:
-            board = await shop_studio.plan(script, product, choice, character=text, fixed_tag=fixed)
-        else:
-            board = await storyboard.for_studio(script, pending, shots, choice=choice,
-                                                character=text, fixed_tag=fixed,
-                                                topic=wait.get("topic") or "", speak=speak)
+        board = await storyboard.for_studio(script, pending, shots, choice=choice,
+                                            character=text, fixed_tag=fixed,
+                                            topic=wait.get("topic") or "", speak=speak)
     except Exception as exc:
         logger.exception("studio plan failed")
         await say(client, f"วาง shot ไม่สำเร็จ: {exc}\nกดปุ่มบน pack อีกครั้งเพื่อลองใหม่",
@@ -1899,9 +1829,8 @@ async def _publish_version(client: httpx.AsyncClient, state: dict, wait: dict,
         person = board["overview"].get("master_character") or {}
         profile.update(locked=person.get("locked_prompt_tag", ""),
                        portrait=storyboard.portrait_prompt(person.get("locked_prompt_tag", "")))
-    product_name = shop_studio.product_name(board) if product else ""
     markdown = storyboard.studio_markdown(
-        board, tag, {"language": language, "seconds": seconds} if speak else None, product_name)
+        board, tag, {"language": language, "seconds": seconds} if speak else None)
     token = studio.new_token()
     total = studio.total_shots(shots)
     owned = studio.footage_seconds(shots, seconds)
@@ -1921,9 +1850,6 @@ async def _publish_version(client: httpx.AsyncClient, state: dict, wait: dict,
                     "photo": s.get("photo")}
                    for i, s in enumerate(board["scenes"])],
     }
-    if product:
-        pack["product"] = {"name": product_name, "tag": storyboard.PRODUCT_TAG,
-                           "refs": product.get("refs") or []}
     studio.write_pack(clip_id, pack, markdown)
     # Registered the moment the pack is on disk: the dashboard page shows it
     # from then on, and an export whose token is missing here sits in the inbox
@@ -1963,13 +1889,9 @@ async def _publish_version(client: httpx.AsyncClient, state: dict, wait: dict,
         f"🎞 Studio pack v{pack['version']} — {script['title']}\n"
         + plan_line +
         f"หน้า copy + อัปไฟล์: {pack_url(clip_id)}\n"
-        + (f"🛍 สร้าง Asset Profile {storyboard.PRODUCT_TAG} จากรูปสินค้าในหน้าเว็บ · "
-           "ทุก shot แนบตัวละคร + สินค้า · export ต้องมีเสียง\n"
-           "ไฟล์ ≤20MB reply ข้อความนี้ได้เลย · เปลี่ยนตัวละครด้วยปุ่มข้างล่าง (รอ pack ใหม่ ~1 นาที)"
-           if product else
-           "ไฟล์ ≤20MB reply ข้อความนี้ได้เลย · สลับ 🎬/🖼 หรือเปลี่ยนตัวละครด้วยปุ่มข้างล่าง\n"
-           "ปุ่มเลข = การ์ด (ประโยคพากย์) ไม่ใช่ฉาก · 🎬 ถ่ายใน Flow / 🖼 ใช้ Pexels · "
-           "กดแล้วรอ pack ใหม่ ~1 นาที"),
+        + "ไฟล์ ≤20MB reply ข้อความนี้ได้เลย · สลับ 🎬/🖼 หรือเปลี่ยนตัวละครด้วยปุ่มข้างล่าง\n"
+        "ปุ่มเลข = การ์ด (ประโยคพากย์) ไม่ใช่ฉาก · 🎬 ถ่ายใน Flow / 🖼 ใช้ Pexels · "
+        "กดแล้วรอ pack ใหม่ ~1 นาที",
         reply_markup=studio_keyboard(wait),
     )
     # Both messages take a reply: the human answers whichever is on screen.
@@ -2016,10 +1938,6 @@ async def on_studio_callback(client: httpx.AsyncClient, state: dict, data: str,
         await toast(client, query, "🎬 เริ่ม render แล้ว")
         # Spawned: a render runs for minutes and this is the poll loop.
         spawn(render_studio(client, state, clip_id), "render_studio")
-        return
-    if wait.get("product") and (kind in ("stt", "sts", "stp", "stx")
-                                or (kind == "stc" and arg == "none")):
-        await toast(client, query, "คลิปสินค้า: Flow + ตัวละครพูดเองทุก shot")
         return
     if wait.get("busy"):
         # A toast, not a chat line: the pack message already says it is working.
@@ -2135,10 +2053,6 @@ async def _render_studio(client: httpx.AsyncClient, state: dict, clip_id: str) -
     wait = _studio_wait(state, clip_id)
     if not wait:
         await say(client, "pack นี้เก่าแล้ว กด 🎞 ที่สคริปต์ใหม่นะ")
-        return
-    if wait.get("product"):
-        # Never the Topic path: no Manifest, no history, no upload button (ADR 0015).
-        await render_shop_studio(client, state, wait)
         return
     mode = state.get("mode", "idle")
     if mode != "idle":
@@ -2847,9 +2761,6 @@ async def on_text(client: httpx.AsyncClient, state: dict, text: str) -> None:
     if text.startswith("/both"):
         await on_both(client, state, text[len("/both"):].strip())
         return
-    if text.startswith("/shop"):
-        await on_shop_start(client, state, text[len("/shop"):].strip())
-        return
     # A mistyped command is not a Topic. Letting it fall through spends minutes
     # of model time and leaves a Manifest named after the typo — /stat did that
     # on 2026-08-30, /redo on 2026-08-31.
@@ -2871,9 +2782,7 @@ async def on_text(client: httpx.AsyncClient, state: dict, text: str) -> None:
         await say(client, "(คำถามตัวละครหมดอายุไปแล้ว อันนี้ถือเป็นหัวข้อใหม่นะ)")
 
     mode = state.get("mode", "idle")
-    if mode == st.SHOP_MODE:
-        await on_shop_text(client, state, text)
-    elif mode in st.HOLDING_MODES:
+    if mode in st.HOLDING_MODES:
         await say(client, st.busy_note(mode))
     elif mode == "review":
         # A pending Script is work in progress: plain text revises it rather
@@ -2907,10 +2816,6 @@ async def on_callback(client: httpx.AsyncClient, state: dict, query: dict) -> No
         # Above the mode guard: a Parked Clip is waited on while the bot is
         # idle, so that guard would swallow the tap without a word.
         spawn(render_parked(client, state), "render_parked")
-        return
-    if data.startswith(f"{SHOP_CB}:"):
-        # Above the mode guard: a Brief is not a review.
-        await on_shop_callback(client, state, data)
         return
     if data.startswith(f"{SBCHAR_CB}:"):
         # Above the mode guard too: `/storyboard <บรีฟ>` asks this question with
@@ -3106,422 +3011,6 @@ async def on_pick(client: httpx.AsyncClient, state: dict, data: str,
           "make_script")
 
 
-# --- Product Clips (docs/adr/0015) -------------------------------------------
-# Everything about a Brief lives in `state["shop"]` and moves through
-# app/state.py's shop helpers; this section only routes Telegram to them.
-
-def shop_keyboard(action_text: str, action: str, shop_id: str, drop_text: str = "🗑 ทิ้ง") -> dict:
-    """Buttons carry the Brief id: a tap on an older Brief's message must not
-    act on whichever Brief is open now."""
-    return {"inline_keyboard": [[
-        {"text": action_text, "callback_data": f"{SHOP_CB}:{action}:{shop_id}"},
-        {"text": drop_text, "callback_data": f"{SHOP_CB}:drop:{shop_id}"},
-    ]]}
-
-
-def _shop_status(brief: dict) -> str:
-    link = "✔" if shop.link_in(brief.get("text", "")) else "ยังไม่เจอ"
-    text = "✔" if brief.get("text") else "ยังไม่มี"
-    return (f"🛍 รูป {len(brief['photos'])}/{shop.MAX_PHOTOS} · ข้อความ {text} · ลิงก์ {link}\n"
-            "ส่งรูปเพิ่ม หรือพิมพ์รายละเอียดเพิ่มได้ ครบแล้วกด ✅")
-
-
-async def _shop_prompt(client: httpx.AsyncClient, state: dict) -> None:
-    """One live status message with the ✅ button; the previous one loses its
-    buttons, so an album of five photos does not leave five ✅ on screen."""
-    brief = state["shop"]
-    await retire_buttons(client, brief.get("message_id"))
-    sent = await say(client, _shop_status(brief),
-                     reply_markup=shop_keyboard("✅ ครบแล้ว เขียนสคริปต์", "go", brief["id"],
-                                                drop_text="🗑 ยกเลิก"))
-    brief["message_id"] = (sent or {}).get("message_id")
-    save_state(state)
-
-
-async def shop_resume(client: httpx.AsyncClient, state: dict) -> None:
-    """Put the open Brief's buttons back on screen — after a restart, or when
-    the human asks with /shop. Without them the only way out is the expiry."""
-    brief = state.get("shop") or {}
-    if brief.get("phase") == "review" and brief.get("pitch"):
-        await _shop_review(client, state)
-    elif brief.get("phase") == "collect":
-        await _shop_prompt(client, state)
-    else:
-        job = "เขียนสคริปต์" if brief.get("phase") == "writing" else "render"
-        await say(client, f"⏳ กำลัง{job}คลิปสินค้าอยู่ รอให้เสร็จก่อนนะ")
-
-
-async def on_shop_start(client: httpx.AsyncClient, state: dict, text: str) -> None:
-    workspace = os.environ.get("SHOP_PUBLIC_URL", "").rstrip("/")
-    if workspace:
-        await say(client, f"🛍 Flow Studio: {workspace}/shop")
-    mode = state.get("mode", "idle")
-    if mode == st.SHOP_MODE:
-        await say(client, "🛍 มีคลิปสินค้าเปิดอยู่แล้ว 👇")
-        await shop_resume(client, state)
-        return
-    if mode in st.HOLDING_MODES:
-        await say(client, st.busy_note(mode))
-        return
-    if mode == "review":
-        await say(client, "ยังมีสคริปต์ค้างรีวิวอยู่ กด 🎬 หรือ 🗑 ให้อันนั้นก่อนนะ")
-        return
-    brief = st.open_shop(state, shop.new_id())
-    if text:
-        brief["text"] = text
-    save_state(state)
-    await say(client, (
-        "🛍 คลิปสินค้า — ส่งของมาได้เลย:\n"
-        f"1. รูปสินค้า 1-{shop.MAX_PHOTOS} รูป (เซฟจากแอป Shopee ส่งเป็นอัลบั้มได้)\n"
-        "2. ข้อความ: ลิงก์ affiliate + ชื่อ + ราคา + รายละเอียดที่ก๊อปจากหน้าสินค้า\n"
-        "   ยิ่งให้ข้อมูลเยอะ สคริปต์ยิ่งมีของ — บอทพูดได้แค่ที่ให้มา ไม่แต่งเพิ่ม\n"
-        "ครบแล้วกด ✅"
-    ))
-    await _shop_prompt(client, state)
-
-
-# What Pillow in this image opens. An iPhone photo sent as a file is HEIC,
-# which passes an image/* check and then fails at render time.
-SHOP_IMAGE_TYPES = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
-
-
-def _shop_media(message: dict) -> tuple[str, int, str] | None:
-    """(file_id, size, suffix) of a photo, or of an image sent as a file."""
-    if message.get("photo"):
-        biggest = message["photo"][-1]
-        return biggest["file_id"], biggest.get("file_size") or 0, ".jpg"
-    document = message.get("document") or {}
-    suffix = SHOP_IMAGE_TYPES.get(str(document.get("mime_type", "")).lower())
-    if suffix:
-        return document["file_id"], document.get("file_size") or 0, suffix
-    return None
-
-
-async def on_shop_media(client: httpx.AsyncClient, state: dict, message: dict) -> None:
-    """Reserve the photo's number now, download it off the loop.
-
-    The number is taken here, in the order Telegram delivered the updates, not
-    when the download finishes: downloads run side by side, and numbering by
-    completion would shuffle the photos the Pitch refers to by number.
-    """
-    brief = state["shop"]
-    caption = (message.get("caption") or "").strip()
-    if caption:
-        brief["text"] = f"{brief['text']}\n{caption}".strip()
-    if brief.get("phase") != "collect":
-        await say(client, "ตอนนี้รับรูปเพิ่มไม่ได้แล้ว (สคริปต์เขียนจากรูปชุดเดิม) — 🗑 ทิ้งแล้ว /shop ใหม่ถ้าจะเปลี่ยนรูป")
-        save_state(state)
-        return
-    media = _shop_media(message)
-    if media is None:
-        save_state(state)
-        await say(client, "ไฟล์นี้ใช้ไม่ได้ ส่งเป็นรูปธรรมดา (ไม่ใช่ไฟล์) หรือไฟล์ JPG/PNG/WEBP นะ")
-        return
-    file_id, size, suffix = media
-    if len(brief["photos"]) >= shop.MAX_PHOTOS:
-        save_state(state)
-        await say(client, f"ครบ {shop.MAX_PHOTOS} รูปแล้ว รูปนี้ไม่ได้ใช้")
-        return
-    if size > TELEGRAM_FILE_LIMIT:
-        save_state(state)
-        await say(client, "รูปใหญ่เกิน 20MB บอทโหลดไม่ได้ ส่งแบบรูปธรรมดา (ไม่ใช่ไฟล์)")
-        return
-    # Numbered off a counter that only goes up: a failed download leaves the
-    # list, and numbering by its length would hand the next photo a name
-    # already on disk.
-    brief["seq"] = brief.get("seq", len(brief["photos"])) + 1
-    dest = SHOP_DIR / brief["id"] / "photos" / f"p{brief['seq']:02d}{suffix}"
-    brief["photos"].append(str(dest))
-    save_state(state)
-    spawn(_fetch_shop_photo(client, state, brief["id"], file_id, dest), "shop_photo")
-
-
-async def _fetch_shop_photo(client: httpx.AsyncClient, state: dict, shop_id: str,
-                            file_id: str, dest: Path) -> None:
-    ok = await download_footage(client, file_id, dest)
-    brief = state.get("shop") or {}
-    if brief.get("id") != shop_id:
-        return
-    if not ok:
-        # Only reachable before ✅: writing refuses while any photo is missing.
-        if str(dest) in brief["photos"]:
-            brief["photos"].remove(str(dest))
-        save_state(state)
-        await say(client, "รูปหนึ่งโหลดไม่ได้ ส่งรูปนั้นใหม่อีกทีนะ")
-    await _shop_prompt(client, state)
-
-
-async def on_shop_text(client: httpx.AsyncClient, state: dict, text: str) -> None:
-    brief = state["shop"]
-    phase = brief.get("phase")
-    if phase == "collect":
-        brief["text"] = f"{brief['text']}\n{text}".strip()
-        save_state(state)
-        await _shop_prompt(client, state)
-    elif phase == "review":
-        st.shop_phase(state, "writing")
-        save_state(state)
-        spawn(shop_write(client, state, feedback=text), "shop_write")
-    else:
-        job = "เขียนสคริปต์" if phase == "writing" else "render"
-        await say(client, f"⏳ กำลัง{job}คลิปสินค้าอยู่ รอให้เสร็จก่อนนะ")
-
-
-async def on_shop_callback(client: httpx.AsyncClient, state: dict, data: str) -> None:
-    _, action, shop_id = [*data.split(":", 2), "", ""][:3]
-    brief = state.get("shop") or {}
-    if state.get("mode") != st.SHOP_MODE or brief.get("id") != shop_id:
-        await say(client, "คลิปสินค้านี้ปิดไปแล้ว เริ่มใหม่ด้วย /shop")
-        return
-    phase = brief.get("phase")
-    if action == "drop":
-        if phase in {"writing", "rendering"}:
-            await say(client, "กำลังทำงานอยู่ รอให้เสร็จก่อนแล้วค่อยทิ้งนะ")
-            return
-        st.close_shop(state)
-        save_state(state)
-        await retire_buttons(client, brief.get("message_id"))
-        await say(client, "🗑 ทิ้งคลิปสินค้าแล้ว ส่งหัวข้อหรือ /shop ใหม่ได้เลย")
-    elif action == "go" and phase == "collect":
-        photos = [Path(p) for p in brief["photos"]]
-        if not photos:
-            await say(client, "ยังไม่มีรูปเลย ส่งรูปสินค้ามาก่อนนะ")
-        elif not all(p.is_file() for p in photos):
-            await say(client, "รูปยังโหลดไม่ครบ รอแป๊บแล้วกด ✅ อีกที")
-        elif not brief.get("text"):
-            await say(client, "ยังไม่มีข้อความ พิมพ์ชื่อ ราคา ลิงก์ และรายละเอียดสินค้ามาก่อนนะ")
-        else:
-            # Claimed before anything is awaited: a second tap on ✅ while
-            # this one is still on its way would otherwise write two Pitches.
-            st.shop_phase(state, "writing")
-            save_state(state)
-            if not shop.link_in(brief["text"]):
-                await say(client, "⚠️ ไม่เจอลิงก์ในข้อความ — caption จะไม่มีลิงก์ (พิมพ์ลิงก์ตอนรีวิวได้)")
-            spawn(shop_write(client, state), "shop_write")
-    elif action == "render" and phase == "review":
-        st.shop_phase(state, "rendering")
-        save_state(state)
-        spawn(shop_render_job(client, state), "shop_render")
-    elif action == "studio" and phase == "review":
-        # Claimed before anything is awaited, like ✅: a second tap must not
-        # speak the take twice.
-        st.shop_phase(state, "writing")
-        save_state(state)
-        spawn(on_shop_studio(client, state), "on_shop_studio")
-
-
-async def shop_write(client: httpx.AsyncClient, state: dict, feedback: str = "") -> None:
-    brief = state["shop"]
-    previous = brief.get("pitch") if feedback else None
-    if feedback:
-        # A link typed during review belongs in the caption, not in a rewrite
-        # that could not use it anyway.
-        brief["text"] = f"{brief['text']}\n{feedback}".strip()
-    shown = brief.get("message_id")
-    st.shop_phase(state, "writing", message_id=None)
-    save_state(state)
-    await retire_buttons(client, shown)
-    await say(client, "🤔 กำลังเขียนสคริปต์สินค้า... (ระหว่างนี้ใช้คำสั่งอื่นได้)")
-    try:
-        pitch = await shop.generate(brief["text"], len(brief["photos"]), previous=previous,
-                                    feedback=feedback, recent=shop.recent_hooks(SHOP_DIR))
-    except Exception as exc:
-        logger.exception("shop pitch failed")
-        if previous is not None:
-            st.shop_phase(state, "review")
-            await say(client, f"แก้สคริปต์ไม่สำเร็จ: {exc}\nสคริปต์เดิมยังอยู่ 👇")
-            await _shop_review(client, state)
-        else:
-            st.shop_phase(state, "collect")
-            await say(client, f"เขียนสคริปต์ไม่สำเร็จ: {exc}\nเพิ่มรายละเอียดแล้วกด ✅ อีกทีได้")
-            await _shop_prompt(client, state)
-        return
-    st.shop_phase(state, "review", pitch=pitch)
-    await _shop_review(client, state)
-
-
-def shop_review_keyboard(shop_id: str) -> dict:
-    keyboard = shop_keyboard("🎬 render (รูปสินค้า)", "render", shop_id)
-    # docs/adr/0018: the same Pitch made in Flow, the character speaking.
-    keyboard["inline_keyboard"].insert(0, [{"text": "🎞 Studio (Flow + ตัวละครพูด)",
-                                            "callback_data": f"{SHOP_CB}:studio:{shop_id}"}])
-    return keyboard
-
-
-async def _shop_review(client: httpx.AsyncClient, state: dict) -> None:
-    brief = state["shop"]
-    sent = await say(client, shop.format_pitch(brief["pitch"]),
-                     reply_markup=shop_review_keyboard(brief["id"]))
-    brief["message_id"] = (sent or {}).get("message_id")
-    save_state(state)
-
-
-async def shop_render_job(client: httpx.AsyncClient, state: dict) -> None:
-    brief = state["shop"]
-    pitch = brief["pitch"]
-    await close_prompt(client, brief.get("message_id"),
-                       shop.format_pitch(pitch).rsplit("\n", 1)[0] + "\n🎬 กำลัง render...")
-    st.shop_phase(state, "rendering", message_id=None)
-    save_state(state)
-    workdir = WORK_DIR / f"shop-{brief['id']}"
-    try:
-        async with render_slot():
-            clip, details = await shop_render.build(pitch, [Path(p) for p in brief["photos"]], workdir)
-        out = SHOP_DIR / brief["id"]
-        out.mkdir(parents=True, exist_ok=True)
-        final = out / f"{brief['id']}.mp4"
-        shutil.copy2(clip, final)
-        link = shop.link_in(brief["text"])
-        caption = shop.caption_text(pitch, link)
-        (out / "caption.txt").write_text(caption, encoding="utf-8")
-        (out / "shop.json").write_text(json.dumps({
-            "id": brief["id"],
-            "created_at": datetime.now().isoformat(timespec="seconds"),
-            "brief": brief["text"],
-            "link": link,
-            "photos": brief["photos"],
-            "pitch": pitch,
-            "render": details,
-        }, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception as exc:
-        logger.exception("shop render failed")
-        st.shop_phase(state, "review")
-        await say(client, f"render ล้มเหลว: {exc}")
-        await _shop_review(client, state)
-        return
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-    st.close_shop(state)
-    save_state(state)
-    await send_video(client, final, pitch["title"])
-    await say(client, caption)
-    await say(client, (
-        f"✅ คลิปสินค้าเสร็จแล้ว เก็บไว้ที่ {final}\n"
-        "ข้อความข้างบนคือ caption พร้อมโพสต์ (กดค้างแล้วก๊อป)\n"
-        f"Sub ID แนะนำถ้าทำลิงก์เองในเว็บ affiliate: {brief['id']}"
-    ))
-
-
-async def on_shop_studio(client: httpx.AsyncClient, state: dict) -> None:
-    """🎞 on a Pitch: the Product Clip leaves the Brief for a Studio pack.
-
-    docs/adr/0018: every shot Flow, the character speaking. Like 🎞 on a
-    Script, the bot goes back to idle while Flow is being shot, and the pack
-    takes the one `clip_wait` slot, so the inbox, reply and expiry paths of
-    ADR 0016 carry it unchanged.
-    """
-    brief = state.get("shop") or {}
-    shop_id, pitch = brief.get("id"), brief.get("pitch")
-    if state.get("mode") != st.SHOP_MODE or not pitch:
-        return
-    live = state.get("clip_wait") or {}
-    if live.get("kind") == "studio" and live.get("clip_id") != shop_id:
-        st.shop_phase(state, "review")
-        save_state(state)
-        await say(client, f"ยังมี Studio pack ค้างอยู่: {live['script']['title']}\n"
-                          "ส่งคลิปของอันนั้นก่อน หรือกด 🗑 ที่ pack นั้น แล้วค่อยกด 🎞 อันนี้")
-        await _shop_review(client, state)
-        return
-    await close_prompt(client, brief.get("message_id"),
-                       f"🎞 {pitch['title']} — กำลังอัดเสียงและวาง shot")
-    brief["message_id"] = None
-    script = shop_studio.script_for(pitch)
-    try:
-        # The shop voice measures the pace each line is written for.
-        meta = await studio.prepare_narration(script, locales.DEFAULT, shop_id, voice=shop.VOICE)
-        refs = await asyncio.to_thread(shop_studio.copy_refs, shop_id, brief["photos"])
-    except Exception as exc:
-        logger.exception("shop studio narration failed")
-        studio.discard(shop_id)
-        st.shop_phase(state, "review")
-        save_state(state)
-        await say(client, f"อัดเสียงสำหรับ Studio ไม่สำเร็จ: {exc}")
-        await _shop_review(client, state)
-        return
-    replaced = state.get("clip_wait") or {}
-    if replaced and replaced.get("kind") != "studio":
-        await say(client, "📋 เลิกรอคลิปของ storyboard เดิมแล้ว (รอคลิปได้ทีละอัน): "
-                          f"{(replaced.get('script') or {}).get('title', '')}")
-    default = characters.default_for("shop")
-    state["clip_wait"] = {
-        "kind": "studio", "clip_id": shop_id, "script": script, "topic": None,
-        "locale": locales.DEFAULT, "spans": meta["spans"],
-        # Snapshotted: the Brief is closed below, and ↩️ reopens it from here.
-        "product": {"text": brief["text"], "link": shop.link_in(brief["text"]),
-                    "photos": list(brief["photos"]), "refs": refs, "pitch": pitch},
-        # Somebody has to say the lines: 🚫 is no choice here.
-        "choice": default if default and default != characters.NONE else "auto",
-        "sources": [characters.FLOW] * len(script["cards"]), "speak": True,
-        "versions": {}, "uneven": {}, "busy": False, "pair": None,
-        "created_at": datetime.now().isoformat(timespec="seconds"),
-    }
-    st.close_shop(state)
-    save_state(state)
-    await publish_pack(client, state)
-
-
-async def reopen_brief(client: httpx.AsyncClient, state: dict, wait: dict) -> None:
-    """↩️ on a Product Clip's pack: its Pitch back in review, buttons and all."""
-    product = wait["product"]
-    brief = st.open_shop(state, wait["clip_id"])
-    brief.update(text=product["text"], photos=list(product["photos"]),
-                 seq=len(product["photos"]))
-    st.shop_phase(state, "review", pitch=product["pitch"])
-    save_state(state)
-    await _shop_review(client, state)
-
-
-async def render_shop_studio(client: httpx.AsyncClient, state: dict, wait: dict) -> None:
-    """Every shot's own footage and voice → the Product Clip, filed like /shop's."""
-    shop_id, product, script = wait["clip_id"], wait["product"], wait["script"]
-    count = len(script["cards"])
-    missing = [i + 1 for i in range(count) if not studio.voice_path(shop_id, i).is_file()
-               or not studio.segment_path(shop_id, i).is_file()]
-    if missing:
-        await say(client, f"shot {', '.join(map(str, missing))} ยังไม่มี footage/เสียง — "
-                          "ส่ง export ของ pack ล่าสุด (ต้องมีเสียง)")
-        return
-    workdir = WORK_DIR / f"shop-studio-{shop_id}"
-    try:
-        async with render_slot():
-            clip, details = await asyncio.to_thread(shop_studio.build, script, shop_id, workdir)
-        out = SHOP_DIR / shop_id
-        out.mkdir(parents=True, exist_ok=True)
-        final = out / f"{shop_id}.mp4"
-        shutil.copy2(clip, final)
-        pitch = {**product["pitch"], "beats": script["cards"][:-1]}
-        caption = shop.caption_text(pitch, product["link"])
-        (out / "caption.txt").write_text(caption, encoding="utf-8")
-        (out / "shop.json").write_text(json.dumps({
-            "id": shop_id, "created_at": datetime.now().isoformat(timespec="seconds"),
-            "brief": product["text"], "link": product["link"], "photos": product["photos"],
-            "pitch": pitch, "shots": script["cards"], "render": details,
-        }, ensure_ascii=False, indent=2), encoding="utf-8")
-    except Exception as exc:
-        logger.exception("shop studio render failed")
-        await say(client, f"render คลิปสินค้าไม่สำเร็จ: {exc}\nส่ง export เดิมใหม่อีกครั้งได้")
-        return
-    finally:
-        shutil.rmtree(workdir, ignore_errors=True)
-    # Filed and sent: nothing waits on Flow any more, and there is no
-    # YouTube upload to keep the pack for (ADR 0015).
-    if _studio_wait(state, shop_id) is wait:
-        state.pop("clip_wait", None)
-        drop_studio_files(wait)
-        save_state(state)
-    await send_video(client, final, product["pitch"]["title"])
-    await say(client, caption)
-    await say(client, f"✅ คลิปสินค้า (Studio) เสร็จแล้ว เก็บไว้ที่ {final}\n"
-                      "ข้อความข้างบนคือ caption พร้อมโพสต์ (กดค้างแล้วก๊อป)\n"
-                      f"Sub ID แนะนำถ้าทำลิงก์เองในเว็บ affiliate: {shop_id}")
-
-
-async def drop_shop(client: httpx.AsyncClient, brief: dict) -> None:
-    await retire_buttons(client, brief.get("message_id"))
-    await say(client, "🛍 คลิปสินค้าที่เปิดค้างไว้หมดเวลาแล้ว — เริ่มใหม่ด้วย /shop "
-                      "(รูปที่ส่งมายังอยู่บน NAS)")
-
-
 def is_ours(update: dict) -> bool:
     """The only trust boundary this stack has — see docs/adr/0002."""
     return telegram.chat_of(update) == CHAT_ID
@@ -3535,14 +3024,6 @@ async def handle(client: httpx.AsyncClient, state: dict, update: dict) -> None:
         await on_callback(client, state, update["callback_query"])
         return
     message = update.get("message") or {}
-    if state.get("mode") == st.SHOP_MODE and (message.get("photo") or message.get("document")):
-        # Above the video branch: an image sent as a file is a document, and
-        # would otherwise be filed as Footage for a Parked Clip.
-        await on_shop_media(client, state, message)
-        return
-    if message.get("photo"):
-        await say(client, "ได้รูปแล้ว แต่ยังไม่ได้เปิดคลิปสินค้า — พิมพ์ /shop ก่อนแล้วค่อยส่งรูปนะ")
-        return
     if message.get("video") or message.get("document"):
         # Off the loop like every other job that touches the network: a 20MB
         # file over a slow link would otherwise freeze the bot mid-download.
@@ -3576,7 +3057,7 @@ async def main() -> None:
         # every button on the pack would answer "busy" until it expired.
         state["clip_wait"]["busy"] = False
         # Same for a cut or render the restart killed: left set, ↩️/🗑 would be
-        # refused until the wait expires (a Product Clip's render holds no mode).
+        # refused until the wait expires.
         state["clip_wait"].pop("working", None)
         save_state(state)
         # An export claimed but not yet cut died with the process; without
@@ -3585,10 +3066,9 @@ async def main() -> None:
         adopt_written_pack(wait)
         save_state(state)
         studio.unclaim_inbox(set(wait.get("versions") or {}) - set(wait.get("uneven") or {}))
-    shop_recovered = st.recover_shop(state)
-    if shop_recovered:
-        # A Brief caught mid-write or mid-render goes back to waiting on the
-        # human; the work it was doing died with the process.
+    if st.drop_shop_leftovers(state):
+        # /shop was removed 2026-11-30; a state file from before still holding
+        # a Brief would otherwise keep the bot in a mode nothing answers.
         save_state(state)
     if state.pop("trends_running", None):
         # Set for the length of a round and cleared in a `finally` that a kill
@@ -3607,9 +3087,6 @@ async def main() -> None:
 
     async with httpx.AsyncClient() as client:
         await say(client, "🎬 shorts-factory พร้อมแล้ว ส่งหัวข้อมาได้เลย")
-        if shop_recovered and state.get("mode") == st.SHOP_MODE:
-            await say(client, "🛍 คลิปสินค้าที่ทำค้างไว้ยังอยู่ (บอทเพิ่งรีสตาร์ท) 👇")
-            await shop_resume(client, state)
         while True:
             # The daily pull rides the poll loop rather than a scheduler
             # thread: getUpdates already wakes every 30s. See app/snapshots.py.
@@ -3658,10 +3135,6 @@ async def main() -> None:
                 st.to_idle(state)
                 save_state(state)
                 spawn(drop_review(client, stale), "drop_review")
-            if st.shop_expired(state):
-                stale = st.close_shop(state) or {}
-                save_state(state)
-                spawn(drop_shop(client, stale), "drop_shop")
             if parked_expired(state):
                 expired = state.pop("parked", None)
                 save_state(state)
@@ -3675,7 +3148,7 @@ async def main() -> None:
                 spawn(drop_clip_wait(client, stale or {}), "drop_clip_wait")
             waiting = state.get("clip_wait") or {}
             live = set(waiting.get("versions") or {}) if waiting.get("kind") == "studio" else set()
-            # Exports uploaded through the Shop API land here; the bot has no
+            # Exports uploaded through the inbox service land here; the bot has no
             # port of its own (docs/adr/0002), so the poll loop collects them.
             # Claiming is a rename; the probe and the cut run off the loop.
             for token, path in studio.claim_inbox(live):

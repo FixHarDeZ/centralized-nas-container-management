@@ -42,11 +42,8 @@ SPEAK_FIT = SPEAK_MAX_TAKE * SPEAK_LONG_SHOT / SHOT_SECONDS
 # condense() aims under the edge, so the re-measured take lands inside it.
 SPEAK_AIM = 0.92
 TOKEN = re.compile(r"^[a-f0-9]{12}$")
-# A Product Clip's photos copied beside its pack (shop_studio.copy_refs).
-REF_NAME = re.compile(r"^photo[1-9]\.(?:jpg|png|webp)$")
-# A Topic's clip id (manifest.start bumps a collision to `-<n>`), or a
-# Product Clip's shop id (shop.new_id, docs/adr/0018).
-CLIP_ID = re.compile(r"^(?:\d{8}-\d{6}-\d{3}(-\d+)?|p\d{12})$")
+# A Topic's clip id (manifest.start bumps a collision to `-<n>`).
+CLIP_ID = re.compile(r"^\d{8}-\d{6}-\d{3}(-\d+)?$")
 
 
 def spans(starts: list[float], total: float, tail_pad: float) -> list[float]:
@@ -125,12 +122,6 @@ def root(clip_id: str) -> Path:
     if not CLIP_ID.fullmatch(clip_id or ""):
         raise ValueError(f"clip id ไม่ถูกต้อง: {clip_id!r}")
     return _base() / clip_id
-
-
-def ref_path(clip_id: str, name: str) -> Path:
-    if not REF_NAME.fullmatch(name or ""):
-        raise ValueError(f"ชื่อรูปไม่ถูกต้อง: {name!r}")
-    return root(clip_id) / "refs" / name
 
 
 def segment_path(clip_id: str, card: int) -> Path:
@@ -336,7 +327,7 @@ def speaking_take(clip_id: str, sources: list[str], audio: Path,
     return joined, new_starts
 
 
-# --- the inbox the Shop API writes into ----------------------------------------
+# --- the inbox the inbox service writes into ----------------------------------------
 
 def inbox_dir() -> Path:
     return Path(os.environ.get("STUDIO_INBOX", "/output/studio-inbox"))

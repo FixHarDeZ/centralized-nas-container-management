@@ -28,11 +28,13 @@ def test_missing_file_means_empty_library_and_hook_rule():
 
 def test_save_round_trips_and_defaults_per_channel(dirs):
     saved = characters.save({"characters": [nong()],
-                             "defaults": {"th": "nong", "en": "", "shop": "nong"},
+                             "defaults": {"th": "nong", "en": "nong", "shop": "nong"},
                              "footage": "all"})
     assert saved["defaults"]["th"] == "nong"
     assert characters.get("nong")["tag"] == "@Nong"
-    assert characters.default_for("shop") == "nong"
+    assert characters.default_for("en") == "nong"
+    # A leftover /shop default (removed 2026-11-30) is ignored, not an error.
+    assert "shop" not in saved["defaults"]
     assert characters.default_sources(3) == ["flow", "flow", "flow"]
     assert json.loads((dirs / "config" / "characters.json").read_text())["footage"] == "all"
 
@@ -71,17 +73,17 @@ def test_from_form_reads_rows_and_drops_blank_ones():
     form = {"char_0_id": "nong", "char_0_tag": "@Nong", "char_0_thai": "ผู้หญิง",
             "char_0_english": "", "char_0_ready": "on",
             "char_1_id": "", "char_1_tag": "", "char_1_thai": "",
-            "default_th": "nong", "default_en": "", "default_shop": "", "footage": "hook"}
+            "default_th": "nong", "default_en": "", "footage": "hook"}
     payload = characters.from_form(form)
     assert payload["characters"] == [{"id": "nong", "tag": "@Nong", "thai": "ผู้หญิง",
                                       "english": "", "flow_ready": True}]
-    assert payload["defaults"] == {"th": "nong", "en": "", "shop": ""}
+    assert payload["defaults"] == {"th": "nong", "en": ""}
 
 
 @pytest.mark.parametrize("field", ["tag", "thai"])
 def test_a_filled_row_with_a_blank_id_is_an_error(field):
     form = {"char_0_id": "", "char_0_tag": "", "char_0_thai": "", "char_0_english": "",
-            "default_th": "", "default_en": "", "default_shop": "", "footage": "hook"}
+            "default_th": "", "default_en": "", "footage": "hook"}
     form[f"char_0_{field}"] = "@Mek" if field == "tag" else "ผู้ชาย"
     with pytest.raises(ValueError, match="ต้องใส่ id"):
         characters.validate(characters.from_form(form))
@@ -89,5 +91,5 @@ def test_a_filled_row_with_a_blank_id_is_an_error(field):
 
 def test_a_fully_blank_row_is_still_a_blank_slot():
     form = {"char_0_id": " ", "char_0_tag": "", "char_0_thai": "", "char_0_english": "",
-            "default_th": "", "default_en": "", "default_shop": "", "footage": "hook"}
+            "default_th": "", "default_en": "", "footage": "hook"}
     assert characters.validate(characters.from_form(form))["characters"] == []
