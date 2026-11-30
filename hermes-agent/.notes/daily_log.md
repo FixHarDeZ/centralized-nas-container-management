@@ -2379,3 +2379,61 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
   black/white/grey products (hue box blind on 5/9 presenter jobs); (7) 🎬 CTA tail shows the product/sticker;
   (8) resend open review buttons after a newer review message; (9) intake spec scan independent of call order;
   (10) heartbeat quiet minutes from the job's start.
+
+### 2026-11-30 (3) 🛠 — Fix: "ทำตามที่แนะผมมาได้เลย" → proposals 1-9 built (`856068b`, `178e789`, `81a48c3`, pushed)
+1. **HUD TRIAL adopted, tightened**: footage-sourcing §2 = publisher / platform channel only (check `%(channel)s`;
+   rs3 used A9VG's booth capture); `windows.py` TIMER_RE (`55:54/60:00`, REC) = text even with `--hud-ok` (on the rs3
+   table only 9/169 windows had the timer read — OCR sees it on some frames — so the source rule is the real guard).
+2. **`fallback_providers: [gemini / gemini-2.5-flash]` LIVE** in `/opt/data/config.yaml` 12:08 (backup
+   `config.yaml.bak-20261130`, no restart: the gateway re-reads the chain per agent). Turn-scoped: a mimo
+   content_filter refusal retries that turn on Gemini, the next message is back on mimo. `hermes fallback list` shows
+   it. Key = GEMINI_API_KEY (free tier per natural-vo; per-model quotas, so VO TTS models are unaffected; free-tier
+   prompts may be used by Google). Revert = copy the backup back.
+3. **Board gate**: a question (`QUESTION_RE`: ไหม/เนอะ/หรอ/ยัง/?…), a new order (photo / Shopee link) and Hermes'
+   own role=user rows (`[IMPORTANT: Background process…`, max-iterations line — these counted as "Fix's reply"
+   before) are not an answer; the latest real answer counts.
+4. **`textsweep.py` + `text` gate at `ready`** (Flow modes, 0 vision, ~3 s per 10 s shot on the Mac): text pinned
+   ≥1 s at the top/bottom edge = ⚠️ warning (not a failed gate: free fix in post; no regen advice, no reserve hold);
+   📝 → note on the auto-approve message. Edge print sharing its time with mid-frame print = held close-up, listed
+   only. Replay on 7 raw shots: onikuma flagged 0.0-2.0 top 'onikuma'; saga3 close-up listed; others clean.
+5. **Product locator for black/white/grey refs: NOT shipped.** SIFT + homography on 25 frames (deli cable, onikuma,
+   scotchbrite, socket12, hyundai): boxes on faces/shirts, degenerate points; with outline sanity checks 1 hit in 25,
+   and that one wrong (Flow redraws the product, the packshot's geometry does not carry). Next option = 1 vision call
+   per scene for boxes — Fix's call.
+6. **windows.py parts**: a source > 7 min is cut into 5-min parts (`<stem>_partN.mp4`, stream copy) scanned until
+   60 s moving clean (`--enough`), `<stem>_parts.json`, last line still USABLE/STOP; `--full` = one pass.
+7. **deliver `--style footage` with no end card**: an image sticker must cover the last 2 s (honor-600-gp).
+8. **One reply keyboard for every open shot** (`open_keyboard`): review, the 'รับทราบ' ack and the stale-chain
+   question carry a ✅/🔁 row per shot in review. Root cause found: the ack after Fix's tap sent `remove_keyboard`.
+9. **Heartbeat quiet minutes** never count from before the job's start (`job_start`).
+- Also: deliver resolves relative file args against the job workdir; `new` names the img*.jpg when ref1.jpg is
+  missing; segplan `--write` refuses a missing plan.json and records `picks`.
+- Port: IU's 17 live doc edits as of 12:00 taken as-is (snapshot `live2` in the session scratchpad), then budget
+  moves: router 15352 B, house-rules 20139 B (`references/long-commands.md` new; own frame reads → frame-check),
+  gameplay SKILL 30293 B (frame check list → pitfalls §Vision checks). IU's NO_SUB_CLEAR / bands=0 workarounds
+  replaced. sync.sh suite locally: 367 passed / 24 skipped.
+- Advisor follow-ups (`81a48c3`, `6770a7d`): review buttons are a REPLY keyboard (Telegram shows only the newest), so a
+  per-shot reminder would have replaced shot 1's buttons → `open_keyboard()` on the review, the 'รับทราบ' ack and the
+  stale-chain question (the ack used to send `remove_keyboard` = scotchbrite's real cause); `text` gate = ⚠️ warn
+  (ok, no regen advice, no reserve hold); parts mode ends on the aggregate USABLE/STOP line, table paths absolute.
+- Smoke tests in the container (no job open): textsweep on onikuma shot1 flags 'onikuma' 0.0-2.0 top, deli-100w clean;
+  17.3 s + 369 MB per 10 s shot (each 📝/🤖 `ready` pays this). windows.py parts on a 233 s trailer with LONG_SRC 100
+  / chunk 60 (temp HEAVY_LOCK/LOG): 4 parts cut + scanned, `tr_parts.json`, last line STOP (narrated, VAD only).
+  Stream-copy parts start at the previous keyframe (60 s asked → 57-65 s), overlap is harmless.
+- deli-trash-can (🧑📝, 11:00 → 13:21, reopened once): Fix caught by ear 'ลิงก์อยู่ใต้คลิปนะ' ×2 and 'ปิดเบาไม่กระแทก'
+  ×2 while `detect_repeats` exited 0 both times. IU's live note: a full-pass ASR collapses a doubled phrase into one
+  utterance. **Next-round lead: detect_repeats should re-read windows (word-level, isolated) — not built.**
+
+### 2026-11-30 (4) ✅ — go-live: synced `8ebf16a`, no restart
+- Quiet (no open job, agent idle 9-11 min) → `--pull` = 11 files; 6 same as the 12:00 snapshot, 5 with IU edits made
+  during deli-trash-can (VO-repeat CUT recipe, revision after `reopen`, numbers in subs, revised board re-stamp,
+  duplicate grep by product type) → 3-way merge (base snapshot / ours repo / theirs live), 2 conflicts resolved
+  keeping the budget trims; router 15337 B, house-rules 20291 B. `8ebf16a` pushed; clone `git checkout`, then
+  `make hermes-skills`: 386 passed / 5 skipped in the container; shopee-clip 15 + gameplay-clips 9 files updated,
+  `/opt/data/scripts/clip_heartbeat.py` updated, `.repo-synced` = `8ebf16a`. Verified live: fix_text, not_an_answer,
+  open_keyboard, text_gate, cta_product_problems, INTAKE_KEEPS, textsweep.py, windows.py TIMER_RE + scan_parts,
+  heartbeat job_start. No gateway restart (skills only; the fallback chain is re-read per agent).
+- **Watch next orders:** ⚠️ `text` gate lines on 📝/🤖 shots (false positives?), board refusals on a question, one
+  keyboard with every open shot, `spec` kept through `new` (spec.at = board time), `<stem>_parts.json` on a long
+  capture, footage CTA refusal, heartbeat quiet minutes, a Gemini fallback turn in agent.log after a content_filter.
+- Waiting on Fix: #5 (1 vision call per scene for product boxes?), detect_repeats windowed re-read (lead).
