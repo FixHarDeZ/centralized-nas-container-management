@@ -158,10 +158,10 @@ better.
 
 The `/shop` Product Clips (docs/adr/0015), their 🎞 Studio pack (ADR 0018), the
 Creator Studio web `/shop`, its API/worker and the affiliate tracking were
-removed: Shopee clips are made by the `hermes-agent` skills now. What is left
-on the NAS is data only — `/volume1/shorts/shop/` (old renders),
-`/volume1/shorts/shop-studio/` and the orphaned `shorts_factory_shop` volume
-(`shop.sqlite3`); `backfill` and `prune` still skip `shop/`. The code is in
+removed: Shopee clips are made by the `hermes-agent` skills now. Their data
+(`/volume1/shorts/shop/`, `/volume1/shorts/shop-studio/`, the
+`shorts_factory_shop` volume) was deleted the same day; `backfill` and `prune`
+still skip a `shop/` folder should one appear. The code is in
 git history before this change. A state file still holding a Brief or a
 Product Studio wait is cleared at startup (`state.drop_shop_leftovers`).
 
@@ -547,13 +547,11 @@ assembles the Short itself. `docs/adr/0016` has the reasoning.
    the character portrait prompt, `script.md` with a copy button and a
    download, and one motion prompt per shot. Generate, put the shots in order
    in Scenes, export.
-5. Send the export back either way:
-   - **≤20 MB**: reply to the pack message *or* its `script.md` with the video.
-   - **Bigger**: the upload form at the bottom of the pack page. It goes to
-     the inbox service (`shorts-factory-inbox`, `POST /inbox/<token>`, same
-     nginx basic auth, same-origin CSRF from `/inbox/session`, 100 MiB cap)
-     into `/output/studio-inbox/`, and the bot
-     picks it up on its next poll (~30 s). The bot still has no port.
+5. Send the export back: reply to the pack message *or* its `script.md` with
+   the video (≤20 MB, Telegram's `getFile` cap; send it as a plain video so
+   Telegram compresses it). The web upload form and its `shorts-factory-inbox`
+   service were removed on 2026-11-30. The reply is staged in
+   `/output/studio-inbox/` while it is cut.
 6. The bot checks the length. Within 0.5 s of `shots × 8` it cuts every 8 s
    (re-encoded, Flow exports carry a keyframe only every 3 s) and renders
    with the saved take, Pexels for every 🖼 Card. A Card that outlasts its
@@ -1048,10 +1046,7 @@ htpasswd -cB shorts-factory/nginx/.htpasswd <username>   # gitignored; use the v
 ```
 
 This process cannot start a render, edit a Script, or touch YouTube — that
-all still happens in Telegram, on the phone. The one indirect path is the
-pack page's upload form, which `static/studio.js` posts to the inbox service
-(`/inbox/<token>`, same origin, with the `/inbox/session` CSRF token); the bot
-then finds the file and renders.
+all still happens in Telegram, on the phone.
 
 `/healthz` sits behind the same basic auth as every other path on this
 dashboard, so an Uptime Kuma monitor pointed at it must be given the vault

@@ -310,7 +310,7 @@ def _pack_or_404(clip_id: str) -> dict:
 @app.get("/storyboard/{clip_id}", response_class=HTMLResponse)
 def storyboard_pack(request: Request, clip_id: str):
     """The Storyboard Studio pack: read-only, like every page but /settings.
-    The upload form posts to the inbox service, not to this app."""
+    Read-only: the export comes back as a Telegram reply."""
     pack = _pack_or_404(clip_id)
     return TEMPLATES.TemplateResponse(request, "storyboard.html", {
         "pack": pack, "markdown": studio.read_markdown(clip_id) or "", "gate": None})

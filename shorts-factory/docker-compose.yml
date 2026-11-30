@@ -47,24 +47,6 @@ services:
     depends_on:
       - shorts-factory
 
-  # The one route a Storyboard Studio export over 20 MB comes in by
-  # (docs/adr/0016): writes /output/studio-inbox and nothing else. No env_file,
-  # no credential; nginx authenticates every request. Was part of the Shop API
-  # until /shop was removed on 2026-11-30.
-  shorts-factory-inbox:
-    build: .
-    container_name: shorts-factory-inbox
-    restart: unless-stopped
-    command: ["uvicorn", "app.inbox_api:create_app", "--factory", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
-    environment:
-      - TZ=Asia/Bangkok
-      - STUDIO_INBOX=/output/studio-inbox
-    expose:
-      - "8000"
-    volumes:
-      - /volume1/shorts:/output
-    mem_limit: 128m
-
   nginx:
     image: nginx:alpine
     container_name: shorts-factory-nginx
@@ -79,7 +61,6 @@ services:
     mem_limit: 64m
     depends_on:
       - shorts-factory-dashboard
-      - shorts-factory-inbox
 
 volumes:
   shorts_factory_data:

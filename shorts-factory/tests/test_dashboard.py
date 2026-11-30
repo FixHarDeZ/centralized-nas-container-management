@@ -418,31 +418,6 @@ def test_pack_page_writes_nothing_under_data(client, data_dir):
     assert sorted(str(p.relative_to(data_dir)) for p in data_dir.rglob("*")) == before
 
 
-def test_upload_script_goes_through_the_inbox_csrf(client, data_dir):
-    """The form posts to the inbox service, never to this app (WRITING_ROUTES).
-
-    The inbox middleware wants a same-origin `Origin`, the `inbox_csrf` cookie
-    and the same value in `X-CSRF-Token`; the token comes from /inbox/session.
-    """
-    write_pack(data_dir, None)
-    page = client.get("/storyboard/20261015-170226-065").text
-    assert 'src="/static/studio.js"' in page and 'data-token="a1b2c3d4e5f6"' in page
-    assert 'method="post"' not in page.split('id="studio-upload"')[1].split(">")[0]
-    script = client.get("/static/studio.js")
-    assert script.status_code == 200
-    for needle in ("/inbox/session", "X-CSRF-Token", "'/inbox/' +", "same-origin"):
-        assert needle in script.text
-
-
-def test_the_pack_page_upload_script_is_served(client):
-    # Reading the file proves nothing if no route serves it to the browser.
-    page = Path(__file__).resolve().parents[1] / "app" / "templates" / "storyboard.html"
-    assert '<script src="/static/studio.js"' in page.read_text(encoding="utf-8")
-    got = client.get("/static/studio.js")
-    assert got.status_code == 200
-    assert "/inbox/session" in got.text
-
-
 def test_star_on_a_row_makes_it_the_studio_default(client, config_dir):
     # row:<n> — a row added on this very save has no id in the page yet.
     reply = client.post("/settings", data=settings_form_data(

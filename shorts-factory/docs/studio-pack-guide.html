@@ -113,6 +113,7 @@ footer{color:var(--muted);font-size:13px;padding:10px 0 40px}
 </nav>
 
 <main>
+  <div class="callout warn"><strong>อัปเดต 30/11/2026</strong>ช่องอัปไฟล์บนหน้าเว็บ (ทาง B) ถูกถอดออกแล้ว ส่ง export กลับได้ทางเดียว: reply ข้อความ pack ใน Telegram ไฟล์ ≤20 MB (ส่งแบบวิดีโอธรรมดา Telegram จะบีบให้)</div>
 
 <section class="section" id="setup">
   <div class="head"><div class="num">0</div><div><h2>ตั้งตัวละครประจำ <span class="where">dashboard /settings</span></h2><p class="sub">ทำครั้งเดียว ข้ามได้ถ้าไม่อยากมีคนในภาพ หรือให้บอทแต่งตัวละครเองทุกคลิป</p></div></div>
@@ -287,16 +288,7 @@ Dialogue: none. No voiceover, no on-screen text.</pre></div>
         <li>แนบ mp4 แล้วส่ง</li>
       </ol>
       <p>ต้องเป็นการ <strong>reply</strong> เท่านั้น บอทใช้ข้อความที่ reply บอกว่าไฟล์นี้เป็นของ pack ไหน ส่งเฉยๆ ไม่ reply บอทจะไม่รู้</p>
-      <p>ไฟล์เกิน 20 MB บอทจะตอบลิงก์หน้าเว็บให้ไปอัปแทน</p>
-    </div>
-    <div>
-      <h3 style="margin-top:0">ทาง B · หน้าเว็บ (ไฟล์ ≤ 100 MB)</h3>
-      <ol>
-        <li>เปิดหน้า pack ข้อ <strong>5 · Export แล้วอัปกลับ</strong></li>
-        <li>เลือกไฟล์ → <strong>อัปไฟล์ให้บอท</strong></li>
-        <li>ขึ้นข้อความว่าอัปแล้ว บอทจะหยิบไฟล์ภายในไม่กี่วินาทีและแจ้งใน Telegram</li>
-      </ol>
-      <p>ไม่ถูกบีบภาพเหมือนส่งใน Telegram</p>
+      <p>ไฟล์เกิน 20 MB บอทโหลดไม่ได้ — ส่งใหม่แบบวิดีโอธรรมดา (ไม่ใช่ส่งเป็นไฟล์)</p>
     </div>
   </div>
   <div class="callout warn"><strong>ยังไม่เคยลองอัปไฟล์ใหญ่จากนอกบ้าน</strong>ลิงก์ในข้อความใช้โดเมนภายนอก ผ่าน reverse proxy ของ DSM ซึ่งยังไม่ได้ทดสอบกับไฟล์เกิน 20 MB อาจได้ error <code>413</code> ถ้าเจอ ให้เปิด dashboard ผ่าน LAN ที่ <code>http://&lt;NAS_HOST&gt;:5071/storyboard/&lt;id&gt;</code> แล้วอัปจากในบ้านแทน (แล้วบอกให้แก้ proxy)</div>

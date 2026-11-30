@@ -1893,8 +1893,8 @@ async def _publish_version(client: httpx.AsyncClient, state: dict, wait: dict,
         client,
         f"🎞 Studio pack v{pack['version']} — {script['title']}\n"
         + plan_line +
-        f"หน้า copy + อัปไฟล์: {pack_url(clip_id)}\n"
-        + "ไฟล์ ≤20MB reply ข้อความนี้ได้เลย · สลับ 🎬/🖼 หรือเปลี่ยนตัวละครด้วยปุ่มข้างล่าง\n"
+        f"หน้า copy prompt: {pack_url(clip_id)}\n"
+        + "ส่ง export ≤20MB โดย reply ข้อความนี้ · สลับ 🎬/🖼 หรือเปลี่ยนตัวละครด้วยปุ่มข้างล่าง\n"
         "ปุ่มเลข = การ์ด (ประโยคพากย์) ไม่ใช่ฉาก · 🎬 ถ่ายใน Flow / 🖼 ใช้ Pexels · "
         "กดแล้วรอ pack ใหม่ ~1 นาที",
         reply_markup=studio_keyboard(wait),
@@ -2182,8 +2182,9 @@ async def on_studio_reply(client: httpx.AsyncClient, state: dict, message: dict,
     media = message.get("video") or message.get("document") or {}
     wait = state.get("clip_wait") or {}
     if (media.get("file_size") or 0) > TELEGRAM_FILE_LIMIT:
-        await say(client, "ไฟล์ใหญ่เกิน 20MB — อัปที่หน้าเว็บแทน (ไม่โดนบีบภาพ): "
-                          f"{pack_url(wait.get('clip_id', ''))}")
+        # The web upload went with the inbox service on 2026-11-30.
+        await say(client, "ไฟล์ใหญ่เกิน 20MB บอทโหลดไม่ได้ — ส่งใหม่แบบวิดีโอธรรมดา "
+                          "(ไม่ใช่ส่งเป็นไฟล์) Telegram จะบีบให้เอง")
         return
     file_id = media.get("file_id")
     if not file_id:
@@ -3162,7 +3163,7 @@ async def main() -> None:
                 spawn(drop_clip_wait(client, stale or {}), "drop_clip_wait")
             waiting = state.get("clip_wait") or {}
             live = set(waiting.get("versions") or {}) if waiting.get("kind") == "studio" else set()
-            # Exports uploaded through the inbox service land here; the bot has no
+            # Replied exports are staged here (and a restart mid-cut leaves them); the bot has no
             # port of its own (docs/adr/0002), so the poll loop collects them.
             # Claiming is a rename; the probe and the cut run off the loop.
             for token, path in studio.claim_inbox(live):

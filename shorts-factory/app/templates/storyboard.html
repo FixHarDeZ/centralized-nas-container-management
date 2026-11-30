@@ -32,9 +32,6 @@
 
 <section class="card"><div class="card-head"><h2>5 · Export แล้วอัปกลับ</h2></div>
 <p>Scenes → เรียง {{ pack.total_shots }} shot ตามลำดับ → export {% if pack.speak %}(<b>ต้องมีเสียง</b> บอทใช้เสียงตัวละครพูด) → ไฟล์ควรยาว <b>{{ pack.length|int }} วิ</b>{% else %}(เสียงติดมาได้ บอทตัดทิ้ง) → ไฟล์ควรยาว <b>{{ pack.total_shots * 8 }} วิ</b>{% endif %}</p>
-<form id="studio-upload" data-token="{{ pack.token }}"><input type="file" name="file" accept="video/mp4,video/quicktime" required>
-<button class="primary" type="submit">อัปไฟล์ให้บอท</button></form>
-<p id="studio-upload-result" class="copy-feedback" role="status" aria-live="polite"></p>
+<p>ส่งไฟล์ ≤20MB โดย <b>reply ข้อความ pack ใน Telegram</b> (ส่งแบบวิดีโอธรรมดา)</p>
 <p class="muted small">token {{ pack.token }} · ใช้ได้กับ pack v{{ pack.version }} เท่านั้น ถ้าสลับการ์ดใน Telegram ให้เปิดหน้านี้ใหม่</p></section>
-<script src="/static/studio.js" defer></script>
 {% endblock %}
