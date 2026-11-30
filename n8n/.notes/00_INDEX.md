@@ -1,6 +1,8 @@
 # n8n — Project Index (Memory Blueprint)
 
-> อัปเดตล่าสุด: 2026-11-09 (Presenter Shots workflow live)
+> อัปเดตล่าสุด: 2026-11-30 (Shop Flow Studio ลบจาก repo; live deactivate แล้ว ยังไม่ลบ — รอผู้ใช้)
+
+**2026-11-30:** `Shop_Flow_Studio.json` ออกจาก repo ตาม shorts-factory `/shop` ที่ถอด; live workflow id `4uYGddwteUuqsb6j` inactive (credential ยังอยู่).
 > ใช้ไฟล์นี้เป็น cold-start memory ก่อนเริ่มงานทุกครั้ง
 
 ---

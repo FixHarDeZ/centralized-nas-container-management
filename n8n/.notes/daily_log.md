@@ -354,3 +354,7 @@ API, homepage `/webhooks/` proxy removed. JSON kept in `workflows/Clip_Intake.js
 
 ## 2026-11-23 — Desk Login Link workflow (local; NOT imported / NOT active)
 - `workflows/Desk_Login_Link.json`: ai-deck POSTs a Claude sign-in URL to `/webhook/desk-login` with `X-Desk-Token`; Code node checks token against `$env.DESK_LOGIN_TOKEN` (fail closed) + URL allowlist, Telegram via `Secretary Bot` to 8663614341, no parse_mode. Executions not saved (links are sensitive). compose passes `DESK_LOGIN_TOKEN=${DESK_LOGIN_TOKEN:-}`; manifest line commented until vault has `stacks.ai_desk.login_link_token`. Needs n8n recreate + import + activate. Details: `ai-deck/.notes/daily_log.md`.
+
+## 2026-11-30 — Shop Flow Studio ถอดออก (ตาม shorts-factory `/shop` ที่ลบ)
+- repo: ลบ `workflows/Shop_Flow_Studio.json` + `docs/shop-flow-studio.md` (ไฟล์ลบไปลง `e2bc4a9`), README บอกว่าลบแล้ว (`5b76a8a`)
+- live: workflow `Shop Flow Studio` (id `4uYGddwteUuqsb6j`) เดิม **active** → deactivate ผ่าน API ก่อน deploy shorts-factory (backend `shorts-factory-shop` ลบไปแล้ว ไม่งั้นยิง host ตายทุกรอบ). **ยังไม่ลบ** ใน n8n — รอผู้ใช้; Custom Auth credential ของมันยังอยู่
