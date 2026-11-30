@@ -2446,5 +2446,9 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
 - Container temp files removed (/tmp/rv, /tmp/wt, /tmp/tsw, /tmp/sess.py, /tmp/fb.py, /tmp/flist).
 - Local tree: `CLAUDE.md`, `shorts-factory/*` and `shopee-analyst/.notes/*` modified by another session — not
   touched here. `uv.lock` rewritten by `uv run` was reverted (not committed).
+- Slip: the close commit `ec4e208` swept in another session's STAGED deletions (shorts-factory inbox_api.py,
+  static/studio.js, tests/test_inbox_api.py) and pushed them while HEAD's compose/template still use them →
+  restored on main `6a6090f`, deletion re-staged locally as that session left it. Rule: commit with a pathspec
+  (`git commit -- <paths>`) when the tree holds other sessions' staged work.
 - Next session first: check `anessa-brushon` (text gate ⚠️ lines, keyboard, spec.at, board gate), grep agent.log for a
   Gemini fallback turn; Fix's call on 1-vision product boxes; detect_repeats windowed re-read (deli-trash-can ×2).
