@@ -69,8 +69,10 @@ def covered(r, prods):
 def choose(w, h, prods, face, mv=465, ml=60, mr=140):
     """prods = the product box at each sampled moment (None = not found) -> {"how": kept|moved|stuck, "cx",
     "yb", "cover", "cover0", "rect"}."""
-    prods = [b for b in ([prods] if prods and not isinstance(prods[0], (list, tuple)) else prods or [])
-             if b and area(b) <= CLOSE_UP * W * H]
+    # one box = a flat list of numbers; a list of moments may lead with None (product not found then).
+    # adjwrench-tap / deli-trekking-pole 2026-11-28/30: [None, None, None] was read as ONE box -> TypeError
+    one = bool(prods) and isinstance(prods[0], (int, float))
+    prods = [b for b in ([prods] if one else prods or []) if b and area(b) <= CLOSE_UP * W * H]
     cx0, yb0 = (ml + W - mr) / 2, H - mv
     r0 = rect(cx0, yb0, w, h)
     c0 = covered(r0, prods)

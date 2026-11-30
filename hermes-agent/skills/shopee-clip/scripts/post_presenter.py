@@ -653,6 +653,11 @@ def main():
                 for q in pills:                      # another pill of the scene gives way to it
                     if q is not p and q["scene"] == last and q["t0"] < p["t0"] < q["t1"] + 0.1:
                         q["t1"] = p["t0"] - 0.1
+        for q in pills:                              # said out loud: a dropped pill was silent until 2026-11-30
+            if q["t1"] - q["t0"] < 0.8:
+                report.setdefault("notes", []).append(
+                    f"pill '{q['text']}' dropped: {q['t1'] - q['t0']:.2f} s left after the link-line pill took "
+                    f"{CTA!r}'s window (< 0.8 s) - plan it to end before the link line, or as a gfx --headline")
         pills = [q for q in pills if q["t1"] - q["t0"] >= 0.8]
     # ---- 3b. a pill never sits on her face or hair: slide it beside her head inside the pill band, else move it
     # in time inside its scene, else drop it; the CTA keeps its time and goes to autogfx as a headline (pillclear.py)

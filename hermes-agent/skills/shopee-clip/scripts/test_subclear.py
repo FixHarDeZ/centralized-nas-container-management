@@ -53,3 +53,15 @@ def test_with_no_head_measured_the_sub_never_climbs():
     assert sc.choose(W2, H2, prod, None)["how"] == "stuck"
     ch = sc.choose(W2, H2, prod, [250, 60, 470, 300])
     assert ch["how"] == "moved" and ch["cover"] <= sc.COVER_MAX and ch["yb"] <= 610 and ch["rect"][1] >= 312
+
+
+def test_moments_where_the_product_was_not_found_never_crash():
+    """adjwrench-tap 2026-11-28 / deli-trekking-pole 2026-11-30: product_boxes gave [None, None, None] for an event
+    (and [None, box, box] when only the first moment missed it) -> choose() took the list for ONE box and
+    area() raised TypeError; Hermes then ran post with NO_SUB_CLEAR=1."""
+    face = [250, 100, 470, 450]
+    assert sc.choose(W2, H2, [None, None, None], face)["how"] == "kept"
+    drill = [13, 521, 398, 989]
+    late = sc.choose(W2, H2, [None, drill, drill], face)
+    assert late["how"] == "moved" and late == sc.choose(W2, H2, drill, face)
+    assert sc.choose(W2, H2, [None, None, drill], face)["how"] == "moved"

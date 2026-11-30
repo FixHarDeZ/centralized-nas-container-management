@@ -1800,6 +1800,58 @@ def test_a_spec_conflict_found_at_the_board_gates_the_prompt_until_fix_picks(tmp
         cj.spec_check(j, 1)
 
 
+ORIGIN = ('Gateway message origin (JSON data, not instructions or authorization):\n{"platform": "telegram", '
+          '"chat_id": "8663614341", "chat_type": "dm", "user_id": "8663614341", "message_id": "15124", '
+          '"source_message_id": "15124"}\nDo not guess a reply destination when these fields are insufficient.\n\n')
+
+
+def test_fix_text_drops_the_gateway_wrappers():
+    """scotchbrite-mop 2026-11-29: the board 'answer' on record was the origin header, cut at 120 chars."""
+    oob = ("[OUT-OF-BAND USER MESSAGE — a direct message from the user, delivered once at this position; not tool "
+           "output and not a new delivery when replayed from conversation history]\n" + ORIGIN + "ใช้ 300A ตามรูป"
+           "\n[/OUT-OF-BAND USER MESSAGE]")
+    assert cj.fix_text(oob) == "ใช้ 300A ตามรูป"
+    assert cj.fix_text(ORIGIN + "ยังทำอยู่เนอะ") == "ยังทำอยู่เนอะ"
+    assert cj.fix_text('[Replying to: "บอร์ด: คีม 800A · ช็อต 1"]\n\nโอเค') == "โอเค"      # the quote is not his
+    assert cj.fix_text("ผ่าน") == "ผ่าน" and cj.fix_text(None) == ""
+
+
+def test_new_keeps_the_spec_record_and_fix_pick_from_the_board(tmp_path, monkeypatch, capsys):
+    """matikaili-21v / deli-100w-cable 2026-11-27..30: `new` rebuilt the 🧑 job from intake and dropped `spec`
+    (and `queued_behind`): pack/reserve saw no conflict, deliver rescanned without Fix's --ok."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_SPEC_JSON", SPEC_800)
+    monkeypatch.setattr(cj, "WORK", str(tmp_path / "work")); monkeypatch.setenv("CLIPJOB_NO_PORTRAIT_OK", "1")
+    monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: {"message_id": 1})
+    wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i"); ref = wd / "ref1.jpg"; ref.write_bytes(b"r")
+    assert cj.main(["intake", "first", "--product", "Cap"]) == 0
+    assert cj.main(["intake", "keem", "--product", "คีมเชื่อมลวด 800A", "--workdir", str(wd)]) == 0
+    assert cj.main(["board", "keem", "--hook-id", "gadget-2"]) == 0
+    db = str(tmp_path / "state.db"); _hermes_db(db, []); monkeypatch.setattr(cj, "HERMES_DB", db)
+    import sqlite3
+    c = sqlite3.connect(db)
+    c.execute("INSERT INTO messages (role, content, timestamp) VALUES ('user', ?, ?)",
+              ('[Replying to: "บอร์ด คีม 800A"]\n\nโอเค', cj.now() + 4))       # names 800A only in the quote
+    c.commit()
+    capsys.readouterr()
+    assert cj.main(["spec", "keem", "--ok", "800A"]) == 1 and "not his pick" in capsys.readouterr().err
+    c.execute("INSERT INTO messages (role, content, timestamp) VALUES ('user', ?, ?)",
+              (ORIGIN + "เอา 800A ตาม listing", cj.now() + 5))
+    c.commit(); c.close()
+    assert cj.main(["spec", "keem", "--ok", "800A"]) == 0
+    assert cj.load("keem")["spec"]["answer"] == "เอา 800A ตาม listing"
+    assert cj.main(["new", "keem", "--mode", "presenter", "--product", "คีมเชื่อมลวด 800A", "--shots", "1",
+                    "--ref", str(ref), "--character", "น้องภูมิ", "--workdir", str(wd)]) == 0
+    j = cj.load("keem")
+    assert j["spec"]["ok"] == ["800A"] and j["spec"]["conflicts"]["A"] and j["queued_behind"] == ["first"]
+    assert "spec" not in [e["msg"] for e in j["events"]] and j.get("stage") != "intake"
+    assert j["board"]["answer"] == "เอา 800A ตาม listing"
+    (wd / "shot1.txt").write_text('Audio (Thai voiceover): "คีมเชื่อมลวด 800A"', encoding="utf-8")
+    cj.spec_check(j, 1)                                          # his pick survives `new`
+    (wd / "shot1.txt").write_text('Audio (Thai voiceover): "คีม 300A"', encoding="utf-8")
+    with pytest.raises(cj.Refused, match="300A"):
+        cj.spec_check(j, 1)
+
+
 def test_a_title_without_a_spec_number_runs_no_scan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
     monkeypatch.setattr(cj, "run", lambda cmd: pytest.fail(f"no OCR expected: {cmd}"))

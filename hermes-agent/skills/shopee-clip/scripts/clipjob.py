@@ -310,6 +310,24 @@ def clarify_spans(a, b, db=None):
     return sorted({(asked[i], min(t, b)) for i, t in rows if i in asked and t > asked[i]})
 
 
+OOB_RE = re.compile(r"^\s*\[OUT-OF-BAND USER MESSAGE[^\]\n]*\]\n?|\n?\[/OUT-OF-BAND USER MESSAGE\]\s*$")
+ORIGIN_RE = re.compile(r"^\s*Gateway message origin \(JSON data[^\n]*\n\{[^\n]*\}\n(?:Do not guess[^\n]*\n)?")
+REPLY_RE = re.compile(r'^\s*\[Replying to: ".*?"\]\n', re.S)
+
+
+def fix_text(txt):
+    """What Fix typed, without the gateway's wrappers. A mid-turn message arrives as [OUT-OF-BAND …] around a
+    'Gateway message origin' JSON header (~250 chars), a Telegram reply as [Replying to: "<the quoted message>"];
+    cut at 120 chars the record held only the header (scotchbrite-mop 2026-11-29: 'board approved: Gateway message
+    origin…' for his 'ยังทำอยู่เนอะ'), so `spec --ok` could never find his number — and a quoted board could
+    have named it for him."""
+    t, prev = txt or "", None
+    while t != prev:
+        prev = t
+        t = REPLY_RE.sub("", ORIGIN_RE.sub("", OOB_RE.sub("", t)))
+    return t.strip()
+
+
 def board_replies(since, db=None):
     """[(epoch, text)] of Fix's replies after `since`: his messages + answered `clarify` calls (state.db).
     None = the db cannot be read (no verdict). plaid-shoulder-blanket 2026-11-23: Fix's 'ไอยูทำใน flow ให้เลยนะ'
@@ -322,7 +340,7 @@ def board_replies(since, db=None):
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
         try:
-            out = [(ts, (txt or "")[:120]) for ts, txt in c.execute(
+            out = [(ts, fix_text(txt)[:120]) for ts, txt in c.execute(
                 "SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? ORDER BY timestamp", (since,))]
             for ts, txt in c.execute("SELECT timestamp, content FROM messages WHERE role='tool' AND tool_name='clarify' "
                                      "AND timestamp > ? ORDER BY timestamp", (since,)):
@@ -674,7 +692,16 @@ def promote_intake(old, new):
     new.update({"created": old["created"], "events": old["events"]})
     if old.get("started"):
         new["started"] = old["started"]
+    # what intake / board recorded before `new`: the spec scan (with Fix's `spec --ok` pick) and the queue line.
+    # Dropped until 2026-11-30: every 🧑 job (board -> new) lost its spec record, so pack/reserve saw no conflict
+    # and deliver rescanned without his --ok (matikaili-21v, deli-100w-cable: spec stamped at deliver time)
+    for key in INTAKE_KEEPS:
+        if old.get(key) is not None:
+            new[key] = old[key]
     return new
+
+
+INTAKE_KEEPS = ("spec", "queued_behind", "plate")
 
 
 def set_production(j, prod):
