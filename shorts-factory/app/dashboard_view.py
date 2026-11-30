@@ -73,8 +73,6 @@ def waiting_jobs(state: dict) -> list[dict]:
         jobs.append({"label": "รอรีวิวสคริปต์", "topic": state.get("topic") or "",
                      "clip_id": state.get("clip_id") or "", "detail": "รีวิวและเลือกการทำงานใน Telegram"})
     for key, label, detail in (
-        ("parked", "รอวิดีโอจาก Flow", "ตอบกลับข้อความเดิมใน Telegram ด้วยไฟล์วิดีโอ"),
-        ("clip_wait", "รอคลิปที่ประกอบจาก Storyboard", "ตอบกลับข้อความ Storyboard เดิมด้วยคลิปที่ประกอบแล้ว"),
         ("auto_pick", "รอเลือกหัวข้ออัตโนมัติ", "เลือกหัวข้อหรือหยุดรอบใน Telegram"),
     ):
         item = state.get(key)

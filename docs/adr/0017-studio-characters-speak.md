@@ -1,5 +1,7 @@
 # Studio pack Flow Cards can let the character speak
 
+> **Superseded 2026-11-30:** every Google Flow feature of shorts-factory (🎨 footage, 📋 storyboards, 🎞 Studio packs, 🗣 speaking characters, the character library) was removed; clips that need Flow are made by the hermes-agent skills. Kept as a record of the decision.
+
 Status: accepted (2026-10-19). Amends 0016 for packs with 🗣 on.
 
 ## Context

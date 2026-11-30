@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 # Work that outlives one poll tick. Writing a Script takes 1-7 minutes and
 # rendering takes longer; awaiting either inline froze the whole bot.
 BUSY_MODES = {"writing", "rendering"}
-# Modes that hold the bot: a Topic, a trends round or a Parked Clip started
+# Modes that hold the bot: a Topic or a trends round started
 # now would run alongside the job on one phone. Only the busy ones since /shop
 # (docs/adr/0015) was removed on 2026-11-30.
 HOLDING_MODES = BUSY_MODES
@@ -39,20 +39,12 @@ IDLE_FIELDS = dict(
     locale=locales.DEFAULT, review_at=None, research=None, fresh=None,
 )
 
-# How long a Parked Clip waits for its Footage before it is written off.
-PARK_LIFETIME = timedelta(hours=int(os.environ.get("FLOW_PARK_HOURS", "24")))
-# How long a sent Storyboard waits for the finished clip the human assembles
-# from it. Longer than a Parked Clip on purpose: that one is a single 8-second
-# shot, this one is every scene generated, cut together and exported.
-CLIP_WAIT_LIFETIME = timedelta(hours=int(os.environ.get("STORYBOARD_CLIP_HOURS", "72")))
 # How long a Script waits for the human to press one of its buttons. Review had
 # no clock until 2026-09-22, and the unattended trends round only fires from an
 # idle bot: one Script nobody answered silenced every channel's schedule for
 # good. A review left open at 15:05 on 09-21 ate th 17:00, en 19:00 and 23:00,
 # and th 08:00 the next morning, without one line in the log to say so.
-# Shorter than both waits above on purpose: those hold a human who is off doing
-# work elsewhere (generating footage, cutting a board together), this one is
-# waiting on a tap. A Script nobody has answered in this long is abandoned.
+# A Script nobody has answered in this long is abandoned.
 REVIEW_LIFETIME = timedelta(hours=int(os.environ.get("REVIEW_LIFETIME_HOURS", "6")))
 
 
@@ -81,7 +73,7 @@ def save(state: dict) -> None:
 # --- transitions --------------------------------------------------------------
 
 def to_idle(state: dict) -> None:
-    """The only way back to idle. Does not touch `parked`, `pair`, `uploads`
+    """The only way back to idle. Does not touch `pair`, `uploads`
     or the auto-run bookkeeping: those outlive a Clip on purpose."""
     state.update(mode="idle", **IDLE_FIELDS)
 
@@ -105,19 +97,23 @@ def busy_note(mode: str) -> str:
     return f"⏳ กำลัง{job}อยู่ รอให้เสร็จก่อนนะ"
 
 
-def drop_shop_leftovers(state: dict) -> bool:
-    """At startup: a state file written while /shop existed (removed
-    2026-11-30, docs/adr/0015) may still hold a Brief or a Product Clip's
-    Studio wait. Nothing answers either any more, so both go."""
+#: Waits that only removed features answered (2026-11-30): /shop's Brief
+#: (ADR 0015), a 🎨 Parked Clip (ADR 0005), a 📋 storyboard or 🎞 Studio pack
+#: (ADR 0006/0016) and the 📋 character question.
+REMOVED_WAITS = ("shop", "parked", "clip_wait", "storyboard_wait")
+
+
+def drop_removed_leftovers(state: dict) -> bool:
+    """At startup: a state file written before those features went may still
+    hold one of their waits. Nothing answers them any more, so they go; a
+    `shop` mode would even hold the bot."""
     changed = False
     if state.get("mode") == "shop":
         to_idle(state)
         changed = True
-    if state.pop("shop", None) is not None:
-        changed = True
-    if (state.get("clip_wait") or {}).get("product"):
-        state.pop("clip_wait", None)
-        changed = True
+    for key in REMOVED_WAITS:
+        if state.pop(key, None) is not None:
+            changed = True
     return changed
 
 
@@ -152,22 +148,6 @@ def _aged_out(record: dict, lifetime: timedelta, now: datetime | None,
     return (now or datetime.now()) - born > lifetime
 
 
-def parked_expired(state: dict, now: datetime | None = None) -> bool:
-    """Whether a Parked Clip has waited for its Footage long enough."""
-    return _aged_out(state.get("parked") or {}, PARK_LIFETIME, now)
-
-
-def clip_wait_expired(state: dict, now: datetime | None = None) -> bool:
-    """Whether a sent Storyboard has waited long enough for its finished clip.
-
-    The wait holds nothing but a message id and the metadata to file the clip
-    under, so letting it go costs nothing — but leaving it forever means a
-    video replied to that message months later lands on a Topic nobody
-    remembers.
-    """
-    return _aged_out(state.get("clip_wait") or {}, CLIP_WAIT_LIFETIME, now)
-
-
 def review_expired(state: dict, now: datetime | None = None) -> bool:
     """Whether a Script has waited for its button press long enough.
 
@@ -200,10 +180,10 @@ def claim_auto_pick(state: dict, now: datetime | None = None) -> bool | None:
     """Drop an owed unattended pick and say whether to act on it.
 
     None when nothing was owed (state untouched). Otherwise the pick is gone
-    either way: a human already busy — or off generating Footage for a Parked
-    Clip — does not get one queued behind them to fire off a stale list.
+    either way: a human already busy does not get one queued behind them to
+    fire off a stale list.
     """
     if not auto_pick_due(state, now):
         return None
     state.pop("auto_pick", None)
-    return state.get("mode", "idle") == "idle" and not state.get("parked")
+    return state.get("mode", "idle") == "idle"

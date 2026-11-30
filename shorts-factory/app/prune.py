@@ -8,8 +8,8 @@ the folder only grows. What goes is the video and nothing more:
   history, so the file here is its only copy and it stays;
 - only the mp4 (and the cover JPEG next to it). The `.txt` and `.srt` are a
   few KB and are what `app.backfill` rebuilds a Manifest from;
-- only the Locale folders, non-recursively: `shop/`, `footage/` and `bgm/`
-  hold things that cost a human time or Flow credits;
+- only the Locale folders, non-recursively: `bgm/` (and any other folder)
+  is not a Clip's output;
 - never a file an upload button still points at. A re-render shares the
   published title, and its button must not end in "file not found".
 

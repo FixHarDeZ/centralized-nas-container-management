@@ -1,5 +1,7 @@
 # Storyboard Studio packs: the human shoots in Flow, the bot assembles
 
+> **Superseded 2026-11-30:** every Google Flow feature of shorts-factory (🎨 footage, 📋 storyboards, 🎞 Studio packs, 🗣 speaking characters, the character library) was removed; clips that need Flow are made by the hermes-agent skills. Kept as a record of the decision.
+
 Shop Flow Studio and the 📋 storyboard made the human loop per scene: copy a
 prompt, generate, download, upload, accept. That loop was the cost.
 

@@ -217,7 +217,8 @@ def test_now_keeps_full_parked_payload_in_collapsed_raw_state(client, data_dir):
     assert facts["topic"] == "compact-topic"
     assert facts["last_snapshot"] == "2026-10-09"
     assert "parked" not in facts and "auto_pick" not in facts and "style" not in facts
-    assert any(wait["topic"] == "Flow topic" for wait in reply.context["waits"])
+    # The Flow waits were removed on 2026-11-30: a leftover one is raw state only.
+    assert not any(wait["topic"] == "Flow topic" for wait in reply.context["waits"])
     assert reply.context["state"] == state
 
 

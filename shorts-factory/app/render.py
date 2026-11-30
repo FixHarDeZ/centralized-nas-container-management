@@ -35,14 +35,6 @@ CODE_BG, CODE_BORDER, CODE_FG = (11, 14, 18), (46, 56, 68), (168, 226, 181)
 # smear Thai stacked marks into a blob.
 STROKE = (0, 0, 0)
 STROKE_RATIO = 0.09
-# A Card whose character speaks (docs/adr/0017) keeps the face clear: the
-# caption sits under the chin, measured on a real Flow export (mouth at ~44%
-# of the height, chin ~50%), and stops above the bottom quarter, where the
-# Shorts title and the right-hand buttons sit. Narrower than the frame for the
-# same buttons, and smaller, so a four-line Card still fits under the chin.
-LOW_BOTTOM = round(H * 0.75)
-LOW_WIDTH = 800
-LOW_TEXT_SIZE = 72
 
 # Waree covers Thai and Latin in one face; Noto Sans Thai has no Latin glyphs.
 THAI_BOLD = "/usr/share/fonts/truetype/tlwg/Waree-Bold.ttf"
@@ -104,27 +96,23 @@ def _stroke(font: ImageFont.FreeTypeFont) -> int:
     return max(2, round(font.size * STROKE_RATIO))
 
 
-def draw_card(card: dict, path: Path, is_hook: bool = False, over_footage: bool = False,
-              low: bool = False) -> Path:
+def draw_card(card: dict, path: Path, is_hook: bool = False, over_footage: bool = False) -> Path:
     """Render one Card to a PNG.
 
     Over footage the card is a transparent overlay at frame size, because the
     footage supplies both the background and the movement. On its own it is
     drawn oversized on a gradient, and the Ken Burns crop provides the movement.
-    `low` puts the caption under a speaking character's face instead of across
-    it; it only applies over footage.
     """
-    low = low and over_footage
     w, h = (W, H) if over_footage else (CW, CH)
     img = Image.new("RGBA", (w, h), (0, 0, 0, 0)) if over_footage else _background(w, h)
     draw = ImageDraw.Draw(img)
 
     lines = card["lines"]
-    width = LOW_WIDTH if low else w - MARGIN * 2
+    width = w - MARGIN * 2
     if over_footage:
         # The outline adds to every line's ink on both sides.
         width -= 2 * round(TEXT_SIZE * STROKE_RATIO)
-    font = _fit(lines, THAI_BOLD, LOW_TEXT_SIZE if low else TEXT_SIZE, width)
+    font = _fit(lines, THAI_BOLD, TEXT_SIZE, width)
     step = round(font.size * LINE_SPACING)
     text_h = step * len(lines)
     stroke = _stroke(font) if over_footage else 0
@@ -135,7 +123,7 @@ def draw_card(card: dict, path: Path, is_hook: bool = False, over_footage: bool 
         rows = code.splitlines()
         code_h = 64 + 32 * 2 + round(CODE_SIZE * 1.4) * len(rows)
 
-    y = LOW_BOTTOM - text_h - code_h if low else (h - text_h - code_h) // 2
+    y = (h - text_h - code_h) // 2
     for line in lines:
         x = (w - font.getlength(line)) / 2
         draw.text((x, y), line, font=font, fill=ACCENT if is_hook else FG,
@@ -272,8 +260,7 @@ async def _with_retry(attempt, what: str):
 
 
 async def narrate(cards: list[dict], path: Path,
-                  locale: str = locales.DEFAULT,
-                  voice: str | None = None) -> tuple[Path, list[float]] | None:
+                  locale: str = locales.DEFAULT) -> tuple[Path, list[float]] | None:
     """Speak the whole Script in one breath and report where each Card starts.
 
     One synthesis call keeps the prosody continuous — speaking Card by Card
@@ -294,7 +281,7 @@ async def narrate(cards: list[dict], path: Path,
         # cannot be prepended to the next one.
         communicate = edge_tts.Communicate(
             CARD_SEPARATOR.join(narrations),
-            voice or locales.voice(locale),
+            locales.voice(locale),
             rate=os.environ.get("TTS_RATE", "+0%"),
             pitch=os.environ.get("TTS_PITCH", "+0Hz"),
         )
@@ -334,19 +321,16 @@ async def narrate(cards: list[dict], path: Path,
     return path, starts
 
 
-async def speak(text: str, path: Path, locale: str = locales.DEFAULT,
-                voice: str | None = None) -> Path:
+async def speak(text: str, path: Path, locale: str = locales.DEFAULT) -> Path:
     """Synthesise one Card's narration.
 
     Rate and pitch are configurable because edge-tts defaults read slow and
-    flat; they are the only prosody knobs the endpoint exposes. `voice`
-    overrides the Locale's: Product Clips speak Thai in a different voice
-    (docs/adr/0015).
+    flat; they are the only prosody knobs the endpoint exposes.
     """
     async def once() -> None:
         await edge_tts.Communicate(
             text,
-            voice or locales.voice(locale),
+            locales.voice(locale),
             rate=os.environ.get("TTS_RATE", "+0%"),
             pitch=os.environ.get("TTS_PITCH", "+0Hz"),
         ).save(str(path))
@@ -413,24 +397,19 @@ def _segment(png: Path, seconds: float, out: Path, zoom_in: bool = True) -> Path
     return out
 
 
-def _segment_over_footage(card_png: Path, seconds: float, clip: Path, out: Path,
-                          hold: bool = False) -> Path:
+def _segment_over_footage(card_png: Path, seconds: float, clip: Path, out: Path) -> Path:
     """Stock footage at full brightness with the card laid over it.
 
     No zoompan here — the footage already moves. `-stream_loop -1` covers a
-    Card that outlasts the clip. Studio footage (`hold`) is cut to the Card
-    from a longer shot and is never looped: a loop visibly jumps back to the
-    shot's first frame, so the last frame is held instead. Video only.
+    Card that outlasts the clip. Video only.
     """
     _run([
         "ffmpeg", "-y",
-        *([] if hold else ["-stream_loop", "-1"]), "-i", str(clip),
+        "-stream_loop", "-1", "-i", str(clip),
         "-loop", "1", "-i", str(card_png),
         "-filter_complex",
         (
-            "[0:v]"
-            + (f"tpad=stop_mode=clone:stop_duration={seconds:.3f}," if hold else "")
-            + f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+            f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,"
             f"crop={W}:{H},fps={ZOOM_FPS}[bg];"
             "[bg][1:v]overlay=0:0:format=auto,format=yuv420p[v]"
         ),
@@ -591,21 +570,20 @@ def tighten(audio: Path, starts: list[float], workdir: Path) -> tuple[Path, list
 
 
 async def _narration_track(cards: list[dict], workdir: Path,
-                           locale: str = locales.DEFAULT,
-                           voice: str | None = None) -> tuple[Path, list[float]]:
+                           locale: str = locales.DEFAULT) -> tuple[Path, list[float]]:
     """One audio track for the whole Script, plus the start time of each Card.
 
     Preferred: a single synthesis call, so the delivery never resets mid-clip.
     Fallback: speak each Card on its own and join them, which is choppier but
     always works.
     """
-    single = await narrate(cards, workdir / "narration.mp3", locale, voice)
+    single = await narrate(cards, workdir / "narration.mp3", locale)
     if single:
         return tighten(*single, workdir)
 
     logger.info("ใช้วิธีพูดทีละ card แทน (ขอบเขตประโยคไม่น่าเชื่อถือ)")
     parts = await asyncio.gather(
-        *(speak(_tts_text(c, locale), workdir / f"card{i:02d}.mp3", locale, voice)
+        *(speak(_tts_text(c, locale), workdir / f"card{i:02d}.mp3", locale)
           for i, c in enumerate(cards))
     )
     starts, clock = [], 0.0
@@ -615,48 +593,19 @@ async def _narration_track(cards: list[dict], workdir: Path,
     return concat(parts, workdir / "narration.mp3"), starts
 
 
-async def _ready(path: Path) -> Path:
-    """A Footage file that already exists, shaped like footage.fetch()."""
-    return path
-
-
 async def build(script: dict, workdir: Path,
-                supplied: dict[int, Path] | None = None,
-                locale: str = locales.DEFAULT,
-                narration: tuple[Path, list[float]] | None = None,
-                hold: frozenset[int] | set[int] = frozenset(),
-                low: frozenset[int] | set[int] = frozenset()) -> tuple[Path, dict]:
+                locale: str = locales.DEFAULT) -> tuple[Path, dict]:
     """Script → mp4, plus the parameters it was actually built with.
 
     The second return value is what the Manifest records: the workdir is wiped
     after every render, so anything not handed back here is gone for good.
-
-    `supplied` maps a Card index to Footage a human generated in Google Flow
-    (docs/adr/0005). Those Cards skip the Pexels search entirely; the rest are
-    unaffected. `narration` is a take already spoken for a Storyboard Studio
-    pack: reusing it keeps the cut points the shots were planned from. `hold`
-    names the supplied Cards that come from that pack, whose footage is held
-    on its last frame rather than looped. `low` names the Cards whose character
-    speaks on screen; their caption sits under the face.
     """
     workdir.mkdir(parents=True, exist_ok=True)
     cards = script["cards"]
-    supplied = {i: Path(p) for i, p in (supplied or {}).items() if Path(p).is_file()}
-    if narration and len(narration[1]) != len(cards):
-        # A take for a different Card count would silently drop Cards in the
-        # zip below; speak afresh, as a `/say` change already does.
-        logger.warning("เสียงที่เก็บไว้มี %d ช่วง แต่สคริปต์มี %d การ์ด พูดใหม่",
-                       len(narration[1]), len(cards))
-        narration = None
-
-    async def given() -> tuple[Path, list[float]]:
-        return narration
-
     narration_result, clips = await asyncio.gather(
-        given() if narration else _narration_track(cards, workdir, locale),
+        _narration_track(cards, workdir, locale),
         asyncio.gather(
-            *(_ready(supplied[i]) if i in supplied
-              else footage.fetch(c.get("query", ""), workdir / f"broll{i:02d}.mp4")
+            *(footage.fetch(c.get("query", ""), workdir / f"broll{i:02d}.mp4")
               for i, c in enumerate(cards))
         ),
     )
@@ -673,11 +622,10 @@ async def build(script: dict, workdir: Path,
     for i, (card, seconds, clip) in enumerate(zip(cards, spans, clips)):
         png = draw_card(
             card, workdir / f"card{i:02d}.png", is_hook=(i == 0), over_footage=bool(clip),
-            low=i in low,
         )
         out = workdir / f"seg{i:02d}.mp4"
         if clip:
-            segments.append(_segment_over_footage(png, seconds, clip, out, hold=i in hold and i in supplied))
+            segments.append(_segment_over_footage(png, seconds, clip, out))
         else:
             # Alternate push and pull so a run of gradient cards does not feel
             # like one long drift.
@@ -700,16 +648,12 @@ async def build(script: dict, workdir: Path,
         "pitch": os.environ.get("TTS_PITCH", "+0Hz"),
         "join_silence": JOIN_SILENCE,
         "bgm": music.name if music else None,
-        "narration_reused": bool(narration),
         # The narration rides along: `/retention` names the Card a drop-off
         # landed on, and a Card with only timings to show would name it blank.
         "cards": [
             {"start": round(start, 3), "seconds": round(span, 3),
              "footage": bool(clip_path),
-             # Which Footage a Card got, so "does a Flow hook hold viewers
-             # longer than a stock one" is answerable later without guessing.
-             "footage_source": (("flow-studio" if i in hold else "flow") if i in supplied
-                                else "pexels") if clip_path else None,
+             "footage_source": "pexels" if clip_path else None,
              "narration": card["narration"]}
             for i, (card, start, span, clip_path) in enumerate(zip(cards, starts, spans, clips))
         ],
