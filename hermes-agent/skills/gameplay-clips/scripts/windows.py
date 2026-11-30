@@ -39,7 +39,8 @@ no ">>" speaker mark.
 (gta6: an L2 prompt at 12.5 s, between the 1 s samples) wants 0.5.
 --hud-ok: a gameplay capture where Fix accepts the game's HUD (Fix 2026-11-27, fate-extra-record-ps5: real gameplay with
 HUD beats an 8 s clean cinematic cut). A short small string (<= HUD_WORDS words, <= HUD_CHARS chars, box under
-HUD_MAX_H of the frame: "Saber Lv. 3", "MP 11/11", "/3") is listed per window as `hud`, never dirty. Still text:
+HUD_MAX_H of the frame: "Saber Lv. 3", "MP 11/11", "/3") is listed per window as `hud`, never dirty. Still text
+(besides the list below): a recorder / kiosk timer "55:54/60:00" or REC (TIMER_RE). Still text:
 dialogue lines and other sentences, anything HUD_MAX_H or taller (BATTLE START / ENEMY TURN banners, big damage
 popups, title supers), big glyphs, dates and the date reveal. Measured on the TGS 2026 Saber capture (292 s): its text
 runs 1.7-4.1 % of the frame height (p10-p99) and the dialogue lines sit in the same 3.5-6 % band as the labels, so
@@ -74,9 +75,15 @@ DATE_LEAD = 10.0    # s before a date hit: the reveal animation (fate: 175.6-184
 DATE_RE = re.compile(r"\b20[23]\d\b|\b\d{1,2}[./-]\d{1,2}[./-]20\d\d\b|\b(JAN(UARY)?|FEB(RUARY)?|MAR(CH)?|"
                      r"APR(IL)?|MAY|JUNE?|JULY?|AUG(UST)?|SEPT?(EMBER)?|OCT(OBER)?|NOV(EMBER)?|DEC(EMBER)?)\.?\s*\d{1,2}\b",
                      re.I)
+# a recorder / demo-kiosk timer is not game HUD even under --hud-ok: rs3-destinies-gp 2026-11-29 shipped
+# "● 55:54/60:00" (a TGS booth capture) for 3 s. elapsed/total clocks and REC marks only; a race lap time stays HUD
+TIMER_RE = re.compile(r"\d{1,2}\s*[:：]\s*\d{2}\s*/\s*\d{1,3}\s*[:：]\s*\d{2}|\bREC\b", re.I)  # noqa: RUF001 (full-width forms are real input)
 STATIC = 1.5        # mean abs frame diff (0-255, 160x90 gray) under this = static card / still
 CUT_MIN = 20.0      # a frame diff above max(CUT_MIN, 6 x median) = hard cut
 USABLE_S = 15.0
+LONG_SRC = 420.0    # s: a source longer than this is scanned in parts (a 27-min capture took 2 h 48 m in one pass)
+CHUNK_S = 300.0     # s per part
+ENOUGH_S = 60.0     # moving clean s that end the part scan (a clip uses 15-50 s; the rest is choice)
 
 
 # ---------------------------------------------------------------- span arithmetic (pure)
@@ -145,7 +152,8 @@ def classify(items, skip, hud=False):
             continue
         big = float(i.get("h", 0)) >= BIG_GLYPH and float(i.get("score", 1)) >= BIG_SCORE and k not in THIN
         if len(k) >= 2 or big:
-            (small if hud and not big and is_hud(i) and not DATE_RE.search(i["text"]) else real).append(i["text"])
+            (small if hud and not big and is_hud(i) and not DATE_RE.search(i["text"])
+             and not TIMER_RE.search(i["text"]) else real).append(i["text"])
         else:
             sus.append(i["text"])
     return (("text", real) if real else ("suspect", sus) if sus else ("hud", small) if small else ("clean", []))
@@ -454,12 +462,65 @@ def main():
                     help="gameplay capture, Fix accepts HUD: short small strings do not make a window dirty")
     ap.add_argument("--out")
     ap.add_argument("--sheet")
+    ap.add_argument("--full", action="store_true", help=f"scan a source over {LONG_SRC:.0f} s in one pass (slow)")
+    ap.add_argument("--chunk", type=float, default=CHUNK_S, help="part length (s) for a long source")
+    ap.add_argument("--enough", type=float, default=ENOUGH_S, help="stop scanning parts at this many moving clean s")
     a = ap.parse_args()
 
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "shopee-clip", "scripts"))
     import heavylock
     heavylock.acquire("windows")
 
+    dur = probe_dur(a.src)
+    if dur > LONG_SRC and not a.full:
+        return scan_parts(a, dur)
+    scan(a)
+
+
+def part_plan(dur, chunk):
+    """[(start, length)] of the parts a long source is cut into (a remainder under half a part joins the last)."""
+    out, t = [], 0.0
+    while t < dur - 1.0:
+        n = chunk if dur - (t + chunk) >= chunk / 2 else dur - t        # a tail under half a part joins the last
+        out.append((round(t, 2), round(n, 2)))
+        t += n
+    return out
+
+
+def scan_parts(a, dur):
+    """rs3-destinies-gp 2026-11-29: one pass over a 27-min TGS capture took 2 h 48 m (2508 OCR frames + whisper over
+    all of it) while the clip needed 20 s and the next order waited in the queue. A long source is cut (stream copy,
+    seconds) into parts that are scanned in order until --enough moving clean seconds are found; each part is its
+    own source file with its own table (segplan multi-table: A:W1,B:W3)."""
+    import copy
+    stem = os.path.splitext(a.src)[0]
+    if a.vtt:
+        print(f"note: --vtt covers the whole {dur:.0f} s source; each part runs its own speech pass instead")
+    parts, moving = [], 0.0
+    for i, (t0, n) in enumerate(part_plan(dur, a.chunk), 1):
+        src = f"{stem}_part{i}.mp4"
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{t0}", "-i", a.src, "-t", f"{n}", "-c", "copy",
+                        "-avoid_negative_ts", "make_zero", src], check=True)
+        b = copy.copy(a)
+        b.src, b.out, b.sheet, b.vtt, b.rebase = src, None, None, None, 0.0
+        print(f"=== part {i}: {t0:.0f}-{t0 + n:.0f} s of {dur:.0f} -> {src}")
+        res = scan(b)
+        parts.append({"part": i, "src": os.path.abspath(src), "from": t0, "len": n,
+                      "windows_json": os.path.splitext(src)[0] + "_windows.json", "moving_s": res["moving_s"]})
+        moving += res["moving_s"]
+        if moving >= a.enough:
+            break
+    summary = {"src": os.path.abspath(a.src), "dur": round(dur, 2), "chunk": a.chunk, "enough": a.enough,
+               "parts": parts, "moving_s": round(moving, 2), "complete": parts[-1]["from"] + parts[-1]["len"] >= dur - 1}
+    with open(stem + "_parts.json", "w", encoding="utf-8") as f:
+        json.dump(summary, f, ensure_ascii=False, indent=1)
+    left = "" if summary["complete"] else f" (stopped at {parts[-1]['from'] + parts[-1]['len']:.0f} s of {dur:.0f}: enough)"
+    print(f"PARTS: {len(parts)} scanned{left}, {moving:.1f} s moving clean -> {stem}_parts.json. Each part is a "
+          "source of its own: segplan tables A/B… = the part files, trailer/master = that part (never the full file)")
+
+
+def scan(a):
+    """One source in one pass -> the result dict (also written to <stem>_windows.json and printed)."""
     stem = os.path.splitext(a.src)[0]
     out = a.out or stem + "_windows.json"
     sheet_out = a.sheet or stem + "_windows.jpg"
@@ -546,6 +607,7 @@ def main():
     print(f"{verdict}: {usable:.1f} s clean{' (HUD accepted)' if a.hud_ok else ''} in {len(wins)} windows, "
           f"{moving:.1f} s moving"
           + ("" if verdict == "USABLE" else f" < {USABLE_S:.0f} s -> try the next official source or ask Fix"))
+    return res
 
 
 if __name__ == "__main__":

@@ -35,7 +35,7 @@ Pick syntax: [A:]W<n>[@<t>][:hero|:window][+wide][+win_x=N][+hero_x=N][+max=S]
 --endcard F  endcard_crop.json: its "seg" becomes the LAST seg at its own fixed length. crop null =
              refused unless --endcard-wide (whole 16:9 frame; build_v5 needs crop or wide).
 
-Exit 0 = layout printed (and written with --write: only "segs" and "dur" change in the plan),
+Exit 0 = layout printed (and written with --write: only "segs", "dur" and "picks" change in the plan),
      1 = --dur does not fit: prints the longest reachable DUR (exact + the half second below it),
      2 = the table has no "wash" key = written before white-flash detection (2026-11-23) or copied
          from an older job: re-run windows.py on this source (command printed),
@@ -228,6 +228,9 @@ def main(argv=None):
     ap.add_argument("--audio", action="append", default=[], metavar="L=SRC",
                     help="music source of table L: master or a file on the same timeline as that table")
     a = ap.parse_args(argv)
+    if a.write and not os.path.exists(a.write):    # it patches an existing plan (live note 2026-11-28)
+        raise SystemExit(f"{a.write} not found: --write patches segs + dur of an existing plan.json — write the base "
+                         "plan first (every build_v5 key but segs), then re-run")
 
     tabs = {}
     for i, path in enumerate(a.tables):
@@ -367,6 +370,7 @@ def layout(a, tabs):
         with open(a.write, encoding="utf-8") as fh:
             plan = json.load(fh)
         plan["segs"], plan["dur"] = out, a.dur
+        plan["picks"] = a.picks           # a resumed job re-runs these exact picks (in-points alone lose hero/order)
         with open(a.write, "w", encoding="utf-8") as fh:
             json.dump(plan, fh, ensure_ascii=False, indent=1)
         print(f"-> {a.write}: segs + dur written; run build_v5.py {os.path.basename(a.write)} --check")

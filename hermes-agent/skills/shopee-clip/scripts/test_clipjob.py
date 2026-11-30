@@ -17,6 +17,7 @@ cj = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cj)
 cj.FINALS_DIR = tempfile.mkdtemp(prefix="clipjob-finals-")
 cj.HERMES_DB = "/nonexistent/state.db"                          # no test reads the real Hermes sessions     # no test writes into the real kept-finals dir
+os.environ["CLIPJOB_NO_TEXTSWEEP"] = "1"                       # uv + RapidOCR per ready; tested on its own
 os.environ["CLIPJOB_NO_TIMER"] = "1"                            # no test leaves a 5-minute close sleeper behind
 os.environ["CLIPJOB_NO_TG"] = "1"     # no unpatched send reaches the real bot: the container gate holds the token
 cj.DOWNLOADS = []                                               # nor deletes from the real Downloads dirs
@@ -439,6 +440,22 @@ def test_cli_ready_keeps_state_when_send_fails_then_resend(tmp_path, monkeypatch
     assert cj.load("t-1")["shots"][0]["state"] == "in_review"
     assert cj.main(["ready", "t-1", "1", "--resend"]) == 0
     assert cj.load("t-1")["shots"][0].get("review_sent")
+
+
+def test_a_new_review_brings_the_open_review_buttons_back_below_it(monkeypatch):
+    """scotchbrite-mop 2026-11-29: shot 2's buttons sat above shot 1's regen review; Fix: "ไม่เห็นมีปุ่มมาให้ผมกด"."""
+    sent = []
+    monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: sent.append(p) or {"message_id": 1})
+    j = job(shots=3, prod="auto")
+    for k in (1, 2):
+        render(j, k, 1000 * k)
+    cj.shot(j, 2)["review_sent"] = "2026-11-29T09:24:29+07:00"
+    cj.remind_open_reviews(j, 1)
+    assert len(sent) == 1 and "ยังรอรีวิวช็อต 2/3" in sent[0]["text"]
+    assert sent[0]["reply_markup"] == cj.review_keyboard("t-1", 2)
+    cj.decide(j, 2, "approve"); sent.clear()
+    cj.remind_open_reviews(j, 1)                    # nothing left open
+    assert sent == []
 
 
 def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
@@ -1577,6 +1594,24 @@ def test_a_tap_after_the_board_lets_new_through_and_is_recorded(tmp_path, monkey
     assert b["answer"].endswith("ผ่าน + ให้ไอยูกด 🤖") and b["answer_at"]
 
 
+def test_a_question_or_a_background_notice_after_the_board_is_not_its_approval(tmp_path, monkeypatch, capsys):
+    """scotchbrite-mop 2026-11-29: Fix's 'ยังทำอยู่เนอะ' (behind the gateway header) went on record as the board's
+    approval; a background-process notice is stored as role=user too."""
+    notice = "[IMPORTANT: Background process proc_1 completed normally (exit code 0).\nOutput: 800A ok]"
+    args = boarded(tmp_path, monkeypatch, [(120, "user", notice, None),
+                                           (300, "user", ORIGIN + "ยังทำอยู่เนอะ", None)])
+    assert cj.main(args) == 1
+    err = capsys.readouterr().err
+    assert "'ยังทำอยู่เนอะ'" in err and "is a question" in err
+
+
+def test_an_answer_before_a_later_question_still_counts(tmp_path, monkeypatch, capsys):
+    args = boarded(tmp_path, monkeypatch, [(120, "user", "ผ่าน เริ่มได้", None),
+                                           (300, "user", "เสร็จยัง", None),
+                                           (400, "user", "[The user sent an image~ a new order]\nลองดู x https://s.shopee.co.th/y", None)])
+    assert cj.main(args) == 0 and cj.load("b-1")["board"]["answer"] == "ผ่าน เริ่มได้"
+
+
 def test_gameplay_new_needs_no_board(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "DIR", str(tmp_path))
     assert cj.main(["new", "g-9", "--mode", "gameplay", "--product", "G", "--workdir", str(tmp_path / "w")]) == 0
@@ -1896,3 +1931,24 @@ def test_deliver_refuses_a_conflicting_number_in_caption_graphics_and_subs(tmp_p
     gfx.write_text(json.dumps({"headlines": [{"text": "COOL GRIP", "start": 1, "end": 2}],
                                "image_stickers": [{"image": "keem-800a/ref1.jpg"}]}))   # a path is not text
     assert cj.main([*base, "--caption", "คีมเชื่อมลวด ด้ามจับถนัดมือ", "--gfx", str(gfx)]) == 0
+
+
+def test_text_gate_turns_pinned_edge_text_into_a_failed_gate(monkeypatch):
+    """onikuma-t27 2026-11-29: the gate note reaches Fix on a 📝 shot (ready_reviewed sends gate notes)."""
+    monkeypatch.delenv("CLIPJOB_NO_TEXTSWEEP")
+    out = {"flag": [{"text": "onikuma", "t0": 0.0, "t1": 2.0, "zone": "top", "n": 4}], "listed": [], "frames": 16}
+    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(out), ""))
+    g = cj.text_gate("/tmp/x.mp4")
+    assert g["ok"] is False and "onikuma" in g["note"] and "0.0-2.0" in g["note"]
+    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "boom"))
+    assert cj.text_gate("/tmp/x.mp4") is None                      # a failed sweep never blocks ready
+
+
+def test_a_product_film_without_an_end_card_keeps_the_product_through_the_cta():
+    """honor-600-gp 2026-11-30: sticker 2.1-16.0 s of a 20.3 s clip; 'LINK BELOW' over a bottle and a creature."""
+    gfx = {"image_stickers": [{"image": "product_cut.png", "start": 2.1, "end": 16.0}]}
+    probs = cj.cta_product_problems(gfx, 20.3)
+    assert probs and "16.0" in probs[0] and "20.30" in probs[0]
+    gfx["image_stickers"][0]["end"] = 20.3
+    assert cj.cta_product_problems(gfx, 20.3) == []
+    assert cj.cta_product_problems({"image_stickers": [{"start": 19.0, "end": 20.3}]}, 20.3)   # on too late

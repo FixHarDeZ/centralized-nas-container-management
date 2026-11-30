@@ -182,3 +182,21 @@ def test_hud_ok_lets_short_small_game_labels_through():
     ocr = {"10.0": [], "11.0": lab, "12.0": lab + line, "13.0": lab, "14.0": []}
     assert w.dirty_spans(ocr, set()) == [(10.0, 14.0)]
     assert w.dirty_spans(ocr, set(), hud=True) == [(11.0, 13.0)]                  # only the dialogue frame
+
+
+def test_a_recorder_timer_is_text_even_with_hud_ok():
+    """rs3-destinies-gp 2026-11-29: a TGS booth capture's "● 55:54/60:00" passed as HUD and shipped for 3 s."""
+    for t in ("55:54/60:00", "55 : 54 / 60 : 00", "REC 12:03"):
+        assert w.classify([{"text": t, "score": 0.95, "h": 0.03}], set(), hud=True)[0] == "text", t
+    lap = [{"text": "LAP 1:23.456", "score": 0.95, "h": 0.03}, {"text": "MP 11/11", "score": 0.9, "h": 0.025}]
+    assert w.classify(lap, set(), hud=True)[0] == "hud"                           # a lap time / MP stays HUD
+
+
+def test_a_long_source_is_cut_into_parts():
+    """rs3-destinies-gp 2026-11-29: 1641.8 s in one pass = 2 h 48 m; parts are scanned until enough is found."""
+    plan = w.part_plan(1641.8, 300)
+    assert [p[0] for p in plan] == [0.0, 300.0, 600.0, 900.0, 1200.0] and plan[-1] == (1200.0, 441.8)
+    assert sum(n for _, n in plan) == 1641.8
+    assert w.part_plan(700, 300) == [(0.0, 300.0), (300.0, 400.0)]          # a 100 s tail joins the last part
+    assert w.part_plan(1200, 300)[-1] == (900.0, 300.0) and w.part_plan(1160, 300)[-1] == (900.0, 260.0)
+    assert w.LONG_SRC > 292                                                 # a normal trailer / the fate capture: one pass

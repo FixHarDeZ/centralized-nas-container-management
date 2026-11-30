@@ -91,6 +91,14 @@ def stage_of(job):
     return "รีวิวช็อต"
 
 
+def job_start(job):
+    """Epoch of the job's intake (started / created), 0 when unreadable."""
+    try:
+        return dt.datetime.fromisoformat(job.get("started") or job.get("created") or "").timestamp()
+    except (TypeError, ValueError):
+        return 0
+
+
 def prep_minutes(job, now):
     """Minutes since intake while the job is still before its board (photo gate / storyboard), else None."""
     if job.get("stage") != "intake" or job.get("board") or job.get("shots"):
@@ -116,7 +124,9 @@ def decide(now, job, msgs, stamp, sent=0):
         line = (f"⚠️ {job['job']} · เตรียมรูปสินค้ามา {int(prep)} นาทีแล้ว ยังไม่ถึงบอร์ด — ถ้ารูปมีปัญหา "
                 "ตอบไอยูได้เลย: ใช้รูปที่ดีที่สุดไปก่อน / จะส่งรูปสินค้าใหม่")
         return line, {**stamp, "sent": now, "prep_cap": job["job"], "job": job["job"]}
-    seen = max([m["timestamp"] for m in msgs if is_visible(m)] + [stamp.get("sent", 0), sent])
+    # never older than the job itself: deli-trekking-pole 2026-11-30 09:08, 3 min after intake, read "เงียบมา 355
+    # นาที" off the last reply of the night before
+    seen = max([m["timestamp"] for m in msgs if is_visible(m)] + [stamp.get("sent", 0), sent, job_start(job)])
     quiet, idle = (now - seen) / 60, (now - last["timestamp"]) / 60
     tool = last.get("tool_name") or next((c.get("name") for c in calls(last)), "") or ""
     doing = TOOL_TH.get(tool, tool or "คิด")

@@ -328,6 +328,26 @@ def fix_text(txt):
     return t.strip()
 
 
+# rows Hermes stores as role=user that Fix never typed: background-process results, gateway notices, the
+# max-iterations line. Counted as "his reply" they approved a board nobody answered (found 2026-11-30)
+SYSTEM_RE = re.compile(r"^\[(?:IMPORTANT:|INTERNAL NOTIFICATION|SYSTEM)|^You've reached the maximum")
+NEW_ORDER_RE = re.compile(r"^\[The user sent an image|shopee\.co\.th/")
+QUESTION_RE = re.compile(r"(?:\?|？|ไหม|มั้ย|ม้าย|เหรอ|หรอ|เปล่า|ป่าว|หรือยัง|รึยัง|ยัง|เนอะ|ยังไง|อะไร|เท่าไหร่|ตรงไหน|"  # noqa: RUF001 (full-width forms are real input)
+                         r"ที่ไหน|เมื่อไหร่|ไง)\s*(?:ครับ|คับ|ค่ะ|คะ|นะ|จ้ะ|จ๊ะ|ไอยู)?[\s?？!.~]*$")  # noqa: RUF001
+
+
+def not_an_answer(txt):
+    """A reply that does not answer a board: a question to IU ('ยังทำอยู่เนอะ' approved scotchbrite-mop's board
+    2026-11-29) or a new order (photo / Shopee link). Button answers (clarify) always answer."""
+    if txt.startswith("clarify: "):
+        return None
+    if NEW_ORDER_RE.search(txt):
+        return "a new order"
+    if QUESTION_RE.search(txt):
+        return "a question"
+    return None
+
+
 def board_replies(since, db=None):
     """[(epoch, text)] of Fix's replies after `since`: his messages + answered `clarify` calls (state.db).
     None = the db cannot be read (no verdict). plaid-shoulder-blanket 2026-11-23: Fix's 'ไอยูทำใน flow ให้เลยนะ'
@@ -340,8 +360,9 @@ def board_replies(since, db=None):
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
         try:
-            out = [(ts, fix_text(txt)[:120]) for ts, txt in c.execute(
-                "SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? ORDER BY timestamp", (since,))]
+            out = [(ts, t[:120]) for ts, txt in c.execute(
+                "SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? ORDER BY timestamp", (since,))
+                   if (t := fix_text(txt)) and not SYSTEM_RE.match(t)]
             for ts, txt in c.execute("SELECT timestamp, content FROM messages WHERE role='tool' AND tool_name='clarify' "
                                      "AND timestamp > ? ORDER BY timestamp", (since,)):
                 try:
@@ -376,7 +397,13 @@ def board_gate(old, mode):
         raise Refused(f"no reply from Fix since the board went out at {b['sent'][11:16]} — a message he sent BEFORE it "
                       "(a queued 'ทำเลย' / 'ไอยูทำให้เลย') is not an approval (plaid-shoulder-blanket 2026-11-23: 60 cr "
                       "on a board he never answered). Wait for his tap; zero spend meanwhile")
-    ts, txt = replies[-1]
+    answers = [(ts, txt) for ts, txt in replies if not not_an_answer(txt)]
+    if not answers:
+        ts, txt = replies[-1]
+        raise Refused(f"Fix's message since the board ({txt[:60]!r} at {iso(ts)[11:16]}) is {not_an_answer(txt)}, "
+                      "not an answer to it (scotchbrite-mop 2026-11-29: 'ยังทำอยู่เนอะ' was taken as approval). Answer "
+                      "him in one line and ask the board again; zero spend meanwhile")
+    ts, txt = answers[-1]
     if txt.startswith("clarify: ") and REVISE_RE.search(txt):
         raise Refused(f"Fix's last answer to the board was {txt[9:]!r}: revise / cancel, not approval. A revised board "
                       "goes out with a new `clipjob.py board <job>`, then ask again")
@@ -2018,6 +2045,23 @@ def send_review(j, k):
     s["review_sent"] = iso()
 
 
+def remind_open_reviews(j, k):
+    """After shot k's review went out, every OTHER shot still waiting on ✅/🔁 gets its buttons again below it.
+    scotchbrite-mop 2026-11-29: shot 2's review (09:24) sat above shot 1's regen review (09:31); Fix scrolled to
+    the newest, saw no shot-2 buttons ("ไม่เห็นมีปุ่มมาให้ผมกด") and waited 18 min. Text only: the file is above."""
+    for s in j["shots"]:
+        if s["k"] == k or s["state"] != "in_review" or not s.get("review_sent"):
+            continue
+        try:
+            tg("sendMessage", {"chat_id": CHAT, "text": f"⏳ ยังรอรีวิวช็อต {s['k']}/{len(j['shots'])} · {j['product']}"[:300]
+                               + "\n(คลิปอยู่ข้างบน) กดได้ที่นี่เลยค่ะ",
+                               "reply_markup": review_keyboard(j["job"], s["k"], regen_first=(s["gates"].get("identity")
+                                                                                          or {}).get("kind") == "count")})
+            s["review_reminded"] = iso()
+        except (Refused, OSError, ValueError, SystemExit):
+            pass                                    # a reminder never blocks the review that went out
+
+
 def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pixel_ok=None):
     if resend:
         if shot(j, k)["state"] != "in_review":
@@ -2059,6 +2103,7 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
             send_review(j, k)
         except Refused as e:
             raise Refused(f"{e} — the shot IS in review; send it with: clipjob.py ready {j['job']} {k} --resend") from None
+        remind_open_reviews(j, k)
     return res
 
 
@@ -2108,10 +2153,33 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
                      else f"wait for Fix's file(s) for shot {', '.join(map(str, left))}")}
 
 
+TEXTSWEEP_CMD = ["uv", "run", "-q", "--with", "rapidocr-onnxruntime", "--with", "numpy", "--with", "pillow", "python",
+                 os.path.join(HERE, "textsweep.py")]
+
+
+def text_gate(raw):
+    """onikuma-t27 2026-11-29: an Instagram post frame Flow drew (0-2.2 s) shipped from a 📝 file nobody looked at.
+    textsweep.py = OCR every 0.5 s, text pinned at the top/bottom edge -> {"ok": False, "note"}; None = nothing
+    pinned or the sweep failed (never blocks ready). CLIPJOB_NO_TEXTSWEEP=1 skips it (tests)."""
+    if os.environ.get("CLIPJOB_NO_TEXTSWEEP"):
+        return None
+    try:
+        p = subprocess.run([*TEXTSWEEP_CMD, raw], capture_output=True, text=True, timeout=240)
+        v = json.loads(p.stdout.strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, ValueError, IndexError, OSError):
+        return None
+    import textsweep
+    n = textsweep.note(v)
+    return {"ok": False, "note": n, "spans": v["flag"]} if n else None
+
+
 def auto_gates(j, k, raw):
-    """The file checks that need no vision: probe, and for a presenter the repeated-line cut + early CTA."""
+    """The file checks that need no vision: probe, pinned on-screen text (Flow modes), and for a presenter the
+    repeated-line cut + early CTA."""
     info = ffprobe(raw)
     gates = {"probe": probe_verdict(info)}
+    if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw)):
+        gates["text"] = tg_
     file = raw
     if j["mode"] == "presenter":
         script = os.path.join(j["workdir"], f"shot{k}.txt")
@@ -2237,6 +2305,27 @@ def spawn_mirror(j):
 ENDCARD = os.path.join(os.path.dirname(SKILL), "gameplay-clips", "scripts", "endcard_check.py")
 
 
+CTA_SHOW_S = 2.0      # the last seconds a product film must show the product in (sticker) when it has no end card
+
+
+def cta_product_problems(gfx, dur):
+    """honor-600-gp 2026-11-30: a brand film with no end card; the product sticker ended at 16.0 s of 20.3 and the
+    'LINK BELOW' CTA ran over a water bottle and a sea creature from the ad. A game clip ends on its title card; a
+    product film ends on the product: one image sticker covers the last CTA_SHOW_S."""
+    if not dur:
+        return []
+    for st in gfx.get("image_stickers") or []:
+        try:
+            if float(st["start"]) <= dur - CTA_SHOW_S and float(st["end"]) >= dur - 0.4:
+                return []
+        except (KeyError, TypeError, ValueError):
+            continue
+    ends = ", ".join(f"{float(x.get('end', 0)):.1f}" for x in gfx.get("image_stickers") or []) or "none"
+    return [f"the CTA ends without the product: a footage clip with no end card needs the product sticker on until "
+            f"the end (dur {dur:.1f} s, sticker ends: {ends}) — extend its \"end\" to {dur:.2f} in gfx.json and "
+            "re-render graphics, or end on a product shot"]
+
+
 def endcard_rect(j, final):
     """The end-card picture rect build_v5 wrote (work/timeline_v5.json in the job's workdir; the last build is the
     one shipped) -> "x0,y0,x1,y1" or None (no timeline / an older build_v5 without the key)."""
@@ -2273,7 +2362,17 @@ def endcard_problems(final, rect=None):
             "endcard file; rebuild. ENDCARD_OK=1 only when that text is HUD / gameplay, not the title"]
 
 
+def job_paths(j, a, names=("final", "report", "gfx", "cover")):
+    """A relative file arg that is not there from the shell's cwd is read from the job workdir: Hermes runs from
+    /opt/data, so a bare `--cover cover.jpg` was refused as missing (live note, 2026-11-29)."""
+    for n in names:
+        v = getattr(a, n, None)
+        if v and not os.path.isabs(v) and not os.path.exists(v) and os.path.exists(os.path.join(j["workdir"], v)):
+            setattr(a, n, os.path.join(j["workdir"], v))
+
+
 def cmd_deliver(j, a):
+    job_paths(j, a)
     if a.report:
         report = json.load(open(a.report, encoding="utf-8"))
     elif j["mode"] == "gameplay" and os.path.exists(a.final):
@@ -2295,6 +2394,8 @@ def cmd_deliver(j, a):
         probs.append(f"no cover {a.cover}")
     if j["mode"] == "gameplay" and os.path.exists(a.final) and not os.environ.get("ENDCARD_OK"):
         probs += endcard_problems(a.final, endcard_rect(j, a.final))
+    if a.style == "footage" and gfx and os.path.exists(a.final) and not endcard_rect(j, a.final):
+        probs += cta_product_problems(gfx, av_durations(a.final)[0])
     probs += spec_deliver_problems(j, a, report, gfx)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
@@ -2556,7 +2657,11 @@ def main(argv=None):
         if a.cmd == "new":
             missing = [r for r in a.ref if not os.path.exists(r)]
             if missing:
-                raise Refused(f"ref not found: {missing}")
+                d = os.path.dirname(missing[0]) or "."
+                imgs = sorted(f for f in os.listdir(d) if ORDER_IMG_RE.match(f)) if os.path.isdir(d) else []
+                raise Refused(f"ref not found: {missing}" + (f" — intake wrote {', '.join(imgs)}; a photo that passed AS "
+                                                            f"IS is that file (--ref {os.path.join(d, imgs[0])})"
+                                                            if imgs else ""))
             if (a.mode == "presenter" and a.character and not character_image(a.character)
                     and not os.environ.get("CLIPJOB_NO_PORTRAIT_OK")):
                 raise Refused(f"no portrait {CHAR_DIR}/{a.character}.jpg — without it the identity check cannot compare "

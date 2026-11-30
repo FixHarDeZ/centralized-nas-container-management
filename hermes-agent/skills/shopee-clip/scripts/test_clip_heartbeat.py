@@ -114,3 +114,15 @@ def test_queued_order_is_not_the_running_job():
     assert hb.open_job([hoodie, pants], now)["job"] == "yuedpao-hoodie"
     assert hb.open_job([{**hoodie, "status": "delivered"}, pants], now)["job"] == "yuedpao-barrel-pants"
     assert hb.open_job([pants], now)["job"] == "yuedpao-barrel-pants"       # the job ahead is gone: it runs now
+
+
+def test_quiet_never_counts_from_before_the_job_started():
+    """deli-trekking-pole 2026-11-30 09:08: 'เงียบมา 355 นาที' 3 min after intake (last reply was the night before)."""
+    import datetime as dt
+    start = dt.datetime(2026, 11, 30, 9, 5, 13).astimezone()
+    job = {**JOB, "started": start.isoformat()}
+    t0 = start.timestamp()
+    msgs = [result("skill_view", t0 + 150), call("skill_view", "x", t0 + 140), final(t0 - 355 * 60)]
+    assert hb.decide(t0 + 180, job, msgs, {})[0] is None               # 3 min into the job: nothing to say
+    line, _ = hb.decide(t0 + 17 * 60, job, msgs, {})
+    assert line and "เงียบมา 17 นาที" in line

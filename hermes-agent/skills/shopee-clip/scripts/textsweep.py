@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Text PINNED on screen in a raw Flow shot — 0 vision, run by `clipjob.py ready` (📝 and 🤖).
+
+onikuma-t27 (2026-11-29): Fix's own 📝 render opened on an Instagram post frame (the "onikuma ✓" handle, the
+♥ 💬 ✈ row, carousel dots) for 0-2.2 s; a 📝 file is his review, so nothing looked at it and it shipped. This sweep
+OCRs a frame every STEP s and keeps the strings that stay PUT: the same text at the same place for at least
+PIN_MIN s. Print on the product moves with it (her hands, the camera) and is left alone — the rule frame-check.md
+uses for brand text ("settle it with a TIME SWEEP"). A pinned string in the top or bottom band (UI chrome, a
+handle, a caption Flow drew) is flagged; one pinned mid-frame (a product held still) is only listed.
+
+  uv run -q --with rapidocr-onnxruntime --with numpy --with pillow python textsweep.py shot1_a1.mp4
+  -> one JSON line: {"flag": [{"text", "t0", "t1", "zone"}], "listed": [...], "frames": N}
+"""
+import difflib
+import json
+import os
+import re
+import subprocess
+import sys
+
+STEP = 0.5            # s between OCR frames
+WIDTH = 540           # px the frame is read at (720 Flow -> 540: "onikuma" reads at 0.95+)
+MIN_SCORE = 0.6
+PIN_MIN = 1.0         # s a string must stay put to count (3 frames at 0.5 s)
+DRIFT = 0.03          # x frame size: how far the box centre may move and still be "the same place"
+TOP, BOTTOM = 0.2, 0.78   # zone edges (share of the height): above TOP / below BOTTOM = chrome, captions
+
+
+def key(text):
+    return re.sub(r"[\W_]+", "", text.lower())
+
+
+def zone(box):
+    """box = (x0, y0, x1, y1) as shares of the frame."""
+    return "top" if box[3] <= TOP else "bottom" if box[1] >= BOTTOM else "middle"
+
+
+def tracks(frames):
+    """frames = [(t, [(text, box, score)])] in time order -> pinned tracks [{text, t0, t1, zone, n}].
+    A track continues while a read of the same text (fuzzy, OCR wobbles a letter) sits within DRIFT of its last box
+    in the next frame; a gap of one missed frame is bridged."""
+    open_, done = [], []
+    for t, items in frames:
+        used = set()
+        for tr in open_:
+            best = None
+            for i, (text, box, score) in enumerate(items):
+                if i in used or score < MIN_SCORE:
+                    continue
+                k = key(text)
+                if not k or difflib.SequenceMatcher(None, k, tr["key"]).ratio() < 0.75:
+                    continue
+                cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+                if abs(cx - tr["cx"]) <= DRIFT and abs(cy - tr["cy"]) <= DRIFT:
+                    best = i
+                    break
+            if best is not None:
+                used.add(best)
+                tr["t1"], tr["n"], tr["miss"] = t, tr["n"] + 1, 0
+            else:
+                tr["miss"] += 1
+        for tr in [x for x in open_ if x["miss"] > 1]:
+            open_.remove(tr)
+            done.append(tr)
+        for i, (text, box, score) in enumerate(items):
+            if i in used or score < MIN_SCORE or len(key(text)) < 2:
+                continue
+            open_.append({"text": text.strip(), "key": key(text), "t0": t, "t1": t, "n": 1, "miss": 0,
+                          "cx": (box[0] + box[2]) / 2, "cy": (box[1] + box[3]) / 2, "zone": zone(box)})
+    done += open_
+    out = [{"text": tr["text"], "t0": round(tr["t0"], 2), "t1": round(tr["t1"] + STEP, 2), "zone": tr["zone"],
+            "n": tr["n"]} for tr in done if tr["t1"] - tr["t0"] + STEP >= PIN_MIN and tr["n"] >= 3]
+    return sorted(out, key=lambda x: (x["t0"], x["text"]))
+
+
+def overlap(a, b):
+    return max(0.0, min(a["t1"], b["t1"]) - max(a["t0"], b["t0"]))
+
+
+def verdict(pinned):
+    """Edge text is flagged unless pinned mid-frame text shares its time: a product close-up filling the frame
+    carries its own print top to bottom (saga3-switch 2026-11-29: NINTENDO SWITCH / SQUARE ENIX on the held case,
+    with DESTINIES UNITED between them)."""
+    mid = [p for p in pinned if p["zone"] == "middle"]
+    flag, listed = [], list(mid)
+    for p in pinned:
+        if p["zone"] == "middle":
+            continue
+        if any(overlap(p, m) >= 0.5 * (p["t1"] - p["t0"]) for m in mid):
+            listed.append({**p, "why": "with product print mid-frame (close-up)"})
+        else:
+            flag.append(p)
+    return {"flag": flag, "listed": sorted(listed, key=lambda x: (x["t0"], x["text"]))}
+
+
+def note(v):
+    """Thai line for the review / Fix's note, or '' when nothing is flagged."""
+    if not v["flag"]:
+        return ""
+    where = {"top": "บนสุด", "bottom": "ล่างสุด"}
+    spans = "; ".join(f"{p['t0']:.1f}-{p['t1']:.1f} วิ ({where[p['zone']]}): '{p['text'][:24]}'" for p in v["flag"][:4])
+    return f"ตัวหนังสือค้างบนจอ (Flow วาดเอง ไม่ใช่ซับเรา) {spans} — ตัด/freeze ช่วงนั้นได้ 0 เครดิต"
+
+
+def frames_of(video, step=STEP, width=WIDTH):
+    """-> [(t, PIL.Image)] every `step` s."""
+    import io
+
+    from PIL import Image
+    p = subprocess.run(["ffmpeg", "-v", "error", "-i", video, "-vf", f"fps={1 / step},scale={width}:-2",
+                        "-f", "image2pipe", "-vcodec", "png", "-"], capture_output=True, check=True)
+    data, out = p.stdout, []
+    sig = b"\x89PNG\r\n\x1a\n"
+    starts = [m.start() for m in re.finditer(re.escape(sig), data)]
+    for n, s in enumerate(starts):
+        e = starts[n + 1] if n + 1 < len(starts) else len(data)
+        out.append((round(n * step, 2), Image.open(io.BytesIO(data[s:e])).convert("RGB")))
+    return out
+
+
+def sweep(video):
+    import numpy as np
+    from rapidocr_onnxruntime import RapidOCR
+    ocr = RapidOCR()
+    frames = []
+    for t, im in frames_of(video):
+        w, h = im.size
+        res, _ = ocr(np.array(im))
+        items = []
+        for pts, text, score in res or []:
+            xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+            items.append((text, (min(xs) / w, min(ys) / h, max(xs) / w, max(ys) / h), float(score)))
+        frames.append((t, items))
+    v = verdict(tracks(frames))
+    v["frames"] = len(frames)
+    return v
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or not os.path.exists(sys.argv[1]):
+        raise SystemExit("usage: textsweep.py <video>")
+    print(json.dumps(sweep(sys.argv[1]), ensure_ascii=False))
