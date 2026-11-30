@@ -2452,3 +2452,17 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
   (`git commit -- <paths>`) when the tree holds other sessions' staged work.
 - Next session first: check `anessa-brushon` (text gate ⚠️ lines, keyboard, spec.at, board gate), grep agent.log for a
   Gemini fallback turn; Fix's call on 1-vision product boxes; detect_repeats windowed re-read (deli-trash-can ×2).
+
+### 2026-11-30 (5) ✅ — 💬 comment copy button, live synced `cc84421`
+- Fix: "ตอนส่งคลิปอยากให้เพิ่มปุ่ม copy อีกปุ่ม สำหรับเอาไว้ไป comment ในคลิปผมเอง เป็นคำชวนคุย" (examples: ไม้เดินเขาเบา →
+  "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ"; แผ่นเกม → "เล่นจบกันมั่งไหมเพื่อนๆ" / "จัดมาดองเกมกันไว้ก่อนดี").
+- Built `cc84421`: `clipjob.py deliver --comment` **required** (every mode). `comment_problems`: Thai, ≤120 chars, no CJK,
+  no selling words (price / ลิงก์ / ตะกร้า / พิกัด / โค้ด / URL), must carry a talk marker (ไหม ใคร บ้าง มั่ง กัน เพื่อน นะ ยัง ?;
+  `กันน้ำ`-type specs and `ชนะ` excluded), not this clip's post hook, not an earlier clip's comment (same bigram 0.6 rule,
+  own rerun exempt). clip-log row + mirror carry `comment`; `send_copy_buttons.py` 6th arg → 4th button
+  `💬 Copy คอมเมนต์` + text block `💬 คอมเมนต์ชวนคุย:`. Spec-number gate also scans the comment. Rules: hooks.md → `## Comment`;
+  router + gameplay SKILL deliver lines carry `--comment` (router 15358 / 15360 B — full).
+- Also ported IU's live product-image-prep edit (`80c8eff`). Local 366 passed; container sync 394 passed; live grep OK.
+- Synced while `anessa-brushon` (📝 presenter, shot 1 approved, idle since 16:15) was open: its deliver will be refused once
+  with `missing --comment … hooks.md -> Comment` and the agent writes one — expected, not a bug.
+- **Watch next delivery:** 4-button copy message, the comment's tone (chat, not sales), `comment:` refusals in agent.log.
