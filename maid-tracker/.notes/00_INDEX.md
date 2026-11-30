@@ -2,9 +2,9 @@
 
 อัปเดตล่าสุด: 2026-11-30
 
-สถานะงาน: ปิดงาน redesign UI, เงินพิเศษ และ Payment Summary เมื่อ 2026-10-05; ฟีเจอร์และบันทึก deploy push เข้า `origin/main` แล้ว, NAS deploy ผ่านและตรวจสุขภาพระบบแล้ว. ไม่มีงานค้างในขอบเขตนี้; ข้อมูลเงินเดือนเก่าที่ไม่มี snapshot ยังคงแสดงเป็นยอดประมาณย้อนหลัง
+สถานะงาน: 2026-11-30 เพิ่มลาล่วงหน้าผ่าน LINE ("พรุ่งนี้ลา" → บันทึกลาวันพรุ่งนี้, ลาเท่านั้น) deploy แล้ว; ยังไม่ได้ทดสอบพิมพ์จริงในกลุ่ม LINE. ข้อมูลเงินเดือนเก่าที่ไม่มี snapshot ยังแสดงเป็นยอดประมาณย้อนหลัง
 
-Release ล่าสุด: `64bef8c` บน `origin/main`; deploy NAS 2026-10-05 ด้วย `scripts/deploy.sh -s maid-tracker -y` แล้ว (`maid-tracker` healthy). ก่อน deploy สำรอง DB ที่ `/data/backups/maid-20261005-171442.db.gz`. Payment Summary รุ่นนี้อ่านยอดเงินเดือนเก่าที่ไม่มี snapshot เป็นค่า estimate จากข้อมูลปัจจุบันและติดป้ายใน UI.
+Release ล่าสุด: `ae9cbe6` (ลาล่วงหน้า LINE) บน `origin/main`; deploy NAS 2026-11-30 `scripts/deploy.sh -s maid-tracker -y` (healthy). backup ก่อน deploy `/data/backups/maid-pre-advleave-20261130-122221.db`. ก่อนหน้า: `64bef8c` (2026-10-05) Payment Summary — เงินเดือนเก่าไม่มี snapshot = estimate ติดป้ายใน UI.
 
 ---
 
