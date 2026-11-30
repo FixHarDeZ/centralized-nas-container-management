@@ -506,7 +506,8 @@ def scan_parts(a, dur):
         print(f"=== part {i}: {t0:.0f}-{t0 + n:.0f} s of {dur:.0f} -> {src}")
         res = scan(b)
         parts.append({"part": i, "src": os.path.abspath(src), "from": t0, "len": n,
-                      "windows_json": os.path.splitext(src)[0] + "_windows.json", "moving_s": res["moving_s"]})
+                      "windows_json": os.path.abspath(os.path.splitext(src)[0] + "_windows.json"),
+                      "moving_s": res["moving_s"]})
         moving += res["moving_s"]
         if moving >= a.enough:
             break
