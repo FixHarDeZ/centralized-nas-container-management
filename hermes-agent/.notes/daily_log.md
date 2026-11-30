@@ -2324,3 +2324,53 @@ Fix: "ตรวจงานเมื่อวานกับวันนี้�
   prompt in Chinese, fashion post hooks restate VO, a job parked on Fix counts as 'ahead').
 - Watch next orders: queue START after delivery (still unproven live), `spec_conflict` at intake, post notes
   "moved off the product", cut-out never on the held product, `--hud-ok` on a short 🎬.
+
+## 2026-11-30 — check of the 11-27 pm → 11-30 clip jobs (Fix: "ตรวจงาน 2 วันที่ผ่านมาถึงวันนี้ว่าโอเคไหม ต้อง enhance อะไร")
+15 jobs, all delivered + closed, Secretary copy ok on all. Checked: job records, Fix's messages (state.db), 1-fps
+sheets of every final (sub-second defects would not show), full-res crops/OCR where a sheet looked wrong.
+| job | mode | min (wait Fix) | verdict |
+|---|---|---|---|
+| shinchan-dpack | 🎬 | 72 | ✅ |
+| matikaili-21v | 🧑📝 | 99 (3) | ✅ subs moved off the drill (96→29 %); 12 s (Fix rendered 4+4+4, board 4+3+3); "Link below!" pill tiny top-left |
+| forza-h6-ps5 | 🎬 | 82 | ✅ (official "IN-ENGINE FOOTAGE" line throughout) |
+| adjwrench-tap | 🧑📝 | rev | ⚠ Fix: "วิที่ 4-5 ภาพเพี้ยน ตัดออก"; 1st delivery froze only 5.17-5.42 → "ช่วงที่เพี้ยนไม่ได้ตัดออกให้ผมหรอ" → rev froze 3.96-5.42 (1.46 s hold, VO continues). subclear crash → NO_SUB_CLEAR. Job timing reset to 0 by the reopen |
+| nex-k30-halloween | 🎬 | 121 | ✅ minor: 2 subs overlap 20 ms at 16.47; vision 14/8 (4 cover reads); 1 content_filter stop |
+| socket12-cr | 🧑🤖 | 75 (3) | ⚠ idcheck COUNT drift (16-18 sockets vs ~10, "12 ชิ้น") — Fix ✅; product sticker on the case he holds up 0-1 s (black ref = not located) |
+| hyundai-keem-8 | 🧑📝 | 69 (14) | ✅ (asked Fix about 2 fake ASR flags) |
+| rs3-destinies-gp | 🎬 | 352 | ❌ "● 55:54/60:00" kiosk timer 0-3 s + Chinese skill names: source = A9VG press capture of the TGS demo (Chinese build), not publisher; `--hud-ok` took the timer for HUD. windows.py over the 27-min capture = 2 h 48 m. 2 content_filter stops (61 min until Fix typed) |
+| scotchbrite-mop | 🧑🤖 | 340 (queue 234) | ⚠ queued behind rs3 → board 04:42, Fix asleep; "approved" by "ยังทำอยู่เนอะ"; shot 1 regen 15 cr (washing beats IU added in the prompt, not on the board); VO/caption "อบแห้ง/ปั่นแห้ง" while photo 2 says ช่องรีดน้ำ → Flow drew a spin basket (unverified vs listing); shot 2 buttons buried under shot 1's (Fix "ไม่เห็นมีปุ่ม", 18 min) |
+| saga3-switch | 🧑📝 | 219 (Fix render 2.5 h) | ✅ minor: vision 11/6 (a spectrogram read by vision); sticker beside the held case |
+| eternal-anima-gp | 🎬 | 111 | ✅ (title has ENG; dup check asked first — correct) |
+| onikuma-t27 | 🧑📝 | 77 | ❌ Instagram post UI (handle "onikuma ✓", ♥ 💬 ✈, dots) 0-~2.2 s — in Fix's own raw render (Flow drew it); 📝 ready runs no check |
+| honor-600-gp | 🎬 | 95 | ⚠ CTA last 4 s on unrelated film (bottle, creature), no product/sticker |
+| deli-trekking-pole | 🧑📝 | 44 | ✅ (subclear crash → NO_SUB_CLEAR; tiny pills) |
+| deli-100w-cable | 🧑📝 | 49 | ✅ (black cable: subs not checked) |
+- 11-27 watch items: queue START ✅ (scotchbrite started 4 min after rs3 delivered, no ask). Sub moved off the
+  product ✅ on 2 jobs, crashed on 2, "not checked" on 5 (black/white/grey ref). Spec gate effectively deliver-only:
+  `new` dropped `spec`, and intake_images ran before `clipjob intake` on deli-100w (no job JSON → no scan).
+  `--hud-ok` let a non-game kiosk timer through.
+- mimo `content_filter` ("considered high risk") stopped 4 turns: 11-27 14:04 airnub, 11-28 13:15 nex, 11-28 22:51
+  + 11-29 01:01 rs3. Hermes drops the refused turn and sends Fix the ⚠️; heartbeat did fire (23:08, 23:14).
+  Hermes core supports `fallback_providers` (live `[]`) = auto-retry a refused turn on another model — Fix's call.
+- Heartbeat 09:08 said "deli-trekking-pole · เงียบมา 355 นาที" 3 min after intake (quiet counted from yesterday).
+- Live drift: 17 doc files edited by IU (no script drift) — not pulled yet. Notable: freeze-cover recipe for a defect
+  range Fix names, subclear TypeError workaround, sub_linecheck false fail on moved subs (bands=0), place_headline
+  only tries 58/52/46, `new` fails when ref1.jpg not on disk, male presenter prompt-only, vision budget 6+1/auto shot.
+- Flow: Fix 11-29 19:30 "Credit ไม่พอ" → onikuma went 📝.
+
+### 2026-11-30 (2) 🛠 — regressions from 11-27 fixed (`767c443`, NOT pushed/synced yet: deli-trash-can open)
+- `subclear.choose`: one box = first item numeric; `[None, None, None]` / `[None, box…]` no longer TypeError.
+- `promote_intake` keeps `spec` (with Fix's `--ok`), `queued_behind`, `plate` (INTAKE_KEEPS).
+- `fix_text()`: board_replies strips OUT-OF-BAND wrapper, gateway origin header, `[Replying to: "…"]` quote before
+  the 120-char cut — board answer on record is what Fix typed; a quoted board can't satisfy `spec --ok`.
+- post_presenter: a pill dropped for < 0.8 s after the link-line pill now leaves a report note.
+- Tests: +1 subclear, +2 clipjob (both fail on the old code). Local 344 passed / 23 skipped.
+- Go-live when quiet: `make hermes-skills ARGS=--pull` (17 docs) → port (router/house-rules budgets will likely
+  trip again) → commit/push → `make hermes-skills`. No restart needed.
+- Proposals for Fix (not built): (1) 0-vision OCR sweep at 📝/🤖 `ready` → flag UI/text with times + trim offer;
+  (2) windows.py: timer/REC pattern = text even under `--hud-ok`, TRIAL source = publisher/platform channel only;
+  (3) windows.py early stop on long captures (enough usable seconds → stop); (4) `fallback_providers` for
+  content_filter; (5) a question ("…เนอะ/ไหม/?") after the board is not an approval; (6) product locator for
+  black/white/grey products (hue box blind on 5/9 presenter jobs); (7) 🎬 CTA tail shows the product/sticker;
+  (8) resend open review buttons after a newer review message; (9) intake spec scan independent of call order;
+  (10) heartbeat quiet minutes from the job's start.
