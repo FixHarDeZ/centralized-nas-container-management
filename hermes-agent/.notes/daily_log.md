@@ -2358,7 +2358,7 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
   only tries 58/52/46, `new` fails when ref1.jpg not on disk, male presenter prompt-only, vision budget 6+1/auto shot.
 - Flow: Fix 11-29 19:30 "Credit ไม่พอ" → onikuma went 📝.
 
-### 2026-11-30 (2) 🛠 — regressions from 11-27 fixed (`767c443`, NOT pushed/synced yet: deli-trash-can open)
+### 2026-11-30 (2) 🛠 — regressions from 11-27 fixed (`767c443`, pushed; NOT synced: deli-trash-can open)
 - `subclear.choose`: one box = first item numeric; `[None, None, None]` / `[None, box…]` no longer TypeError.
 - `promote_intake` keeps `spec` (with Fix's `--ok`), `queued_behind`, `plate` (INTAKE_KEEPS).
 - `fix_text()`: board_replies strips OUT-OF-BAND wrapper, gateway origin header, `[Replying to: "…"]` quote before
