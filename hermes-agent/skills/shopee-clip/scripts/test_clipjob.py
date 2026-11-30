@@ -442,20 +442,24 @@ def test_cli_ready_keeps_state_when_send_fails_then_resend(tmp_path, monkeypatch
     assert cj.load("t-1")["shots"][0].get("review_sent")
 
 
-def test_a_new_review_brings_the_open_review_buttons_back_below_it(monkeypatch):
-    """scotchbrite-mop 2026-11-29: shot 2's buttons sat above shot 1's regen review; Fix: "ไม่เห็นมีปุ่มมาให้ผมกด"."""
+def test_the_newest_review_and_the_ack_keep_every_open_shot_on_the_keyboard(monkeypatch):
+    """scotchbrite-mop 2026-11-29: shot 2's buttons were replaced by shot 1's review keyboard, then removed by
+    'รับทราบ ช็อต 1'; Fix: "ไม่เห็นมีปุ่มมาให้ผมกด". Telegram shows only the newest reply keyboard."""
     sent = []
     monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: sent.append(p) or {"message_id": 1})
+    monkeypatch.setattr(cj, "run", lambda cmd: (0, "", ""))
     j = job(shots=3, prod="auto")
     for k in (1, 2):
         render(j, k, 1000 * k)
-    cj.shot(j, 2)["review_sent"] = "2026-11-29T09:24:29+07:00"
-    cj.remind_open_reviews(j, 1)
-    assert len(sent) == 1 and "ยังรอรีวิวช็อต 2/3" in sent[0]["text"]
-    assert sent[0]["reply_markup"] == cj.review_keyboard("t-1", 2)
-    cj.decide(j, 2, "approve"); sent.clear()
-    cj.remind_open_reviews(j, 1)                    # nothing left open
-    assert sent == []
+    cj.send_review(j, 1)
+    kb = sent[-1]["reply_markup"]["keyboard"]
+    assert [r[0]["text"] for r in kb] == ["✅ ผ่าน ช็อต 1 · t-1", "✅ ผ่าน ช็อต 2 · t-1"]
+    assert "ช็อต 2 ที่ยังรอรีวิวด้วย" in sent[-1]["text"]
+    cj.decide(j, 1, "approve")
+    kb = cj.open_keyboard(j)["keyboard"]
+    assert [r[0]["text"] for r in kb] == ["✅ ผ่าน ช็อต 2 · t-1"]
+    cj.decide(j, 2, "approve")
+    assert cj.open_keyboard(j) is None                      # nothing open: notify() removes the keyboard
 
 
 def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
@@ -1939,7 +1943,8 @@ def test_text_gate_turns_pinned_edge_text_into_a_failed_gate(monkeypatch):
     out = {"flag": [{"text": "onikuma", "t0": 0.0, "t1": 2.0, "zone": "top", "n": 4}], "listed": [], "frames": 16}
     monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(out), ""))
     g = cj.text_gate("/tmp/x.mp4")
-    assert g["ok"] is False and "onikuma" in g["note"] and "0.0-2.0" in g["note"]
+    assert g["ok"] is True and g["warn"] and "onikuma" in g["note"] and "0.0-2.0" in g["note"]
+    assert cj.gates_passed({"probe": {"ok": True}, "text": g})          # no regen advice, no reserve hold
     monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "boom"))
     assert cj.text_gate("/tmp/x.mp4") is None                      # a failed sweep never blocks ready
 

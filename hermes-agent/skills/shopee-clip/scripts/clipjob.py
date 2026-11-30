@@ -1757,6 +1757,17 @@ def review_keyboard(job, k, approve=True, regen_first=False):
     return {"keyboard": [row], "one_time_keyboard": True, "resize_keyboard": True}
 
 
+def open_keyboard(j, first=None):
+    """ONE reply keyboard with a ✅/🔁 row for every shot still in review (`first` on top), or None. Telegram shows
+    only the newest reply keyboard: scotchbrite-mop 2026-11-29 sent shot 2's review, then shot 1's regen review
+    (its keyboard replaced shot 2's), then 'รับทราบ ช็อต 1' removed the keyboard — Fix: "ไม่เห็นมีปุ่มมาให้ผมกด"."""
+    ks = [s["k"] for s in j["shots"] if s["state"] == "in_review" or s["k"] == first]
+    ks.sort(key=lambda k: (k != first, k))
+    rows = [review_keyboard(j["job"], k, regen_first=((shot(j, k).get("gates") or {}).get("identity") or {}).get("kind")
+                                          == "count")["keyboard"][0] for k in ks]
+    return {"keyboard": rows, "one_time_keyboard": True, "resize_keyboard": True} if rows else None
+
+
 def notify(text, keyboard=None):
     """Best-effort message to Fix. -> True when sent."""
     try:
@@ -2032,7 +2043,8 @@ def send_review(j, k):
         raise Refused(f"shot send FAILED: {out[-300:]} {err[-300:]}")
     lines = [f"🎬 รีวิวช็อต {k}/{total} · {j['product']}", ""]
     for name, g in gates.items():
-        lines.append(("✅ " if g.get("ok") else "❌ ") + name + (f" — {g['note']}" if g.get("note") else ""))
+        lines.append(("⚠️ " if g.get("warn") else "✅ " if g.get("ok") else "❌ ") + name
+                     + (f" — {g['note']}" if g.get("note") else ""))
     count = (gates.get("identity") or {}).get("kind") == "count"
     if count:
         lines += ["", "❌ จำนวนชิ้น/ช่องไม่ตรงสินค้าจริง — แก้ใน post ไม่ได้ ไอยูแนะนำ 🔁 gen ใหม่"]
@@ -2040,26 +2052,11 @@ def send_review(j, k):
               "ผ่าน = ล็อกช็อตนี้ · gen ใหม่ = " + ("เสียเครดิต" if j["production"] == "auto" else "ฟิกทำใน Flow ใหม่")]
     if s.get("chain_stale"):
         lines += ["", f"⚠️ ช็อตนี้เริ่มจากเฟรมท้ายของช็อต {k - 1} ชุดเดิม (ช็อต {k - 1} กำลัง gen ใหม่) รอยต่ออาจไม่ต่อเนื่อง"]
-    tg("sendMessage", {"chat_id": CHAT, "text": "\n".join(lines),
-                       "reply_markup": review_keyboard(j["job"], k, regen_first=count)})
+    others = [x["k"] for x in j["shots"] if x["state"] == "in_review" and x["k"] != k]
+    if others:
+        lines += ["", f"ปุ่มด้านล่างมีช็อต {', '.join(map(str, others))} ที่ยังรอรีวิวด้วย (คลิปอยู่ข้างบน)"]
+    tg("sendMessage", {"chat_id": CHAT, "text": "\n".join(lines), "reply_markup": open_keyboard(j, k)})
     s["review_sent"] = iso()
-
-
-def remind_open_reviews(j, k):
-    """After shot k's review went out, every OTHER shot still waiting on ✅/🔁 gets its buttons again below it.
-    scotchbrite-mop 2026-11-29: shot 2's review (09:24) sat above shot 1's regen review (09:31); Fix scrolled to
-    the newest, saw no shot-2 buttons ("ไม่เห็นมีปุ่มมาให้ผมกด") and waited 18 min. Text only: the file is above."""
-    for s in j["shots"]:
-        if s["k"] == k or s["state"] != "in_review" or not s.get("review_sent"):
-            continue
-        try:
-            tg("sendMessage", {"chat_id": CHAT, "text": f"⏳ ยังรอรีวิวช็อต {s['k']}/{len(j['shots'])} · {j['product']}"[:300]
-                               + "\n(คลิปอยู่ข้างบน) กดได้ที่นี่เลยค่ะ",
-                               "reply_markup": review_keyboard(j["job"], s["k"], regen_first=(s["gates"].get("identity")
-                                                                                          or {}).get("kind") == "count")})
-            s["review_reminded"] = iso()
-        except (Refused, OSError, ValueError, SystemExit):
-            pass                                    # a reminder never blocks the review that went out
 
 
 def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pixel_ok=None):
@@ -2103,7 +2100,6 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
             send_review(j, k)
         except Refused as e:
             raise Refused(f"{e} — the shot IS in review; send it with: clipjob.py ready {j['job']} {k} --resend") from None
-        remind_open_reviews(j, k)
     return res
 
 
@@ -2170,7 +2166,9 @@ def text_gate(raw):
         return None
     import textsweep
     n = textsweep.note(v)
-    return {"ok": False, "note": n, "spans": v["flag"]} if n else None
+    # a warning, not a failed gate: the fix is free in post (zoom / freeze), so it must not recommend a paid regen
+    # or hold back the next shot's reserve
+    return {"ok": True, "warn": True, "note": n, "spans": v["flag"]} if n else None
 
 
 def auto_gates(j, k, raw):
@@ -2749,9 +2747,9 @@ def main(argv=None):
                     return 2
                 job, k, dec = a.job, a.shot, a.decision
             j = load(job); stale = decide(j, k, dec); save(j)
-            notify(f"รับทราบ ช็อต {k} · {'ผ่าน' if dec == 'approve' else 'gen ใหม่'}")
+            notify(f"รับทราบ ช็อต {k} · {'ผ่าน' if dec == 'approve' else 'gen ใหม่'}", open_keyboard(j))
             if stale and stale["ask"]:
-                notify(stale_text(j, stale["shot"]), review_keyboard(job, stale["shot"]))
+                notify(stale_text(j, stale["shot"]), open_keyboard(j, stale["shot"]))
             nxt = ("next: all shots approved -> post-production" if all(s["state"] == "approved" for s in j["shots"])
                    else ("next: " + ("reserve + regenerate in Flow" if j["production"] == "auto" else f"clipjob.py pack {job} --shot {k}"))
                    if dec == "regen" else "next: wait for the remaining shots")

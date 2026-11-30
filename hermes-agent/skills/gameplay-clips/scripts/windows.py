@@ -515,8 +515,12 @@ def scan_parts(a, dur):
     with open(stem + "_parts.json", "w", encoding="utf-8") as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)
     left = "" if summary["complete"] else f" (stopped at {parts[-1]['from'] + parts[-1]['len']:.0f} s of {dur:.0f}: enough)"
-    print(f"PARTS: {len(parts)} scanned{left}, {moving:.1f} s moving clean -> {stem}_parts.json. Each part is a "
-          "source of its own: segplan tables A/B… = the part files, trailer/master = that part (never the full file)")
+    print(f"PARTS: {len(parts)} scanned{left} -> {stem}_parts.json. Each part is a source of its own: segplan tables "
+          "A/B… = the part files, trailer/master = that part (never the full file); read only the sheet of a part you "
+          "build from (one vision call each)")
+    verdict = "USABLE" if moving >= USABLE_S else "STOP"           # the last line, as for one source
+    print(f"{verdict}: {moving:.1f} s moving clean in {len(parts)} part(s)"
+          + ("" if verdict == "USABLE" else f" < {USABLE_S:.0f} s -> try the next official source or ask Fix"))
 
 
 def scan(a):

@@ -134,7 +134,8 @@ only the post chain has to be rebuilt; nothing is re-timed.
 - **A pill longer than 2 words aborts the whole run** (`pill … has >2 words`) and leaves the previous out.mp4 in place. Check the sha changed after every run. Write pills as 1–2 words before the run starts.
 - **Edge text in a raw shot (`text` gate at `ready`, 2026-11-30):** `textsweep.py` (OCR every 0.5 s, 0 vision) flags
   text pinned at the top/bottom edge — UI chrome or a caption Flow drew (onikuma-t27: an Instagram post frame
-  0-2.2 s in Fix's 📝 file). 🤖 = ❌ in the review; 📝 = a note to Fix on the auto-approve message. In post, push the
+  0-2.2 s in Fix's 📝 file). A warning (⚠️ in the 🤖 review, a note on the 📝 auto-approve message), never a regen
+  reason: the fix is free. In post, push the
   band out of frame for that span (a `presenter_fx` zoom/crop on the shot) or freeze-cover it (`presenter-rules.md`
   → defect range); never ship it, and name the fix in `deliver --notes`.
 - **Flow may speak words the script does not contain** (an ad-lib interjection at the start of a scene). post_presenter reports it as `FLAG: … not in script` and burns no subtitle for it, so the viewer hears a word the subs never show. Decide per clip with Fix: deliver as-is or regenerate that scene. Do not silently cut it.
