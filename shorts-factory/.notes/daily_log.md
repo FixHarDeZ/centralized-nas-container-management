@@ -2625,3 +2625,14 @@ pack page โชว์ `animate` + "ตั้ง Ns". render_studio: มี wav 
 - NAS ลบถาวร (ไม่มี backup): `/volume1/shorts/shop` 3.9M, `/volume1/shorts/shop-studio` 368K, docker volume `shorts-factory_shorts_factory_shop` (ไม่มี container ใช้), `~/backups/shorts-factory-shop/` (sqlite 15/10). `/data/studio/p*` ไม่มีอยู่แล้ว
 - ตรวจ: sf-test 476 passed, deploy → 3 containers Up (bot/dashboard/nginx, inbox removed), `/` `/settings` `/now` 200, `/inbox/session` 404, bot PID 1 `app.main`
 - ค้าง: ไม่มี. เสนอได้ถ้าผู้ใช้ต้องการ: ถอด 🎞 Studio pack ทั้งระบบ (ADR 0016/0017) ถ้าไม่ใช้ Telegram reply ด้วย
+
+## 2026-11-30 (4) — ถอดงาน Google Flow ทั้งหมด (`7607739`, push + deploy)
+- ผู้ใช้: Studio pack ไม่ใช้แล้ว ทำคลิปจาก hermes-agent เท่านั้น → AskUserQuestion เลือก "ถอดงาน Flow ทั้งหมด" (🎞 + 🎨 + 📋 + คลังตัวละคร; เก็บ /trends → สคริปต์ → Pexels render → อัป YouTube + learning)
+- main.py: ลบ ~50 ฟังก์ชันด้วย ast (on_flow/on_footage/render_parked, storyboard + sbchar + clip wait, cancel/swap, Studio pack ทั้งหมด), ปุ่มรีวิวเหลือ 🎬 render / 🗑 ทิ้ง, HELP ตัด 🎨/📋/🎞//storyboard, `make_script(supplied=)`/`do_render(supplied/narration/hold/low)` ออก, `continue_pair` ไม่ส่ง footage แล้ว (อังกฤษรีวิวเสมอ), /redo ไม่มีทาง Studio, handle(): video/document/photo → ตอบ "บอทไม่รับไฟล์แล้ว", main loop ไม่มี parked/clip_wait/inbox
+- state.py: ลบ PARK/CLIP_WAIT lifetime + `parked_expired`/`clip_wait_expired`, `claim_auto_pick` ไม่ดู parked, `drop_shop_leftovers` → `drop_removed_leftovers` (`REMOVED_WAITS`)
+- render.py: ลบ supplied/narration/hold/low/LOW_*/voice override, `footage_source` = `pexels`/None. script.py: ลบ FLOW prompt + `flow_prompt` + condense ทั้งชุด. dashboard: ลบ `/storyboard/*`, คลังตัวละครใน `/settings` (POST เขียนแค่ schedule+models), waiting_jobs ไม่มี parked/clip_wait, clip.html ไม่โชว์ storyboard. ลบโมดูล studio/storyboard/characters + template + guide HTML + เทสต์ 6 ไฟล์ + เทสต์ Flow ใน test_shorts_factory/test_dashboard
+- secrets: manifest ตัด `DASHBOARD_PUBLIC_URL`, vault `sops unset stacks.shorts_factory.shop` (public_url), sync test vault, `render_env --check` ผ่าน, `.env` re-render (ไม่มี SHOP_/PUBLIC_URL)
+- docs: README (ส่วน Flow รวมเป็น "Google Flow features — removed"), CLAUDE.md แถว shorts-factory, ADR 0005/0006/0016/0017 ใส่ Superseded
+- NAS: state ตอน deploy idle ไม่มี wait ค้าง. ลบถาวร `/output/footage` 161M, `/data/studio`, `/output/studio-inbox`, `/data/character_tags.json`, `/config/characters.json` (ผ่าน dashboard container เพราะบอท mount `/config:ro`)
+- ตรวจ: sf-test NAS 304 passed (เทสต์ Flow ~170 ข้อลบไป), root 82 passed/1 skipped, ruff F ไม่เพิ่ม. deploy: bot/dashboard/nginx Up, ไม่มีไฟล์ studio/storyboard/characters ใน container, `/` `/settings` `/now` `/experiment` 200, `/storyboard/<id>` 404, `/settings` ไม่มีส่วนตัวละคร
+- ค้าง: ไม่มี. ดูต่อเหมือนเดิม: หัวข้อ /trends หลัง learning, median day-7 ใน ~2 สัปดาห์
