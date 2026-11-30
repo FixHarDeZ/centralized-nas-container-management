@@ -2364,7 +2364,12 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
 - `fix_text()`: board_replies strips OUT-OF-BAND wrapper, gateway origin header, `[Replying to: "…"]` quote before
   the 120-char cut — board answer on record is what Fix typed; a quoted board can't satisfy `spec --ok`.
 - post_presenter: a pill dropped for < 0.8 s after the link-line pill now leaves a report note.
-- Tests: +1 subclear, +2 clipjob (both fail on the old code). Local 344 passed / 23 skipped.
+- Follow-up `aeb15e8` (pushed): `clipjob intake` runs the spec scan when img* are already in the workdir (intake_images
+  ran first on deli-100w → no scan) and leads `next` with SPEC CONFLICT; `sub_linecheck` reads each event at its own
+  MarginV (moved sub = bands=0 false fail; matikaili subs FAIL(1) → PASS in the container). Heartbeat `queued_behind`
+  skip only applies while the job ahead is open → keeping the key through `new` is safe.
+- Tests: +1 subclear, +3 clipjob, +1 linecheck (fail on old code). sync.sh suite locally: 355 passed / 24 skipped
+  (11-27: 350). On go-live also replace IU's live `NO_SUB_CLEAR=1` workaround bullet in presenter-post.md.
 - Go-live when quiet: `make hermes-skills ARGS=--pull` (17 docs) → port (router/house-rules budgets will likely
   trip again) → commit/push → `make hermes-skills`. No restart needed.
 - Proposals for Fix (not built): (1) 0-vision OCR sweep at 📝/🤖 `ready` → flag UI/text with times + trim offer;
