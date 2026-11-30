@@ -48,6 +48,8 @@
 - **A shot Fix sends back with a defect range named on it is repaired, not re-asked and not re-genned:**
   freeze-cover the range (same audio, same length, 0 credits), then `ready` the repaired file — recipe in
   `references/presenter-rules.md` → *A shot that comes back with a defect Fix names on it*.
+  A defect in the SOUND (a phrase spoken twice) is a CUT, not a freeze; after `reopen` `ready` refuses — same file →
+  *A repeat IN THE VOICEOVER*.
 - **Long commands and interrupted turns** (foreground `timeout` ≤ 600, polling a promoted job, inspect before re-running): `references/long-commands.md`.
 - **Pass `workdir` (`/opt/data`) to every terminal call**, also from `execute_code`: a stale cwd of a cleaned
   workdir fails before the script runs (`bash: cd: … No such file or directory`, exit 126).

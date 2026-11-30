@@ -107,7 +107,7 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 **Skip the run when the job JSON already has `gates.repeats` for that shot — `clipjob.py ready` runs exactly this detector on every 🧑 shot.** Read the verdict instead of paying a second whisper pass over every scene: `note: ""` = clean (use `shotK_raw.mp4`), `note: "ตัดคำซ้ำแล้ว: …"` = the `_cut.mp4` exists and is the file to feed step 1. Only run it yourself when a scene arrived outside `ready` (no gate in the JSON).
 Run it as `uv run --with faster-whisper --with numpy python …`. It runs unprompted word-level ASR and looks for ADJACENT doubled phrases that the script does not contain twice.
 - exit 3 = repeat found and cut (0 credits). Use `sceneN_cut.mp4` from here on and NAME the cut in the delivery (text + seconds removed).
-- exit 0 = clean.
+- exit 0 = clean **for the full pass — when Fix reports a repeat anyway, re-probe the window he names with word-level ASR (two models) before believing it: the full pass collapses a doubled phrase into one utterance.**
 - Proven on ENFANT scene 2: it found `สเต็ปง่ายๆ` ×2, cut 5.792–6.458 (identical to the manual cut), and a re-probe of the cut file came back clean.
 - It replaces the manual "unprompted ASR" gate in `presenter-post.md`.
 
@@ -304,6 +304,13 @@ Practical slots:
 
 ## Lessons
 - **post_presenter.py drops a short Thai phrase when it sits between two short gaps** (FLAG: `script phrase ... SKIPPED`, and its subtitle line is missing from `subs.ass`). Spaces in the `script` string are phrase breaks, so a 2–3-word phrase flanked by short pauses becomes its own event and gets rejected. Fix: remove the space inside that phrase in the plan's `script` (merging it with its neighbour), re-run post_presenter, then grep `subs.ass` to confirm the phrase now has its own event. Read every FLAG line before sending.
+  **A NUMBER-only phrase (`9`, `20`) is the hard case: merge it with the FOLLOWING phrase, never the previous
+  one.** Its digit is folded into the previous phrase's ASR window, so the number's own slot has no voiced audio
+  and the phrase is SKIPPED — and `glue_numbers` only glues a number phrase that was NOT skipped, so the auto-glue
+  never fires. Merging left (`กันสนิม 9` → `กันสนิม9`) raises the previous phrase's char count past the 0.06 s-per-char
+  skip threshold and flips THAT phrase to skipped — a bigger loss than the one you started with. Merge right
+  (`9 ถึง` → `9ถึง`): the phrase then matches on `ถึง`'s characters, comes back `partial` (the sub still shows the
+  full text), and the digit stays on screen.
 - **A Flow thumbnail is a poor check.** Scene 1's first frame showed no bottle while later frames did. Download the 720p file and check frames before judging a scene.
 - **Judge a rendered product's TITLE from one full-resolution frame, never from a contact-sheet tile.** At
   thumbnail scale vision substitutes the nearest real product name for a stylised printed title — a fictional

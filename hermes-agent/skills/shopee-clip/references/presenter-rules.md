@@ -15,6 +15,10 @@
 - **ซับไทย (ทั้ง presenter + gameplay) = Itim 48 เหลืองพาสเทล ขอบน้ำตาลเข้ม ไม่มีกล่อง (`BorderStyle=1`)** — ฟิกปฏิเสธกล่องดำตัวขาว เพราะไม่น่ารักและบังสินค้า; ห้ามกลับไปใช้ `BorderStyle=3`. burn ด้วย `ass=…:shaping=complex` เสมอ (ไม่งั้นวรรณยุกต์ซ้อนสระบนพัง). จะเปลี่ยน look ซับ/ป้าย: render variant ลงเฟรมจริงที่ไม่มีตัวหนังสือ → แผ่นเทียบส่ง Telegram → `clarify` ปุ่ม (สูตรใน `references/presenter-post.md` → Changing the subtitle look)
 - **บทพากย์ต้องยาวพอเต็มฉาก ไม่งั้น Flow พูดซ้ำเอง (เจอ 2026-11-06 ทั้ง 2 ฉากของคลิปตู้เสื้อเด็ก KENZZO):** 10 วิ ต้องมีบท ~30–38 พยางค์ (พูดจริง ≥70% ของความยาวฉาก) + ต่อท้ายบรรทัด Audio ด้วย `พูดตามนี้ทุกคำ ไม่เพิ่ม ไม่ตัด ห้ามพูดประโยคใดซ้ำสอง พูดจบแล้วเงียบจนจบคลิป` ทุกครั้ง — และ **ห้ามเชื่อ CER ของ `post_presenter.py` ว่าฉากสะอาด** (initial_prompt กลบการพูดซ้ำ: ฉาก 1 รายงาน CER 0.0 ทั้งที่ซ้ำทั้งประโยค) ให้รัน `scripts/detect_repeats.py <scene_raw.mp4> --script <prompt> --cut <scene_cut.mp4>` บนเสียงดิบทุกฉากก่อนต่อคลิป — invoke it as `uv run --with numpy --with faster-whisper --with av python /opt/data/skills/shopee-clip/scripts/detect_repeats.py …`: bare `python3` has no `numpy`, and do NOT add `-I` (isolated mode drops the script's own directory from `sys.path`, so its sibling `heavylock` import dies — `-I` is only for `flow_upload_ref.py`, which imports nothing local) (unprompted word-level ASR หาคำซ้ำติดกัน แล้วตัดให้เอง 0 เครดิต exit 3 = ตัดแล้ว → ใช้ไฟล์ cut ต่อ และบอกคำ/วินาทีที่ตัดใน delivery) — บทยาวพอ (33 พยางค์) ก็ยังเจอซ้ำได้ จึงเป็น gate บังคับทุกฉาก ไม่ใช่แค่ตอนสงสัย — รายละเอียดใน `references/presenter-graphics.md` → 0a, กับดัก PyAV ใน `references/presenter-post.md` → Looped voiceover
 - รัน whisper ทีละงานเท่านั้น (RAM NAS น้อย — OOM 2026-11-05). ปก: โปสเตอร์ `scripts/make_poster_cover.py` ตาม `references/poster-cover.md` (ภาพจากช็อตดิบก่อนเผาซับ/pill)
+- **plan.json `model`: `auto` = small first, escalates to medium only when small's CER > 0.35** — a run that
+  KEEPS small just under the line aligns noisily (short phrases dropped, extra phantom `Flow said` flags).
+  When the flags look worse than the clip does and the run line says `model=small`, set `"model": "medium"`
+  and re-run; the cost is one longer whisper pass, the gain is a settled alignment.
 
 
 ## Multi-scene review gate — show EVERY scene to Fix BEFORE stitching (his standing rule, 2026-10-27)
@@ -58,9 +62,39 @@ same duration, 0 credits. That is the shape every "ตัดเฟรมนี�
 5. **`clipjob.py ready` runs on the REPAIRED file**, never the one Fix sent: a 📝 file is his review, so `ready`
    auto-approves — the approved artifact has to be the file that ships, and its repeat/CTA gates then read the
    repaired timeline.
+   **Exception — a revision of a DELIVERED clip:** after `clipjob.py reopen` the shot state stays `approved`, so
+   `ready` REFUSES (`not submitted`). Rerun the gates by hand on the repaired file (`detect_repeats.py … --script
+   shotK.txt` must exit 0, `ctarule.py shotK.txt`, ffprobe has audio), record the rerun in a `note`, then go
+   straight to `deliver` — it re-checks the rest (verify-clip, flags, hashtags). A cover whose hero frame sits
+   BEFORE the cut point is unchanged: reuse it as-is, no new cover pass.
 6. Only when word-level ASR shows NO speech inside the range could the seconds be dropped instead, but that
    shortens the clip against the board's approved total — freeze-cover stays the default. Name the repair (range,
    source frame, "เสียง/ความยาวเดิม") in `deliver --notes`.
+
+### A repeat IN THE VOICEOVER (Fix: "พูดซ้ำ 2 รอบ") — CUT; freeze-cover cannot help
+Freeze-cover keeps the sound, so it repairs visual defects only. A duplicated phrase is repaired by CUTTING
+(trim + concat, 0 credits) — the same shape `detect_repeats` applies when it fires — and a cut Fix names is
+never a re-gen.
+1. **Prove the repeat with word-level ASR on an ISOLATED window of the range he names** before trusting any
+   "clean" verdict: a full-pass ASR collapses the second utterance into the first, so `detect_repeats` exits 0
+   on a real repeat. Two models (small + medium) agreeing on the same windowed read settles it; his ears already
+   did — the window read sizes the cut, it does not re-litigate the defect.
+2. **Cut bounds come from an energy probe (10 ms RMS windows), never from ASR word timestamps** — ASR boundaries
+   jitter ~0.15 s and place tokens inside measured silence. Probe both edges of the repeat and cut at the
+   silence-gap MIDPOINTS so no syllable clips; encode FB-safe (`-pix_fmt yuv420p -profile:v high -level 4.0`,
+   faststart). A two-segment cut = two `-ss`/`-to` segment encodes + the concat demuxer — a one-graph
+   `trim`+`concat` needs a `split` filter first, since one output pad cannot feed two trims.
+3. **Never put `afade=t=out` on a concat output unless the fade ends exactly at EOF** — an out-fade silences
+   everything AFTER `st+d`, so a mid-clip seam fade wiped the clip's whole tail (the CTA line with it) and the
+   damage read as a missing ASR phrase. A seam that sits inside measured silence needs no fade at all.
+4. **A cut seam makes whisper hallucinate script tokens across the gap** (`Flow said '…' not in script` flags).
+   Settle them from the energy probe or a +30 dB boost transcription of the region — speech sits near −12 dB,
+   a reverb tail near −30 dB, real silence lower; no audible word = clear the flag with the measurement stated
+   in the ack value and `deliver --notes`, never as Fix's call.
+5. **A mid-clip cut shifts EVERYTHING after it**: re-run fx (punch windows move), post (pill/sub times re-measure
+   themselves) and gfx against the NEW timeline — every gfx time comes from the fresh `report.json`.
+6. Name the range, seconds removed and the new total against the board total in `deliver --notes`; report the
+   shortened clip honestly — never re-cut it back to the planned length and never re-ask.
 
 ## Lessons from the 2026-11-08 Pureen run → `references/pureen-run-lessons.md`
 Narrow-layout, two-scene presenter lessons. Read it when a run comes up at ~800 px or chains two presenter scenes.
