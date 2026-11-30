@@ -52,8 +52,15 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   performing its action.
 
 ## Defect classes
+- **When Fix names the time range of a defect, re-sample THAT range at ~280 px tiles and ask COUNT questions — a
+  generic "is the product deformed?" read at thumbnail scale passes defects he can plainly see.** Ask literally,
+  per frame: `how many <product>s, how many hands, NORMAL or DISTORTED:<what>` — counting catches extra or fused
+  parts (a second hand appearing on the grip, a second tool entering frame) that a shape question on 150 px tiles
+  answers NONE. His window is an estimate of where he paused, not a frame number: extend it a few seconds each way
+  until two consecutive clean frames bookend the defect before cutting anything.
 - **A contact sheet's own filename/timestamp labels are annotations, not on-screen text — say so in the question.** Otherwise the reader reports `f1.jpg @ 0.5s` as a caption the video drew, which reads as a text defect that does not exist. Name the labels as sheet furniture in the prompt ("the text above each frame is my label, not part of the video"), and treat any text answer that quotes a filename as the annotation, not the clip.
 - **A geometry verdict read off a SHEET is not a verdict — confirm it on the pixels of the actual frame.** The sheet's own black label bar sits directly above each tile, so a reader reports `hair cut flat by the top edge` on a frame whose top rows hold zero dark pixels, and the same furniture reads as a dark border or a shadow. Before any "cut / touching the edge / clipped" claim enters a review, crop that edge straight from the video (`-vf crop=720:220:0:0`) and count dark pixels (luminance < 90) across the subject's columns in the top ~30 rows: zero = background there = CLEAR, a wide span = genuinely cut. Pixel counts decide geometry; vision reads decide presence, wording and identity.
+- **Brand text printed on the object is not Flow-drawn on-screen text — settle it with a TIME SWEEP, not a read.** OCR the same band (top ~240 px) at 4–6 timestamps with RapidOCR: a string whose bbox MOVES between frames and vanishes once the object leaves frame is print on the product the presenter holds (the ON-SCREEN TEXT: NONE clause binds overlays, not the object), while a string pinned at fixed coordinates is a Flow overlay and a real text defect. A single frame cannot tell them apart — both read as floating text — so a one-frame "stray text" verdict is never reportable, and calling product print a defect costs a paid regen of a shot that was correct.
 - **A price-shaped detail IS a price.** A yellow/green shop sticker on the case's shrink wrap — or any price tag the model paints onto the product — counts as a price defect even when its figures are illegible. Report it as a sticker with its frame time; never fold it into "no price reached the screen", and never quote a figure you could not read. Both directions matter: an unread price must not be claimed present, and a present price-shaped tag must not be reported away.
 - **A zoom settles only the frame it zoomed.** Two frames of the SAME date caption can return different years (2026 vs 2020) while both read the same Thai day/month line — the year is the model's preferred silent swap. When zooms disagree on a digit, that date's year is UNREADABLE: give Fix both candidates plus the brief's date, and do NOT pick the candidate that matches the brief — a hallucinated digit matching the brief is indistinguishable from the real one.
 - **Two reads of ONE zoomed crop disagreeing about a printed detail is a cue to change the FRAME, not the wording.** Re-asking the same crop buys a third guess — instead sample a different frame where the product is held larger and ask the identical pointed question ("is there a red band across the case's top edge, transcribe it"). Agreement between two such frames is the verdict; continued disagreement means the detail is illegible, so quote every candidate with its frame time and let Fix judge from the clip. Never clear a frame on the single read that happened to agree with the brief.
@@ -125,3 +132,19 @@ margins), row/column brightness probes for edges and for "is there content up he
 audio cut timing, pixel-diff means for "did that overlay render". The post frame sheet and the cover read are not
 optional: when the count says the budget is spent, check `clipjob.py status <job>` → `vision` first (a queued
 job's count was inflated by the job ahead until 2026-11-27).
+
+## Own frame reads
+(from `house-rules.md` → Vision budget, 2026-11-30)
+
+Frames you pull yourself to place a beat or identify a product count the same way: ONE labelled sheet of ~8
+frames answers every beat (when she lifts the product, where the graphics can go) in a single call, and a
+printed TITLE is settled by ONE full-res frame — a sheet tile substitutes the nearest real product name for a
+stylised one (`presenter-graphics.md` → Lessons). Prefer a pixel probe (hue/row profiles) over either when the
+question is a coordinate.
+
+- **A timed-out sheet read is rebuilt, never resent as is:** crop to the tiles that carry the question and stay
+  ≤ ~1200 px, then read once — the timeout already burned one call, so the rebuild is the sheet slot's one retry
+  (the same rule `poster-cover.md` applies to a `check_sheet` timeout). If it times out again, settle from pixels:
+  element presence = region pixel count at a time inside its window vs outside it (0 vision) — read the ASS colours
+  from `graphics_layer.py` `COL` as `&HBBGGRR` (mint `&H26C98A` is RGB(138,201,38) GREEN), or a probe written from
+  the name alone ("mint/teal") returns 0 on an element that is drawn and confirmed.

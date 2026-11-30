@@ -14,6 +14,12 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   `house-rules.md` → Credits) — 10 + 10 = 60 does not, and a regen on
   top of 48 usually does not either (`house-rules.md` → Credits).
 - **Keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
+- **In 📝 mode Fix sets the durations himself, so plan only what the duration buttons offer (4/6/8/10 s) unless
+  this run has SEEN the 1-s slider work** — a board promising 3 s per shot comes back as three 4 s files, and then
+  the clip length and the credits follow the FILES: sum the actual durations, and put the delta from the board's
+  total (and the real credit figure, rate × file duration — the job row's `credits` are computed from the PLANNED
+  seconds, so longer files make it under-report) in `deliver --notes`. Never re-cut the delivered clip down to the
+  planned total, and never re-ask: his own render durations are the answer.
 - Mix shot types:
   - `P` presenter to camera (hook, reaction, result) - character chip attached, Flow voiceover.
   - `H` hands close-up doing the action (no face, NO character chip - also avoids the prominent-person refusal).
@@ -23,7 +29,14 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 - **Count each shot's พากย์ against the LENGTH gate before the board goes out**: `ก-๙` + Latin/digits inside the
   quotes, ≤11.5 per second on the final shot and ≤12/s elsewhere (`clipjob.py new` prints it as `vo_rate`; `pack`
   refuses past it). The gate fires only after Fix has approved, so a line over it can then be fixed only by
-  editing the script he signed off on — measure first, send second.
+  editing the script he signed off on — measure first, send second. Measure the line AS WRITTEN FOR THE BOARD,
+  before `send_status.py` — `new`/`pack` are the only automated checks and both run after the approval tap:
+  `len(re.findall(r'[ก-๙A-Za-z0-9]', line)) / seconds` per shot. **That number counts CHARACTERS, not seconds of
+  speech** — a Thai syllable averages ~2.9 of them, so `chars / 4` is NOT a duration: divide by ~2.9 first, then by
+  the ~4 syllables/s rate (110 chars ≈ 38 syllables ≈ 9.5 s, which fills a 10 วิ shot). Sizing a shot from
+  `chars / 4` reads every line ~3× too long and gets a line that already fills the shot cut down. An approved line still coming back over is
+  trimmed, never re-drafted: cut function words and filler only, keep every selling point and the link line last,
+  and put the trim in the job's `note` (a length-fit edit, not a new script).
 - **The พากย์ lines printed on the board ARE the approved script** — the scene's `Audio` line (🧑) and the post TTS plan (📦) take them verbatim, with length-fit edits only: expanding the content contradicts the approved board and burns a TTS take just to learn it overshoots the shot.
 - Plan the graphics v2 layer per shot: punch-in at the money moment, EN pill (<=2 words), product cutout, before/after card. **Count the pill's whitespace tokens while writing the board**: `&` is its own token, so `Tie & Go` = 3 and `post_presenter.py` refuses it — that gate fires only after the approved board is already running, so word pills ≤2 tokens from the start. **📦/✋ have no punch-in** — `graphics_layer.py` has no zoom effect — so for those modes the board plans a sticker (arrow/sparkle, `anim: pop`) at the money moment instead; never promise in an approved board what post cannot render.
 - Flag risky actions (zips, valves, fine finger work, text on product) and name a fallback shot.
@@ -70,7 +83,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ⚠️ ช็อตเสี่ยง: <n> (<why>) สำรอง: <alt>
 🔎 เช็คสินค้า: <ชั้น/ลิ้นชัก/ล้อ N> · <สี> · <สูงประมาณ เอว/อก/หัว>
 ```
-**กราฟิก: promise only what `autogfx` places from a flag** (`presenter-graphics.md` top): `pill "<EN ≤2 words>"`, `zoom <beat> (หน้า/สินค้า)`, `สติกเกอร์สินค้า` (cut-out, ช็อตสุดท้ายถ้าไม่ระบุ), `headline "<คำ>"`. Each may be left out when it does not fit the real frames; the board says "ถ้ามีที่วาง" once, not per item.
+**กราฟิก: promise only what `autogfx` places** (`presenter-graphics.md` top): `pill "<EN ≤2 words>"`, `zoom <beat> (หน้า/สินค้า)`, `สติกเกอร์สินค้า` (cut-out, ช็อตสุดท้ายถ้าไม่ระบุ), `headline "<คำ>"`, and `sticker sparkle/heart` — the vector sticker is the one element with NO flag: `autogfx.py gfx` places it itself, one per ~2.6 s window with the kind cycling sparkle → star → heart, so a Fix ask for 「อีโมจิ/น่ารัก ๆ/ sparkle」 goes on the board as a sticker promise and lands without a flag. Emoji themselves go in the Thai caption at `deliver`, never in the Flow prompt (the ON-SCREEN TEXT block bans emoji there, so Flow would draw them) and never in the Thai subs. Each may be left out when it does not fit the real frames; the board says "ถ้ามีที่วาง" once, not per item.
 **Shot count, seconds per shot, per-shot credits and the total are MANDATORY lines (Fix 2026-11-09).** Credits, Omni 1.2 Flash 720p x1 = 3 per second (4 s = 12, 6 s = 18, 8 s = 24, 10 s = 30; `clipjob.py cost --seconds 8,6`); published rates, not measured here yet, so mark every figure `≈`. Size each shot to its speech (6–8 s normal), never above 10 s, and cover the remaining clip seconds in post (0 credits). Before each submit read the Settings panel `Generating will use N credits`; if it differs from the board, tell Fix before generating.
 Then ask with `clarify`: `["ผ่าน เริ่ม gen (≈X เครดิต)", "แก้ storyboard", "ยกเลิก"]`. Unanswered = zero spend, no generation.
 The board itself goes out FIRST as its own message (`S/send_status.py`, posts its first argument verbatim); the `clarify` carries only the buttons (router step 6) — a board stuffed into a question text is a wall of text on the phone. When the source images show two colourways, make the approval buttons carry the colour choice, so the same tap approves the board and resolves the colour. **The button cap is 4 and two asks can compete for it:** the quota length fork needs both split buttons because it decides the credits, so with three or more colourways there is no button left for colour — name the default colourway in the board body (what the ad's hero shows) with the route to change it (`บอกใน แก้ storyboard`) and keep the fork on the buttons. **The same slot carries a photo-gate fork** (use the partial ref / wait for a
@@ -94,8 +107,12 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
   `character` value in clip-log — reading it alone repeats the face Fix already saw in the last clip. Take the
   newest `character` row in clip-log, exclude that name, choose at random from `character_roster` in
   `/opt/data/clips/flow-state/<project-id>.json`, and name the pick on the board.
-- **Draw only from roster names that have a portrait** in `/opt/data/clips/characters/` (a male pick only when
-  Fix asks). `--character` is MANDATORY for a presenter job — `new` refuses without it and refuses a name with no
+- **Draw only from roster names that have a portrait** in `/opt/data/clips/characters/` **and that are female** —
+  the roster holds male characters too (each one named in the flow-state file's `notes` array, e.g. "first MALE
+  character" / "MALE … Male = pick ONLY when Fix asks"). Read those notes and drop the male names from the pool
+  TOGETHER with the last-used face BEFORE `random.choice`: a raw roll over `character_roster` lands on a man and
+  costs a re-roll, and a male presenter is prompt-only with no chip (rule below). `--character` is MANDATORY for a
+  presenter job — `new` refuses without it and refuses a name with no
   file on disk — so when the exclude-the-last-use rule leaves a roster name that exists in Flow but not on disk,
   export that tile (`flow-driver` `templates/character-prompt.md` → Export an EXISTING character) rather than
   creating a character: one fetch beats a create → rename → export cycle, and it costs no browser round of its
@@ -103,7 +120,13 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
 - **When Fix's order names the character's OUTFIT or work setting (ชุดช่าง / ชุดทำงาน / ฉากไซต์งาน), create a new
   character whose PORTRAIT wears it** — Flow reproduces the chip's wardrobe, so a prompt-line outfit override loses
   to the chip; reuse a roster character only when he names the person, not the clothes. The create flow and its
-  click/page pitfalls: `flow-driver` `templates/character-prompt.md`.
+  click/page pitfalls: `flow-driver` `templates/character-prompt.md`. (When the presenter runs prompt-only — the
+male rule below — skip the create: the outfit goes into the prompt's look line.)
+- **A male presenter is prompt-described, not chip-backed:** every shot opens `The presenter is a MAN — <look>,
+  wearing <outfit>` and NO character chip is attached (a male chip image was ordered out after gens failed on both
+  Omni versions; the runs since shipped prompt-only and kept one man off the chained last frames). `--character`
+  still names the recorded face for the job record and the portrait grid, and the same look line repeats verbatim
+  in every shot so chained scenes keep one face.
 - **Write the prompt's presenter line from that character's recorded look, never her NAME and never a generic
   "young Thai woman"** (`references/house-rules-history.md`). Looks of all twelve: `flow-driver` `references/flow-steps.md`
   step 2; flow-state `roster_note` = only the last three added. `pack`/`reserve` refuse a name in the prompt

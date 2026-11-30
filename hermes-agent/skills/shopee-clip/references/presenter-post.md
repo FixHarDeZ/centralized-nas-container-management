@@ -93,6 +93,28 @@ A re-gen is NOT the only remedy — the repeat can be removed from the delivered
 - **post_presenter auto-adds a `Link below!` pill to the final scene** whenever none is planned. For a CTA-less clip set `NO_AUTO_CTA=1` in the environment (the script honours it), or the pill lands on the last seconds anyway.
 The mute-and-patch alternative (kept for when a cut would break a gesture): voice and music share ONE track, so muting leaves a hole in the music — splice music-only audio from a speech-free span of the same scene over the repeat instead, with ~30 ms crossfades, via stdlib `wave` + numpy, then remux `-c:v copy`.
 
+### Freeze-replacement when the defect is VISUAL but the audio must stay
+When Fix asks to cut a span out of a clip whose VO runs through it ("ตัดช่วงนั้นออก"), cutting video AND audio
+chops the sentence mid-word — replace the span's VIDEO only and keep the frame count: clone the last clean frame
+before the span across it, then mux the ORIGINAL audio back. Duration, VO, sub and pill timings stay identical, so
+only the post chain has to be rebuilt; nothing is re-timed.
+- Snap both edges to frame boundaries (24 fps → n/24), and make the freeze source a frame that passes the defect
+  check itself — a freeze pins ONE frame for the whole window, so a bad source ships the defect for the entire span.
+- Build the freeze as its OWN segment (`ffmpeg -loop 1 -t <DUR> -r 24 -i clean.png …`), never `tpad` inside the
+  main filter graph: `tpad=stop_mode=clone:stop=…` appended zero frames in one run and the output came out N frames
+  short — only a `nb_read_frames` count reveals it.
+- Join with the concat FILTER over separately encoded segments, then mux the audio with `-c copy`. The concat
+  DEMUXER + `-c copy` writes non-monotonic timestamps: ffprobe still counts every frame, but
+  `select='between(n,…)'` decoding stops at the join, so the verification itself looks broken.
+- Verify by pixel mean-abs-diff, not by eye: every in-window frame against the freeze source must sit at
+  re-encode noise (~1–2); >10 means the window missed the span. Re-verify in the SHIPPED file after the post chain
+  re-encodes it — Fix watches that file, not the working copy.
+- A hold of ≲0.5 s reads as a natural pause; over ~1 s, freeze on the last clean frame of the beat rather than a
+  mid-motion pose, and say in the delivery that the clip holds for N frames there.
+- Rebuild = `presenter_fx` → `post_presenter` → `autogfx gfx` → `graphics_layer --check` + render → the usual
+  gates. `gfx` REGENERATES gfx.json, so any headline placed by hand (dropped-pill/CTA fallback) must be re-added
+  before `--check`. Then `clipjob.py reopen --reason …` and the same `deliver` command — it logs a REVISED row.
+
 **uv-env pitfall for the probe:** in an ephemeral `uv run --with faster-whisper --with numpy` env, `WhisperModel.transcribe(<path>)` dies with `TypeError: open() got an unexpected keyword argument 'metadata_errors'` (PyAV/faster-whisper mismatch) — which reads as a broken model. Decode the wav yourself and pass the array (a freshly cut `.wav` is still a path — EVERY path argument to `transcribe` hits this same TypeError): `ffmpeg -i scene.mp4 -ac 1 -ar 16000 s.wav`, then stdlib `wave` → `np.frombuffer(raw, np.int16).astype(np.float32)/32768.0` → `m.transcribe(audio, language='th', vad_filter=False)`. Skip the file and the header entirely with `-f f32le -` → `np.frombuffer(raw, np.float32)`. Run one ASR job at a time (RAM).
 
 ## Two-scene recipe (the delivered build)
@@ -110,6 +132,11 @@ The mute-and-patch alternative (kept for when a cut would break a gesture): voic
 ## Pitfalls
 - **Plan the total length before you read the output.** Final duration ≈ Σ(scene seconds) − (N−1)·xfade − Σtrim. Five 4 s scenes with xfade 0.25 and small head-trims came out 18.4 s, not 20. To hit the ordered length, use `xfade: 0` (hard cuts, the seam whoosh still plays) or give the sum enough headroom, and state the real length in the delivery.
 - **A pill longer than 2 words aborts the whole run** (`pill … has >2 words`) and leaves the previous out.mp4 in place. Check the sha changed after every run. Write pills as 1–2 words before the run starts.
+- **Edge text in a raw shot (`text` gate at `ready`, 2026-11-30):** `textsweep.py` (OCR every 0.5 s, 0 vision) flags
+  text pinned at the top/bottom edge — UI chrome or a caption Flow drew (onikuma-t27: an Instagram post frame
+  0-2.2 s in Fix's 📝 file). 🤖 = ❌ in the review; 📝 = a note to Fix on the auto-approve message. In post, push the
+  band out of frame for that span (a `presenter_fx` zoom/crop on the shot) or freeze-cover it (`presenter-rules.md`
+  → defect range); never ship it, and name the fix in `deliver --notes`.
 - **Flow may speak words the script does not contain** (an ad-lib interjection at the start of a scene). post_presenter reports it as `FLAG: … not in script` and burns no subtitle for it, so the viewer hears a word the subs never show. Decide per clip with Fix: deliver as-is or regenerate that scene. Do not silently cut it.
 - **Kill Chrome before the post run.** `post_presenter` (whisper + ffmpeg) exited 137 (OOM) while the Flow browser was still resident on the NAS (~8.4 GB used of 11.9 GB). Close Chrome once generation and downloads are finished, then run the post step alone.
 - **Check the delivered file, not the scratch copy.** `verify-clip.py` flags a file byte-identical to its own Downloads original as a duplicate. Run verify on the Downloads path itself (the `ok:true` verdict carries `sent_from`), not on a copy in scratch. **Never pre-copy `final.mp4` into a Downloads dir before `clipjob.py deliver`** — deliver re-runs verify on the workdir file and reads your own copy as `byte-identical to an earlier clip`; delete that copy and re-run the same deliver command (finished steps are skipped).

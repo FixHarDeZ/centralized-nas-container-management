@@ -34,6 +34,34 @@
 
 
 
+## A shot that comes back with a defect Fix names on it ("ช่วงวิ X-Y เพี้ยน ตัดออก")
+
+Repair the take: do not re-gen it, and do not delete those seconds — removing them cuts the voiceover mid-sentence,
+and the subtitles, the approved length and the board total go with it. Freeze-cover the range instead: same audio,
+same duration, 0 credits. That is the shape every "ตัดเฟรมนี้ออก" order takes.
+
+1. **Find the real range in ONE vision call.** Build a labelled sheet spanning the range he named plus ≥0.5 s of
+   margin on each side — ~0.2 s steps inside the range, coarser outside, continuing out to the first stretch that is
+   plainly clean — and ask for a per-tile "ปกติ / เพี้ยน" verdict in a single read. His range is a perception, not a
+   measurement: the warp usually runs past it at one edge, and one wide sheet beats three edge probes, which are
+   vision calls the post frame sheet and the cover still need.
+2. **The freeze source is the first clean frame AT the resume time**, not a sharper frame from before the cut: the
+   seam then continues from an identical image. An earlier source makes time run backwards at the resume (a
+   stutter), and a source from another shot scale turns a held close-up into a jump cut — a defect inside one shot
+   gets covered from that same shot.
+3. **One ffmpeg pass**: `[0,t0)` + the source frame looped for `t1−t0` + `[t1,end)`, audio `-c:a copy`,
+   `-pix_fmt yuv420p -profile:v high -level 4.0`, source fps. `trim` snaps to frame boundaries, so the freeze
+   starts one frame early — correct, not a bug.
+4. **Prove the seam with pixels, not an eye pass**: mean |Δ| between the last freeze frame and the first resumed
+   frame ≈ encoder noise (< 2) and the frame mid-freeze ≈ its source (~0); a seam above ~10 means the source is
+   not the resume frame.
+5. **`clipjob.py ready` runs on the REPAIRED file**, never the one Fix sent: a 📝 file is his review, so `ready`
+   auto-approves — the approved artifact has to be the file that ships, and its repeat/CTA gates then read the
+   repaired timeline.
+6. Only when word-level ASR shows NO speech inside the range could the seconds be dropped instead, but that
+   shortens the clip against the board's approved total — freeze-cover stays the default. Name the repair (range,
+   source frame, "เสียง/ความยาวเดิม") in `deliver --notes`.
+
 ## Lessons from the 2026-11-08 Pureen run → `references/pureen-run-lessons.md`
 Narrow-layout, two-scene presenter lessons. Read it when a run comes up at ~800 px or chains two presenter scenes.
 

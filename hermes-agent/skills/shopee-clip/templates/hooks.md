@@ -23,6 +23,10 @@ log the custom id — rotation never justifies a mismatched hook.
 The category argument is the `hooks.md` section id (`game|gadget|home|beauty|fashion|food`); an id outside that
 set returns `no candidate hook ids` with no list — read the `##` sections of `hooks.md` to get the id, don't
 invent one from the product noun.
+**A product with no section of its own (hand tools, outdoor gear, sports gear) takes `gadget`** — that is where
+the log's prior rows of that class already sit, and `gadget`'s lines are generic enough to take a subject swap.
+Never invent a section id for such a product, and never re-pick because the wording feels off: swap the subject
+and keep the id (next paragraph).
 When the picked hook's subject does not fit the product (a desk line for a wearable), keep the returned
 `hook_id` and swap only the subject noun — the LRU tracks ids, not wording, so a rewritten line with the
 original id keeps the history intact; do not re-pick for a subject mismatch.
@@ -88,6 +92,7 @@ EN pill = the caption for the hook beat (≤2 words, EN only).
 | `gph-10` | "วันที่ <วันวางขาย> นี้ ใครยังไม่พรีฯ ระวังตกขบวน" | FOMO / release date | `DAY ONE` | 📅 |
 
 Notes: `gph-10`'s `<วันวางขาย>` is spoken as words ("สิบห้าพฤศจิกายน"); on the pill use `DAY ONE` or `25 FEB` style (≤2 words), never the full date with year. `gph-1`/`gph-4`/`gph-7` without a confirmed `<เกมที่คล้าย>`/`<แนวเกม>` → choose another id rather than guessing.
+- **A hook the FOOTAGE cannot pay off is the same call**: `gph-5` needs a scene the viewer could fail (a jump, a trick, a hard corner) — no such shot in the source → take the next eligible id instead of forcing the line (`gph-8`/`gph-6` carry no premise); a swapped noun cannot invent the missing beat.
 - **The pill column must fit `build_v5`'s 2-word pill gate**: `gph-4`'s `WAIT FOR IT` is 4 words and the build hard-fails any pill over 2 → use `DON'T SKIP` (same callout meaning) as the pill when gph-4 is picked, keep the id, and name the swap in the delivery notes.
 - **`gph-7`'s "มาแน่" fits only a game that is not on sale yet** (pre-order / upcoming). Once it ships, swap the verb (ต้องมี / ต้องโดน) and keep the id — the same rule as `gph-3` above.
 

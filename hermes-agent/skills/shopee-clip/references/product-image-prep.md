@@ -22,10 +22,15 @@ A vision call takes 20–150 s here. One job spent 55 min on ~14 crop → check 
 - **Size every sheet for the call: ≤ ~1100 px on its long side.** A sheet that outlives the call's timeout costs
   the check anyway and buys nothing — downscale the SAME sheet and re-ask the same `question=` once, rather than
   splitting it into two reads that each spend a check.
-- **When the intake sheet shows EVERY image is a composed ad graphic, start the brand lookup IN PARALLEL with
-  that first crop sheet** (one `web_search` for the brand's official store + the root `products.json` curl in
+- **When the intake sheet shows EVERY image is a composed ad graphic, run the brand lookup BEFORE building
+  the first crop sheet** (one `web_search` for the brand's official store + the root `products.json` curl in
   "official brand renders" below): a clean official packshot makes the whole salvage unnecessary, and two
   failed crop sheets are exactly the point at which the brand site gets tried anyway — spend the search first.
+  **Key the `products.json` title grep on the model code in the ORDER** (`T27`, `K30`), not on the product
+  noun — the brand's own title carries the code, so one root curl returns that model's whole gallery. Then ONE
+  sheet read (per-tile identity match + text + people, and it names the clean picks) plus free OCR on the exact
+  files you attach closes the gate for those tiles, and the crop round is skipped entirely (both crop checks
+  saved). A miss on the code is not a dead end: widen to the product noun before falling back to crops.
 - **The verdict call must carry the answer slot: `vision_analyze` takes `question=`, not `prompt=`.** An
   ignored argument comes back as an unsolicited description instead of the verdict you asked for, and the round
   trip still burns one of the two checks — write the whole numbered question into `question=` the first time.
@@ -49,7 +54,10 @@ A vision call takes 20–150 s here. One job spent 55 min on ~14 crop → check 
   candidates from those boxes, padding away from the text side — vision draws these boxes SMALL, so expect
   to keep only the tiles whose text sits entirely along one edge, and name the ones you drop. The budget
   counts CANDIDATE verdicts (sheets you ask "is this clean?"); a locator asks only for positions, so it may
-  sit once between the two sheets — but it never replaces the second verdict.
+  sit once between the two sheets — but it never replaces the second verdict. **On a composed ad whose layout no
+  probe resolves (copy zones and product interleaved), run that locator read BEFORE the first sheet instead of
+  after it:** its boxes design the candidates, so the first sheet usually passes and the second verdict stays in
+  reserve for the hero crop.
 
 ## Lifestyle photos — a styled room is a valid reference
 Shop photos often show the product set up in a real room: a clothes rack holding clothes and a bag, a shelf with jars, a desk with a lamp. When the photo has no text/UI/people, it passes the photo gate AS IS. Do not refuse it, do not ask Fix for a plain-background photo, and do not try to cut the product out (thin white frames on a pale wall do not survive a cutout, and the props show what the product is for). (2026-11-10: a clothes rack in a bedroom was refused as "not product-only" and stalled the order.)
@@ -109,6 +117,23 @@ read — it costs no extra vision round when folded into the question you alread
   OTHER side — without a turn-around beat half the product never reaches camera, which is the defect the
   storyboard gate exists to catch.
 
+## A printed game case nobody can read — settle identity by COVER ART, not by re-reading the title
+Three vision reads of one Switch case returned three different Square Enix titles: a stylised logo is drawn art, so
+word-level reads disagree while the ARTWORK is unique and directly comparable. The illegible-wordmark rule in
+`house-rules.md` still keeps the title out of VO and pills — it does NOT force dropping the reference:
+1. Run `scripts/box_crop.py` for the candidates as usual, then tile those candidates AND the publisher's official key
+   art side by side on ONE sheet (tile labels drawn in code), sized for the call.
+2. ONE `vision_analyze`: MATCH / DIFFERENT per candidate against the official art, plus the whole-case and
+   price/promo/UI/people verdicts — one check closes identity AND the photo gate together.
+3. MATCH = the photo really shows the product the order names (note it and continue); no match = the listing photo
+   is another title — build around what the order text leads with and name the dropped image in the delivery.
+Getting the official art from a console storefront: FASTEST is one grep for `productImage({"shape":"square"})` in
+the page HTML — that field's id IS the square key art (fallback when the field is missing: the page carries
+SEVERAL `publicId`s for one nsuid and MOST are 16:9 screenshots, so among the hashes take the one referenced
+WITHOUT an `ar_…` transform). Fetch at
+`https://assets.nintendo.com/image/upload/w_1600/q_auto/f_auto/<publicId>` and ffprobe it BEFORE attaching:
+~1:1 (1600×1600) = cover art; 16:9 (1600×900) = you grabbed a screenshot id — go back to the square field.
+
 ## Salvage recipe — locate, cut, verify by pixel probes
 1. Copy the cache image into a scratch dir under a descriptive filename and `ffprobe` it for WxH (the picker lists by filename, so make it descriptive).
 2. **Locate the product, trying in this order — stop at the first that returns numbers:**
@@ -136,6 +161,16 @@ read — it costs no extra vision round when folded into the question you alread
    - *Stray ad text inside the crop*: scan for glyph-like pixel runs in the kept region (non-background density maps — an 8×8 grid of non-background counts, then a fine ASCII map over any hot cell). A single line of small dark glyphs at a corner is ad copy (variant colour labels, wordmarks), not the product.
    - *The text question is OCR's, not vision's.* Run `uv run --with rapidocr-onnxruntime --with pillow python -c "…"` on the EXACT crop you mean to attach before any verdict sheet: it returns every string with its box in seconds and costs no vision budget, so a clean answer is "only the packaging's own printing" and any other string tells you which edge to move. A verdict read on a downscaled contact tile misses small claim copy running along one edge — OCR does not, which is how a tile called clean still fails the final listing read.
 4. **Removing a stray glyph line without damaging the product or the background:** paint the text's bounding rect (a few px of margin) by vertical interpolation — for each column, blend from a clean row a few px above the rect to a clean row a few px below. Guard the rect first with two tests: (a) NO product-hue pixels inside it, and (b) dark pixels are confined to the text's own y-band — glyph antialias cores ARE dark (`min(rgb) < 90`), so a bare "dark pixels present" must NOT abort the paint, only dark pixels outside the text band must. Keep the rect off background boundaries too: a red/white diagonal edge crossing the rect gets smeared by the interpolation, which is visible damage — start the rect just right of such an edge instead of covering it.
+- **Paint every rect of one image in ONE process.** PIL edits live only in memory: a second script that re-opens
+  the source silently discards the first run's paints, so the file ends up carrying only the last run's edits and
+  an OCR run in between proves nothing. Collect every rect (text lines, icons, connector lines, banner slivers)
+  into a single script that paints → crops → upscales → OCRs, and trust a clean OCR only when it ran at the END of
+  that same process.
+- **A flat-fill fallback must sample a column that is background at EVERY row of the rect.** A diagonal product
+  crosses x-columns between rows, so a column clean near the rect's top can be inside the product at its bottom,
+  and the fill then smears product pixels across the whole rect as a grey band. Check the sample column per-row
+  (or fall back only where the guard rows above AND below are clean across the full rect width); vertical
+  interpolation is safe only when both guard rows are clean for every column of the rect.
 5. Ship the clean crop and tell Fix in the delivery which promo elements you cut away (headline, 0 % / installment banner, bank logos, CTA button, variant-colour label).
    - **Run the final listing read as FIVE questions on EVERY crop, in one call:** every readable text verbatim, any price/currency, any shop wordmark, whether any HUMAN OR HUMANOID FIGURE appears, and WHAT PRODUCT the crop shows — a real photo, a face at any size, or a rendered/stylized game character printed on the product's own artwork (character livery on a controller strap or faceplate counts). The figure question is not optional — Flow's prominent-person refusal is driven by the ATTACHED image, not the wording, so a figure caught here costs one vision round-trip while one that reaches the submit costs a whole refused generation (SKILL.md → Pitfalls). **A read that answers "no real human face" while character art sits ON the product is NOT a clearance**: ask about humanoid figures explicitly, and when the product's surface is covered in character art, crop a region WITHOUT a figure (grip, panel, spec band) instead of shipping the whole product shot. **Exception — a printed game box/case:** its cover art IS the product and no figure-free crop keeps identity, so attach the official packshot whole (the figure bar targets real people and photographs — a rendered game character on a cover has submitted as an ingredient without refusal); still run the humanoid read, and name the on-box figure in the storyboard. Ask it of the crops, not only of the source ad: a rectangle placed by eye can put a head at an edge the full-image read never mentioned.
    - **A reference that shows a real child or toddler is not attachable, even when the product is clean.** Ad composites often put a child in the bath or in use beside the product. Drop that image, or crop to the bottle only with the child fully outside the crop, and verify with a humanoid read on the crop. Vision bboxes around such ads place the bottle's base close to the child, so pad outward and verify.
@@ -244,19 +279,29 @@ Ad layouts put headlines and badges across the product area. When the remaining 
 
 ## When the listing and the art disagree
 The listing Fix pastes and the ad he attaches can name different variants (link says one set number, the ad banner says another). Do not silently pick one: keep the variant code out of both voiceover and captions so the clip cannot contradict the box on screen, then say so plainly in the delivery and offer to re-shoot the clip from a correct photo — that spends another clip of credits, so it is his call, never a silent re-run.
-**Spec numbers are gated (`speccheck.py`, 2026-11-27).** keem-herm-loud-800a: the listing said 800A, the holder in Fix's first photo prints "300A ELECTRODE HOLDER"; Hermes searched "300A 800A" and still put 800A on the board, in the VO, a pill and the cover without a word to Fix. Now `intake_images.py` OCRs the copied photos (turned ±30/45/90°: a rating printed along a slanted barrel reads only once turned) whenever the `--product` title names a number + unit (A V W kW mAh Ah Wh Nm rpm Hz GB TB, แอมป์/โวลต์/วัตต์) and prints `spec_conflict` + `next` when no listing value is printed on any photo while a photo prints another value of that unit. From then on `pack` / `reserve` refuse a shot prompt carrying either number (digits or Thai words: แปดร้อยแอมป์), and `deliver` refuses one in the caption, post hook, hashtags, pills, subs, gfx texts or the cover's own OCR. Write the board without the number and put the question in the approval clarify (one button per number); his pick = `clipjob.py spec <job> --ok 800A`, accepted only when a reply of his after the conflict names that number (a plain ผ่าน tap does not). `clipjob.py spec <job> [--rescan]` shows the state.
+**Spec numbers are gated (`speccheck.py`, 2026-11-27).** keem-herm-loud-800a: the listing said 800A, the holder in Fix's first photo prints "300A ELECTRODE HOLDER"; Hermes searched "300A 800A" and still put 800A on the board, in the VO, a pill and the cover without a word to Fix. Now `uv run -q --with rapidocr-onnxruntime --with numpy --with pillow python scripts/speccheck.py scan --title "<listing title>" img1.jpg …` OCRs the copied photos (turned ±30/45/90°: a rating printed along a slanted barrel reads only once turned) over the units in its own list (A V W kW mAh Ah Wh Nm rpm Hz GB TB, แอมป์/โวลต์/วัตต์), and reports `conflicts` when no listing value is printed on any photo while a photo prints another value of that unit. `clipjob.py board` and `deliver` run it for you — **`intake_images.py` itself takes no `--product` flag** (its args are `anchor workdir [--window] [--wait]`), so a mode with no board (🎬 footage) should run the `speccheck.py scan` line by hand right after intake to learn the conflict early instead of discovering it at deliver. From then on `pack` / `reserve` refuse a shot prompt carrying either number (digits or Thai words: แปดร้อยแอมป์), and `deliver` refuses one in the caption, post hook, hashtags, pills, subs, gfx texts or the cover's own OCR. Write the board without the number and put the question in the approval clarify (one button per number); his pick = `clipjob.py spec <job> --ok 800A`, accepted only when a reply of his after the conflict names that number (a plain ผ่าน tap does not). `clipjob.py spec <job> [--rescan]` shows the state.
 
 ## Intake sheet (misreads and late images)
 - **The sheet draws its OWN tile labels in code — `IMAGE <n>` in red at every tile's top-left
   (`scripts/intake_images.py`).** A vision read reporting that label, or any element sitting at a tile's top-left
   corner, is describing the SHEET, not the photo: probe the source `img<n>.jpg` for it first (a red/dark-pixel
   scan, ~1 s in PIL). Zero hits = the annotation is never in the source, so the photo is clean as-is and no
-  photo-gate round is spent cropping an overlay that was never there.
+  photo-gate round is spent cropping an overlay that was never there. Non-zero red hits are NOT proof of the
+  label either: the source's own red brand mark (a game case's red corner banner) sits in the same corner and
+  matches the same predicate — crop that region and run free OCR on it (seconds, 0 vision); a wordmark coming
+  back = source content, leave the photo alone.
 The sheet read can misattribute images across tiles, and one
    listing often carries SEVERAL models (a toy rack, a kitchen box set, a pet rack under one link):
    when a tile's description disagrees with what the image plainly shows, re-read that image on its own
    before deciding; same re-read when the sheet disagrees with the ORDER TEXT on which product it is (a
    game cover read as another entry in the series). Build the clip around the product the order text
    leads with, and name every image you dropped in the delivery.
+   - **A photo showing the product in MORE THAN ONE STATE (extended beside folded, open beside closed, boxed
+   beside unboxed) reads as a SET of N on the sheet — settle the COUNT with one single-image read of that source
+   before writing the prompt's identity lock.** The lock's number is what the frame check's `count:` verdict tests:
+   "one product shown twice" must be written as `exactly ONE — do not draw a second one`, a genuine set as its real
+   N, and the wrong guess costs a paid regen (a duplicated or a missing product in frame, unrecoverable in post).
+   This is what the intake's ≤2 single-image reads exist for (SKILL.md step 1) — ask it of the source
+   `img<n>.jpg`, never of the sheet, and carry the verdict into the cover's detail label as well.
    A late image is part of the order: copy it into the workdir by hand as the NEXT number (`img6.jpg`, …);
    re-running `intake_images.py` re-numbers from `img1` and overwrites the files already there.

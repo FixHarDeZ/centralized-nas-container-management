@@ -45,12 +45,10 @@
   2026-11-18: every such refusal so far left the next turn with `history=0`) Hermes spent 46 min rebuilding the job
   from `session_search`. `note` each stage; save the board you sent as `<workdir>/board.txt`. A resumed session
   reads `status` (`stage`, `last`) and the workdir, never re-runs intake or re-asks Q1/Q2.
-- **A long command runs in the foreground with `timeout` ≤ 600.** Above the 600 s cap the terminal starts it as a
-  background process and says so (`promoted_from_foreground` … "Do NOT re-run it"); then poll it with
-  `process_manage(action="poll", session_id=…)` or read `/opt/data/clips/logs/heavy-log.jsonl` for its `end` row —
-  never `pgrep -f <name>` / `ps | grep` (the shell running the check matches itself: honma-gt6-gp 2026-11-18 polled
-  a `build_v5` that had died in 2 s for 17 min), never a sleep loop inside `execute_code` (its cell dies at 300 s).
-  `build_v5` ≈ 70 s, `windows.py` 0.5–5 min, `post_presenter` 2–15 min.
+- **A shot Fix sends back with a defect range named on it is repaired, not re-asked and not re-genned:**
+  freeze-cover the range (same audio, same length, 0 credits), then `ready` the repaired file — recipe in
+  `references/presenter-rules.md` → *A shot that comes back with a defect Fix names on it*.
+- **Long commands and interrupted turns** (foreground `timeout` ≤ 600, polling a promoted job, inspect before re-running): `references/long-commands.md`.
 - **Pass `workdir` (`/opt/data`) to every terminal call**, also from `execute_code`: a stale cwd of a cleaned
   workdir fails before the script runs (`bash: cd: … No such file or directory`, exit 126).
 - **Tell Fix early when something blocks.** At most ONE silent retry; a second failure (refusal, Failed card, login wall,
@@ -103,11 +101,7 @@ reads alike — so settle
 edges/positions with pixel probes and DOM reads: the budget runs out exactly when post needs its frame sheet
 and cover reads. The counter is per job (another job's workdir and the queue wait do not count). Reserve the
 reads that cannot be substituted (idcheck, plate gate, post frame sheet, cover). Chip identity is `flow-driver/scripts/chipcheck.py` (pixels, 0 vision; Fix 2026-11-23).
-Frames you pull yourself to place a beat or identify a product count the same way: ONE labelled sheet of ~8
-frames answers every beat (when she lifts the product, where the graphics can go) in a single call, and a
-printed TITLE is settled by ONE full-res frame — a sheet tile substitutes the nearest real product name for a
-stylised one (`presenter-graphics.md` → Lessons). Prefer a pixel probe (hue/row profiles) over either when the
-question is a coordinate.
+Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame reads.
 **Past the budget, decide from substitutes and `note` which** (`frame-check.md` → Past the vision budget).
 
 ## Style standard (every clip)
@@ -171,6 +165,10 @@ Rules (clip-log not flow-state, female + portrait only, look not name): `templat
 - **No size, dimension, capacity or load numbers**, spoken or on screen, unless Fix's brief supplies them for this clip.
   Drop them even when a photo prints them, and name what you dropped in the delivery. Conflicting specs across listing,
   ad and label are omitted until Fix picks one.
+- **A second value of the same unit that exists ONLY in Fix's title (100W/240W, 500GB/1TB) is a variant list, not a
+  conflicting spec:** the value the product's own label prints is label-backed and may be used (pill/VO under the
+  rules above); the other value never enters VO, pills, subs or cover, and the board states which value you kept and
+  why. A value printed on the product that disagrees with the title IS the conflict rule above — omit until he picks.
 - **Claims come from the product's own label or a source Fix confirms, never from ad copy.** Efficacy, medical
   ("99.9%", a hospital seal), child-safety, durability, load-bearing and award claims stay out of voiceover, pills and
   subs. Crop claim text out of attached art; when label and ad disagree, follow the label and keep the number out.

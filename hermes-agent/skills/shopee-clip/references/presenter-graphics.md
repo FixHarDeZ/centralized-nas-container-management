@@ -76,6 +76,10 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   each sub is drawn) and the sticker. `report.json` `headlines` (the
   CTA `post_presenter` could not fit beside her head) are added the same way without a flag; `--check` fails
   while one is missing from gfx.json.
+  **`graphics_layer` aborts with `PLAN ERROR: headline … overlaps …` on TIME alone, before any layout test**, and
+  it accepts the handed-over CTA headline by TEXT only, never by its window. So when post's auto window spans the
+  whole tail and collides with a headline placed on the same beat, shorten THE CTA's window to start just after
+  yours ends (tie it to the spoken link line) — never shrink the beat headline to fit the CTA.
 - Anything printed `left out` stays out — tell Fix in the delivery line which promise did not fit. That bar is
   absolute for GEOMETRY (punch centre, sticker rect, hook card): never hand-guess a coordinate. A TEXT headline
   is the one exception, because `graphics_layer --check` itself asks for it ("… gfx.json has no headline for it
@@ -87,8 +91,12 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 - About 20 s per call. Each prints the plan it wrote and a `skipped` list. On the real hatari shots its hook card
   and punch came within 10 px of the hand-made ones.
 - **A skipped element is left out on purpose** (no face found, she leans into the camera, no free wall because the
-  product fills the frame). Do not fill the gap with a guessed coordinate. A clip with one sticker is fine. Only
-  `NO sticker placed` needs you: add ONE element by hand with step 0b's probe, because `deliver` refuses an empty plan. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill band (y186–262) and sub band (y700–835) while those show, and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed).
+  product fills the frame). Do not fill the gap with a guessed coordinate. A clip with one sticker is fine. Judge emptiness from `gfx.json`'s own arrays
+  (`stickers` / `image_stickers` / `headlines` non-empty = the plan is NOT empty), never from the stdout banner:
+  `skipped` also lists the fallback placement it DID take (`product sticker T0-T1s h N (beside face)`) and prints
+  `NO sticker placed` before that entry, so the banner reads as an empty plan while gfx.json holds the sticker —
+  hand-adding an element there duplicates it. Only a genuinely empty `gfx.json` needs you: add ONE element by hand
+  with step 0b's probe, because `deliver` refuses an empty plan. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill band (y186–262) and sub band (y700–835) while those show, and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed).
 - Add what the product needs on top (a callout on a close-up, a headline): keep the numbers already in the file.
 - The gates after it are unchanged: `graphics_layer.py --check`, then ONE vision look at a frame sheet of the
   render (each sticker's start + 0.3 s). The check that the hook card is clear at both ends of its window is
@@ -121,7 +129,9 @@ It is CONSERVATIVE: the mottled wall makes it reserve more than vision does, e.g
 Run once per RAW scene, BEFORE post_presenter. It touches video only and copies audio, so duration, ASR and sub timing are unchanged.
 - `hook_card` (`"mode": "overlay"`, ~1.4 s): a cut-out product sticker appears beside the presenter from frame 0. Dur: aim ≥3 s (a 1.2 s card reads as a flicker), but the last clean frame of the rect — the both-ends check above — is the hard cap.
 - `punch`: snap zoom ≤1.15 on each new selling point. (cx,cy) = the face or the product in hand.
-  - **Verify head clearance by measurement, not by a side-by-side read.** The decisive check counts a WIDE dark span (luminance < 90 over >60 % of the head columns) in rows 0–30 of a frame cropped straight from the OUTPUT at a punched time: zero dark rows = background above the head = CLEAR, a wide span = clipped. A bare "topmost dark row" comparison false-OKs whenever the detector latches onto brows or a raised hand instead of the hair, and a vision read of a sheet reports `hair cut flat by the top edge` off the sheet's own black label bar — either way a false verdict costs a re-render of the scene, so pixels on the output frame decide it. **Run `facecheck.py` on that punched frame FIRST when the punch window is a product close-up:** with no head in frame the dark rows are the product or background filling the top of the frame, and the wide-dark-span test would otherwise report a clipped head that does not exist.
+  - **Verify head clearance by measurement, not by a side-by-side read.** The decisive check counts a WIDE dark span (luminance < 90 over >60 % of the head columns) in rows 0–30 of a frame cropped straight from the OUTPUT at a punched time: zero dark rows = background above the head = CLEAR, a wide span = clipped — but scope the columns to the face
+  box: a dark tree, doorway or jacket at the frame edge satisfies the same test over ITS columns and reports a
+  clipped head that does not exist (0 hits inside the face's own x-range = CLEAR; a span outside it is background). A bare "topmost dark row" comparison false-OKs whenever the detector latches onto brows or a raised hand instead of the hair, and a vision read of a sheet reports `hair cut flat by the top edge` off the sheet's own black label bar — either way a false verdict costs a re-render of the scene, so pixels on the output frame decide it. **Run `facecheck.py` on that punched frame FIRST when the punch window is a product close-up:** with no head in frame the dark rows are the product or background filling the top of the frame, and the wide-dark-span test would otherwise report a clipped head that does not exist.
 - `inserts` (`"mode": "overlay"`, 1.2–1.5 s): put one on a word that names the product or its label art.
   - Without `mode` you get the old full-screen card. Use that only to hide a seam or a looped phrase, because it hides the presenter.
 - Source images must be CLEAN crops (no price/QR/claims, see `product-image-prep.md`), on a plain light background so the flood-fill cutout works.
@@ -136,13 +146,32 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
   the flags leave out is reported to Fix as not fitting, never placed by hand.
 
 ### 2. `post_presenter.py`
-Run it as before, with each scene's `video` pointing at its `scene_fx.mp4`.
+Run it as `uv run --with numpy --with faster-whisper python …/post_presenter.py <plan> --workdir <wd> --out out.mp4`,
+with each scene's `video` pointing at its `scene_fx.mp4` (PCM load needs numpy, sub timing needs faster-whisper;
+this host ships no numpy outside `uv`).
 - **Pill `start`/`end` are scene-local seconds you write into `plan.json` BEFORE this run, so measure them first**:
   one word-level ASR pass over the raw scene gives the real window — ffmpeg the audio to 16 kHz mono, load it with
   the stdlib `wave` module and hand the FLOAT ARRAY to `transcribe(..., word_timestamps=True)` (that skips
   faster-whisper's own av-based file decoder entirely, which is the part that breaks on the av build `uv` ships),
   then place each EN pill ~0.1 s before its word starts to its end + 0.3 s. Guessing lands the pill on the face or
   a beat late; post's own ASR runs only AFTER the plan is fixed and times the SUBS, never the pills.
+  **Align the target phrase FUZZILY, never by exact substring** — unprompted ASR misspells Thai on every pass
+  (ไร้สาย→ร้ายสาย, ดีเลย์→ดีเลย, ลิงก์→ลิง), so `s.find(key)` returns MISS on a line that was spoken correctly.
+  Build the char→time list exactly as `detect_repeats.asr_chars` does, slide a window of `len(key)±4` over it
+  taking the best `difflib.SequenceMatcher(...).ratio()` (≥0.6 is a hit); `chars[i][1]` → `chars[i+L-1][2]` is the
+  window. Never group the chars into words by inter-word time gaps first: Thai ASR emits none, so the whole line
+  merges into one "word" and you pay a second whisper pass for the same window. The same pass yields `link_start`,
+  which the next bullet needs.
+- **Size every custom pill so it survives the auto-CTA (final scene):** the CTA pill first claims
+  `[link_start − 0.1, …]` and every other pill of that scene ending after `link_start − 0.2` is pulled back to it,
+  then every pill shorter than 0.8 s is dropped SILENTLY — no note, no report entry, it simply never renders.
+  Plan `[word_start − 0.1, link_start − 0.2]` and check `end − start ≥ 0.8` before the run; when the word is spoken
+  too close to the link line, plan it as a gfx `--headline` instead of a pill.
+- **When her face fills the pill band post DROPPED the pill and says so** (`put that word in gfx.json as a
+  headline`) — take that path: a headline can use the face_bottom → sub_top gap (Practical slots), a pill never can.
+- **Put `"product": "ref1.jpg"` in plan.json on the FIRST run** (default = `ref1.jpg` next to the plan). Without it
+  post prints `NOTE: subtitles not checked against the product`, never moves a sub off the product she holds, and
+  fixing that later costs a second whisper pass over the whole scene.
 - The plan path is opened from the process CWD, NOT from `--workdir` (which only sets where the scene
   `video` paths and the outputs resolve): pass the plan ABSOLUTE, or `cd` into the workdir first — a bare
   `plan.json` dies with `FileNotFoundError` before any work runs.
@@ -190,11 +219,20 @@ Elements:
 1. **Do NOT pre-run `verify-clip.py`** — `clipjob.py deliver` runs it, and a copy it stages in Downloads can make
    deliver refuse as a resend (if it does, delete that copy from both Downloads dirs and re-run deliver). The QC
    that belongs here is `sub_linecheck` (1b) and the frame sheet (2–3).
-1b. `uv run --with pillow python /opt/data/skills/gameplay-clips/scripts/sub_linecheck.py <workdir>` (symlink `fonts/` into the workdir first): the per-event band count is deterministic, while vision OCR misreads small Thai and will invent a "truncated" subtitle that is not there — never clear a sub defect from a vision read alone. When it reports `bands=1 want=2`, settle it without OCR: crop the sub area at the event's mid-time (`-vf crop=720:340:0:580`) and count lit-row clusters of the subtitle FILL colour only (mask R≈255, G≈214, B≈102 with a TIGHT tolerance plus yellow dominance `(g−b)>70 and (r−b)>90`, rows with >4 px lit): two base-glyph clusters split by zero-ink rows = two lines = false fail — count only sustained clusters
+1b. `uv run --with pillow python /opt/data/skills/gameplay-clips/scripts/sub_linecheck.py <workdir>` (`fonts/`
+   is already populated once `post_presenter` has run — it copies the skill's own font files into `<workdir>/fonts`
+   itself, so do NOT pre-create that directory with symlinks to those same files: the copy then dies with
+   `SameFileError`; drop your symlinks and let post_presenter write them): the per-event band count is deterministic, while vision OCR misreads small Thai and will invent a "truncated" subtitle that is not there — never clear a sub defect from a vision read alone. When it reports `bands=1 want=2`, settle it without OCR: crop the sub area at the event's mid-time (`-vf crop=720:340:0:580`) and count lit-row clusters of the subtitle FILL colour only (mask R≈255, G≈214, B≈102 with a TIGHT tolerance plus yellow dominance `(g−b)>70 and (r−b)>90`, rows with >4 px lit): two base-glyph clusters split by zero-ink rows = two lines = false fail — count only sustained clusters
 (~≥10 lit rows): a 1–3 row stray between the two tall ones is a tone mark or a descender, not a third line. A loose tolerance (±70 per channel) also matches skin and wall, so every row in the band reads lit, the two lines merge into one continuous cluster, and the check reports exactly the genuine-looking single-line defect it was meant to disprove — tighten the mask and find the zero-ink gap instead of trusting the merged result.
    The REVERSE case (`bands=2 want=1`, an EXTRA band) settles the same way and its `x=` runs name it first: one
    full-width run beside a run only a few px wide (a tone mark, a descender, a sticker edge) is a stray, not a
    line — then one sustained fill-colour row cluster = one line = false fail.
+   A sub `post_presenter` MOVED off the product is read at its own height since 2026-11-30 (it used to fail
+   `bands=0 want=N` at the fixed band).
+   **Fastest settle for ANY bands mismatch: run the same probe at a PASSING event of the same clip** (its mid-time)
+   and compare the yellow-fill band structure — two bands with the same spacing there = the FAIL event is a false
+   fail. The control proves the tolerance against THIS clip's wall, skin and uniform, which no fixed tolerance can:
+   even ±40 per channel matches a tan backdrop, so a standalone mask counts background rows as glyph rows.
 2. Make a frame sheet at each element's start + 0.3 s.
 3. Vision-check the sheet:
    - every element is present;
@@ -234,12 +272,17 @@ Practical slots:
 - Badges go in the left column, x≈120.
 - **When `autogfx gfx` drops a headline with `no y clear of her face and the pill/sub bands` — routine on a
   10 s close-up, where Haar unions cover the whole frame — place it by hand from boxes already on disk:**
+  (`autogfx place_headline` tries ONLY sizes 58/52/46, so any gap under 72 px drops the headline even though
+  42 fits — computing the size here is why this recipe exists, not a fallback for a broken tool.)
   1. Use the `avoid` rects gfx.json carries for that span. `--check` enforces THOSE (unions over ~2.4 s spans),
      not the tighter boxes a fresh `layout_probe --window` returns — they are a superset of her real face, so
      clearing them clears reality; a fine probe is only for confirming the strip is genuinely empty of her.
   2. `gap = sub_top − face_bottom` (sub_top = 700 while a sub shows, else 832). One line needs
      `h = size*1.3 + 12`, so 46 needs 72 px of gap, 40 needs 64, 30 needs 51. Take the largest size that fits,
-     `y = face_bottom + 2`, require `bottom ≤ sub_top`. A gap under ~51 px has no legal size: drop it and say so.
+     `y = face_bottom + 2`, require `bottom ≤ sub_top`. A gap under ~51 px has no legal size: fall back to the
+     pill band (y192–262) **only while no pill shows in that window**, and when two headlines both need that band
+     stagger their windows in time instead of stacking them at one `y`. A band with no legal y at all still drops
+     the headline — say so in the delivery.
   3. Keep the whole window inside ONE avoid span — a window straddling two spans inherits the taller box.
   4. Still bound by the two rules above: never centred over the identity art she holds, and only one text
      element in a gap. Then `--check`, render, and confirm on the frame sheet as usual.

@@ -33,7 +33,11 @@ and `hook_id: "pft-N"`.
   `curl -r 0-1000 -o /dev/null -w '%{http_code}'` (206 = exists, 404 = skip). One product page yielded 10
   official clips — a 4K hero film plus one short demo loop per feature — and every one went through
   `windows.py`; the SUM of unique clean seconds across them is what the length gate counts. Record the page
-  URL and the file paths in the delivery notes as the source.
+  URL and the file paths in the delivery notes as the source. **A path that names the exact model
+  (`/products/<exact-model>/…`) is the right variant BY CONSTRUCTION — prefer those assets and spend no identity
+  read on them** (a `/product-series/…` or `<model>series` path is the whole range and can be the higher variant).
+  The vision budget is 8 per job and the frame sheet plus the cover still need theirs; identity reads burned on
+  sources that cannot be the wrong model are what run it out.
 - **Search the brand's own channel first.** A plain `ytsearch` is dominated by reviewers: on 2026-11-10 the top
   10 for "VITURE Pro 2 XR official" were all third-party. The channel search lists the brand films directly:
   ```
@@ -62,6 +66,12 @@ and `hook_id: "pft-N"`.
     else's work, and their voice is on it.
   - Title and description can be generic ("XR glasses"), so a pass is necessary but not sufficient. Also
     vision-check 2–3 frames against Fix's listing photos: shape, logo, ports, colour.
+  - **A variant question is settled against the BRAND'S OWN render of the exact model, not by counting parts in
+    two photos.** Counting lenses / cells / buttons off the buyer's photo and off a film frame disagrees because a
+    flash or a colour sensor reads as one more part, and a "Series" film is often the higher variant — so two
+    reads that disagree look like a wrong-product signal when the product is right. ONE sheet of four tiles
+    (official render of the exact model · the buyer's photo zoomed to that part · the film frame zoomed to the
+    same part) settles identity in a single call; separate part-count reads of those same two images do not.
 - **Product films are often narrated all the way through.** Rank the sources by the total ASR gap
   (footage-sourcing.md), exactly as for trailers. Music-only brand films and "design" films work best.
   When no source has enough gap for the length Fix named (or 15 s when he named none; SKILL.md "Length"), stop and tell him, and offer 📦 (Flow b-roll)
@@ -81,7 +91,9 @@ and `hook_id: "pft-N"`.
 - **Brand films run 8–18 s, so `windows.py` prints its per-source `STOP: … < 15 s` on nearly every source —
   normal for a product, not a dead end.** Run it on every official source and sum the clean windows; ask Fix
   only when the SUM of the *unique* clean seconds is under 15. Markets re-cut the same film into near-identical
-  edits, so ask the one sheet of candidate tiles whether they are duplicates and count a single copy.
+  edits, so ask the one sheet of candidate tiles whether they are duplicates and count a single copy — free
+  pre-check first: two sources whose `windows.json` in-points match to the frame are the same film uploaded
+  twice, so count its windows once and skip the sheet.
 - **A non-empty `overlays` list in `<stem>_windows.json` means burned text the 1 s OCR cadence did not turn into
   a `text` run** (a small corner title passes unseen while the window reads clean). Confirm every candidate
   window with `ocr_scan.py SRC START END out.json 0.5` before cutting — only frames with no hit are clean.
@@ -148,8 +160,10 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
   stretch (`split` → `boxblur=24:2,eq=brightness=-0.12` → `overlay=(W-w)/2:280`) — the whole picture survives
   and the pill band (186–262) and subtitle band (700–835) stay clear.
 - **The music bed must be ONE track cut into consecutive slices**: give shot *k* the audio of a single
-  music-only source at a running offset (the shot durations summed), so `acrossfade` blends the same musical
-  moment with itself and the seams are silent. Slicing each source's own audio jumps the track at every cut.
+  music-only source at a running offset, so `acrossfade` blends the same musical moment with itself and the
+  seams are silent. The offset is `Σ_{j<k}(d_j − xfade)`, **not `Σ d_j`** — `acrossfade` pulls shot *k* forward by
+  `xfade`, so summing raw durations leaves an `xfade`-sized hole in the music at every seam (drowned by the
+  blend, still audible as a stumble). Slicing each source's own audio jumps the track at every cut.
     - **Probe the bed before cutting shots**: it must be ≥ Σ shot durations, or the LAST shot's audio truncates
       silently and the clip's tail goes dead — check `ffprobe -show_entries format=duration <bed>` against the
       sum, then read each cut shot's `a=` duration (a short `a=` = the bed ran out).
@@ -161,6 +175,12 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
   `L = footage − d_last` (the last shot's start) the constraints are `cta_start ≥ L`,
   `d_last ≥ cta_dur + tail − 2`, and the pre-CTA phrases must fill `0 → L`: size the script to that window
   first, tune gaps second.
+- **Pick the LAST shot's window before cutting any other seg — it is the binding constraint.** With `tail` 1.6
+  and a CTA line of ~1.6 s, `d_last ≥ cta_dur + tail − 2` puts the floor at ≈3.2 s: a 1.5 s clean window cannot be
+  the last shot, because the CTA then has nowhere to start inside it and the clip ends on a frozen frame.
+  Order of operations: last window ≥ ~3.2 s → the other segs, sized so `footage` lands where you want →
+  `vo_end ≈ footage − tail` (the `fit()` flags accept `vo_end ∈ [footage − 5.6, footage + 0.4]`, i.e. `hold ≤ 2 s`
+  and `footage − total ≤ 4 s`) → write the script to fill `0 → L`, then tune gaps with `--from-take`.
 - **Prebuilt VO files live in a subfolder of the workdir** (`"vo_mp3": "vo_src/vo.mp3"`): keys naming files
   already sitting in the workdir make `product_build` copy a file onto itself and abort with `SameFileError`
   before any render.
@@ -171,3 +191,12 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
 ## Steps 9–10 — gates, log, delivery
 Gates unchanged. Log row (written by `deliver --style footage`): `style:"footage"`, `category:<cat>`, `hook_id:"pft-N"`. In `notes`, record the
 source URL + channel and the source_check verdict.
+- **The frame check will report the 16:9 blur-stretch background as "distorted / stretched"** — that background
+  is the step-8 recipe, not a render defect, and no filter in the chain rescales an axis. Settle it with pixels
+  instead of a second read: mean FIND_EDGES of the picture band (y 280–636) against the background above and
+  below it on the same frame; a band several times the background is the designed layout → say so in `notes`
+  and move on.
+
+- **The CTA shows the product (2026-11-30).** A brand film has no title card to end on: keep the product sticker on
+  through the last 2 s (`gfx.json` `image_stickers` `end` = the clip length) or end on a product shot. honor-600-gp ran
+  "LINK BELOW" over a water bottle and a sea creature from the ad; `deliver --style footage` now refuses that.

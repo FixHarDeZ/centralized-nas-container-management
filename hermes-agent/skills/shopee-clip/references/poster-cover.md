@@ -35,6 +35,11 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
   2 slots 320, 3 slots 244 px). Exit 1 `too small` → a bigger box or a listing photo; exit 1 `square-ish` → a square box
   or `card`.
 - **`card`** = the whole picture at its own aspect: a game case, a pack, a box, a wide side profile. Nothing is cut.
+- **When a component probe of the packshot comes back every part at ratio ≈0.7 or ≈2.0 and the small parts sit
+  under the circle floor, stop cropping and use ONE `card` slot holding the whole clean render** — no square box
+  survives the white-trim there, so every circle attempt exits `square-ish`/`too small` and the enlarged box just
+  re-includes its neighbour. A card of the whole set still proves a label like "หูฟัง เคส ตัวรับ", which is what
+  the slot exists to show; probe the components first (one PIL pass) so the decision costs no vision round.
 - White / black padding is trimmed off every picture by the script (listing photos, `cover_crop.jpg`).
 - **Label words come from the listing or the VO**, 2–4 words; a label longer than the slot fails instead of shrinking.
 - "Hero and circles must not contradict": that means the same variant (colour, dial, case). An official photo of the
@@ -51,7 +56,9 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
    check named product-forward> --out hero.jpg [--sheet cand.jpg]` → sharpest frame wins, a tie (within 85 %) goes to
    the LOWEST skin share (less face, more product); dark / white-flash frames never win. On 11-23 data it chose
    chihuahua 3.2 s (= the shipped hero) and pepita 5.5 s (the sharp back print, shipped 2.5 s = her face + small
-   front print). Detail slots come from listing / official photos first (no read needed); a crop box INSIDE a photo
+   front print). `hero_pick` takes ONE source: on a multi-shot clip run it once per raw shot with that shot's own
+   product-forward `--times`, then take the best row across the runs under the same rule (sharpness first; ties
+   within 85 % → lowest skin share). Detail slots come from listing / official photos first (no read needed); a crop box INSIDE a photo
    comes from the pixel probe in `frame-check.md` → Locating a crop before cutting. Only when a slot has no listing
    photo and no probe can place it: ONE vision call on one sheet for that box. No per-slot pre-check call: step 3's
    sheet checks the hero and every slot at once.
@@ -102,6 +109,18 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
 - **A raw frame whose product fills the frame gets cropped by the card to the product's middle** and then fails the
   step-3 "whole product" check. When every raw frame is a close-up, take the hero from the clean official packshot
   (the table allows a clean listing photo) and centre it with `hero_focus`.
+- **Product film shot in macro (every trailer frame is a close-up of one part) → skip the 🎬 frame pick and build the
+  hero from the RGBA cutout composited on a plate, first try:** cover-fit into the tall hero box crops a landscape
+  packshot to its middle too, so both the picked frame and the packshot fail the whole-product check (each failure
+  = a rebuild + a +1 vision re-check). Instead: PIL-composite the brand-DAM product cutout (already RGBA,
+  already vision-verified as whole) onto a canvas of the hero box's own aspect (e.g. 941×1000) with a brand-colour
+  gradient, save as `hero.jpg`, no `hero_box`/`hero_focus` needed — cover-fit then has nothing left to cut.
+  **Sizing the plate without reading the layout:** the hero box width is fixed at `PW − 2·PAD` = 820 px and its
+  height is `hero_bot − hero_top` (≥420; ~1100–1200 with a 2-line title + sub and no circles), so a ~900×1230
+  portrait canvas with the product centred and ~10 % margin on every side leaves `cover_fit` nothing to crop.
+  **No brand RGBA render? Flood-fill the buyer's own studio photo into an RGBA cutout first** (product-image-prep
+  → the cutout recipe) and plate that instead — a hero with no detail slots makes step 3b a no-op, so the whole
+  cover is settled by `cover_check.py`'s pixel pass.
 - `make_cover.py` stays for the frame scoring (`--t auto`) only when you need help finding a sharp moment.
 - **`box` lives in the coordinate space of the file named in the same `image`** — a box read off the full frame
   exits `box … is outside the <W>x<H> image` once `image` already points at the pre-cropped file. Pass EITHER the
