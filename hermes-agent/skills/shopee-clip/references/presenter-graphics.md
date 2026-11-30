@@ -69,8 +69,9 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 - **The product she holds is found by the ref's HUE** (`--product REF`, default the `--product-sticker` image; 5
   frames a window, every patch of that hue joined and padded for the black parts): decker-cordless-drill 2026-11-27
   put the cut-out ON the drill in his hand and `2 BATTERIES` across its body because the old saturation-110 colour
-  blob caught only a few teal accents. A black / white / grey ref has no hue: `skipped` says "product not located"
-  — then look at the frame sheet for a cut-out or headline on the product yourself.
+  blob caught only a few teal accents. A black / white / grey ref has no hue: `gfx` then reuses post's vision boxes
+  (`report.json` `product_boxes`, 2026-11-30); with none, `skipped` says "product not located" — then look at the
+  frame sheet for a cut-out or headline on the product yourself.
 - `--headline TEXT@T0-T1` (repeatable) = a text the board promised, e.g. a pill `post_presenter` dropped off her
   face; size 58→46, y measured clear of faces, the product, live pills/subs (where `report.json` `sub_rects` says
   each sub is drawn) and the sticker. `report.json` `headlines` (the

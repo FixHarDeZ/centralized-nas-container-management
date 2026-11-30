@@ -260,3 +260,27 @@ def test_a_black_product_has_no_hue_model():
     ref[60:340, 60:240] = (0, 0, 30)                          # black screwdriver
     ref[100:110, 100:110] = (12, 220, 230)                    # a tiny orange button
     assert ag.hue_model(bgr(ref)) is None
+
+
+def test_vision_boxes_answer_is_parsed_into_pixel_boxes():
+    """2026-11-30: a ref with no hue (deli cable, onikuma case, socket12 case) is located by one vision call."""
+    ans = '```json\n{"1": [168, 343, 517, 642], "2": null, "3": [0, 0, 1000, 1000], "4": [500, 500, 501, 900], "5": "x"}\n```'
+    b = ag.parse_vision_boxes(ans, 6)
+    assert b[0] == [int(168 * 0.72), int(343 * 1.28), int(517 * 0.72), int(642 * 1.28)]
+    assert b[1] is None and b[2] == [0, 0, 720, 1280] and b[3] is None and b[4] is None and b[5] is None
+    assert ag.parse_vision_boxes("I cannot see it", 2) == [None, None]
+
+
+def test_vision_boxes_batches_frames_and_counts_calls(monkeypatch, tmp_path):
+    cv2 = __import__("pytest").importorskip("cv2")
+    ref = tmp_path / "ref.jpg"
+    cv2.imwrite(str(ref), np.zeros((40, 40, 3), np.uint8))
+    asked = []
+
+    def call(ref_img, frames):
+        asked.append(len(frames))
+        return "{" + ", ".join(f'"{i}": [100, 100, 300, 300]' for i in range(1, len(frames) + 1)) + "}"
+    monkeypatch.setattr(ag, "VISION_BATCH", 4)
+    boxes, calls, _ = ag.vision_boxes("v.mp4", str(ref), [0.5 * k for k in range(9)],
+                                      grab=lambda v, t: np.zeros((1280, 720, 3), np.uint8), call=call)
+    assert asked == [4, 4, 1] and calls == 3 and len(boxes) == 9 and boxes[0] == [72, 128, 216, 384]

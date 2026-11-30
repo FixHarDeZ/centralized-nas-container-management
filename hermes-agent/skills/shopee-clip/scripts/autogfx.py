@@ -370,14 +370,107 @@ def product_box(img, md):
     return [max(0, bx[0] - px), max(0, bx[1] - py), min(W, bx[2] + px), min(H, bx[3] + py)]
 
 
+# ---------------------------------------------------------------- product boxes by vision (no hue in the ref)
+VISION_URL = os.environ.get("PRODUCT_VISION_URL", "https://token-plan-sgp.xiaomimimo.com/v1/chat/completions")
+VISION_MODEL = os.environ.get("PRODUCT_VISION_MODEL", "mimo-v2.6-flash")
+VISION_ENV = os.environ.get("HERMES_ENV_FILE", "/opt/data/.env")
+VISION_BATCH = 20          # frames per call
+VISION_ASK = ("Image 0 is the PRODUCT (a shop photo). Images 1..{n} are frames of a vertical video where a person may "
+              "hold or show that product. For EACH frame image 1..{n} give the tight bounding box of that product as "
+              "[x0, y0, x1, y1] in 0-1000 coordinates of that frame (x right, y down), or null when it is not visible. "
+              "Count only that product (not other objects, not the person). Answer JSON only: "
+              "{{\"1\": [..] or null, ...}}")
+
+
+def parse_vision_boxes(text, n):
+    """The model's JSON (code fences allowed) -> n pixel boxes [x0, y0, x1, y1] or None each."""
+    import re
+    t = re.sub(r"^```(?:json)?|```$", "", (text or "").strip(), flags=re.M).strip()
+    m = re.search(r"\{.*\}", t, re.S)
+    try:
+        d = json.loads(m.group(0)) if m else {}
+    except ValueError:
+        d = {}
+    out = []
+    for i in range(1, n + 1):
+        b = d.get(str(i))
+        try:
+            x0, y0, x1, y1 = (min(1000.0, max(0.0, float(v))) for v in b)
+        except (TypeError, ValueError):
+            out.append(None)
+            continue
+        out.append([int(x0 * W / 1000), int(y0 * H / 1000), int(x1 * W / 1000), int(y1 * H / 1000)]
+                   if x1 - x0 >= 5 and y1 - y0 >= 5 else None)
+    return out
+
+
+def vision_key():
+    with open(VISION_ENV, encoding="utf-8") as f:
+        for line in f:
+            if line.startswith("XIAOMI_API_KEY="):
+                return line.split("=", 1)[1].strip().strip('"').strip("'")
+    raise RuntimeError(f"no XIAOMI_API_KEY in {VISION_ENV}")
+
+
+def vision_call(ref_img, frames):
+    """ONE request: the ref + frames (BGR arrays) -> the answer text. Thinking off: ~6-10 s a call, and on the
+    11-30 replay (deli cable, onikuma case, socket12 case, scotchbrite mop) its boxes sat on the product; with
+    thinking on a call takes minutes (reasoning tokens)."""
+    import base64
+    import urllib.request
+
+    import cv2
+
+    def b64(img, width):
+        h, w = img.shape[:2]
+        if w > width:
+            img = cv2.resize(img, (width, int(h * width / w)))
+        return "data:image/jpeg;base64," + base64.b64encode(cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 80])[1]).decode()
+    content = [{"type": "text", "text": VISION_ASK.format(n=len(frames))},
+               {"type": "image_url", "image_url": {"url": b64(ref_img, 512)}}]
+    content += [{"type": "image_url", "image_url": {"url": b64(f, 360)}} for f in frames]
+    body = {"model": VISION_MODEL, "messages": [{"role": "user", "content": content}], "temperature": 0,
+            "thinking": {"type": "disabled"}}
+    req = urllib.request.Request(VISION_URL, json.dumps(body).encode(),
+                                 {"Authorization": "Bearer " + vision_key(), "Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        return json.load(r)["choices"][0]["message"]["content"]
+
+
+def vision_boxes(video, ref, times, grab=None, call=None):
+    """The product box at each time by vision, VISION_BATCH frames a call -> ([box | None], calls, seconds).
+    For a ref with no hue (black / white / grey: 5 of 9 presenter jobs of 11-27..30 went unchecked)."""
+    import time
+
+    import cv2
+    grab, call = grab or lp().frame, call or vision_call
+    ref_img = cv2.imread(ref)
+    boxes, calls, t0 = [], 0, time.time()
+    for i in range(0, len(times), VISION_BATCH):
+        chunk = times[i:i + VISION_BATCH]
+        boxes += parse_vision_boxes(call(ref_img, [grab(video, t) for t in chunk]), len(chunk))
+        calls += 1
+    return boxes, calls, round(time.time() - t0, 1)
+
+
 def cmd_boxes(a):
-    """`boxes`: the product box at each --at time (scene-local s) as JSON, for post_presenter's subtitles."""
+    """`boxes`: the product box at each --at time (scene-local s) as JSON, for post_presenter's subtitles. A ref
+    with no hue falls back to one vision call (NO_VISION_BOXES=1 = the old 'not checked')."""
     import cv2
     md = hue_model(cv2.imread(a.product))
+    times = [float(x) for x in a.at.split(",") if x]
     if md is None:
-        return {"model": None, "boxes": [], "why": "the ref is black / white / grey: no hue to find it by"}
+        why = "the ref is black / white / grey: no hue to find it by"
+        if os.environ.get("NO_VISION_BOXES"):
+            return {"model": None, "boxes": [], "why": why}
+        try:
+            boxes, calls, secs = vision_boxes(a.video, a.product, times)
+        except Exception as e:                      # no key, network, a refusal: the old behaviour, said why
+            return {"model": None, "boxes": [], "why": f"{why}; vision fallback failed ({str(e)[:120]})"}
+        return {"model": {"vision": VISION_MODEL, "calls": calls, "s": secs}, "how": "vision",
+                "boxes": [[t, b] for t, b in zip(times, boxes)]}
     grab = lp().frame
-    return {"model": md, "boxes": [[t, product_box(grab(a.video, t), md)] for t in (float(x) for x in a.at.split(",") if x)]}
+    return {"model": md, "boxes": [[t, product_box(grab(a.video, t), md)] for t in times]}
 
 
 # ---------------------------------------------------------------- product locator (OpenCV)
@@ -542,9 +635,12 @@ def cmd_gfx(a):
     if ref:
         import cv2
         md = hue_model(cv2.imread(ref))
-        if md is None:
+        if md is None and not report.get("product_boxes"):
             notes.append(f"product not located: {os.path.basename(ref)} is black / white / grey (no hue) — check by "
                          "eye that the cut-out and headlines miss it")
+        elif md is None:
+            notes.append("product boxes: post_presenter's vision read (report `product_boxes`), no hue in the ref")
+    seen = [(float(t), b) for t, b in report.get("product_boxes") or [] if b] if md is None else []
     wins = []
     for scene, t0, t1 in scene_windows(report):
         p = probe(a.video, t0, t1, 0.4)
@@ -556,6 +652,7 @@ def cmd_gfx(a):
             box = product_box(img, md) if md else None
             if box:
                 prod.append(box)                # the cut-out and the headlines never cover the real product
+        prod += [b for t, b in seen if t0 - 0.05 <= t <= t1 + 0.05 and (b[2] - b[0]) * (b[3] - b[1]) <= 0.3 * W * H]
         wins.append({"scene": scene, "t0": t0, "t1": t1, "face": p["face"], "busy": busy, "product": prod})
     if not wins:
         sys.exit("report.json has no scene long enough to probe")
