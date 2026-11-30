@@ -181,3 +181,16 @@ the Secretary copy); he pastes it as the first line of his post.
   (char-bigram ≥ 0.6 after the product's own name words are removed, or one inside the other). The refusal quotes
   the line it matched and its date: write ONE line from a different angle, never re-word the matched one. A rerun
   or revision of the same job may reuse its own line.
+
+## Comment — the 💬 copy button (Fix 2026-11-30)
+Fix: "เพิ่มปุ่ม copy อีกปุ่มสำหรับเอาไว้ไป comment ในคลิปผมเอง เป็นคำชวนคุยกับคนที่มาสนใจโพส". `clipjob.py deliver
+--comment "<line>"` (every mode) = a fourth copy button; Fix pastes it as the first comment under his own post.
+- **A friend chatting in the comments, not a seller.** Tease the product's one real trait, then call the viewers in:
+  a question, a dare, a playful warning. His examples:
+  - ไม้เดินเขาเบามาก → "เบาจนลืมว่าถือไม้อยู่พอทน เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ"
+  - แผ่นเกม → "เล่นจบกันมั่งไหมเพื่อนๆ" / "จัดมาดองเกมกันไว้ก่อนดี"
+- One Thai line, ≤120 chars (aim 20–70), casual (เพื่อนๆ / กัน / มั่ง), 0–2 emoji, no CJK. Write it new for
+  this product — not his examples with the noun swapped.
+- `deliver` refuses: selling words (price, ลิงก์, ตะกร้า, พิกัด, โค้ด, a URL — the post sells, the comment chats),
+  no talk marker (ไหม / ใคร / บ้าง / มั่ง / กัน / เพื่อน / นะ / ยัง / ?), the same line as this clip's post hook,
+  or one that repeats an earlier clip's comment (same bigram rule as the post hook).

@@ -10,8 +10,12 @@ Fix (2026-11-26): "อยากได้ปุ่ม copy คำ hook ของ�
 button 🪝 when a hook is given (`clipjob.py deliver --post-hook`, novelty-checked there). A resend of an older
 delivery (`clipjob.py mirror`) has no hook and keeps the two buttons.
 
+Fix (2026-11-30): "เพิ่มปุ่ม copy อีกปุ่มสำหรับเอาไว้ไป comment ในคลิปผมเอง เป็นคำชวนคุยกับคนที่มาสนใจโพส" -> a fourth
+button 💬 when a comment is given (`clipjob.py deliver --comment`, checked there): Fix pastes it as the first
+comment under his own post.
+
 Usage:
-  send_copy_buttons.py "<hashtags>" "<basket link>" [chat_id] [product label] [post hook]
+  send_copy_buttons.py "<hashtags>" "<basket link>" [chat_id] [product label] [post hook] [comment]
 Exit 0 only when Telegram answers ok:true with a message_id and every button is echoed back.
 copy_text is limited to 256 chars; hashtags are capped at 150 by house rule anyway.
 """
@@ -23,16 +27,18 @@ sc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sc)
 
 
-def build(tags, link, chat, label="", hook=""):
+def build(tags, link, chat, label="", hook="", comment=""):
     """-> (sendMessage body, the copy texts in button order)."""
-    tags, link, hook = tags.strip(), link.strip(), (hook or "").strip()
+    tags, link, hook, comment = tags.strip(), link.strip(), (hook or "").strip(), (comment or "").strip()
     if not link.startswith("https://"):
         raise ValueError("link must be https://")
-    if max(len(tags), len(link), len(hook)) > 256:
+    if max(len(tags), len(link), len(hook), len(comment)) > 256:
         raise ValueError("copy_text max 256 chars")
     text = ((f"📋 {label}\n\n" if label else "📋 ") + (f"🪝 Hook:\n{hook}\n\n" if hook else "")
+            + (f"💬 คอมเมนต์ชวนคุย:\n{comment}\n\n" if comment else "")
             + f"Hashtags:\n{tags}\n\n🛒 ปักตะกร้า:\n{link}")
-    rows = [("🛒 Copy ลิงก์ตะกร้า", link), ("#️⃣ Copy hashtags", tags)] + ([("🪝 Copy hook", hook)] if hook else [])
+    rows = ([("🛒 Copy ลิงก์ตะกร้า", link), ("#️⃣ Copy hashtags", tags)] + ([("🪝 Copy hook", hook)] if hook else [])
+            + ([("💬 Copy คอมเมนต์", comment)] if comment else []))
     body = {"chat_id": chat, "text": text, "disable_web_page_preview": True,
             "reply_markup": {"inline_keyboard": [[{"text": t, "copy_text": {"text": c}}] for t, c in rows]}}
     return body, [c for _, c in rows]
@@ -44,8 +50,9 @@ def main():
     chat = sys.argv[3] if len(sys.argv) > 3 else "8663614341"
     label = sys.argv[4] if len(sys.argv) > 4 else ""
     hook = sys.argv[5] if len(sys.argv) > 5 else ""
+    comment = sys.argv[6] if len(sys.argv) > 6 else ""
     try:
-        body, want = build(sys.argv[1], sys.argv[2], chat, label, hook)
+        body, want = build(sys.argv[1], sys.argv[2], chat, label, hook, comment)
     except ValueError as e:
         sys.exit(str(e))
     req = urllib.request.Request(f"https://api.telegram.org/bot{sc.read_token()}/sendMessage",

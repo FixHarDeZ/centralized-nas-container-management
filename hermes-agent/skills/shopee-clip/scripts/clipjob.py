@@ -37,9 +37,11 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
                                                     # also 🤖 ไอยูกด Flow แทน · JOB (📝 -> 🤖) and 🏁
   clipjob.py assemble-check JOB                     # approved files in shot order, exit 0 only when all approved
   clipjob.py deliver JOB --final F.mp4 --report report.json --gfx gfx.json --hashtags "..." --cover C.jpg \
-                         --caption "..." --post-hook "..." [--hook-id ID] [--category C] [--notes "..."] [--ack "<flag text>=<Fix's call>" ...]
+                         --caption "..." --post-hook "..." --comment "..." [--hook-id ID] [--category C] [--notes "..."] [--ack "<flag text>=<Fix's call>" ...]
                          # --post-hook = a NEW Thai hook for Fix's post (3rd copy button); refused when it repeats an
                          # earlier one or a hooks.md line (templates/hooks.md -> Post hook)
+                         # --comment = a Thai chat-starter Fix posts under his own clip (4th copy button 💬;
+                         # templates/hooks.md -> Comment); refused with selling words or when it repeats
                          # 🎬 only: --report may be omitted; --style footage for a brand product film
                          # a re-run after a failed send skips the steps already done and logs the clip once
                          # its last message carries the 🏁 จบงาน button; the job closes itself CLOSE_S (300 s) later
@@ -1391,7 +1393,7 @@ def spec_deliver_problems(j, a, report, gfx):
     ban = spec_banned(j)
     if not ban:
         return []
-    texts = [("caption", a.caption), ("post hook", a.post_hook), ("hashtags", a.hashtags)]
+    texts = [("caption", a.caption), ("post hook", a.post_hook), ("comment", a.comment), ("hashtags", a.hashtags)]
     texts += [("graphics", x) for x in _texts(gfx)]
     texts += [(kind, r[2]) for kind in ("pills", "subs") for r in report.get(kind) or []
               if isinstance(r, (list, tuple)) and len(r) > 2]
@@ -1583,6 +1585,53 @@ def post_hook_problems(text, j, digest=None):
         if (len(short) >= 8 and short in long_) or _dice(mine, old) >= POST_HOOK_DUP:
             probs.append(f"repeats {'a hooks.md line' if when == 'hooks.md' else 'the post hook of ' + when}: "
                          f"{line!r} — write a new line from something only this product has")
+            break
+    return probs
+
+
+# The 💬 copy button (Fix 2026-11-30: "ปุ่ม copy … เอาไว้ไป comment ในคลิปผมเอง เป็นคำชวนคุยกับคนที่มาสนใจโพส";
+# his examples: ไม้เดินเขาเบามาก -> "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ", a game -> "เล่นจบกันมั่งไหมเพื่อนๆ").
+COMMENT_MAX = 120
+TALK_RE = re.compile(r"\?|ไหม|มั้ย|มั๊ย|ป่ะ|ใคร|บ้าง|มั่ง|เพื่อน|ยัง|เปล่า|หรือ|(?<!ช)นะ"     # ชนะ is not a call
+                     r"|กัน(?!น้ำ|ฝุ่น|กระแทก|รอย|ลื่น|แดด|ยูวี|ขโมย|ยุง|ชน|ซึม|สนิม|ไฟ|ร้อน|หนาว)")  # กันน้ำ = a spec
+SELL_RE = re.compile(r"ลิงก์|ลิ้ง|ตะกร้า|พิกัด|สั่งซื้อ|กดสั่ง|กดซื้อ|โค้ด|https?://|shopee", re.I)
+
+
+def earlier_comments(j, digest=None):
+    out = []
+    for r in read_jsonl(CLIP_LOG):
+        if not r.get("comment") or (digest and r.get("sha256") == digest):
+            continue
+        if f"job {j['job']} production=" in (r.get("notes") or ""):
+            continue
+        out.append((r.get("date") or "?", r["comment"], r.get("product") or ""))
+    return out
+
+
+def comment_problems(text, j, post_hook="", digest=None):
+    text = (text or "").strip()
+    if not text:
+        return ["missing --comment: write a Thai line that starts a chat under Fix's own post "
+                "(templates/hooks.md -> Comment); it becomes the 💬 copy button"]
+    probs = []
+    if len(text) > COMMENT_MAX:
+        probs.append(f"{len(text)} chars > {COMMENT_MAX}")
+    if not THAI_RE.search(text):
+        probs.append("no Thai in it")
+    if CJK_RE.search(text):
+        probs.append("CJK/full-width characters")
+    if MONEY_RE.search(text) or SELL_RE.search(text):
+        probs.append("selling words (price / link / basket / code): the comment chats, the post sells")
+    if not TALK_RE.search(text):
+        probs.append("it does not talk to the viewers: ask them something or call them in "
+                     "(ไหม / ใคร / บ้าง / กัน / เพื่อนๆ / นะ / ?)")
+    mine = _hook_norm(text, j.get("product"))
+    for when, line, prod in [("post hook", post_hook, j.get("product") or "")] + earlier_comments(j, digest):
+        old = _hook_norm(line, prod)
+        short, long_ = sorted((mine, old), key=len)
+        if old and ((len(short) >= 8 and short in long_) or _dice(mine, old) >= POST_HOOK_DUP):
+            probs.append(f"repeats {'this clip' + chr(39) + 's post hook' if when == 'post hook' else 'the comment of ' + when}: "
+                         f"{line!r} — write a new line from another angle")
             break
     return probs
 
@@ -2247,7 +2296,8 @@ def send_mirror(job):
     via = ["env", f"TG_TOKEN_ENV={MIRROR_TOKEN_ENV}", "python3"]
     steps = [("clip", via + [os.path.join(HERE, "send_clip.py"), m["file"], m["caption"], chat, m["label"] + "_secretary"]),
              ("copy_buttons", via + [os.path.join(HERE, "send_copy_buttons.py"), m["hashtags"], m["link"], chat, m["product"]]
-              + ([m["post_hook"]] if m.get("post_hook") else []))]
+              + ([m.get("post_hook") or "", m["comment"]] if m.get("comment") else
+                 [m["post_hook"]] if m.get("post_hook") else []))]
     if m.get("cover"):                              # Fix 2026-11-17: the cover goes to the Secretary chat too
         steps.append(("cover", via + [os.path.join(HERE, "send_photo.py"), m["cover"], "ปกคลิป", chat,
                                       m["label"] + "_cover_secretary"]))
@@ -2383,7 +2433,9 @@ def cmd_deliver(j, a):
     gfx = json.load(open(a.gfx, encoding="utf-8")) if a.gfx else {}
     acks = parse_acks(a.ack)
     probs = deliver_problems(j, report, gfx, a.hashtags, acks)
-    probs += [f"post hook: {p}" for p in post_hook_problems(a.post_hook, j, sha256(a.final) if os.path.exists(a.final) else None)]
+    fdigest = sha256(a.final) if os.path.exists(a.final) else None
+    probs += [f"post hook: {p}" for p in post_hook_problems(a.post_hook, j, fdigest)]
+    probs += [f"comment: {p}" for p in comment_problems(a.comment, j, a.post_hook, fdigest)]
     if a.style and not (j["mode"] == "gameplay" and a.style in ("gameplay", "footage")):
         probs.append("--style is only for 🎬 jobs: gameplay (a game) or footage (a brand product film)")
     if not os.path.exists(a.final):
@@ -2424,7 +2476,8 @@ def cmd_deliver(j, a):
         notes += "".join(f" | {n}" for n in report.get("notes") or [])
         row = {"date": dt.date.today().isoformat(), "product": j["product"], "category": a.category,
                "style": a.style or j["mode"], "character": j.get("character"), "edit_id": edit_ids[-1] if edit_ids else None,
-               "sha256": digest, "hook_id": a.hook_id, "post_hook": a.post_hook.strip(), "hashtags": a.hashtags,
+               "sha256": digest, "hook_id": a.hook_id, "post_hook": a.post_hook.strip(),
+               "comment": a.comment.strip(), "hashtags": a.hashtags,
                "duration_s": round(float(report.get("v_dur") or 0), 2),
                "credits": (0 if j["mode"] == "gameplay" else
                            sum(c for c in credits if c) if credits and all(c is not None for c in credits) else None),
@@ -2438,7 +2491,7 @@ def cmd_deliver(j, a):
     label = j["job"] + ("-rev" if j.get("revision") else "")
     steps = [("clip", ["python3", os.path.join(HERE, "send_clip.py"), final, a.caption[:1000], CHAT, label]),
              ("copy_buttons", ["python3", os.path.join(HERE, "send_copy_buttons.py"), a.hashtags, j["link"], CHAT, j["product"],
-                               a.post_hook.strip()]),
+                               a.post_hook.strip(), a.comment.strip()]),
              ("cover", ["python3", os.path.join(HERE, "send_photo.py"), a.cover, "ปกคลิป", CHAT, f"{label}_cover"])]
     for name, cmd in steps:
         if done.get(name) == "ok":
@@ -2478,7 +2531,7 @@ def cmd_deliver(j, a):
                                "cover": kept[1] if isinstance(kept, list) and len(kept) > 1 else a.cover,
                                "caption": a.caption[:1000], "hashtags": a.hashtags,
                                "link": j["link"], "product": j["product"], "label": label,
-                               "post_hook": a.post_hook.strip()}
+                               "post_hook": a.post_hook.strip(), "comment": a.comment.strip()}
     arm_close(j)
     notify(f"ส่งงาน {j['job']} ครบแล้วค่ะ\n{timeline_text(j['timing'])}\n"
            f"กด {CLOSE_BTN} เพื่อปิดงาน · ไม่กดภายใน {CLOSE_S // 60} นาที ปิดให้เอง",
@@ -2579,7 +2632,7 @@ def main(argv=None):
     s = sub.add_parser("deliver"); s.add_argument("job")
     for k in ("--final", "--hashtags", "--cover", "--caption"):
         s.add_argument(k, required=True)
-    s.add_argument("--post-hook", default="")
+    s.add_argument("--post-hook", default=""); s.add_argument("--comment", default="")
     s.add_argument("--report"); s.add_argument("--style"); s.add_argument("--gfx"); s.add_argument("--hook-id"); s.add_argument("--category")
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)

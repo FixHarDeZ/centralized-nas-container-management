@@ -474,7 +474,7 @@ def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
-            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่"]
+            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 0
     row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
     assert row["style"] == "gameplay" and row["credits"] == 0 and row["duration_s"] == 20.0 and row["edit_id"] is None
@@ -777,7 +777,7 @@ def closing(tmp_path, monkeypatch):
                     "--workdir", str(wd)]) == 0
     final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(b"COVER")
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
-            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่"]
+            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     sent.clear()
     assert cj.main(args) == 0
     return {"wd": wd, "dl": dl, "sent": sent, "args": args, "final": final}
@@ -918,7 +918,7 @@ def mirroring(tmp_path, monkeypatch):
                     "--workdir", str(wd)]) == 0
     final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(b"COVER")
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "cap",
-            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่"]
+            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     return {"args": args, "calls": calls, "fail": fail, "sent": sent, "monkeypatch": monkeypatch}
 
 
@@ -934,7 +934,7 @@ def test_secretary_copy_sends_clip_and_buttons_as_the_secretary_bot(mirroring):
     assert all(c[1] == f"TG_TOKEN_ENV={cj.MIRROR_TOKEN_ENV}" and "555" in c for c in mc)
     assert mc[0][4].endswith("finals/g-1.mp4")                  # the kept copy, which cleanup never deletes
     assert mc[1][4:6] == ["#game", "https://s.shopee.co.th/x"]
-    assert mc[1][-1] == "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่"            # the 🪝 button
+    assert mc[1][-2:] == ["ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "เล่นจบกันมั่งยังเพื่อนๆ"]   # 🪝 + 💬 buttons
     assert not any("SECRET-TOKEN-VALUE" in x for c in mirroring["calls"] for x in c)   # token never on argv
     j = cj.load("g-1")
     assert j["status"] == "delivered" and j["delivery"]["mirror"]["state"] == "ok"
@@ -1407,7 +1407,7 @@ def test_gameplay_deliver_refuses_a_cut_end_card(tmp_path, monkeypatch, capsys):
     cut = {"ok": False, "hits": [{"t": 24.6, "text": "IPER ELITE", "side": "right"}]}
     monkeypatch.setattr(cj, "run", lambda cmd: (1, json.dumps(cut), "") if cmd[-2].endswith("endcard_check.py")
                         else (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-2", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่"]
+    args = ["deliver", "g-2", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 1 and "IPER ELITE" in capsys.readouterr().err
     monkeypatch.setenv("ENDCARD_OK", "1")
     assert cj.main(args) == 0
@@ -1748,11 +1748,38 @@ def test_deliver_refuses_without_a_post_hook_and_logs_it(tmp_path, monkeypatch, 
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     args = ["deliver", "g-9", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c"]
-    assert cj.main(args) == 1 and "missing --post-hook" in capsys.readouterr().err
-    assert cj.main([*args, "--post-hook", "ปลูกผักขายในหมู่บ้านกลางป่า"]) == 0
+    err = (cj.main(args), capsys.readouterr().err)
+    assert err[0] == 1 and "missing --post-hook" in err[1] and "missing --comment" in err[1]
+    assert cj.main([*args, "--post-hook", "ปลูกผักขายในหมู่บ้านกลางป่า",
+                    "--comment", "ใครปลูกได้เยอะสุดมาอวดกันหน่อย"]) == 0
     row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
     assert row["post_hook"] == "ปลูกผักขายในหมู่บ้านกลางป่า"
-    assert cj.load("g-9")["delivery"]["mirror"]["post_hook"] == "ปลูกผักขายในหมู่บ้านกลางป่า"
+    assert row["comment"] == "ใครปลูกได้เยอะสุดมาอวดกันหน่อย"
+    m = cj.load("g-9")["delivery"]["mirror"]
+    assert m["post_hook"] == "ปลูกผักขายในหมู่บ้านกลางป่า" and m["comment"] == "ใครปลูกได้เยอะสุดมาอวดกันหน่อย"
+
+
+def test_comment_chats_and_is_new(tmp_path, monkeypatch):
+    """Fix 2026-11-30: a 💬 copy button with a line to start a chat under his own post (not a sales line)."""
+    log = tmp_path / "log.jsonl"
+    log.write_text(json.dumps({"date": "2026-11-30", "product": "ไม้เดินเขา น้ำหนักเบา", "sha256": "aa",
+                               "comment": "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ",
+                               "notes": "job trek-pole production=auto"}, ensure_ascii=False) + "\n", encoding="utf-8")
+    monkeypatch.setattr(cj, "CLIP_LOG", str(log))
+    game = {"job": "g-1", "product": "PS5 ELDEN RING (GAME)"}
+    assert cj.comment_problems("เล่นจบกันมั่งไหมเพื่อนๆ", game) == []          # Fix's own examples pass
+    assert cj.comment_problems("จัดมาดองเกมกันไว้ก่อนดี", game) == []
+    assert "missing --comment" in cj.comment_problems("", game)[0]
+    assert any("selling" in p for p in cj.comment_problems("ลิงก์อยู่ใต้คลิปนะเพื่อนๆ", game))
+    assert any("selling" in p for p in cj.comment_problems("ลด 50% รีบเลยนะ", game))
+    assert any("talk to the viewers" in p for p in cj.comment_problems("ภาพสวยมาก บอสโหดสุด", game))
+    assert any("talk to the viewers" in p for p in cj.comment_problems("กันน้ำกันฝุ่น ชนะทุกสนาม", game))  # specs, not a call
+    hook = "บอสตัวแรกก็โหดแล้ว รอบนี้ตายกี่รอบดี"
+    assert any("post hook" in p for p in cj.comment_problems(hook + "นะ", game, hook))   # not the hook again
+    pole = {"job": "pole-2", "product": "ไม้เดินเขา คาร์บอน"}
+    assert "2026-11-30" in cj.comment_problems("เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ", pole)[0]
+    same = {"job": "trek-pole", "product": "ไม้เดินเขา น้ำหนักเบา"}                     # its own rerun
+    assert cj.comment_problems("เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ", same) == []
 
 
 # ---------------------------------------------------------------- queue line (Fix 2026-11-26 "ตอบ รับคิวแล้ว")
@@ -1928,7 +1955,7 @@ def test_deliver_refuses_a_conflicting_number_in_caption_graphics_and_subs(tmp_p
     gfx = tmp_path / "gfx.json"; gfx.write_text(json.dumps({"headlines": [{"text": "800A", "start": 1, "end": 2}],
                                                            "image_stickers": [{"image": "keem-800a/ref1.jpg"}]}))
     base = ["deliver", "g-8", "--final", str(final), "--hashtags", "#weld", "--cover", str(cover),
-            "--post-hook", "งานเชื่อมทั้งวันด้ามจับก็ยังเย็น"]
+            "--post-hook", "งานเชื่อมทั้งวันด้ามจับก็ยังเย็น", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main([*base, "--caption", "คีมเชื่อมลวด 800A ด้ามจับถนัดมือ", "--gfx", str(gfx)]) == 1
     err = capsys.readouterr().err
     assert "caption says 800A" in err and "graphics says 800A" in err and "listing says 800A" in err

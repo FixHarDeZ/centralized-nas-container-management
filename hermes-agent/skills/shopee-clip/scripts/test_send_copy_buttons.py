@@ -19,6 +19,15 @@ def test_hook_adds_a_third_button_and_a_text_block():
     assert "🪝 Hook:\nใครเล่นจบแล้วต้องลองโหมดใหม่" in body["text"]
 
 
+def test_comment_adds_a_fourth_button():
+    body, want = scb.build("#a", LINK, "1", "Pole", "เบาจนลืมว่าถือ", "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ")
+    kb = body["reply_markup"]["inline_keyboard"]
+    assert [r[0]["text"] for r in kb][-2:] == ["🪝 Copy hook", "💬 Copy คอมเมนต์"]
+    assert want[-1] == "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ" and "💬" in body["text"]
+    with pytest.raises(ValueError):
+        scb.build("#a", LINK, "1", "", "h", "ก" * 257)
+
+
 def test_no_hook_keeps_the_two_buttons():
     """`clipjob.py mirror` resends deliveries made before the hook button."""
     body, want = scb.build("#a", LINK, "1")
