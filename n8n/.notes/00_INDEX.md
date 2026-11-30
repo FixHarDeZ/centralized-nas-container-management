@@ -1,8 +1,8 @@
 # n8n — Project Index (Memory Blueprint)
 
-> อัปเดตล่าสุด: 2026-11-30 (Shop Flow Studio ลบจาก repo; live deactivate แล้ว ยังไม่ลบ — รอผู้ใช้)
+> อัปเดตล่าสุด: 2026-11-30 (Shop Flow Studio ลบแล้วทั้ง repo และ live)
 
-**2026-11-30:** `Shop_Flow_Studio.json` ออกจาก repo ตาม shorts-factory `/shop` ที่ถอด; live workflow id `4uYGddwteUuqsb6j` inactive (credential ยังอยู่).
+**2026-11-30:** `Shop_Flow_Studio.json` ออกจาก repo ตาม shorts-factory `/shop` ที่ถอด; live workflow `4uYGddwteUuqsb6j` + credential httpCustomAuth `WiB5mnu7xgCtFCR0` ลบแล้ว (ผู้ใช้สั่ง). live เหลือ: Hermes Bridge Probe (off), Secretary Auto Sync, Clip Intake (Hermes, off), Secretary Error Alerter, Secretary Bot, Presenter Shots.
 > ใช้ไฟล์นี้เป็น cold-start memory ก่อนเริ่มงานทุกครั้ง
 
 ---

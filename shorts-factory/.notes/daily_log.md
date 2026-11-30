@@ -2616,3 +2616,12 @@ pack page โชว์ `animate` + "ตั้ง Ns". render_studio: มี wav 
 - ดูต่อ: รอบ /trends ถัดไปหัวข้อเอียงไปหมวดดีไหม/ยังหลากหลายไหม (ระวังวนกีฬา — YouTube chart ตัดหมวด 17 แต่ Google Trends ยังมีกีฬา), median day-7 ของคลิปหลังวันนี้เทียบก่อน (~1,000) หลังผ่าน ~2 สัปดาห์
 - **ปิดงาน 2026-11-30 ("จบงาน")**: main = origin/main (`1e39d4e` code + `a471ca2` notes), NAS รัน `1e39d4e` (bot/dashboard/inbox/nginx Up). sf-test 481 passed, root 82 passed. แตะนอก stack: root `CLAUDE.md`/`README.md`, ADR 0015/0018 (superseded) + 0019 ใหม่, `n8n/` (workflow+doc ลบ, README, notes; live workflow deactivate). ไม่มีงานโค้ดค้าง
   รอผู้ใช้: ลบข้อมูล shop บน NAS / n8n workflow inactive / vault shop automation_token, ยังใช้ 🎞 pack ปกติไหม. ดูต่อ: หัวข้อ /trends หลังมี learning, median day-7 ใน ~2 สัปดาห์. ข้อสังเกต: index git ร่วมกับ session อื่น — commit ด้วย explicit paths (`git commit -- <paths>`) เสมอ
+
+## 2026-11-30 (3) — ลบของ shop ที่เหลือทั้งหมด + ถอดช่องอัปเว็บ Studio pack (`29068e3`, push + deploy)
+- ผู้ใช้: "รอคุณตัดสินใจ 1-4 จัดการเอาออกหมดได้เลย เลิกใช้หมดแล้ว"
+- โค้ด: ลบ `app/inbox_api.py` + เทสต์, `app/static/studio.js`, ฟอร์มอัปในหน้า `/storyboard/<id>` (เหลือบอกให้ reply ใน Telegram), service `shorts-factory-inbox` + nginx `/inbox/` + map. ข้อความบอท: pack = "หน้า copy prompt", ไฟล์ >20MB = ส่งใหม่แบบวิดีโอธรรมดา (เดิมชี้ไปหน้าเว็บ). `/output/studio-inbox` ยังเป็นที่พักไฟล์ reply ระหว่างหั่น (`studio.claim/unclaim/sweep_inbox` คงไว้). README/คู่มือ HTML (banner + ตัดทาง B)/CLAUDE.md อัปเดต
+- vault: `sops unset` `stacks.shorts_factory.shop.automation_token`, `sync_test_vault.py` (test vault re-encrypt ทั้งไฟล์), `render_env --check` ทั้งสองผ่าน. `shop.public_url` เก็บไว้ (ใช้เป็น `DASHBOARD_PUBLIC_URL`)
+- n8n live: ลบ workflow `Shop Flow Studio` (`4uYGddwteUuqsb6j`, GET หลังลบ = 404) + credential httpCustomAuth `WiB5mnu7xgCtFCR0` (ไม่มี workflow อื่นใช้)
+- NAS ลบถาวร (ไม่มี backup): `/volume1/shorts/shop` 3.9M, `/volume1/shorts/shop-studio` 368K, docker volume `shorts-factory_shorts_factory_shop` (ไม่มี container ใช้), `~/backups/shorts-factory-shop/` (sqlite 15/10). `/data/studio/p*` ไม่มีอยู่แล้ว
+- ตรวจ: sf-test 476 passed, deploy → 3 containers Up (bot/dashboard/nginx, inbox removed), `/` `/settings` `/now` 200, `/inbox/session` 404, bot PID 1 `app.main`
+- ค้าง: ไม่มี. เสนอได้ถ้าผู้ใช้ต้องการ: ถอด 🎞 Studio pack ทั้งระบบ (ADR 0016/0017) ถ้าไม่ใช้ Telegram reply ด้วย

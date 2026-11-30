@@ -358,3 +358,4 @@ API, homepage `/webhooks/` proxy removed. JSON kept in `workflows/Clip_Intake.js
 ## 2026-11-30 — Shop Flow Studio ถอดออก (ตาม shorts-factory `/shop` ที่ลบ)
 - repo: ลบ `workflows/Shop_Flow_Studio.json` + `docs/shop-flow-studio.md` (ไฟล์ลบไปลง `e2bc4a9`), README บอกว่าลบแล้ว (`5b76a8a`)
 - live: workflow `Shop Flow Studio` (id `4uYGddwteUuqsb6j`) เดิม **active** → deactivate ผ่าน API ก่อน deploy shorts-factory (backend `shorts-factory-shop` ลบไปแล้ว ไม่งั้นยิง host ตายทุกรอบ). **ยังไม่ลบ** ใน n8n — รอผู้ใช้; Custom Auth credential ของมันยังอยู่
+- (ต่อ) ผู้ใช้สั่งเอาออกหมด → ลบ live workflow `4uYGddwteUuqsb6j` (DELETE 200, GET หลังลบ 404) + credential `WiB5mnu7xgCtFCR0` (DELETE 200, ไม่มี workflow อื่นอ้าง). ไม่เหลือของ Shop ใน n8n
