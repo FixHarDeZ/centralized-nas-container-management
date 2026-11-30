@@ -2437,3 +2437,14 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
   keyboard with every open shot, `spec` kept through `new` (spec.at = board time), `<stem>_parts.json` on a long
   capture, footage CTA refusal, heartbeat quiet minutes, a Gemini fallback turn in agent.log after a content_filter.
 - Waiting on Fix: #5 (1 vision call per scene for product boxes?), detect_repeats windowed re-read (lead).
+
+### 2026-11-30 (closed) ✅ — session end (จบงาน)
+- All hermes-agent work pushed (code `767c443`, `aeb15e8`, `856068b`, `81a48c3`, `6770a7d`; docs `178e789`, `8ebf16a`;
+  notes up to this entry). Live synced `8ebf16a` (`.repo-synced`), clone clean, no gateway restart. Live config change:
+  `fallback_providers: [gemini/gemini-2.5-flash]` (backup `/opt/data/config.yaml.bak-20261130`). No deploy.
+- At close: order `anessa-brushon` (🧑) running on the synced skills = first live run of the new gates.
+- Container temp files removed (/tmp/rv, /tmp/wt, /tmp/tsw, /tmp/sess.py, /tmp/fb.py, /tmp/flist).
+- Local tree: `CLAUDE.md`, `shorts-factory/*` and `shopee-analyst/.notes/*` modified by another session — not
+  touched here. `uv.lock` rewritten by `uv run` was reverted (not committed).
+- Next session first: check `anessa-brushon` (text gate ⚠️ lines, keyboard, spec.at, board gate), grep agent.log for a
+  Gemini fallback turn; Fix's call on 1-vision product boxes; detect_repeats windowed re-read (deli-trash-can ×2).
