@@ -31,7 +31,7 @@ from PIL import Image
 
 
 def parse_events(path):
-    """-> [(start_s, end_s, text)] from a Dialogue line (Text may hold commas)."""
+    """-> [(start_s, end_s, text, margin_v)] from a Dialogue line (Text may hold commas)."""
     def sec(t):
         h, m, s = t.split(":")
         return int(h) * 3600 + int(m) * 60 + float(s)
@@ -42,7 +42,7 @@ def parse_events(path):
             continue
         parts = ln.rstrip("\n").split(",")
         # Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text...
-        ev.append((sec(parts[1]), sec(parts[2]), ",".join(parts[9:])))
+        ev.append((sec(parts[1]), sec(parts[2]), ",".join(parts[9:]), int(parts[7] or 0)))
     return ev
 
 
@@ -60,16 +60,26 @@ MIN_SEP = 16       # px between two line bodies that still counts as two lines
 Y0, Y1 = 680, 1060
 
 
-def lit_rows(png):
-    """-> [(y, n_lit, x_min, x_max)] of rows holding lit text pixels in Y0-Y1."""
-    im = Image.open(png).convert("L").crop((0, Y0, 720, Y1))
+def window(margin_v, lines):
+    """Rows to read for one event. Margin 0 = the style's band (Y0-Y1). post_presenter moves a sub off the product
+    she holds with its own MarginV (subclear.py, 2026-11-27); read at Y0-Y1 a sub moved up counted bands=0 and
+    failed although it was on screen (Hermes' live note, 2026-11-28)."""
+    if not margin_v:
+        return Y0, Y1
+    bottom = 1280 - margin_v
+    return max(0, bottom - lines * 70 - 40), min(1280, bottom + 30)
+
+
+def lit_rows(png, y0=Y0, y1=Y1):
+    """-> [(y, n_lit, x_min, x_max)] of rows holding lit text pixels in y0-y1."""
+    im = Image.open(png).convert("L").crop((0, y0, 720, y1))
     px = im.load()
     w, h = im.size
     rows = []
     for y in range(h):
         xs = [x for x in range(w) if px[x, y] > LIT]
         if len(xs) > 3:
-            rows.append((y + Y0, len(xs), min(xs), max(xs)))
+            rows.append((y + y0, len(xs), min(xs), max(xs)))
     return rows
 
 
@@ -134,20 +144,20 @@ def main():
                     "-vf", f"ass={ass}:fontsdir={fd}:shaping=complex",
                     "-c:v", "libx264", "-t", str(dur), probe], check=True)
 
-    samples = [("event", i, (s + e) / 2, t.count("\\N") + 1)
-               for i, (s, e, t) in enumerate(ev)]
+    samples = [("event", i, (s + e) / 2, t.count("\\N") + 1, mv)
+               for i, (s, e, t, mv) in enumerate(ev)]
     for i in range(len(ev) - 1):
         g0, g1 = ev[i][1], ev[i + 1][0]
         if g1 - g0 >= 0.12:
-            samples.append(("gap", i, (g0 + g1) / 2, 0))
+            samples.append(("gap", i, (g0 + g1) / 2, 0, 0))
     if dur - ev[-1][1] >= 0.5:
-        samples.append(("gap", "tail", min(ev[-1][1] + 0.5, dur - 0.1), 0))
+        samples.append(("gap", "tail", min(ev[-1][1] + 0.5, dur - 0.1), 0, 0))
 
     fail = 0
     tmp = os.path.join(wd, ".subline.png")
-    for kind, idx, t, want in samples:
+    for kind, idx, t, want, mv in samples:
         grab(probe, t, tmp)
-        rows = lit_rows(tmp)
+        rows = lit_rows(tmp, *window(mv, want))
         b = bands_of(rows)
         ok, note = verdict(rows, want)
         fail += 0 if ok else 1

@@ -2522,9 +2522,16 @@ def main(argv=None):
                     log(j, f"queued behind {names} (queue line msg {sent.get('message_id')})")
                 except (Refused, OSError, ValueError, SystemExit) as e:   # read_token exits; intake must still save
                     log(j, f"queued behind {names} (queue line not sent: {str(e)[:120]})")
+            # photos already copied (intake_images.py ran first: it found no job JSON, so it scanned nothing —
+            # deli-100w-cable 2026-11-30): the spec scan happens here, before any board text is written
+            if order_images(j):
+                spec_scan(j)
             save(j)
             nxt = ("clipjob.py note <job> \"<done; next>\" after each stage (Q1, photo gate, board sent/approved); "
                    "clipjob.py new <job> … after the board")
+            sn = spec_next(j) if j.get("spec") else None
+            if sn:
+                nxt = f"{sn}. Then: {nxt}"
             if ahead:
                 nxt = (f"queue line (คิวที่ {len(ahead) + 1}) already sent to Fix — send no other. clipjob.py note "
                        f"{j['job']} \"gated until {ahead[-1]['job']} delivered\", then finish {ahead[0]['job']} first")

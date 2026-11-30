@@ -47,3 +47,16 @@ def test_extra_band_still_fails():
 def test_gap_sample_empty():
     assert slc.verdict([], 0) == (True, "")
     assert slc.verdict(rows((766, 804, 160)), 0)[0] is False
+
+
+def test_a_sub_moved_off_the_product_is_read_where_it_was_drawn(tmp_path):
+    """matikaili-21v 2026-11-27: post_presenter moved 'ถอดล้อ ถอดน็อต / เจาะรูในบ้าน' to bottom y 672 with its own
+    MarginV; read at the style band (680-1060) it counted bands=0 and failed."""
+    ass = tmp_path / "subs.ass"
+    ass.write_text("[Events]\nDialogue: 0,0:00:00.00,0:00:02.94,Sub,,225,137,608,,ถอดล้อ ถอดน็อต\\Nเจาะรูในบ้าน\n"
+                   "Dialogue: 0,0:00:03.07,0:00:03.93,Sub,,0,0,0,,เครื่องเดียวเอาอยู่\n", encoding="utf-8")
+    ev = slc.parse_events(str(ass))
+    assert [e[3] for e in ev] == [608, 0] and ev[0][2].count("\\N") == 1
+    y0, y1 = slc.window(608, 2)
+    assert y0 <= 672 - 2 * 58 and y1 >= 672 and y1 <= slc.Y0 + 30     # the moved sub's rows, not the band
+    assert slc.window(0, 1) == (slc.Y0, slc.Y1)

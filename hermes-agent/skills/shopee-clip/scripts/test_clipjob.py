@@ -1852,6 +1852,21 @@ def test_new_keeps_the_spec_record_and_fix_pick_from_the_board(tmp_path, monkeyp
         cj.spec_check(j, 1)
 
 
+def test_intake_scans_photos_already_copied_by_intake_images(tmp_path, monkeypatch, capsys):
+    """deli-100w-cable 2026-11-30: intake_images.py ran before `clipjob intake`, found no job JSON and scanned
+    nothing; the board would then be written with the listing's number unchecked."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_SPEC_JSON", SPEC_800)
+    wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i")
+    assert cj.main(["intake", "keem", "--product", "คีมเชื่อมลวด 800A", "--workdir", str(wd)]) == 0
+    res = json.loads(capsys.readouterr().out)
+    assert "SPEC CONFLICT" in res["next"] and cj.load("keem")["spec"]["conflicts"]["A"]
+    wd2 = tmp_path / "w2"; wd2.mkdir()                           # no photos yet: no scan, plain next line
+    monkeypatch.setattr(cj, "run", lambda cmd: pytest.fail(f"no OCR expected: {cmd}"))
+    monkeypatch.delenv("CLIPJOB_SPEC_JSON")
+    assert cj.main(["intake", "keem2", "--product", "คีมเชื่อมลวด 800A", "--workdir", str(wd2)]) == 0
+    assert "SPEC" not in json.loads(capsys.readouterr().out)["next"] and "spec" not in cj.load("keem2")
+
+
 def test_a_title_without_a_spec_number_runs_no_scan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
     monkeypatch.setattr(cj, "run", lambda cmd: pytest.fail(f"no OCR expected: {cmd}"))
