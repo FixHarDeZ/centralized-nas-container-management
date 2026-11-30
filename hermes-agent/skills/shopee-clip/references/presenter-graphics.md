@@ -107,7 +107,7 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 **Skip the run when the job JSON already has `gates.repeats` for that shot — `clipjob.py ready` runs exactly this detector on every 🧑 shot.** Read the verdict instead of paying a second whisper pass over every scene: `note: ""` = clean (use `shotK_raw.mp4`), `note: "ตัดคำซ้ำแล้ว: …"` = the `_cut.mp4` exists and is the file to feed step 1. Only run it yourself when a scene arrived outside `ready` (no gate in the JSON).
 Run it as `uv run --with faster-whisper --with numpy python …`. It runs unprompted word-level ASR and looks for ADJACENT doubled phrases that the script does not contain twice.
 - exit 3 = repeat found and cut (0 credits). Use `sceneN_cut.mp4` from here on and NAME the cut in the delivery (text + seconds removed).
-- exit 0 = clean **for the full pass — when Fix reports a repeat anyway, re-probe the window he names with word-level ASR (two models) before believing it: the full pass collapses a doubled phrase into one utterance.**
+- exit 0 = clean. Since 2026-11-30 it also reads a standalone `ๆ` whisper writes for a doubled phrase and re-reads every 4 s window on its own (a full pass collapsed both deli-trash-can repeats); `how` in the JSON says which signal fired. When Fix still hears one, re-probe the window he names (word-level, small model) before believing exit 0.
 - Proven on ENFANT scene 2: it found `สเต็ปง่ายๆ` ×2, cut 5.792–6.458 (identical to the manual cut), and a re-probe of the cut file came back clean.
 - It replaces the manual "unprompted ASR" gate in `presenter-post.md`.
 
