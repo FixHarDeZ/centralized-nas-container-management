@@ -21,7 +21,7 @@ os.environ.setdefault("TELEGRAM_CHAT_ID", "42")
 os.environ.setdefault("MIMO_API_KEY", "test-key")
 os.environ.setdefault("MIMO_BASE_URL", "https://example.invalid/v1")
 
-from app import (analytics, backfill, experiment, history, locales, main, manifest, storyboard,  # noqa: E402
+from app import (analytics, backfill, experiment, history, learning, locales, main, manifest, storyboard,  # noqa: E402
                  render, retention, script as script_gen, snapshots, trends,  # noqa: E402
                  youtube)
 
@@ -1041,10 +1041,7 @@ def test_a_revision_keeps_the_variant_it_was_born_with(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "close_prompt", _nothing)
     monkeypatch.setattr(main, "say", _nothing)
 
-    async def no_winners(limit=3, locale="th"):
-        return []
 
-    monkeypatch.setattr(analytics, "winning_examples", no_winners)
     monkeypatch.setattr(experiment, "assign",
                         lambda locale="th": {"variant": "question", "explore": False,
                                              "style": experiment.VARIANTS["question"]})
@@ -1085,10 +1082,7 @@ def test_a_stalled_mimo_is_asked_again_after_a_cooldown(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "say", _nothing)
     monkeypatch.setattr(main, "STALL_COOLDOWN", 0)
 
-    async def no_winners(limit=3, locale="th"):
-        return []
 
-    monkeypatch.setattr(analytics, "winning_examples", no_winners)
 
     tries = []
 
@@ -1318,20 +1312,8 @@ def test_nothing_is_fed_back_into_the_prompt_before_the_gate(monkeypatch):
         raise AssertionError("performance() must not even be called before the gate")
 
     monkeypatch.setattr(analytics, "performance", explode)
-    assert asyncio.run(analytics.winning_examples()) == []
+    assert learning.winning_lines() == [] and learning.picker_note() == ""
     assert "9/30" in analytics.gate_note()
-
-
-def test_past_the_gate_the_winners_come_back(monkeypatch):
-    monkeypatch.setattr(history, "video_ids", lambda locale=None: ["a"] * 30)
-    monkeypatch.setattr(history, "title_of", lambda v: "ชนะ")
-
-    async def rows(locale="th"):
-        return [{"title": "ชนะ", "views": 12}, {"title": "แพ้", "views": 0}]
-
-    monkeypatch.setattr(analytics, "performance", rows)
-    assert analytics.gate_note() is None
-    assert asyncio.run(analytics.winning_examples()) == ["ชนะ"]
 
 
 def test_the_report_says_when_it_cannot_be_trusted(monkeypatch):
@@ -2774,7 +2756,7 @@ def test_the_english_prompt_never_learns_from_the_thai_channel(monkeypatch, tmp_
         raise AssertionError("performance() must not be called before that channel's gate")
 
     monkeypatch.setattr(analytics, "performance", never)
-    assert asyncio.run(analytics.winning_examples(locale="en")) == []
+    assert learning.winning_lines(locale="en") == []
 
 
 def test_the_experiment_is_counted_per_channel():
@@ -3127,10 +3109,7 @@ def test_both_halves_of_a_pair_carry_the_same_id(tmp_path, monkeypatch):
     monkeypatch.setattr(main, "save_state", lambda state: None)
     monkeypatch.setattr(main.history, "recent_titles", lambda locale=None: [])
 
-    async def no_winners(limit=3, locale="th"):
-        return []
 
-    monkeypatch.setattr(main.analytics, "winning_examples", no_winners)
 
     async def fake_generate(topic, previous=None, feedback="", avoid=None,
                             winners=None, style="", locale="th", sibling=None):
@@ -3631,8 +3610,6 @@ def _pronunciation_pipeline(monkeypatch, tmp_path):
     monkeypatch.setattr(main, "close_prompt", _nothing)
     monkeypatch.setattr(history, "recent_titles", lambda locale=None: [])
 
-    async def no_winners(**kwargs):
-        return []
 
     async def no_research(*args):
         return None
@@ -3641,7 +3618,6 @@ def _pronunciation_pipeline(monkeypatch, tmp_path):
         sent.append((text, kwargs))
         return {"message_id": len(sent)}
 
-    monkeypatch.setattr(analytics, "winning_examples", no_winners)
     monkeypatch.setattr(main.research, "research", no_research)
     monkeypatch.setattr(main, "say", fake_say)
     return sent
@@ -3789,8 +3765,6 @@ def _no_research_writing(monkeypatch, tmp_path):
     monkeypatch.setattr(history, "recent_titles", lambda locale=None: [])
     monkeypatch.setattr(main, "close_prompt", _nothing)
 
-    async def no_winners(limit=3, locale="th"):
-        return []
 
     async def no_research(topic, locale="th"):
         return None
@@ -3798,7 +3772,6 @@ def _no_research_writing(monkeypatch, tmp_path):
     async def fake_generate(topic, **kwargs):
         return a_script()
 
-    monkeypatch.setattr(analytics, "winning_examples", no_winners)
     monkeypatch.setattr(main.research, "research", no_research)
     monkeypatch.setattr(script_gen, "generate", fake_generate)
 

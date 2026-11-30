@@ -18,7 +18,7 @@ from pathlib import Path
 
 import httpx
 
-from app import (analytics, backfill, characters, experiment, history, locales, manifest,
+from app import (analytics, backfill, characters, experiment, history, learning, locales, manifest,
                  model_choice, pronunciation, prune, research,
                  render, retention, schedule, script as script_gen,
                  snapshots,
@@ -241,6 +241,11 @@ HELP = """🎬 shorts-factory
    รายการคัดจากข้อความ ยังไม่ได้ตรวจเสียงจริง; /say อาจแทนที่คำตอน render
    เช่น /say ทีเอไอ = ไทย  ·  ดูรายการทั้งหมด: /say  ·  ลบ: /say ทีเอไอ =
    ใช้ตอนเสียงอ่านชื่อผิด หรืออ่านคำที่สะกดถูกแล้วแต่ออกเสียงเพี้ยน
+
+/learn — บอทเรียนอะไรจากคลิปตัวเองบ้าง
+   คลิปแมส = วิววันที่ 7 ≥2 เท่าของค่ากลางช่อง และคนดูไม่ทิ้งกลางคัน
+   หมวดไหนคนดูมาก/น้อย + คลิปแมส → ป้อนเข้าตัวเลือกหัวข้อ /trends และตอนเขียนสคริปต์
+   ป้อนแค่มุมเล่า/การวางเรื่อง ไม่ใช่หัวข้อเดิม (กติกาห้ามซ้ำยังอยู่)
 
 /experiment — ผลการทดลองตอนนี้
    ทุกคลิปถูกสุ่มแบบเปิดเรื่อง: เปิดด้วยตัวเลขช็อก หรือเปิดด้วยคำถาม
@@ -679,7 +684,7 @@ async def make_script(client: httpx.AsyncClient, state: dict, topic: str,
                     # watched says nothing about a US one, and each Locale
                     # reaches ADR 0004's Gate on its own count (docs/adr/0008).
                     avoid=history.recent_titles(locale=locale),
-                    winners=await analytics.winning_examples(locale=locale),
+                    winners=learning.winning_lines(locale),
                     style=state.get("style", ""),
                     locale=locale,
                     sibling=sibling,
@@ -2448,7 +2453,8 @@ async def _trends_round(client: httpx.AsyncClient, state: dict, auto: bool,
         return
     try:
         topics = await script_gen.suggest_topics(rows, locale,
-                                                 covered=manifest.covered(locale))
+                                                 covered=manifest.covered(locale),
+                                                 learned=learning.picker_note(locale))
     except Exception as exc:
         logger.exception("suggest_topics failed")
         await say(client, f"แปลง trend เป็นหัวข้อไม่สำเร็จ: {exc}")
@@ -2738,6 +2744,14 @@ async def on_text(client: httpx.AsyncClient, state: dict, text: str) -> None:
         return
     if text.startswith("/say"):
         await on_say(client, text[len("/say"):].strip())
+        return
+    if text.startswith("/learn"):
+        # What the bot feeds its own prompts (docs/adr/0019), per channel; a
+        # channel with nothing measured stays quiet like /experiment's.
+        for locale in locales.codes():
+            if locale != locales.DEFAULT and not learning.measured(locale):
+                continue
+            await say(client, learning.report(locale))
         return
     if text.startswith("/experiment"):
         records = manifest.load_all()

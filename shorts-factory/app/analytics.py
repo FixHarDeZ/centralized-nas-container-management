@@ -138,22 +138,3 @@ def format_report(rows: list[dict], as_of: str | None = None,
             f"   {row['title']}"
         )
     return "\n".join(lines)
-
-
-async def winning_examples(limit: int = 3,
-                           locale: str = locales.DEFAULT) -> list[str]:
-    """Titles worth writing more like — nothing at all before the Gate.
-
-    Feeding the top performers back into the prompt is the whole point of the
-    loop, and it is exactly what must not happen while one clip holds 88% of
-    the channel's views: the model would learn from a single sample and drift
-    off the locked niche. See docs/adr/0004.
-    """
-    if gate_note(locale) is not None:
-        return []
-    try:
-        rows = await performance(locale)
-    except Exception:
-        logger.exception("ดึงสถิติเพื่อป้อน prompt ไม่สำเร็จ")
-        return []
-    return [r["title"] for r in rows[:limit] if r["views"] > 0]

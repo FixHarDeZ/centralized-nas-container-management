@@ -484,13 +484,14 @@ def _parse(raw: str) -> dict:
 NOTES = {
     "th": (
         "เคยทำคลิปเรื่องพวกนี้ไปแล้ว ห้ามเขียนซ้ำมุมเดิม ถ้าหัวข้อใกล้เคียงให้หามุมใหม่:\n",
-        "คลิปที่คนดูจนจบมากที่สุดคือเรื่องพวกนี้ เขียนให้ใกล้เคียงแนวนี้:\n",
+        "คลิปที่แมสที่สุดของช่องนี้ (ยอดวิววันที่ 7 เทียบค่ากลางช่อง และคนดูไม่ทิ้งกลางคัน) "
+        "ใช้เป็นแนวมุมเล่าและการวางเรื่อง ไม่ใช่ลอกเนื้อหา:\n",
     ),
     "en": (
         "These clips have already been made. Do not repeat the same angle; find "
         "a new one if the topic is close:\n",
-        "These are the clips people watched furthest through. Write in that "
-        "direction:\n",
+        "This channel's biggest hits (day-7 views against the channel median, "
+        "with viewers who stayed). Borrow their angle and framing, not their content:\n",
     ),
 }
 
@@ -583,7 +584,7 @@ COVERED_NOTE = {
 
 
 async def suggest_topics(rows: list[dict], locale: str = locales.DEFAULT,
-                         covered: list[str] | None = None) -> list[dict]:
+                         covered: list[str] | None = None, learned: str = "") -> list[dict]:
     """Turn raw trend rows into Topics the bot could actually be given.
 
     Kept separate from `generate()`: this decides *what* to make, which is the
@@ -601,6 +602,10 @@ async def suggest_topics(rows: list[dict], locale: str = locales.DEFAULT,
     if covered:
         listing = COVERED_NOTE.get(locale, COVERED_NOTE["th"]).format(
             covered="\n".join(f"- {line}" for line in covered), listing=listing)
+    # What pulled views here before (app/learning.py, docs/adr/0019): it ranks
+    # this round's trends, it never puts an old subject back on the list.
+    if learned:
+        listing = f"{listing}\n\n{learned}"
     messages = [{"role": "system", "content": trends_prompt(locale)},
                 {"role": "user", "content": listing}]
     client = _client()

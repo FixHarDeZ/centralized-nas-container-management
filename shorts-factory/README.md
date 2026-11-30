@@ -165,6 +165,21 @@ on the NAS is data only — `/volume1/shorts/shop/` (old renders),
 git history before this change. A state file still holding a Brief or a
 Product Studio wait is cleared at startup (`state.drop_shop_leftovers`).
 
+## Learning from hits (`/learn`)
+
+`app/learning.py` (docs/adr/0019) reads every published Clip's day-7 snapshot
+from the Manifests — no YouTube call — and works out, per channel, the median
+day-7 views, which categories sit above or below it (≥5 clips, strong ≥1.3×,
+weak ≤0.6×) and the hits: views ≥2× the median while keeping ≥80% of the
+median view percentage (bait is not a hit), at most 8, at most 3 per category.
+The `/trends` picker gets that table to rank the round's trends and frame
+topics like the hits (`suggest_topics(learned=)`; the do-not-repeat and
+news-of-the-week rules still apply), and the writer gets the hits' titles as a
+model of angle (`generate(winners=)`), never their hooks, which are the
+Experiment's factor. Below ADR 0004's Gate (30 measured clips per channel)
+nothing is fed back. `/learn` prints what the prompts receive. It replaced
+`analytics.winning_examples()`, which only saw the last 50 uploads.
+
 ## Locales
 
 A Locale is the whole bundle that changes when a Clip is written for a
