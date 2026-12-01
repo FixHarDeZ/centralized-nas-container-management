@@ -654,3 +654,13 @@ reminder id 3 สร้างจาก dashboard เป็นข้อควา�
 **ทำ:** เพิ่ม key `🧹 วันนี้ดูดฝุ่น ถูพื้น เช็ดฝุ่นทั้งห้องนอนคุณฟิก และคุณปุ๊กด้วยนะคะ` ใน `REMINDERS` (my/en/lo/km, machine-generated ตาม caveat เดิมของไฟล์ — ชื่อคนใช้ Latin ใน my/km กันทับศัพท์เพี้ยน) แล้ว PUT `/api/reminders/3` ด้วยข้อความที่มี 🧹 นำหน้า + แก้สะกด "เช็คฝุ่น" → "เช็ดฝุ่น" เพื่อให้ key ตรงกับ DB → `message_i18n` เติมทันที (ยืนยันบน NAS แล้ว)
 
 **เตือน:** ถ้าแก้ข้อความ reminder ใน dashboard ต้องแก้ key ใน `reminder_i18n.py` ให้ตรงกันเป๊ะ ไม่งั้นแม่บ้านได้แต่ภาษาไทย
+
+## 2026-12-01 — CI แดง: test_stays_probation_during_tail พังทุกวันที่ 1
+
+**อาการ:** CI run 46586429899 `stack-tests (maid-tracker)` — `assert 'active' == 'probation'`
+
+**สาเหตุ:** เทสต์กดผ่านโปร `pass_date = today` แล้วคาดว่ายังเป็น probation (anchor = 1 เดือนหน้า). แต่วันที่ 1 ของเดือน กดผ่านโปรวันที่ 1 = anchor วันนั้นเลย → `_promote_pending()` flip เป็น active ทันที (พฤติกรรมตั้งใจ ตรงกับ `test_pass_on_first_of_month_starts_monthly_immediately`). โค้ดถูก เทสต์ผูกกับวันที่ปฏิทิน.
+
+**แก้:** เทสต์ใช้ `pass_date` = วันที่ 2 ของเดือนนี้เสมอ (กลางเดือน → anchor 1 เดือนหน้า อนาคตเสมอ). ไม่แตะโค้ดแอป ไม่ต้อง deploy.
+
+**Test:** 72 passed

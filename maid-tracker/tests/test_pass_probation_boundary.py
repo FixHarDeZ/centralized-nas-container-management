@@ -132,7 +132,10 @@ def test_stays_probation_during_tail(client):
         },
     )
     eid = r.json()["id"]
-    c.post(f"/api/employees/{eid}/pass-probation", json={"pass_date": today.isoformat()})
+    # Pass on the 2nd, not today: passing ON the 1st starts monthly immediately
+    # (anchor = that day), so using today made this test fail on every 1st.
+    pass_date = start + _dt.timedelta(days=1)
+    c.post(f"/api/employees/{eid}/pass-probation", json={"pass_date": pass_date.isoformat()})
     emp = c.get(f"/api/employees/{eid}").json()
     assert emp["employment_status"] == "probation"  # NOT promoted — anchor future
     nxt = (start.replace(day=28) + _dt.timedelta(days=7)).replace(day=1)
