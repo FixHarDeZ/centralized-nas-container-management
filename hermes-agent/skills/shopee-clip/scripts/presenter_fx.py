@@ -15,7 +15,8 @@ fx.json (scene-LOCAL seconds of the RAW file):
 DEFAULT since Fix's pick (2026-11-07): add "mode": "overlay", "x", "y" (centre), "h" (px) to any
 insert / hook_card -> the product is CUT OUT (background removed) and placed beside the presenter
 instead of a full-screen card, so she is never hidden. Read the empty backdrop rect off real frames
-with vision first (typically right side x 520-720, y 260-555).
+with vision first (typically right side x 520-720, y 260-555). Optional "cut": "flood" (default,
+product on a white background) | "rect" (a game case / box cover crop: keep the whole crop).
 * punch: zoom snaps in over `ease` s (default 0.12 = reads as a jump-cut on the beat) and snaps
   back at `end`; (cx,cy) is the point to keep centred (presenter face / product in hand).
   Keep zoom <= 1.15 - Flow's 720p gets soft above that.
@@ -77,23 +78,47 @@ def card_full(src, out, bg="pink"):
     canvas.save(out, quality=95)
 
 
-def cutout_png(src, out, h=260, outline=7):
-    """Product photo on a plain light background -> RGBA sticker: background removed by an
-    edge flood-fill (so cream/white parts INSIDE the product survive), white sticker outline,
-    soft drop shadow. Returns (w, h) of the PNG."""
+CUTS = ("flood", "rect")
+
+
+def cutout_png(src, out, h=260, outline=7, cut="flood"):
+    """Product photo / game case -> RGBA sticker with a white sticker outline and a soft drop shadow.
+    Returns (w, h) of the PNG.
+      cut="flood": a product photo on a plain light background - the white around it is removed by an
+                   edge flood-fill (so cream/white parts INSIDE the product survive).
+      cut="rect":  a tight crop of a rectangular object (game case / box cover) - the whole crop is kept.
+                   A flood-fill eats any white band that touches the crop edge: the PS5 header, the
+                   regulation strip, a white sky (sth-ps5 lost 9 % of its case, forza-h6-ps5 35 %).
+    A source that already carries transparency (a PNG cut-out) keeps its own alpha in either mode."""
     from PIL import Image, ImageDraw, ImageFilter, ImageChops
-    im = Image.open(src).convert("RGB")
-    s = h / im.height
-    im = im.resize((max(1, int(im.width * s)), h), Image.LANCZOS)
-    # flood-fill near-white from the border on a padded copy
-    pad = 4
-    big = Image.new("RGB", (im.width + 2 * pad, im.height + 2 * pad), (255, 255, 255))
-    big.paste(im, (pad, pad))
-    ImageDraw.floodfill(big, (0, 0), (255, 0, 255), thresh=38)
-    mag = Image.new("RGB", big.size, (255, 0, 255))
-    diff = ImageChops.difference(big, mag).convert("L")
-    alpha = diff.point(lambda v: 255 if v > 8 else 0).crop((pad, pad, pad + im.width, pad + im.height))
-    alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    if cut not in CUTS:
+        raise ValueError(f"cut must be one of {CUTS}, got {cut!r}")
+    src_im = Image.open(src)
+    rgba = src_im.convert("RGBA")
+    own_alpha = rgba.getchannel("A").getextrema()[0] < 250
+    s = h / rgba.height
+    size = (max(1, int(rgba.width * s)), h)
+    if own_alpha:   # premultiplied resize: transparent pixels are often black underneath and would bleed into the edge
+        rgba = rgba.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
+    else:
+        rgba = rgba.resize(size, Image.LANCZOS)
+    im = rgba.convert("RGB")
+    if own_alpha:
+        alpha = rgba.getchannel("A")
+    elif cut == "rect":
+        alpha = Image.new("L", im.size, 0)
+        r = max(2, round(min(im.size) * 0.03))           # the plastic case corners are slightly rounded
+        ImageDraw.Draw(alpha).rounded_rectangle((0, 0, im.width - 1, im.height - 1), radius=r, fill=255)
+    else:
+        # flood-fill near-white from the border on a padded copy
+        pad = 4
+        big = Image.new("RGB", (im.width + 2 * pad, im.height + 2 * pad), (255, 255, 255))
+        big.paste(im, (pad, pad))
+        ImageDraw.floodfill(big, (0, 0), (255, 0, 255), thresh=38)
+        mag = Image.new("RGB", big.size, (255, 0, 255))
+        diff = ImageChops.difference(big, mag).convert("L")
+        alpha = diff.point(lambda v: 255 if v > 8 else 0).crop((pad, pad, pad + im.width, pad + im.height))
+        alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     M = outline + 14
     W2, H2 = im.width + 2 * M, im.height + 2 * M
     a_big = Image.new("L", (W2, H2), 0); a_big.paste(alpha, (M, M))
@@ -148,7 +173,7 @@ def main():
     for i, c in enumerate(cards):
         if c.get("mode") == "overlay":   # product cutout sticker beside the presenter (Fix's pick 2026-11-07)
             png = os.path.join(wd, f"cut{i}.png")
-            cw, chh = cutout_png(P(c["image"]), png, int(c.get("h", 260)))
+            cw, chh = cutout_png(P(c["image"]), png, int(c.get("h", 260)), cut=c.get("cut", "flood"))
             s, d_ = float(c["start"]), float(c["dur"])
             x0, y0 = int(c["x"]) - cw // 2, int(c["y"]) - chh // 2
             ins += ["-loop", "1", "-framerate", str(FPS), "-t", f"{dur:.3f}", "-i", png]

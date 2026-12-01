@@ -29,9 +29,12 @@ plan.json (all keys optional, times = FINAL clip seconds):
   "cover":     {"x": 650, "y": 1190, "size": 64, "kind": "sparkle", "color": "yellow"},
   "sfx":       [{"t": 1.0, "kind": "pop"}],   "auto_sfx": true, "sfx_gain": 0.35,
   "avoid":     [{"name": "face", "rect": [250, 300, 470, 560], "start": 0, "end": 20}],
-  "image_stickers": [{"image": "cover.jpg", "x": 520, "y": 960, "h": 220, "rot": -6, "start": 2.0, "end": 17.5, "w_est": 160}]
+  "image_stickers": [{"image": "cover.jpg", "cut": "rect", "x": 520, "y": 960, "h": 220, "rot": -6, "start": 2.0, "end": 17.5, "w_est": 160}]
 }
 `image_stickers` = a cut-out product / GAME COVER (white sticker border + shadow, slides in, bobs).
+  "cut" is REQUIRED: "rect" = a game case / box cover crop (the whole crop is kept - a flood-fill ate
+  the white PS5 header of sth-ps5), "flood" = a product photo on a plain white background (the white
+  around it is removed). A PNG that already has transparency keeps its own alpha either way.
   Gameplay v5 layout (Fix 2026-11-07: "crop หน้าปกเกมมาแปะ ไม่บังจอ"): the footage window is y 280-690
   and subs y ~707-830, so the cover goes BELOW the subs at x≈520, y≈960, h≈220, rot -6 (clear of the
   right-rail icons x>=640 and the bottom-left caption text). Pass avoid [0,280,720,690] "footage",
@@ -302,6 +305,17 @@ def layout_check(plan, report, fonts):
                     break
 
 
+def cut_errors(plan):
+    """Every image sticker names how it is cut out: the flood-fill that suits a product on white eats the
+    white header / regulation band of a game case (sth-ps5 2026-12-01), and pixels cannot tell them apart."""
+    for k, im in enumerate(plan.get("image_stickers", [])):
+        if im.get("cut") not in ("flood", "rect"):
+            yield (f"image_stickers[{k}] '{os.path.basename(str(im.get('image', '')))}' needs \"cut\": \"rect\" "
+                   f"(a game case / box cover crop - keeps the white PS5 header and regulation band) or "
+                   f"\"flood\" (a product photo on a plain white background - the white around it is removed)"
+                   + (f", got {im['cut']!r}" if "cut" in im else ""))
+
+
 def make_card(src, out, w=380):
     """Product photo -> rounded white-border card with soft shadow (RGBA PNG)."""
     from PIL import Image, ImageDraw, ImageFilter
@@ -359,6 +373,8 @@ def main():
     for x, y in zip(hs, hs[1:]):
         if float(y["start"]) < float(x["end"]) - 1e-6:
             sys.exit(f"PLAN ERROR: headline '{y['text']}' overlaps '{x['text']}'")
+    for err in cut_errors(plan):
+        sys.exit(f"PLAN ERROR: {err}")
     probs = list(layout_check(plan, report, a.fonts))
     for p in probs:
         print("LAYOUT:", p)
@@ -380,7 +396,7 @@ def main():
         from presenter_fx import cutout_png
         src = im["image"] if os.path.isabs(im["image"]) else os.path.join(pdir, im["image"])
         png = os.path.join(wd, f"imst{k}.png")
-        cw, chh = cutout_png(src, png, int(im.get("h", 200)))
+        cw, chh = cutout_png(src, png, int(im.get("h", 200)), cut=im["cut"])
         if im.get("rot"):   # slight tilt reads as a deliberate sticker, not a misplaced box
             from PIL import Image
             rp = Image.open(png).rotate(float(im["rot"]), resample=Image.BICUBIC, expand=True)

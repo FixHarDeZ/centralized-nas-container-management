@@ -126,10 +126,10 @@ and `hook_id: "pft-N"`.
 - `bg.png` `--art`: the brand's product key visual, or a 1080p frame from the source (step 6 fallback).
 - The case-cover sticker becomes a **product cutout** from Fix's listing photo or the brand page,
   background removed (`/opt/data/skills/shopee-clip/references/product-image-prep.md` covers the cutout).
-  Use the same `image_stickers` plan and placement rules as the game cover. The thumbnail is the poster cover
+  Use the same `image_stickers` plan and placement rules as the game cover, with `"cut": "flood"` (product on white). The thumbnail is the poster cover
   (`/opt/data/skills/shopee-clip/references/poster-cover.md`); the cutout can be one of its circles.
 - **Brand-DAM renders are usually RGBA cutouts already** — check `im.mode == "RGBA"` and
-  `getchannel("A").getextrema() == (0, 255)` with transparent corners; when that passes, skip the flood fill.
+  `getchannel("A").getextrema() == (0, 255)` with transparent corners; when that passes, the sticker keeps that alpha (graphics_layer uses a source's own transparency, no flood fill).
   No single render shows the whole product (case-only and buds-only colourway renders are the normal split),
   so composite same-colourway renders into ONE sticker: buds above case on a transparent canvas, `getbbox()`
   crop, 2x LANCZOS. Placement math (`w_est = h x w0/h0`) uses the composite's aspect, never a source's.

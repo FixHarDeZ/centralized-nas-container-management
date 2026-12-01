@@ -15,7 +15,7 @@ gates on its output: `graphics_layer.py --check` and ONE vision look at a frame 
 
   # once, on post_presenter's out.mp4, before graphics_layer.py (final-clip seconds):
   autogfx.py gfx out.mp4 --report report.json --out gfx.json [--fx1 fx1.json] \
-      [--product-sticker ref1.jpg [--sticker-at 11.1-20.2]] [--headline "No Phone@8.5-10.4"]
+      [--product-sticker ref1.jpg --sticker-cut flood|rect [--sticker-at 11.1-20.2]] [--headline "No Phone@8.5-10.4"]
   # --product-sticker: the board's product cut-out as an `image_stickers` entry, in the window of
   #   --sticker-at (default: the last scene) where it fits biggest — on free wall, else beside her face;
   # --headline TEXT@T0-T1: a headline (e.g. a pill post_presenter dropped off her face) at a measured y.
@@ -679,6 +679,7 @@ def cmd_gfx(a):
         entry, note = place_product_sticker(wins, a.product_sticker, im.shape[1] / im.shape[0], t0, t1, hook, moved)
         skipped.append(note)
         if entry:
+            entry["cut"] = a.sticker_cut
             plan["image_stickers"] = [entry]
             r = image_rect(entry["x"], entry["y"], entry["h"], im.shape[1] / im.shape[0])
             placed.append((entry["start"], entry["end"], r))
@@ -735,6 +736,9 @@ def main(argv=None):
     s.add_argument("--product-sticker", metavar="IMG")
     s.add_argument("--product", metavar="REF", help="ref the product is located by (default: --product-sticker)")
     s.add_argument("--sticker-at", metavar="T0-T1")
+    s.add_argument("--sticker-cut", choices=("flood", "rect"),
+                   help="required with --product-sticker: flood = product on a white background, rect = game case / "
+                        "box cover crop (a flood-fill eats its white header band)")
     s.add_argument("--headline", action="append", default=[], metavar="TEXT@T0-T1")
     s = sub.add_parser("boxes")
     s.add_argument("video")
@@ -744,6 +748,9 @@ def main(argv=None):
     if a.cmd == "boxes":
         print(json.dumps(cmd_boxes(a)))
         return 0
+    if a.cmd == "gfx" and a.product_sticker and not a.sticker_cut:
+        sys.exit("autogfx: --product-sticker needs --sticker-cut rect (a game case / box cover crop - keeps its white "
+                 "header band) or --sticker-cut flood (a product photo on a plain white background)")
     for f in [a.video] + ([a.report] + [x for x in (a.product_sticker, a.product) if x] if a.cmd == "gfx"
                           else [a.product] if a.product else []):
         if not os.path.exists(f):

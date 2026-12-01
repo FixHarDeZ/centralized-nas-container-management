@@ -59,7 +59,7 @@ metadata:
 ## Cover sticker + thumbnail — DEFAULT on every clip (Fix 2026-11-07 / 11-08)
 - After build_v5 + master + remux, add the game case cover (product: the product crop) as a cut-out sticker with
   `/opt/data/skills/shopee-clip/scripts/graphics_layer.py out.mp4 gfx.json final.mp4` — below the Thai subs, clear of
-  the footage window and the right rail (`x + (w_est+42)/2 ≤ 640` (x,y คือจุดกลาง; สูตรเต็มใน cover-sticker.md)), one `image_stickers` entry per span BETWEEN hero segs, then
+  the footage window and the right rail (`x + (w_est+42)/2 ≤ 640` (x,y คือจุดกลาง; สูตรเต็มใน cover-sticker.md)), one `image_stickers` entry per span BETWEEN hero segs (`"cut": "rect"` for a case cover, `"flood"` for a product on white), then
   re-run verify-clip. Confirm it with a pixel diff, not vision (in-span mean can run ~15–45 vs ≈0–2 outside,
   depending on contrast). **graphics_layer re-encodes the audio through its own limiter, so re-run
   `volumedetect` on `final.mp4` before deliver** — the peak gate on `out.mp4` does not cover it and

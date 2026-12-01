@@ -34,7 +34,7 @@ fx → post re-run, Fix asked "ค้างไหม"). Read the board's กร�
 ```
 $R fx shot1_cut.mp4 --out fx1.json --product ref1.jpg --punch-at 0.6-2.6:face --punch-at 4.4-6.4:product
 $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
-    --product-sticker ref1.jpg [--sticker-at 11.1-20.2] --headline "No Phone@1.5-3.8"
+    --product-sticker ref1.jpg --sticker-cut flood [--sticker-at 11.1-20.2] --headline "No Phone@1.5-3.8"
 ```
 - `--punch-at T0-T1[:face|:product|:auto]` (scene-local, repeatable) REPLACES the automatic punch: `:face` = her
   steady face, `:product` = the ref's saturated colour found in the frames (a scan / screen / label close-up has no
@@ -63,6 +63,7 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   `plan` key sees `null` on every working candidate. And reject a punch whose centre lands on a frame edge (a
   corner cx/cy = the colour lock caught the background or her leggings, not the product): a usable centre sits
   inside the frame with margin, and the fix is the next window, never a hand-edited coordinate.
+- `--sticker-cut` is required with `--product-sticker`: `flood` = a product photo on a plain white background, `rect` = a game case / box cover crop (flood eats its white PS5 header / regulation band). A PNG with its own transparency keeps it either way.
 - `--product-sticker` = the board's cut-out as `image_stickers`, in the `--sticker-at` window (default: the last
   scene) where it fits biggest: on free wall, else beside a plausible face box, never on the face, the body under
   it, the product she holds, the pill/sub bands or the right rail.
@@ -135,7 +136,7 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
   clipped head that does not exist (0 hits inside the face's own x-range = CLEAR; a span outside it is background). A bare "topmost dark row" comparison false-OKs whenever the detector latches onto brows or a raised hand instead of the hair, and a vision read of a sheet reports `hair cut flat by the top edge` off the sheet's own black label bar — either way a false verdict costs a re-render of the scene, so pixels on the output frame decide it. **Run `facecheck.py` on that punched frame FIRST when the punch window is a product close-up:** with no head in frame the dark rows are the product or background filling the top of the frame, and the wide-dark-span test would otherwise report a clipped head that does not exist.
 - `inserts` (`"mode": "overlay"`, 1.2–1.5 s): put one on a word that names the product or its label art.
   - Without `mode` you get the old full-screen card. Use that only to hide a seam or a looped phrase, because it hides the presenter.
-- Source images must be CLEAN crops (no price/QR/claims, see `product-image-prep.md`), on a plain light background so the flood-fill cutout works.
+- Source images must be CLEAN crops (no price/QR/claims, see `product-image-prep.md`), on a plain light background so the flood-fill cutout works. A game case / box cover crop takes `"cut": "rect"` instead (the whole crop is kept).
 - Input is the step-0a output (`sceneN_cut.mp4` when a repeat was cut), so post_presenter aligns to the corrected audio.
 - Overlay x/y/h come from step 0b's `overlay` field for that window — but fit them to the cutout's own canvas math BEFORE trusting that `h`: `cutout_png(h)` returns `w = round(src_aspect × h) + 42` by `h + 42` (21 px of outline padding per side), and the overlay then slides up 40 px at `t=start`. So the rect to verify is the UNION of the settled and the slid positions, its centre must satisfy `x0 ≥ empty_left` and `x0 + w ≤ 715` (the overlay never clamps, so a centre near the right edge clips the sticker's border off-frame), and `h ≤ empty_h − 42 − 40` — plus the WIDTH bound `h ≤ empty_w − 42`, which binds first for a square cutout (canvas `w = h + 42`): a 110 px-wide strip of wall caps `h` at 68 no matter how tall the rect is. Check that union on frames at BOTH ends of the window.
 - **The probe's own `overlay.h` and `note` are NOT the verdict.** It can print `note: null` ("fits") while suggesting an `h` above the cap that this same rect allows — recompute the cap from `empty_*` with the math above and shrink its suggestion to fit; the canvas math wins.
