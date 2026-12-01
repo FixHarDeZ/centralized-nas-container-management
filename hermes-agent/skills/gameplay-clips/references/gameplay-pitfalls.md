@@ -88,7 +88,7 @@ Read the group for the step you are on before running it; a gate that can be che
 - **ภาพนิ่งใน filter_complex ต้อง `-loop 1`** (ไม่งั้น 1 เฟรม) และ **bg branch ต้อง `fps=30`** (ไม่งั้นทั้งคลิปกลายเป็น 25fps) — เช็ค `nb_frames` + `r_frame_rate` หลัง build เสมอ
 - **v4 `build.sh`: `export CAPS='<filter chain>'` พัง** (`syntax error near '('`) → เขียนลง `caps.txt` แล้ว `export CAPS="$(cat caps.txt)"` ด้วย path absolute (`$D` ใน caps.txt ไม่ถูก expand)
 - **`make_bg.py` / `build_v5.py` ต้อง `uv run --with pillow [--with numpy] python ...`** — `uv run python` ตรงๆ ไม่มี PIL
-- **เผา timestamp ลง contact sheet ใช้ `%{eif\:t\:d}`** ห้าม `t*N`; ป้ายที่เผาเอง vision อ่านผิดได้ → ยืนยันด้วย `-ss` ดึงเฟรมจริง
+- **เผา timestamp ลง contact sheet ใช้ `%{eif\:t\:d}` ห้าม `t*N`; ป้ายที่เผาเอง vision อ่านผิดได้ → ยืนยันด้วย `-ss` ดึงเฟรมจริง**. **ป้ายที่วาดด้วย PIL ต้องใหญ่พอสำหรับขนาดสุดท้ายของแผ่น**: `ImageDraw.text` ใช้ฟอนต์ default ~11 px ซึ่งอ่านไม่ออกหลัง `vprep.py` ย่อ → vision จะไม่บอกว่าอ่านไม่ออก แต่จะตอบเวลา/ป้ายที่แต่งขึ้นมา แล้วคุณเอาเวลานั้นไปวาง seg → ตั้งฟอนต์ ≥ ~28 px นับจากความกว้างแผ่นหลังย่อ (หรือ `load_default(size=…)`) ทุกครั้งที่วาดป้ายในโค้ด
 
 ## Vision checks
 

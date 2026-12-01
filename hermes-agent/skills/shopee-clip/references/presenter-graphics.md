@@ -88,7 +88,7 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   — run `autogfx.py gfx` with this report, or place it by hand; no CTA on screen needs Fix's call") and it
   refuses to render a CTA it was handed: place it by hand from the recipe under Practical slots.
 
-**Quote the opencv pin exactly once.** Inline it as `uv run --with 'opencv-python-headless<5' …` — a bare `<5` is parsed as input redirection by the shell — while inside the single-quoted `$R` assignment it stays unquoted, because double quotes there are handed to uv verbatim and uv rejects a quoted spec.
+**Quote the opencv pin exactly once.** Inline it as `uv run --with 'opencv-python-headless<5' …` — a bare `<5` is parsed as input redirection by the shell, which then reports the swallowed `<` as `5: No such file or directory` for that argument (recognise it as the quoting, not a missing package, and re-quote inline rather than retyping the spec) — while inside the single-quoted `$R` assignment it stays unquoted, because double quotes there are handed to uv verbatim and uv rejects a quoted spec.
 
 - About 20 s per call. Each prints the plan it wrote and a `skipped` list. On the real hatari shots its hook card
   and punch came within 10 px of the hand-made ones.
@@ -241,6 +241,12 @@ Elements:
    - Thai marks are stacked;
    - nothing covers the face;
    - no price.
+   **A read that reports price/currency/discount inside the burned Thai subs is unproven, not a defect:** at sub
+   size vision invents plausible Thai (it has read an approved script line as `ราคาเพียง … บาท` on a passing
+   clip), so settle CONTENT free before any re-render or panic — the `subs.ass` event text IS the approved script
+   verbatim (the authority for Thai), and rapidocr on a crop of the sub band at that time covers Latin/digits (its
+   Thai misses stylised glyphs, but an absent price there is a real absence). Only those two can produce a hit;
+   the sheet remains the check for presence and position.
 4. Send.
 
 ## Layout rules (enforced by `graphics_layer.py --check`)

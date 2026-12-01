@@ -136,20 +136,20 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 12b. **Close-out with no clip** (Fix orders the skip, `status` shows no shot file): `references/run-mode-gates.md`
    → Close-out. Never stage or imply a clip.
 12c. **Re-send of an already-delivered package** (`ขอคลิป hashtag และปักตะกร้า`, `สรุปอีกรอบ`): resolve WHICH
-   clip first, read the job's `delivery.sent`, re-run `S/send_copy_buttons.py` — `references/run-mode-gates.md`
-   → Re-send.
+   clip first — `references/run-mode-gates.md` → Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,
-    close Chrome, report `spent_shots`. `ไม่ผ่าน` alone is a shot review failure (✅/🔁), never a cancel.
+    close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed shot review (✅/🔁), never a cancel.
 
 **Vision budget per job** = **6 + 1 per auto shot** (🎬 = 8; split: house-rules):
 `note`/`status` print `vision N/budget`; past it: decide + `note`. Chips = 0 vision →
 `references/house-rules.md` → Vision budget.
 
 ## Talking to Fix
-- One status line when something blocks, sent at that moment, not at the end. Put the credit cost inside
-  any question that spends credits. Short "ok/ได้" to your own go/no-go question = yes.
+- One status line when something blocks, sent then, not at the end. Credit cost goes inside any question
+  that spends credits. Short "ok/ได้" to your own go/no-go question = yes.
 - **A long silent stretch also needs a line** (post, 🤖 browser drive, per-shot frame review): one short
   line at each stage transition — `references/house-rules.md` → Status lines.
 - He reads on the phone: buttons over typing, no walls of text, never ask him to check a UI.
-- **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him).
+- **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
+  bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).
 - Senders parse no flags: `S/send_status.py` posts its FIRST argument as is (never `--help`).

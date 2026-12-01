@@ -31,6 +31,10 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
 - **A slot proves its label at thumbnail size.** The label names ONE thing and that thing fills the slot: box tight
   around it (the golf map: the watch face, not the forearm). Can't find a picture that shows it → drop the slot, or
   turn the claim into a chip.
+- **Clean picture, wrong label → re-label it, don't re-crop it.** A slot picture that is sharp, whole and on-topic for
+  the clip but shows something else than the label (an exploration frame carrying a combat label) is fixed by writing
+  the label for what it ACTUALLY shows, taken from the VO / listing vocabulary — one rebuild, no new picture, no
+  vision round. Re-crop or drop only when the picture shows nothing labelable (blur, background, cut-off part).
 - **`circle`** = square-ish close-up (box w/h 0.8–1.25) with at least as many pixels as the circle shows (1 slot 340,
   2 slots 320, 3 slots 244 px). Exit 1 `too small` → a bigger box or a listing photo; exit 1 `square-ish` → a square box
   or `card`.
