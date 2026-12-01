@@ -2588,3 +2588,11 @@ the left hand from beat 2) and re-packed 12:15. Fix: check this on every present
   `board --mode M` sets the mode (refused while none), `board --check [--mode]` validates board.txt before the
   send, stamps nothing. storyboard.md order: board.txt → `--check --mode` → send → `--hook-id`. Live 🧑/✋ shot
   files checked: numbered actions are always 1..N in Sequence only (no false row-count).
+
+### 2026-12-01 (4) — session closed (Fix: "จบงาน") ✅
+- All hermes-agent work pushed (last `cde8ce4`); live = `da90342` code, NAS clone clean, dry-run no drift. No
+  deploy, no restart. Clone stash@{0} = `pulled-live-edits-20261201b` (ported `9d444e8`).
+- yuedpao-cardigan-2026 delivered during the session (it was past pack, the new gates never touched it). No open job.
+- Watch next 🧑/✋ order (first run of the hand gate): `board --check --mode` refusal on a missing `มือ:` / mode,
+  first Hands ledger in shot<K>.txt, false refusals of a possible beat, idcheck LIMBS/FLOAT answers (🤖).
+- Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
