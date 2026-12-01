@@ -2466,3 +2466,33 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
 - Synced while `anessa-brushon` (📝 presenter, shot 1 approved, idle since 16:15) was open: its deliver will be refused once
   with `missing --comment … hooks.md -> Comment` and the agent writes one — expected, not a bug.
 - **Watch next delivery:** 4-button copy message, the comment's tone (chat, not sales), `comment:` refusals in agent.log.
+
+## 2026-12-01 — PS5 cover sticker looked torn at the top (Fix: "ตัด popup แผ่นเกมแล้วมันดูขาดๆ … ส่วนบนของแผ่น PS5 เป็นสีขาว")
+- Cause: `presenter_fx.cutout_png` (used by graphics_layer `image_stickers` + presenter_fx overlays) flood-fills
+  near-white from the crop border — built for a product on a white background. A case cover's white band that
+  touches the crop edge is eaten: sth-ps5's `cover_crop.jpg` (crop itself complete, OCR'd) lost 964 px = the PS5
+  header. Measured over 57 shipped stickers: covers lost 0–35 % (forza-h6-ps5 35 %, village-shade-sw 13.6 %,
+  fate-extra-record-ps5 10.3 %, wo-long / lego-hp / mhwilds / gta6 ~9 % = header or regulation strip).
+  Flood at source resolution changed nothing (the leak is not rim thinness). Pixel heuristics cannot separate a
+  case crop from a product photo (border-white share and kept-bbox overlap: decker drill 49 % flooded with a full
+  bbox, eucerin 82 %), so the caller names it.
+- Built `2f61256`: `cutout_png(..., cut="flood"|"rect")` — `rect` keeps the whole crop (rounded 3 % corners, same
+  outline + shadow); a source with its own transparency keeps its alpha in both modes (RGBA PNGs like
+  honor-600-gp `product_cut.png` were drawn as a white card because `convert("RGB")` dropped the alpha; premultiplied
+  resize). `graphics_layer.py` refuses an `image_stickers` entry without `"cut"` (PLAN ERROR names the file + both
+  choices, also under `--check`); `autogfx.py gfx --product-sticker` needs `--sticker-cut flood|rect` → writes `cut`.
+  presenter_fx overlay takes optional `cut` (default flood). Docs: cover-sticker.md (plan example + rule), gameplay
+  SKILL (one clause), product-footage.md (flood; RGBA keeps alpha), presenter-graphics.md (`--sticker-cut`).
+  `test_cutout.py` (8). Before/after on the real crop: flood 964 px lost, rect 0.
+- Ported IU's 8 live edits `4cbbfd0` (footage-sourcing age-gate → switch source + Steam extras URL verbatim + OCR the
+  source's own title; gameplay-pitfalls PIL label size; end-card crop arithmetic h≈540–650; flag bundling (moved from
+  the router to presenter-post.md → Run gate, router 15359/15360 B); poster-cover re-label; product-image-prep
+  in-place corner fill + numpy via uv; prompt-pack text-level refusals; clip-prompt part counts from one ref read).
+  NAS clone stash@{0} = those pulled edits (ported).
+- **LIVE synced `4cbbfd0`** (402 container tests, no restart). Live smoke: rect 0 px lost on sth-ps5 cover; the old
+  sth-ps5 gfx.json is refused with the PLAN ERROR. Local suite 380 passed (test_facecheck fails locally only: this
+  Mac's cv2 has no CascadeClassifier; passes in the container).
+- Synced while `sth-ps5-p` (🧑 presenter, same PS5 game, intake 10:05) was open: its gfx step will need
+  `--sticker-cut rect` (one refusal at most, message says why).
+- Not done: re-render of the delivered sth-ps5 (0 credits — graphics_layer on its out.mp4 with `"cut": "rect"`) —
+  offered to Fix. **Watch next:** first 🎬 / 🧑 gfx.json carries `cut`, PS5 header intact on the frame check.
