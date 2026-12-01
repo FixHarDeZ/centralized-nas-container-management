@@ -238,3 +238,44 @@ def test_log_deletions_roundtrip(tmp_path, monkeypatch):
     assert {r["name"] for r in rows} == {"SSNI-618.mp4", "bad.mp4"}
     bad = next(r for r in rows if r["name"] == "bad.mp4")
     assert bad["ok"] == 0 and bad["error"] == "boom"
+
+
+# ---------- groups: folder bucket ----------
+
+def test_groups_folder_is_common_parent(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    import importlib
+    import config as _c
+    importlib.reload(_c)
+    import db
+    importlib.reload(db)
+    db.init_db()
+    a = "/media/x/JAV actress/Yura Kano"
+    other = "/media/x/JAV actress/Niko"
+
+    def f(path, code):
+        return {"path": path, "name": os.path.basename(path), "size": 1,
+                "mtime": 0, "code": code, "part": None, "res": None}
+
+    job = db.create_job("/media/x")
+    db.finish_job(job, [
+        # file in a nested subfolder + file at the actress level → actress folder
+        f(f"{a}/Yura Kano/SONE-025.mp4", "SONE-025"),
+        f(f"{a}/[Reducing Mosaic]SONE-025.mp4", "SONE-025"),
+        # both at actress level
+        f(f"{a}/SONE-309.mp4", "SONE-309"),
+        f(f"{a}/SONE-309-UNCENSORED-LEAK.mp4", "SONE-309"),
+        # entirely inside the nested subfolder → its own (deeper) bucket, pinned
+        f(f"{a}/Yura Kano/SONE-100.mp4", "SONE-100"),
+        f(f"{a}/Yura Kano/SONE-100 (1).mp4", "SONE-100"),
+        # spans two actresses → their parent, not merged into either
+        f(f"{a}/ABP-001.mp4", "ABP-001"),
+        f(f"{other}/ABP-001.mp4", "ABP-001"),
+    ], 4)
+    by_code = {g["code"]: g["folder"] for g in db.groups(job)}
+    assert by_code["SONE-025"] == a
+    assert by_code["SONE-309"] == a
+    assert by_code["SONE-100"] == f"{a}/Yura Kano"
+    assert by_code["ABP-001"] == "/media/x/JAV actress"
+    folders = [g["folder"] for g in db.groups(job)]
+    assert folders == sorted(folders)

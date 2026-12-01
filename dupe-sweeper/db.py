@@ -143,8 +143,14 @@ def latest_job():
 
 
 def groups(job_id: int, min_count: int = 2):
-    """Return duplicate groups (code with >= min_count files), largest first.
-    Masked groups (exact file-set signature in `masks`) are excluded.
+    """Return duplicate groups (code with >= min_count files), sorted by
+    (folder, code). Masked groups (exact file-set signature in `masks`) are
+    excluded.
+
+    `folder` = deepest directory containing every file of the group, so
+    `<actress>/SONE-309.mp4` + `<actress>/<sub>/SONE-309.mp4` both land under
+    `<actress>` — the dashboard sections groups by it. A group spanning two
+    sibling folders lands on their parent (no merging into ancestors).
     """
     masked = masked_signatures()
     with _conn() as con:
@@ -165,9 +171,11 @@ def groups(job_id: int, min_count: int = 2):
         parts = {f["part"] for f in fs if f["part"]}
         out.append({
             "code": code,
+            "folder": os.path.commonpath([os.path.dirname(f["path"]) for f in fs]),
             "multipart": len(parts) >= 2,
             "files": fs,
         })
+    out.sort(key=lambda g: (g["folder"], g["code"]))
     return out
 
 

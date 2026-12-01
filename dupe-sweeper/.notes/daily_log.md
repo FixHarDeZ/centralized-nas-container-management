@@ -1,5 +1,21 @@
 # Daily Log — dupe-sweeper
 
+## 2026-12-01 — feature: Duplicates sectioned by folder
+- Request: groups like `Yura Kano/Yura Kano/SONE-025.mp4` + `Yura Kano/[Reducing Mosaic]SONE-025.mp4`
+  and `Yura Kano/SONE-309*.mp4` should show under one `.../Yura Kano` heading.
+- `db.groups()` adds `folder` = `os.path.commonpath` of the group's file dirnames; sorted
+  (folder, code). No ancestor merging (a cross-actress group lands on `JAV actress`, not swallowing).
+- Frontend: one `<details class="folder">` per folder, label relative to scan root, header
+  `N groups · M files`; collapsed when >1 folder. Mask/recycle recount the folder, drop it when empty.
+  Group DOM unchanged → mask signature / recycle untouched.
+- Real data check (job 21, 1664 files): 43 groups → 5 folders, Yura Kano = 35. No
+  `Yura Kano/Yura Kano`-only bucket today; a group entirely inside a nested subfolder WOULD get its
+  own deeper section (pinned by test) — revisit (collapse `X/X`) only if it shows up.
+- Tests 35 passed (py3.12 — system py3.9 can't import db.py `str | None`). Local headless-Chrome
+  smoke OK, no page errors.
+- Deployed 2026-12-01 (user ran deploy; `scripts/deploy.sh` is at repo root, not stack dir). Verified in
+  container: new db.py/app.js present, groups() on job 21 → Yura Kano 35. Not committed.
+
 ## 2026-07-21 — new stack scaffolded
 - Created `dupe-sweeper/` stack (port 5069) from the ink-reader/friendly-reminder pattern:
   FastAPI + SQLite + static dashboard behind nginx basic auth.

@@ -126,6 +126,24 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* folder section: groups whose files share a parent dir */
+.folder { margin-top: 22px; }
+.folder-head {
+  display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  cursor: pointer; list-style: none; padding: 10px 4px;
+  border-bottom: 2px solid var(--border);
+}
+.folder-head::-webkit-details-marker { display: none; }
+.folder-head::before {
+  content: "▸"; color: var(--muted); transition: transform .15s;
+  display: inline-block; width: 1em;
+}
+.folder[open] > .folder-head::before { transform: rotate(90deg); }
+.folder-name {
+  font-weight: 700; font-size: 16px; overflow-wrap: anywhere; word-break: break-word;
+}
+.folder-body { padding-left: 14px; border-left: 2px solid var(--border); margin-left: 9px; }
+
 .group {
   background: var(--surface); border: 1px solid var(--border);
   border-radius: var(--radius); box-shadow: var(--shadow);
@@ -234,6 +252,7 @@ select:focus, input:focus { outline: none; border-color: var(--accent); }
   .recycle-bar { margin-left: auto; }
 
   .group-head { padding: 12px 14px; gap: 8px; }
+  .folder-body { padding-left: 8px; margin-left: 4px; }
   .group-head .btn { margin-left: 0; }
   .file { padding: 10px 12px; gap: 10px; }
   .to-top { bottom: 16px; right: 16px; }

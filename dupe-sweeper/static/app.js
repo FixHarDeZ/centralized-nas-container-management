@@ -124,19 +124,61 @@ async function poll(jobId) {
       status.innerHTML =
         `Scanned <b>${job.total_files}</b> videos · <b>${job.dup_groups}</b> duplicate groups`;
       const { groups } = await api(`/api/groups/${jobId}`);
-      render(groups);
+      render(groups, job.root);
       return;
     }
     await new Promise((r) => setTimeout(r, 800));
   }
 }
 
-// ---------- render duplicates ----------
-function render(groups) {
+// ---------- render duplicates (sectioned by folder) ----------
+// Server gives each group a `folder` = deepest dir holding all its files, and
+// sorts by (folder, code). One collapsible section per folder.
+function render(groups, scanRoot) {
   const box = $("results");
   box.innerHTML = "";
   $("empty").hidden = groups.length > 0;
-  for (const g of groups) box.appendChild(groupEl(g));
+  const byFolder = new Map();
+  for (const g of groups) {
+    if (!byFolder.has(g.folder)) byFolder.set(g.folder, []);
+    byFolder.get(g.folder).push(g);
+  }
+  const open = byFolder.size === 1;
+  for (const [folder, gs] of byFolder) box.appendChild(folderEl(folder, gs, scanRoot, open));
+}
+
+function folderLabel(folder, scanRoot) {
+  if (folder === scanRoot) return "(scan root)";
+  return scanRoot && folder.startsWith(scanRoot + "/") ? folder.slice(scanRoot.length + 1) : folder;
+}
+
+function folderEl(folder, gs, scanRoot, open) {
+  const el = document.createElement("details");
+  el.className = "folder";
+  el.open = open;
+  el.innerHTML = `
+    <summary class="folder-head">
+      <span class="folder-name" title="${esc(folder)}">${esc(folderLabel(folder, scanRoot))}</span>
+      <span class="count folder-count"></span>
+    </summary>
+    <div class="folder-body"></div>`;
+  const body = el.querySelector(".folder-body");
+  for (const g of gs) body.appendChild(groupEl(g));
+  refreshFolder(el);
+  return el;
+}
+
+// Recount after a group is masked away; drop the section once it's empty.
+function refreshFolder(folder) {
+  const groups = folder.querySelectorAll(".group");
+  if (!groups.length) {
+    folder.remove();
+    $("empty").hidden = $("results").children.length > 0;
+    return;
+  }
+  const files = folder.querySelectorAll(".group .file").length;
+  folder.querySelector(".folder-count").textContent =
+    `${groups.length} group${groups.length > 1 ? "s" : ""} · ${files} files`;
 }
 
 function groupEl(g) {
@@ -247,7 +289,9 @@ function maskGroup(groupRow, g) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ paths: g.files.map((f) => f.path), code: g.code }),
         });
+        const folder = groupRow.closest(".folder");
         groupRow.remove();
+        if (folder) refreshFolder(folder);
         toast("Masked " + g.code);
       } catch (e) {
         toast("Mask failed: " + e.message);
@@ -314,6 +358,8 @@ function recycleGroup(groupRow, g) {
         [...groupRow.querySelectorAll(".file")].forEach((el) => {
           if (okPaths.has(el.dataset.path)) el.remove();
         });
+        const folder = groupRow.closest(".folder");
+        if (folder) refreshFolder(folder);
         let msg = `Recycled ${okPaths.size} file(s), freed ${human(res.freed)}`;
         if (failed.length) msg += ` · ${failed.length} failed`;
         toast(msg);
