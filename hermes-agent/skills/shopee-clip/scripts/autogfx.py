@@ -314,7 +314,9 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
 SKIN_HUE = 22            # OpenCV hue <= this or >= 180 - 10: red / orange / yellow, the hues of skin, hair, a vest
 HUE_TOL, HUE_TOL_SKIN = 12, 6
 HUE_SAT, HUE_SAT_SKIN = 45, 140    # a muted teal drill reads sat 60-100 on video; skin-like hues need a vivid colour
-HUE_MIN_SHARE = 0.06     # share of the ref's foreground in that colour: below it the product is black / white / grey
+HUE_MIN_SHARE = 0.15     # share of the ref's foreground in that colour: below it the product is black / white / grey,
+# or its colour is only an accent (deli-alcohol: a yellow LCD on a silver body = 9 %, matched the lamps behind
+# her) - those go to the vision locator. Past refs: accents 0.04-0.13, coloured bodies 0.16 and up.
 BOX_GROW, BOX_KEEP, BOX_GAP, BOX_PAD = 25, 0.15, 220, 0.15
 
 

@@ -373,13 +373,21 @@ def glue_numbers(phr):
     return out
 
 
+def leads_next(phr, k, pause=0.2, glued=0.1):
+    """Phrase k starts after a pause and runs straight into the next phrase: it opens that clause, so it opens a
+    new event (deli-alcohol 2026-11-30: "…มาเป่า จอ" / "LCD ชัด…" - she paused before จอ, said "จอ LCD" at once)."""
+    nxt = next((q for q in phr[k + 1:] if q["status"] != "SKIPPED"), None)
+    prv = next((q for q in reversed(phr[:k]) if q["status"] != "SKIPPED"), None)
+    return bool(nxt and prv and phr[k]["t0"] - prv["t1"] >= pause and nxt["t0"] - phr[k]["t1"] < glued)
+
+
 def build_events(phr, max_dur=3.2, max_gap=0.35):
     """Greedy merge of consecutive timed phrases into <=2-line events."""
     ev = []
-    for p in phr:
+    for k, p in enumerate(phr):
         if p["status"] == "SKIPPED":
             continue
-        if ev:
+        if ev and not leads_next(phr, k):
             e = ev[-1]
             cand = e["lines"][-1] + " " + p["text"]
             gap = p["t0"] - e["t1"]

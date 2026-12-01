@@ -284,3 +284,17 @@ def test_vision_boxes_batches_frames_and_counts_calls(monkeypatch, tmp_path):
     boxes, calls, _ = ag.vision_boxes("v.mp4", str(ref), [0.5 * k for k in range(9)],
                                       grab=lambda v, t: np.zeros((1280, 720, 3), np.uint8), call=call)
     assert asked == [4, 4, 1] and calls == 3 and len(boxes) == 9 and boxes[0] == [72, 128, 216, 384]
+
+
+def test_a_small_colour_accent_is_not_a_hue_model():
+    """deli-alcohol 2026-11-30: a silver breathalyzer whose only colour is its yellow LCD (9 % of the ref) got a
+    yellow hue model, the locator boxed the warm lamps behind her, and the sub sat on the device she held up.
+    An accent that small goes to the vision locator instead."""
+    import pytest
+    pytest.importorskip("cv2")
+    ref, bgr = _hsv_frame(300, 400)
+    ref[60:340, 100:200] = (0, 0, 170)                        # silver body
+    ref[150:180, 110:190] = (30, 200, 230)                    # yellow LCD, ~9 % of the foreground
+    assert ag.hue_model(bgr(ref)) is None
+    ref[60:340, 100:200] = (30, 200, 230)                     # the same device all yellow: located by hue
+    assert ag.hue_model(bgr(ref))["hue"] in range(26, 35)
