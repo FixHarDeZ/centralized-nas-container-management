@@ -78,8 +78,10 @@
   report spend honestly ("unreadable" is not 0).
 
 ## Talking to Fix
-- **An unanswered, timed-out or cancelled question = the zero-spend option**, re-asked at most once. A reply that carries
-  images or prose but no chosen option is input, not an answer: use the material, re-ask once, hold at zero spend.
+- **An unanswered, timed-out or cancelled question = the zero-spend option**, re-asked at most once per silence.
+  A reply that carries images or prose but no chosen option is input, not an answer: use the material, re-ask once,
+  hold at zero spend. New input (re-sent order, prose) re-opens the SAME ask once (approval+Q3, zero
+  spend till a tap; prose never approves) — no new intake/job, no Q1/Q2 already answered.
   A FLAG question follows the same rule (after the one re-ask times out, run `deliver` with
   `--ack "<flag>=zero-spend default (clarify timed out)"`) — the ack value must state it is the timeout default,
   never pretend Fix chose it.

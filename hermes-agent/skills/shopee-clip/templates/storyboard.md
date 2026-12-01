@@ -4,6 +4,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 
 ## Rules
 - Arc: problem -> product doing its job (step by step) -> result. Every shot = ONE visible action where the product performs its function. "Holds it up to camera" alone is not a shot.
+- **Draft from the closest prior job of the same mode, not from the template alone:** closed workdirs keep their
+  `board.txt` and `shot1.txt` (`ls /opt/data/clips/work/`, newest rows of `clip-log.jsonl`) — copy the structure
+  and the already-settled lines (risk + fallback, quota figure with its read date, identity line, the ON-SCREEN
+  TEXT block) from the last delivered clip of the same category, then change only the product-specific parts.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
 - Shot length: one Flow generation is 3–10 s (Omni 1.2 Flash, 3 credits/s at 720p). Give each shot the seconds
@@ -63,6 +67,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   measure: tiers/drawers/doors/wheels, colour, proportions against a person (height ≈ waist / chest / head).
   Every shot prompt carries those counts as exact numbers, and every per-shot frame verdict answers each item;
   one miss = `--frame flag:<item>`. Rigid products drifted on both 🧑 jobs that had none (2026-11-10/11).
+  **When the source photos disagree on a count** (a size-dependent button count that differs between colourways),
+  lock no number: the prompt says the count follows each reference for that colourway and the board's 🔎 line
+  states that it is not locked. A count the photos contradict is a conflicting spec — omit it until Fix picks —
+  and a number locked anyway gets flagged by the very frame check meant to confirm it.
 - **Lock the product's structure in every P/R prompt.** Flow fills a "shelf in a wardrobe" scene from its own prior and drifts the attached product (a single black unit came back as a wood wardrobe with two black tiers, one empty). Name the tier count and say "ONE single unit, no other shelving, no extra tiers, no wooden shelves in frame". The product must stay fully visible and un-occluded by clothes or the presenter in the frame check, or the shot is a defect and goes back for re-gen.
 
 ## Format sent to Fix (Telegram text, then STOP and wait)
@@ -117,9 +125,14 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
   export that tile (`flow-driver` `templates/character-prompt.md` → Export an EXISTING character) rather than
   creating a character: one fetch beats a create → rename → export cycle, and it costs no browser round of its
   own beyond the session the run already has open.
-- **When Fix's order names the character's OUTFIT or work setting (ชุดช่าง / ชุดทำงาน / ฉากไซต์งาน), create a new
-  character whose PORTRAIT wears it** — Flow reproduces the chip's wardrobe, so a prompt-line outfit override loses
-  to the chip; reuse a roster character only when he names the person, not the clothes. The create flow and its
+- **When Fix's order names the character's OUTFIT or work setting that is NOT the product (ชุดช่าง / ชุดทำงาน /
+  ฉากไซต์งาน), create a new character whose PORTRAIT wears it** — Flow reproduces the chip's wardrobe, so a
+  prompt-line outfit override loses to the chip; reuse a roster character only when he names the person, not the
+  clothes. **When the named outfit IS the product** (a clothing clip: "ใส่สีน้ำตาล", wear the cardigan), create
+  nothing: roll a roster face and put the override in the prompt as its own line — `she wears THIS <garment> as
+  the product INSTEAD OF her usual <chip outfit>` — and require the frame verdict to name the garment she
+  actually wears (wrong colour/style = `--frame flag:` -> regen, never a silent pass): that line is the only place
+  a chip-wardrobe loss can show up. The create flow and its
   click/page pitfalls: `flow-driver` `templates/character-prompt.md`. (When the presenter runs prompt-only — the
 male rule below — skip the create: the outfit goes into the prompt's look line.)
 - **A male presenter is prompt-described, not chip-backed:** every shot opens `The presenter is a MAN — <look>,
