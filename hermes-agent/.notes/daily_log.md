@@ -2530,3 +2530,16 @@ Proposals for Fix (not built):
    appears before the product's first beat" (📝: Fix reviews in Flow, so this is prompt-side only).
 Watch next: Gemini fallback on the next mimo refusal (agent.log `Fallback activated` + no 404); `product located by
 vision` notes on accent-colour products; sub events not ending on a dangling word.
+
+### 2026-12-01 (3) 🛠 — Fix's calls on the two proposals, built
+- End-card CTA sub: Fix first picked (a) "sub below the window"; corrected before building — below the window is
+  y > 832 = every platform's caption UI (safe-zones.md), I had not checked that when offering it. Re-asked with
+  previews → **shrink the card**. `ffab75c` build_v5: `card_room(pill_y, sub MarginV)` = y 262-677, `card_box` fits
+  the end-card picture there (aspect kept, never enlarged, centred), applied only when `subs_over` the end-card seg;
+  `--check` prints `end card: a sub shows over it -> …`; `endcard_rect` = the shrunk rect for a crop card.
+  `test_build_v5_endcard_fit.py` (4). Replay of sth-ps5's own plan in a /tmp mirror: card 549x415 at y 262-677,
+  sub on background, `endcard_check --rect` ok. footage-sourcing.md: note above the crop arithmetic.
+- Free gift: clip-prompt.md rule — product is the only item in her hands from frame 1; the gift appears only in the
+  last beat, set beside the product, never held alone (anessa opened on Gold Milk under the Brush-On headline).
+- Live synced `ffab75c` (410 container tests). /tmp replay mirrors removed from the container.
+- Watch next 🎬: `end card shrunk` line in build output, sub clear of the title; next 🧑 order with แถม: gift last.
