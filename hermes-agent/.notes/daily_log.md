@@ -2496,3 +2496,37 @@ sheets of every final (sub-second defects would not show), full-res crops/OCR wh
   `--sticker-cut rect` (one refusal at most, message says why).
 - Not done: re-render of the delivered sth-ps5 (0 credits — graphics_layer on its out.mp4 with `"cut": "rect"`) —
   offered to Fix. **Watch next:** first 🎬 / 🧑 gfx.json carries `cut`, PS5 header intact on the frame check.
+
+## 2026-12-01 (2) 🔎 — check of the 5 jobs after the 11-30 check (Fix: "ตรวจงานเดิมหรือยังว่ามีอะไร enhance ได้อีกไหม")
+Fix on the sth-ps5 recut: no, start fresh on the next job. Checked deli-trash-can (rev), anessa-brushon, deli-alcohol,
+sth-ps5, deli-foam-2l (all delivered + closed): job records, Fix's messages (state.db), call traces, agent.log,
+1-fps sheets of every final + full-res frames where a sheet looked wrong.
+| job | mode | min (wait Fix) | verdict |
+|---|---|---|---|
+| deli-trash-can | 🧑📝 | 39 rev | ⚠ Fix heard doubled phrases twice (ลิงก์… ×2, then ปิดเบาไม่กระแทก ×2 after delivery → rev); IU's own afade cut silenced the link line once (caught). detect_repeats fix `445ccbc` already live. |
+| anessa-brushon | 🧑📝 | 153 (6) | ⚠ photo gate 14:41-15:00 = 8 pixel probes on a gift badge over the bottle, then the turn DIED (mimo refusal → Gemini fallback 404) and sat 40 min until Fix answered the heartbeat. Opens 0-1 s holding the Gold Milk freebie under "Built-in Brush". QC vision 8 min. |
+| deli-alcohol | 🧑📝 | 81 (14) | ⚠ Flow refused on 1.2 + 1.1 (text-level: drink-driving words; IU rewrote, live edit ported); sub on the device 5-7 s; "…มาเป่า จอ" / "LCD … ชาร์จ / USB" sub breaks |
+| sth-ps5 | 🎬 | 71 | ⚠ torn PS5 sticker (fixed `2f61256`); CTA sub "พรีออเดอร์ได้แล้ว" sits on the end card's HEAVEN letters 21-23 s (deliver's endcard_check only tests text vs the picture edge) |
+| deli-foam-2l | 🧑📝 | 62 (10) | ✅ minor: 13 min chasing vision misreads of a sub + a fake "บาร์ 50% heard" flag → Fix asked |
+Built / changed:
+- **Gemini fallback was dead**: `gemini-2.5-flash` = 404 "no longer available to new users" — its only use (anessa
+  15:00) failed. Live config now `fallback_providers: [gemini-3.5-flash, gemini-3.8-flash]` (3.5 answered, 3.8 was 503
+  "high demand" at test time), backup `config.yaml.bak-20261201`. Proven through Hermes itself: `hermes chat
+  --provider gemini -m gemini-3.5-flash -t terminal` read a random token file correctly. No restart (config read per turn).
+- `9a0856c` post_presenter `norm()` drops a letter under the karan (+ ิ/ุ) and tone marks on both sides: บาร์ heard
+  as บาท was 2/4. Replay of deli-foam's real post (code staged in /tmp/rp): flag gone, all phrases 1.0, timings same.
+- `fdd641b` (a) autogfx `HUE_MIN_SHARE` 0.06 → 0.15: deli-alcohol's ref (yellow LCD = 9 %) boxed the warm lamps
+  behind her (x0-169), so the sub stayed on the device. Past refs: accents 0.04-0.13, coloured bodies 0.16+. Below
+  → the one-call vision locator (`37f38a5`); replay boxed the device x170-325 y670-1144 (1 call, 7.3 s). Products at
+  0.06-0.13 (keem, clicker, adjwrench, socket, d-branner) now cost one vision call per scene. (b) post_presenter
+  `build_events`: a phrase after a pause ≥0.2 s that runs into the next (<0.1 s) opens a new event → deli-alcohol
+  re-groups "จอ LCD ชัด แม่นยำ" / "ชาร์จ USB พกพาง่าย / ลิงก์…". `test_build_events.py` (first tests of it).
+- Live synced `fdd641b` (406 container tests). Local suite 385 passed (facecheck = local cv2 only).
+Proposals for Fix (not built):
+1. End-card CTA sub over the game title (sth-ps5): (a) during the end card the sub moves below the window (y ~920-1065,
+   bottom band is free once the sticker ends), (b) endcard crop leaves empty card under the title so the sub lands
+   on background, (c) the CTA sub ends before the card and the card stays text-free (CTA = the pill only).
+2. anessa: Flow opened on the freebie (Gold Milk) under the product's headline — prompt rule "the free gift never
+   appears before the product's first beat" (📝: Fix reviews in Flow, so this is prompt-side only).
+Watch next: Gemini fallback on the next mimo refusal (agent.log `Fallback activated` + no 404); `product located by
+vision` notes on accent-colour products; sub events not ending on a dangling word.
