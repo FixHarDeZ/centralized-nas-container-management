@@ -2543,3 +2543,14 @@ vision` notes on accent-colour products; sub events not ending on a dangling wor
   last beat, set beside the product, never held alone (anessa opened on Gold Milk under the Brush-On headline).
 - Live synced `ffab75c` (410 container tests). /tmp replay mirrors removed from the container.
 - Watch next 🎬: `end card shrunk` line in build output, sub clear of the title; next 🧑 order with แถม: gift last.
+
+### 2026-12-01 — session closed (Fix: "จบงาน") ✅
+- All hermes-agent work pushed (last `a22c4af`), tree clean for hermes-agent; live = `ffab75c` code (dry-run: no
+  drift, 0 updates). No deploy, no restart. Live config change: `fallback_providers` → gemini-3.5-flash, 3.8-flash
+  (backup `config.yaml.bak-20261201`). NAS clone stash@{0} = 12-01 pulled live edits (ported `4cbbfd0`).
+- Open at close: `sth-ps5-p` (🧑 📝, same PS5 game, shot 1 approved, in post) = first run of every new gate:
+  `--sticker-cut rect` for its cover (may refuse once), accent-colour vision locator, silent-letter match, sub
+  event breaks. **Check it first next session.**
+- Watch next: Gemini fallback on the next mimo refusal (`Fallback activated`, no 404); `product located by vision`
+  notes; `end card shrunk` on the next 🎬; แถม last in the next gift order.
+- Not mine, left untouched: dupe-sweeper / shopee-analyst working-tree edits and `uv.lock` (other sessions).
