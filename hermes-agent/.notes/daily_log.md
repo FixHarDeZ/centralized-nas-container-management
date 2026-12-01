@@ -2554,3 +2554,30 @@ vision` notes on accent-colour products; sub events not ending on a dangling wor
 - Watch next: Gemini fallback on the next mimo refusal (`Fallback activated`, no 404); `product located by vision`
   notes; `end card shrunk` on the next 🎬; แถม last in the next gift order.
 - Not mine, left untouched: dupe-sweeper / shopee-analyst working-tree edits and `uv.lock` (other sessions).
+
+### 2026-12-01 (4) 🛠 — Fix: storyboard must be physically possible on every 🧑/✋ clip (hand ledger gate)
+Trigger: yuedpao-cardigan-2026 (🧑 📝, open, shot 1 approved, in post). Board 11:29 had น้องออม hold the mint and
+cream cardigan one per hand, then "ชี้แล้วลูบกระดุม" (= third arm), and end on ชี้ลง with the garments in no hand
+(= float). Fix caught it at the first pack (12:05); IU rewrote shot1 with a HANDS AND LIMBS block (both hangers in
+the left hand from beat 2) and re-packed 12:15. Fix: check this on every presenter and hands clip.
+- Ported 5 live edits first (`9d444e8`): dup rule (🎬 vs 🧑 same game), re-opened ask after timeouts, title-word
+  SKIPPED adoption, textsweep raw-only, look-line source, board-risk fallback, draft from closest prior job,
+  unlocked count, outfit-is-the-product. IU's edits pushed router to 15449 B and house-rules to 20724 B → condensed
+  (15360 / 20476). NAS clone stash@{0} = `pulled-live-edits-20261201b`.
+- `21aab23` built:
+  - `scripts/handsrule.py` (stdlib): 🧑/✋ shot prompt needs `HANDS AND LIMBS` (TWO hands) + one
+    `Beat N hands: left = …; right = …; products = …` row per numbered action. Refuses: holding hand that also
+    points/touches/strokes, product `in left/right/both` without that hand holding, product with no place
+    (mid-air/floating ≠ place), product dropped between beats. `pack` + `reserve` call it (after vo_rate, so old
+    refusal order holds); 📦 mode exempt (floating turntable style is legal there).
+  - `clipjob.py board`: 🧑/✋ needs `<workdir>/board.txt` with `มือ:` on every shot line.
+  - `id_question(body=True)` on 🧑/✋ asks LIMBS / FLOAT (`--frame flag:limbs:` / `flag:float:`); ✋ SCAN_Q adds
+    third hand + floating product; 📝 pack head tells Fix to check arms/hands + floating before sending back.
+  - Docs: clip-prompt.md → Hands ledger (+ template rows), storyboard.md → Hand plan + format line, hands-mode,
+    frame-check.
+  - Tests: `test_handsrule.py` (10, fail case = the real yuedpao beats, pass case = Fix-approved rewrite + ledger),
+    3 clipjob integration tests; old pack/board fixtures given a ledger. Local 404 passed.
+- **Live synced `21aab23`** (423 container tests, no restart). Smoke: live handsrule on yuedpao's shot1 = refuses
+  only for the missing Beat rows (its block is there) — as designed; yuedpao is past pack, gate does not touch it.
+- Watch next 🧑/✋ order: board refused once if `มือ:` missing; first ledger written; false refusals of a
+  legit beat (e.g. "holds the bottle and taps its cap" = refused, by design: tap with the other hand).
