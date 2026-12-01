@@ -13,9 +13,11 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   holds never also points or strokes, and in the closing point-down the product is in the other hand, worn or set
   on a named surface — never in no hand. yuedpao-cardigan-2026's board had one cardigan per hand, then "ชี้แล้วลูบ
   กระดุม" (a third arm) and a point-down ending with the garments in no hand (they float); Fix caught it, the beats
-  were rebuilt (both hangers in the left hand from beat 2, right hand free). `clipjob.py board` refuses a 🧑/✋
-  board whose `board.txt` has a shot line without `มือ:`; the shot prompt then carries the same plan as its
-  Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check.
+  were rebuilt (both hangers in the left hand from beat 2, right hand free). **Order: write `board.txt` →
+  `clipjob.py board <job> --check --mode <mode>` (validates only, stamps nothing; `--mode` is required while the
+  job has none — intake runs without it) → send the board → `clipjob.py board <job> --hook-id <id>`.** A 🧑/✋
+  shot line without `มือ:` is refused there, before Fix sees the board; the shot prompt then carries the same plan
+  as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
 - Shot length: one Flow generation is 3–10 s (Omni 1.2 Flash, 3 credits/s at 720p). Give each shot the seconds

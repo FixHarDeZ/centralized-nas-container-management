@@ -337,7 +337,7 @@ def test_cli_new_status_cancel(tmp_path, monkeypatch, capsys):
     assert cj.main(["new", "c-1", "--mode", "product", "--product", "P", "--shots", "2", "--ref", str(ref)]) == 1
     assert "no storyboard on record" in capsys.readouterr().err      # a Flow job needs intake + board first
     assert cj.main(["intake", "c-1", "--product", "P", "--workdir", str(wd)]) == 0
-    assert cj.main(["board", "c-1", "--hook-id", "home-2"]) == 0                             # no state.db in tests: reply unverified
+    assert cj.main(["board", "c-1", "--mode", "product", "--hook-id", "home-2"]) == 0                             # no state.db in tests: reply unverified
     assert cj.main(["new", "c-1", "--mode", "product", "--product", "P", "--link", "https://s.shopee.co.th/a",
                     "--shots", "2", "--ref", str(ref), "--workdir", str(wd)]) == 0
     assert cj.main(["new", "c-1", "--mode", "product", "--product", "P", "--shots", "2", "--ref", str(ref)]) == 1
@@ -1209,7 +1209,7 @@ def test_intake_job_is_listed_then_promoted_by_new(tmp_path, monkeypatch, capsys
     assert cj.main(["pack", "n-1", "--no-send"]) == 1                       # nothing runs before `new`
     assert "still at intake" in capsys.readouterr().err
     ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"r")
-    assert cj.main(["board", "n-1", "--hook-id", "custom-cable-1"]) == 0
+    assert cj.main(["board", "n-1", "--mode", "product", "--hook-id", "custom-cable-1"]) == 0
     created = cj.load("n-1")["created"]
     assert cj.main(["new", "n-1", "--mode", "presenter", "--product", "Cable", "--link", "https://s.shopee.co.th/x",
                     "--shots", "2", "--ref", str(ref), "--character", "น้องมิลค์"]) == 0
@@ -1381,7 +1381,7 @@ def test_presenter_needs_a_portrait(tmp_path, monkeypatch, capsys):
     args = ["new", "p-1", "--mode", "presenter", "--product", "x", "--shots", "1", "--ref", str(ref),
             "--character", "น้องเอิร์ธ", "--workdir", str(tmp_path / "w")]
     assert cj.main(["intake", "p-1", "--product", "x", "--workdir", str(tmp_path / "w")]) == 0
-    assert cj.main(["board", "p-1", "--hook-id", "gadget-1"]) == 0
+    assert cj.main(["board", "p-1", "--mode", "product", "--hook-id", "gadget-1"]) == 0
     assert cj.main(args) == 1 and "no portrait" in capsys.readouterr().err
     (tmp_path / "chars").mkdir(); (tmp_path / "chars" / "น้องเอิร์ธ.jpg").write_bytes(b"p")
     assert cj.main(args) == 0
@@ -1578,7 +1578,7 @@ def boarded(tmp_path, monkeypatch, rows):
     monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
     monkeypatch.setattr(cj, "CHAR_DIR", str(tmp_path)); (tmp_path / "น้องมุก.jpg").write_bytes(b"p")
     assert cj.main(["intake", "b-1", "--product", "Cape"]) == 0
-    assert cj.main(["board", "b-1", "--hook-id", "gadget-2"]) == 0
+    assert cj.main(["board", "b-1", "--mode", "product", "--hook-id", "gadget-2"]) == 0
     sent = cj._epoch(cj.load("b-1")["board"]["sent"])
     monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "state.db", [(sent + dt, *r) for dt, *r in rows]))
     ref = tmp_path / "r.jpg"; ref.write_bytes(b"r")
@@ -1839,7 +1839,7 @@ def test_a_spec_conflict_found_at_the_board_gates_the_prompt_until_fix_picks(tmp
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i")
     assert cj.main(["intake", "keem", "--product", "คีมเชื่อมลวด 800A ด้ามจับถนัดมือ", "--workdir", str(wd)]) == 0
     capsys.readouterr()
-    assert cj.main(["board", "keem", "--hook-id", "gadget-2"]) == 0
+    assert cj.main(["board", "keem", "--mode", "product", "--hook-id", "gadget-2"]) == 0
     res = json.loads(capsys.readouterr().out)
     assert "SPEC CONFLICT" in res["next"] and "800A" in res["next"] and res["spec"]["conflicts"]["A"]
     j = cj.load("keem")
@@ -1898,7 +1898,7 @@ def test_new_keeps_the_spec_record_and_fix_pick_from_the_board(tmp_path, monkeyp
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i"); ref = wd / "ref1.jpg"; ref.write_bytes(b"r")
     assert cj.main(["intake", "first", "--product", "Cap"]) == 0
     assert cj.main(["intake", "keem", "--product", "คีมเชื่อมลวด 800A", "--workdir", str(wd)]) == 0
-    assert cj.main(["board", "keem", "--hook-id", "gadget-2"]) == 0
+    assert cj.main(["board", "keem", "--mode", "product", "--hook-id", "gadget-2"]) == 0
     db = str(tmp_path / "state.db"); _hermes_db(db, []); monkeypatch.setattr(cj, "HERMES_DB", db)
     import sqlite3
     c = sqlite3.connect(db)
@@ -1945,7 +1945,7 @@ def test_a_title_without_a_spec_number_runs_no_scan(tmp_path, monkeypatch, capsy
     monkeypatch.setattr(cj, "run", lambda cmd: pytest.fail(f"no OCR expected: {cmd}"))
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i")
     assert cj.main(["intake", "drill", "--product", "สว่านไร้สาย 2/3 ระบบ", "--workdir", str(wd)]) == 0
-    assert cj.main(["board", "drill", "--hook-id", "gadget-5"]) == 0
+    assert cj.main(["board", "drill", "--mode", "product", "--hook-id", "gadget-5"]) == 0
     assert "spec" not in cj.load("drill") and "SPEC" not in capsys.readouterr().out
 
 
@@ -2023,3 +2023,19 @@ def test_board_needs_the_hand_plan_on_every_presenter_shot_line(tmp_path):
 
 def test_identity_question_asks_for_limbs_and_float_on_body_modes():
     assert "LIMBS" in cj.id_question(1, [1.0], body=True) and "LIMBS" not in cj.id_question(1, [1.0])
+
+
+def test_board_check_runs_before_the_send_and_needs_a_mode(tmp_path, monkeypatch, capsys):
+    """Intake never carries --mode in practice (40 of 40 live intakes): the board sets it, so the hand gate runs."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    assert cj.main(["intake", "c-1", "--product", "Cardigan"]) == 0
+    assert cj.main(["board", "c-1", "--check"]) == 1 and "--mode" in capsys.readouterr().err
+    wd = pathlib.Path(cj.load("c-1")["workdir"]); wd.mkdir(parents=True, exist_ok=True)
+    (wd / "board.txt").write_text("1. [P 10 วิ] ถือสองตัว แล้วชี้กระดุม — พากย์: \"…\"\n", encoding="utf-8")
+    assert cj.main(["board", "c-1", "--check", "--mode", "presenter"]) == 1 and "มือ:" in capsys.readouterr().err
+    assert not cj.load("c-1").get("board")                       # a check never stamps
+    (wd / "board.txt").write_text(BOARD_OK, encoding="utf-8")
+    assert cj.main(["board", "c-1", "--check", "--mode", "presenter"]) == 0
+    assert cj.main(["board", "c-1", "--hook-id", "fashion-4"]) == 0
+    j = cj.load("c-1")
+    assert j["mode"] == "presenter" and j["board"]["hook_id"] == "fashion-4"

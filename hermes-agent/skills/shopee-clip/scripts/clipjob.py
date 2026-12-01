@@ -9,6 +9,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py board JOB --hook-id ID                 # the storyboard just went out (again): Flow `new` needs a reply after it;
                                                     # ID = the hooks.md id (or custom-…) of the hook ON THIS board
                                                     # 🧑/✋: reads <workdir>/board.txt, every shot line needs 'มือ:'
+  clipjob.py board JOB --check [--mode M]           # BEFORE the send: validate board.txt only (no stamp); --mode
+                                                    # is required on either form when intake ran without one
                                                     # (status lists it) before Q1/board, so a lost context can resume
   clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--seconds 8,6] [--ref IMG ...] [--character NAME]
                                                     # on an intake job: fills it in (same slug)
@@ -2642,7 +2644,8 @@ def main(argv=None):
     s.add_argument("--workdir"); s.add_argument("--character")
     s.add_argument("--seconds", help="per-shot length: 8 or 8,6,8 (3-10, default 10)")
     s = sub.add_parser("board"); s.add_argument("job")
-    s.add_argument("--hook-id")
+    s.add_argument("--hook-id"); s.add_argument("--mode", choices=MODES)
+    s.add_argument("--check", action="store_true")
     s = sub.add_parser("spec"); s.add_argument("job")
     s.add_argument("--ok", action="append", default=[], metavar="TOKEN", help="Fix picked this number (e.g. 800A)")
     s.add_argument("--rescan", action="store_true")
@@ -2741,6 +2744,17 @@ def main(argv=None):
             return out({**summary(j), **({"queued_behind": j["queued_behind"]} if ahead else {}), "next": nxt})
         if a.cmd == "board":
             j = load(a.job); need_open(j)
+            if a.mode:
+                j["mode"] = a.mode
+            if not j.get("mode"):
+                raise Refused("board needs --mode presenter|product|hands|gameplay: intake ran without one and the "
+                              "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
+            if a.check:
+                board_hands_check(j)
+                if a.mode:
+                    log(j, f"mode={a.mode} (board check)"); save(j)
+                return out({"job": a.job, "mode": j["mode"], "board_ok": True,
+                            "next": "send the board from board.txt now, then clipjob.py board <job> --hook-id <id>"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
                 raise Refused("board needs --hook-id: the hooks.md id of the hook on this board (`perf.py pick-hook`), "
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "

@@ -44,6 +44,8 @@ IN_HAND = re.compile(r"\bin (her |his |the )?(left|right|both)( hands?)?\b|ม�
 SURFACE = re.compile(r"\b(on|inside|in|into|under|against|hangs? on|hanging on|stands? on|rests? on|lies on)\s+"
                      r"(the|a|an|its|her|his)?\s*\w+|บน|ใน|แขวน", re.I)
 AIR = re.compile(r"\bmid[- ]?air\b|\bfloat(s|ing)?\b|\bin the air\b|ลอย", re.I)
+NO_SIDE = re.compile(r"\bin (her|his|the|one|a) hand\b|\bin hand\b", re.I)
+SELF = {"it", "its", "them", "their", "with"}     # "strokes it across her cheek", "points it at the car"
 ARTICLES = re.compile(r"\b(the|a|an|her|his|its|one)\b", re.I)
 
 
@@ -58,11 +60,25 @@ def _side(v):
     return "free"           # a bare gesture ("points down") = a free hand doing it
 
 
+def _aimed_elsewhere(v):
+    """A holding hand's gesture -> its text when it targets something OTHER than the held item, else ''.
+    'holds the brush and strokes it across her cheek' / 'touches the brush to her cheek' operate the held item;
+    'holds the mint hanger and points at the buttons' needs a third hand."""
+    held = set(_name(re.split(r"\band\b|,", HOLDS.split(v, 1)[-1])[0]).split()) if HOLDS.search(v) else set()
+    for m in GESTURE.finditer(v):
+        raw = v[m.end():].lower().split()[:1]
+        nxt = _name(v[m.end():]).split()[:1]
+        if (raw and raw[0].strip(",.") in SELF) or (nxt and nxt[0] in held):
+            continue
+        return m.group(0)
+    return ""
+
+
 def _place(entry):
     """-> (item name, place) where place is worn / left / right / both / surface / None."""
     e = entry.strip()
-    if AIR.search(e):
-        return _name(AIR.split(e)[0]), None
+    if AIR.search(e) or NO_SIDE.search(e):
+        return _name((AIR.split(e)[0] if AIR.search(e) else NO_SIDE.split(e)[0])), None
     m = IN_HAND.search(e)
     if m:
         side = (m.group(2) or {"ซ้าย": "left", "ขวา": "right", "ทั้งสอง": "both"}.get(m.group(4), "")).lower()
@@ -116,16 +132,18 @@ def problems(text):
             continue
         side = {"left": _side(f["left"]), "right": _side(f["right"])}
         for s in ("left", "right"):
-            if side[s] == "holds" and GESTURE.search(f[s]):
-                why.append(f"beat {n}: the {s} hand holds something AND {GESTURE.search(f[s]).group(0)} — a busy hand "
+            g = _aimed_elsewhere(f[s]) if side[s] == "holds" else ""
+            if g:
+                why.append(f"beat {n}: the {s} hand holds something AND {g} at something else — a busy hand "
                            "cannot point/touch too; free it first (move the item into the other hand or set it down "
-                           "on a surface) or this renders a third arm")
+                           "on a surface) or this renders a third arm. Operating the held item is fine: write "
+                           "'<verb> it …' / '<verb> the <held item> …'")
         items = {}
         for entry in [e for e in re.split(r",|、", f["product"]) if e.strip()]:
             name, place = _place(entry)
             if place is None:
                 why.append(f"beat {n}: '{entry.strip()}' has no place — say worn / in left / in right / in both / "
-                           "on <surface>; a product with none floats")
+                           "on <surface> ('in her hand' = which one?); a product with none floats")
                 continue
             items[name] = place
             need = ["left", "right"] if place == "both" else [place] if place in ("left", "right") else []

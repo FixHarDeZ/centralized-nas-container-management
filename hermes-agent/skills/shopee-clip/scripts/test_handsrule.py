@@ -91,3 +91,26 @@ def test_product_in_an_absent_hand():
 Beat 1 hands: left = none; right = none; products = rack in left
 """
     assert any("absent" in w for w in handsrule.problems(text))
+
+
+def test_a_holding_hand_may_operate_what_it_holds():
+    """anessa-brushon / deli-foam-2l: the product's own action, done by the hand that holds it."""
+    text = HEAD + """1. She brushes the powder on her cheek.
+2. She aims the foam sprayer at the car.
+3. She sets the sprayer on the hood and points down.
+Beat 1 hands: left = holds the compact; right = holds the brush and strokes it across her cheek; products = compact in left, brush in right
+Beat 2 hands: left = holds the compact; right = holds the brush and touches the brush to her chin; products = compact in left, brush in right
+Beat 3 hands: left = holds the compact and taps its lid; right = free, points down; products = compact in left, brush on the counter
+"""
+    assert handsrule.problems(text) == []
+    spray = HEAD + """1. Spray.
+Beat 1 hands: left = holds the tank; right = holds the sprayer gun and points it at the car; products = foam sprayer in both
+"""
+    assert handsrule.problems(spray) == []
+
+
+def test_in_her_hand_without_a_side_is_unplaced():
+    text = HEAD + """1. Shows it.
+Beat 1 hands: left = holds the bottle; right = free, points at it; products = bottle in her hand
+"""
+    assert any("which one" in w for w in handsrule.problems(text))
