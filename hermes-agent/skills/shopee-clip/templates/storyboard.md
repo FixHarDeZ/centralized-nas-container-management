@@ -8,6 +8,14 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   `board.txt` and `shot1.txt` (`ls /opt/data/clips/work/`, newest rows of `clip-log.jsonl`) — copy the structure
   and the already-settled lines (risk + fallback, quota figure with its read date, identity line, the ON-SCREEN
   TEXT block) from the last delivered clip of the same category, then change only the product-specific parts.
+- **Hand plan on every 🧑 / ✋ shot line (Fix 2026-12-01):** `— มือ: ซ้าย <ถือ…/ว่าง> / ขวา <…> · สินค้า <อยู่ไหนตอนจบ>`,
+  with `→` between beats when a hand changes job. Walk it before the board goes out: two hands only, a hand that
+  holds never also points or strokes, and in the closing point-down the product is in the other hand, worn or set
+  on a named surface — never in no hand. yuedpao-cardigan-2026's board had one cardigan per hand, then "ชี้แล้วลูบ
+  กระดุม" (a third arm) and a point-down ending with the garments in no hand (they float); Fix caught it, the beats
+  were rebuilt (both hangers in the left hand from beat 2, right hand free). `clipjob.py board` refuses a 🧑/✋
+  board whose `board.txt` has a shot line without `มือ:`; the shot prompt then carries the same plan as its
+  Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
 - Shot length: one Flow generation is 3–10 s (Omni 1.2 Flash, 3 credits/s at 720p). Give each shot the seconds
@@ -78,8 +86,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 🎬 Storyboard: <product> · <N> วิ · presenter <character>
 แหล่งไอเดีย: รูป 2 (ก่อน-หลัง), รูป 7 (วิธีใช้ 4 ขั้น)
 
-1. [P 4 วิ] <action> — พากย์: "..." — กราฟิก: pill "..."
-2. [H 4 วิ] <action> — (ไม่มีเสียงพูด) — กราฟิก: zoom ...
+1. [P 4 วิ] <action> — พากย์: "..." — มือ: ซ้าย ถือ<…> / ขวา ว่าง→ชี้ลง · สินค้า มือซ้ายจนจบ — กราฟิก: pill "..."
+2. [H 4 วิ] <action> — (ไม่มีเสียงพูด) — มือ: ซ้าย <…> / ขวา <…> · สินค้า <…> — กราฟิก: zoom ...
 3. ...
 
 📊 สรุป: <N> ช็อต · รวม <T> วิ

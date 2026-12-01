@@ -5,6 +5,7 @@ Run: uv run --with pytest pytest -q hermes-agent/skills/shopee-clip/scripts/test
 import importlib.util
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,10 @@ cj.GATEWAY_PID = os.path.join(cj.WORK, "no-gateway.pid")            # never adop
 cj.has_face = lambda img: True                                  # no test runs OpenCV; face tests override it
 cj.PLATE_TRIAL = False                                          # the plate tests switch it back on
 cj.prod_check = lambda raw, refs, out: {"verdict": "no-match"}  # no test runs OpenCV; prodcheck tests override it
+# a 🧑/✋ prompt passes handsrule only with its hand ledger (yuedpao-cardigan-2026); test_handsrule covers the rules
+LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
+          "Beat 1 hands: left = holds the product; right = free, points down; products = product in left\n")
+BOARD_OK = "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้ลง · สินค้า มือซ้ายจนจบ\n"
 
 
 def job(shots=3, mode="presenter", prod=None):
@@ -699,7 +704,7 @@ def test_pack_sends_the_character_portrait_for_an_account_without_it(tmp_path, m
     monkeypatch.setattr(cj, "CHAR_DIR", str(chars))
     calls = []
     monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d, files)) or {"message_id": 1})
-    j = job(1, prod="prompt"); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text("p", encoding="utf-8")
+    j = job(1, prod="prompt"); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text(LEDGER, encoding="utf-8")
     cj.cmd_pack(j, None, False)
     head = calls[0][1]["text"]
     assert "Omni 1.2 Flash" in head and "Ingredient แทน" in head
@@ -1265,7 +1270,7 @@ def test_pack_offers_the_takeover_button_with_start_shot_and_cost(tmp_path, monk
                    character="น้องมุก", seconds="8,6")
     cj.set_production(j, "prompt"); j["workdir"] = str(tmp_path)
     for k in (1, 2):
-        (tmp_path / f"shot{k}.txt").write_text("p", encoding="utf-8")
+        (tmp_path / f"shot{k}.txt").write_text(LEDGER, encoding="utf-8")
     cj.cmd_pack(j, None, False)
     m, d = calls[-1]
     assert d["reply_markup"]["keyboard"] == [[{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
@@ -1276,7 +1281,7 @@ def test_pack_offers_the_takeover_button_with_start_shot_and_cost(tmp_path, monk
 def test_no_takeover_button_after_a_fallback(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d)) or {"message_id": 1})
-    j = job(1, prod="auto"); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text("p", encoding="utf-8")
+    j = job(1, prod="auto"); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text(LEDGER, encoding="utf-8")
     cj.fallback(j, "unusual activity")
     cj.cmd_pack(j, None, False)
     assert not any((d or {}).get("reply_markup", {}).get("keyboard") for _, d in calls)
@@ -1625,7 +1630,7 @@ def vo_job(tmp_path, seconds, lines):
     j = cj.new_job("v-1", "presenter", "Tee", "https://s.shopee.co.th/x", len(seconds), ["/tmp/ref.jpg"],
                    workdir=str(tmp_path), character="น้องเนย", seconds=",".join(map(str, seconds)))
     for k, line in enumerate(lines, 1):
-        (tmp_path / f"shot{k}.txt").write_text(f'Scene.\nAudio (Thai voiceover): "{line}"\nmore', encoding="utf-8")
+        (tmp_path / f"shot{k}.txt").write_text(f'Scene.\nAudio (Thai voiceover): "{line}"\nmore\n' + LEDGER, encoding="utf-8")
     return j
 
 
@@ -1671,13 +1676,13 @@ def test_pack_no_start_frame_says_so_and_sends_no_frame(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "start_frame_for", lambda j, k: {"file": str(tmp_path / "last.jpg"), "from": 1,
                                                              "faceless": [], "unchecked": False})
     j = job(2, prod="prompt"); j["workdir"] = str(tmp_path)
-    (tmp_path / "shot2.txt").write_text("Start exactly on the attached last-frame image. She plugs it in.",
-                                        encoding="utf-8")
+    (tmp_path / "shot2.txt").write_text("Start exactly on the attached last-frame image. She plugs it in.\n"
+                                        + LEDGER, encoding="utf-8")
     cj.shot(j, 1).update({"state": "approved", "file": str(tmp_path / "s1.mp4")})
     (tmp_path / "s1.mp4").write_bytes(b"x")
     with pytest.raises(cj.Refused, match="no-start-frame"):
         cj.cmd_pack(j, 2, False, no_start_frame=True)
-    (tmp_path / "shot2.txt").write_text("She plugs it in.", encoding="utf-8")
+    (tmp_path / "shot2.txt").write_text("She plugs it in.\n" + LEDGER, encoding="utf-8")
     cj.cmd_pack(j, 2, False, no_start_frame=True)
     texts = " ".join(d.get("text", "") for m, d, f in calls if m == "sendMessage")
     assert "รอบนี้ไม่ต้องแนบ" in texts and "แนบรูปเฟรมเริ่มที่ส่งไปเมื่อกี้" not in texts
@@ -1687,8 +1692,8 @@ def test_pack_no_start_frame_says_so_and_sends_no_frame(tmp_path, monkeypatch):
     texts = " ".join(d.get("text", "") for m, d, f in calls if m == "sendMessage")
     assert "แนบรูปเฟรมเริ่มที่ส่งไปเมื่อกี้" in texts
     assert "--no-start-frame" in sent[0]["warn"]                # ...and says the prompt never asks for it
-    (tmp_path / "shot2.txt").write_text("Start exactly on the attached last-frame image. She plugs it in.",
-                                        encoding="utf-8")
+    (tmp_path / "shot2.txt").write_text("Start exactly on the attached last-frame image. She plugs it in.\n"
+                                        + LEDGER, encoding="utf-8")
     assert "warn" not in cj.cmd_pack(j, 2, False)[0]
 
 
@@ -1707,6 +1712,8 @@ def test_board_needs_the_hook_id_and_keeps_every_boarded_hook(tmp_path, monkeypa
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
     monkeypatch.setenv("CLIPJOB_NO_TG", "1")
     assert cj.main(["intake", "h-1", "--product", "Game", "--mode", "presenter"]) == 0
+    wd = pathlib.Path(cj.load("h-1")["workdir"]); wd.mkdir(parents=True, exist_ok=True)
+    (wd / "board.txt").write_text(BOARD_OK, encoding="utf-8")
     assert cj.main(["board", "h-1"]) == 1
     assert "--hook-id" in capsys.readouterr().err
     assert cj.main(["board", "h-1", "--hook-id", "เบื่อเกม"]) == 1           # an id, not the line
@@ -1984,3 +1991,35 @@ def test_a_product_film_without_an_end_card_keeps_the_product_through_the_cta():
     gfx["image_stickers"][0]["end"] = 20.3
     assert cj.cta_product_problems(gfx, 20.3) == []
     assert cj.cta_product_problems({"image_stickers": [{"start": 19.0, "end": 20.3}]}, 20.3)   # on too late
+
+
+def test_hand_ledger_gates_presenter_and_hands_shots_only(tmp_path):
+    """Fix 2026-12-01 (yuedpao-cardigan-2026): a third arm / a floating garment is refused before credits."""
+    j = job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text("1. She holds the mint and cream cardigans and points at the buttons.\n",
+                                        encoding="utf-8")
+    with pytest.raises(cj.Refused, match="hand ledger"):
+        cj.cmd_pack(j, None, True)
+    (tmp_path / "shot1.txt").write_text(
+        "1. She holds both and points.\n" + LEDGER.replace("right = free, points down", "right = holds the box, "
+                                                          "points at the buttons"), encoding="utf-8")
+    with pytest.raises(cj.Refused, match="cannot point"):
+        cj.hands_check(j, 1)
+    j["mode"] = "product"                                        # a floating turntable is a 📦 style
+    cj.hands_check(j, 1)
+
+
+def test_board_needs_the_hand_plan_on_every_presenter_shot_line(tmp_path):
+    j = cj.intake_job("b-1", "Cardigan", mode="presenter", workdir=str(tmp_path))
+    with pytest.raises(cj.Refused, match="board.txt"):
+        cj.board_hands_check(j)
+    (tmp_path / "board.txt").write_text(BOARD_OK + "2. [P 6 วิ] ชี้กระดุม — พากย์: \"…\"\n", encoding="utf-8")
+    with pytest.raises(cj.Refused, match=r"2\. \[P 6 วิ\]"):
+        cj.board_hands_check(j)
+    (tmp_path / "board.txt").write_text(BOARD_OK, encoding="utf-8")
+    cj.board_hands_check(j)
+    cj.board_hands_check(cj.intake_job("b-2", "Game", mode="gameplay", workdir=str(tmp_path / "none")))
+
+
+def test_identity_question_asks_for_limbs_and_float_on_body_modes():
+    assert "LIMBS" in cj.id_question(1, [1.0], body=True) and "LIMBS" not in cj.id_question(1, [1.0])

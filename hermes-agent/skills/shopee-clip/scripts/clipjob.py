@@ -8,6 +8,7 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
                                                     # another job open = sends Fix "📥 รับคิวแล้วค่ะ · คิวที่ N" itself
   clipjob.py board JOB --hook-id ID                 # the storyboard just went out (again): Flow `new` needs a reply after it;
                                                     # ID = the hooks.md id (or custom-…) of the hook ON THIS board
+                                                    # 🧑/✋: reads <workdir>/board.txt, every shot line needs 'มือ:'
                                                     # (status lists it) before Q1/board, so a lost context can resume
   clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--seconds 8,6] [--ref IMG ...] [--character NAME]
                                                     # on an intake job: fills it in (same slug)
@@ -804,6 +805,7 @@ def reserve(j, k, last_reserve, t=None):
     name_check(j, k)
     spec_check(j, k)
     vo_rate_check(j, k)
+    hands_check(j, k)
     plate_check(j, k)
     if k > 1:
         prev = shot(j, k - 1)
@@ -1267,6 +1269,44 @@ def cta_order_check(j, k):
     if why:
         raise Refused(f"shot {k} ({path}): {why}. แก้ลำดับใน Audio (Thai voiceover) แล้วสั่งใหม่ "
                       "(ฟิกสั่งให้เรียงแบบนี้เองเท่านั้นถึงใช้ CTA_ORDER_OK=1)")
+
+
+HANDS_MODES = ("presenter", "hands")
+BOARD_SHOT_RE = re.compile(r"^\s*\d+\.\s*\[", re.M)
+
+
+def hands_check(j, k):
+    """🧑 / ✋ shot: the per-beat hand ledger is physically possible (handsrule.py). yuedpao-cardigan-2026: one
+    garment per hand, then a point at the buttons (= a third arm), and the end point left the garments floating."""
+    if j.get("mode") not in HANDS_MODES:
+        return
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if not os.path.exists(path):
+        return
+    import handsrule
+    with open(path, encoding="utf-8") as f:
+        why = handsrule.problems(f.read())
+    if why:
+        raise Refused(f"shot {k} ({path}) hand ledger: " + " | ".join(why) + ". Fix the beats themselves first "
+                      "(templates/clip-prompt.md → Hands ledger), then the ledger rows; S/handsrule.py <file> re-checks")
+
+
+def board_hands_check(j):
+    """🧑 / ✋ board: every shot line carries its hand plan (มือ: ซ้าย … / ขวา … · สินค้า …) so Fix sees it before
+    he approves. Read from <workdir>/board.txt — the file the board was sent from (house-rules)."""
+    if j.get("mode") not in HANDS_MODES:
+        return
+    path = os.path.join(j["workdir"], "board.txt")
+    if not os.path.exists(path):
+        raise Refused(f"save the board you sent as {path} first (house-rules: a board goes out from its file)")
+    with open(path, encoding="utf-8") as f:
+        lines = [ln for ln in f.read().splitlines() if BOARD_SHOT_RE.match(ln)]
+    bad = [ln.split("]")[0].strip() + "]" for ln in lines if "มือ:" not in ln]
+    if not lines or bad:
+        raise Refused(f"{path}: {', '.join(bad) or 'no shot line'} without 'มือ: ซ้าย <…> / ขวา <…> · สินค้า <อยู่ไหน>' — "
+                      "every 🧑/✋ shot line shows each hand per beat and where the product is at the end, never a "
+                      "hand that holds AND points, never a product with no hand or surface under it "
+                      "(templates/storyboard.md → Hand plan). Fix the board, re-send it, then run board again")
 
 
 def name_check(j, k):
@@ -1854,7 +1894,8 @@ def last_frame(video, out):
 
 SCAN_Q = ("In ANY tile: a face, head, hair, shoulder, torso or a second person (check the tile EDGES); an arm shown "
           "above the forearm; text or a brand name drawn on a prop; a room or product load state that differs from the "
-          "previous shot. Answer per tile number; one hit = --frame flag:<what, which tile>.")
+          "previous shot; a third hand, extra or fused fingers, a hand passing through the product; a product in "
+          "mid-air with no hand or surface under it. Answer per tile number; one hit = --frame flag:<what, which tile>.")
 
 
 def file_sig(path):
@@ -1874,14 +1915,21 @@ def scan_sheets(video, prefix):
 ID_FRACS = (0.05, 0.25, 0.45, 0.65, 0.85)   # + the last frame: aukey-pby92 morphed between 2 s and 5 s
 
 
-def id_question(n_refs, times):
+BODY_Q = (" ALSO, in every shot tile: count the arms and hands of the person (more than TWO arms or TWO hands, an "
+          "arm or hand with no shoulder behind it, a hand growing from the product = LIMBS) and say whether every "
+          "product item is worn, held in a hand or resting on a surface (an item hanging in the air with nothing "
+          "under it = FLOAT). Either one = --frame flag:limbs:<tiles> / flag:float:<tiles>.")
+
+
+def id_question(n_refs, times, body=False):
     tiles = [f"tile {i} = REFERENCE photo {i}" for i in range(1, n_refs + 1)]
     tiles += [f"tile {n_refs + i} = shot at {t:.1f} s" for i, t in enumerate(times, 1)]
     return ("Tiles left to right: " + "; ".join(tiles) + ". Compare EVERY shot tile with the reference: body shape and "
             "thickness, colour/finish, screen/display size and position, ports, built-in cables, straps, printed "
             "logo. Name each part that differs and in which tiles; a product that changes BETWEEN tiles is drift too. "
             "Answer MATCH, DRIFT: <part, tiles>, COUNT: <part count that differs> (compartments, buttons, pieces) or "
-            "PRESENTER: <face/hair differs>. Then ready … --identity match|drift:<what>|count:<what>|presenter:<what>")
+            "PRESENTER: <face/hair differs>. Then ready … --identity match|drift:<what>|count:<what>|presenter:<what>"
+            + (BODY_Q if body else ""))
 
 
 def id_sheet(raw, refs, out, dur):
@@ -1959,7 +2007,7 @@ def cmd_idcheck(j, k, raw):
     px = pixel_summary(prod_check(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg")))
     shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px}
     log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else ""))
-    q = id_question(min(len(j["refs"]), 2), times)
+    q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES)
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
            "--frame pass|flag:<…> --identity match|drift:<…>|count:<…>|presenter:<…>")
     if px["verdict"] == "change":
@@ -2016,6 +2064,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
         name_check(j, k)
         spec_check(j, k)
         vo_rate_check(j, k)
+        hands_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
             asks_frame = START_FRAME_RX.search(f.read())
         if not asks_frame:
@@ -2037,6 +2086,8 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
                   "→ gen ใน Flow → กด reply ข้อความ prompt ของช็อตนั้นแล้วแนบ mp4 กลับมา "
                   "(ส่งแบบ 'ไฟล์' จะได้ไม่โดนบีบ ไม่เกิน 20 MB)\n"
                   "ไฟล์ที่ส่งกลับมา = ฟิกรีวิวแล้ว ไอยูใช้เลย ไม่ถามซ้ำ"
+                  + ("\nก่อนส่งกลับดูให้ครบทั้งคลิป: แขน/มือเกิน 2 ข้าง หรือสินค้าลอยไม่มีมือ/พื้นรอง = gen ใหม่"
+                     if j.get("mode") in HANDS_MODES else "")
                   + ("\nทำทีละช็อตตามลำดับ: ส่งช็อตก่อนหน้ากลับมาก่อน แล้วใช้รูปเฟรมเริ่มที่ไอยูส่งให้ "
                      "(gen พร้อมกันสินค้า/ฉากจะไม่ต่อกัน)" if len(targets) > 1 else ""))
         tg("sendMessage", {"chat_id": CHAT, "text": head})
@@ -2695,6 +2746,7 @@ def main(argv=None):
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
+            board_hands_check(j)
             t = iso()
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
             j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks}

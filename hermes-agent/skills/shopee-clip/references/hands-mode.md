@@ -32,6 +32,9 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
   no character chip to drop, so the 🧑 rule ("start frame can be the ONLY chip") does not apply, and the
   pre-submit gate expects `chips == 2`. Verify both in ONE screenshot-crop zoom (both chip rects, one call)
   before Start generation.
+- **Every ✋ prompt carries the Hands ledger** (`templates/clip-prompt.md`, `pack`/`reserve` refuse without it):
+  `HANDS AND LIMBS` with "exactly TWO hands, one person's", one `Beat N hands:` row per action; a beat with no
+  person = `left = none; right = none`, every product `on <surface>`.
 - Props carry no label: "plain unbranded bottles, no text on any prop". Flow printed the product's brand
   name on a skincare tube.
 

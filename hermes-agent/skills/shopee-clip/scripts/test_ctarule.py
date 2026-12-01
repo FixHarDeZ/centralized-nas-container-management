@@ -36,11 +36,16 @@ def _no_prompt_left_behind():
                 os.remove(os.path.join(d, n))
 
 
+def cj_ledger():
+    return ("HANDS AND LIMBS: exactly TWO arms and TWO hands, nothing floats.\n"
+            "Beat 1 hands: left = holds the product; right = free, points down; products = product in left\n")
+
+
 def _final_prompt(j, script):
     os.makedirs(j["workdir"], exist_ok=True)
     k = len(j["shots"])
     open(os.path.join(j["workdir"], f"shot{k}.txt"), "w", encoding="utf-8").write(
-        'x\nAudio (Thai voiceover): "%s"\n' % script)
+        'x\nAudio (Thai voiceover): "%s"\n' % script + cj_ledger())
     return k
 
 
