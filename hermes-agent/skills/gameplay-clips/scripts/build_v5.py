@@ -332,6 +332,28 @@ def shift_vo(vo, shifts):
 
 
 # ---------------------------------------------------------------- video
+SUB_BLOCK_H = 130        # a 2-line Itim 48 sub: its top sits ~130 px above H - MarginV (y 685 at MarginV 465)
+
+
+def card_room(pill_y=210, sub_marginv=465):
+    """(top, bottom) of the room an end card may fill while a sub shows: below the CTA pill box (y-14 .. y+42)
+    and above the sub block. sth-ps5 2026-11-30: a window-filling card put the title under the CTA sub."""
+    return pill_y + 42 + 10, H - sub_marginv - SUB_BLOCK_H - 8
+
+
+def card_box(fw, fh, top, bottom, ww=720):
+    """Fit an fw x fh card picture into rows top..bottom of a ww-wide window: aspect kept, never enlarged,
+    centred. -> (x0, y0, w, h)."""
+    s = min(1.0, (bottom - top) / fh, ww / fw)
+    w, h = int(round(fw * s)), int(round(fh * s))
+    return (ww - w) // 2, top + (bottom - top - h) // 2, w, h
+
+
+def subs_over(ev, t0, t1):
+    """Any sub event (start, end, text) showing inside [t0, t1)."""
+    return any(s0 < t1 - 1e-6 and e0 > t0 + 1e-6 for s0, e0, _ in ev)
+
+
 def affine_zoom(img, z, cx, cy):
     """Scale `img` by z about (cx, cy) with sub-pixel bicubic sampling (no integer rounding)."""
     a = 1.0 / z
@@ -632,6 +654,9 @@ def main():
         print(f"sub {s0:5.2f}-{e0:5.2f}  {txt}")
     print(f"VO end {vo_end:.2f} (dur-1.5 = {DUR - 1.5:.2f}) {'OK' if ev[-1][1] <= DUR - 1.5 else 'LATE'}")
     print(f"seams {[round(x, 3) for x in seams]}")
+    if segs[-1].get("endcard") and subs_over(ev, segs[-1]["t0"], DUR):
+        print("end card: a sub shows over it -> the card shrinks into y %d-%d (sub stays in its band)"
+              % card_room(plan.get("pill_y", 210), int(dict(SUB_STYLE_V5, **plan.get("sub_style", {}))["MarginV"])))
     if a.check:
         return
 
@@ -738,6 +763,12 @@ def main():
     first = None
     endcard_rect = None
     fidx = 0
+    # a sub over the end card: shrink the card into the room between the CTA pill and the sub block, so the sub
+    # sits on background, not on the title (sth-ps5 2026-11-30; below the window is under every platform's UI)
+    sub_mv = int(dict(SUB_STYLE_V5, **plan.get("sub_style", {}))["MarginV"])
+    fit = card_room(py, sub_mv) if segs[-1].get("endcard") and subs_over(ev, segs[-1]["t0"], NT / fps) else None
+    if fit:
+        print(f"end card shrunk into y {fit[0]}-{fit[1]}: a sub shows over it")
     tail_buf = []
     for k, s in enumerate(segs):
         fr = seg_frames(s, paths, s["n"], fps)
@@ -757,8 +788,16 @@ def main():
                 fh = fr.shape[1]                      # WH, or the 16:9 band of a "wide" seg
                 f = affine_zoom(Image.fromarray(fr[j]), z[0] + (z[1] - z[0]) * j / max(1, s["n"] - 1),
                                 WW / 2, fh / 2)
-                y0 = wy + (WH - fh) // 2
-                frame = bg.copy(); frame[y0:y0 + fh] = np.asarray(f, np.uint8)
+                if fit and k == len(segs) - 1:
+                    x0, y0, cw, ch = card_box(f.width, fh, fit[0], fit[1], WW)
+                    if (cw, ch) != f.size:
+                        f = f.resize((cw, ch), Image.LANCZOS)
+                    frame = bg.copy(); frame[y0:y0 + ch, x0:x0 + cw] = np.asarray(f, np.uint8)
+                    if s.get("crop"):
+                        endcard_rect = [x0, y0, x0 + cw, y0 + ch]
+                else:
+                    y0 = wy + (WH - fh) // 2
+                    frame = bg.copy(); frame[y0:y0 + fh] = np.asarray(f, np.uint8)
             tt = fidx / fps
             if logo and logo[2] <= tt < logo[3]:
                 pi = Image.fromarray(frame).convert("RGBA")
