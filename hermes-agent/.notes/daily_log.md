@@ -2581,3 +2581,10 @@ the left hand from beat 2) and re-packed 12:15. Fix: check this on every present
   only for the missing Beat rows (its block is there) — as designed; yuedpao is past pack, gate does not touch it.
 - Watch next 🧑/✋ order: board refused once if `มือ:` missing; first ledger written; false refusals of a
   legit beat (e.g. "holds the bottle and taps its cap" = refused, by design: tap with the other hand).
+- Review fixes `da90342` (live synced, 426 container tests, no restart): (1) holding hand may OPERATE what it
+  holds — gesture refused only when aimed elsewhere (`strokes it across her cheek`, `touches the brush to her
+  chin`, `points it at the car` pass; anessa/deli-foam beats as fixtures); `in her hand` with no side = no place.
+  (2) Board gate was a no-op: 40/40 live intakes ran without `--mode`, and `board` stamps AFTER the send →
+  `board --mode M` sets the mode (refused while none), `board --check [--mode]` validates board.txt before the
+  send, stamps nothing. storyboard.md order: board.txt → `--check --mode` → send → `--hook-id`. Live 🧑/✋ shot
+  files checked: numbered actions are always 1..N in Sequence only (no false row-count).
