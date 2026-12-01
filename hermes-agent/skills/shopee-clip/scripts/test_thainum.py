@@ -89,3 +89,23 @@ def test_a_number_phrase_glues_to_the_next_phrase():
     assert [p["text"] for p in phr][4] == "20"                   # the report keeps the script's phrases
     skipped = [{"text": "20", "status": "SKIPPED", "t0": 1, "t1": 1}, {"text": "กรัม", "status": "matched", "t0": 1, "t1": 2}]
     assert [p["text"] for p in pp.glue_numbers(skipped)] == ["20", "กรัม"]
+
+
+def test_norm_drops_silent_letters_and_tone_marks():
+    """deli-foam-2l 2026-12-01: Whisper wrote บาร์ as บาท and วาล์ว as วาว; the karan letter is silent and tone
+    marks vary between the script and ASR, so the match saw 50 % and Fix was asked about a word she said."""
+    assert pp.norm("บาร์") == pp.norm("บา")
+    assert pp.norm("วาล์ว") == pp.norm("วาว")
+    assert pp.norm("ลิงก์") == pp.norm("ลิ้ง")
+    assert pp.norm("พันธุ์") == pp.norm("พัน")
+    assert pp.norm("เปื้อน") == pp.norm("เปือน")          # tone mark only
+    assert pp.norm("บาท") != pp.norm("บา")                 # a spoken final consonant still counts
+
+
+def test_a_loanword_ending_in_a_silent_letter_is_not_flagged():
+    """deli-foam-2l real ASR around the flag: 'อัดแรงดัน 3 บาท ชีทโฟม' for 'อัดแรงดัน 3 บาร์ ฉีดโฟม'."""
+    words = [(" อัดแรงดัน", 3.1, 3.8), (" 3", 3.8, 4.0), (" บาท", 4.14, 4.54), ("ชีทโฟม", 4.62, 5.3),
+             ("ค้นทั่วคัน", 5.3, 5.88)]
+    phr, _, mode, _, _ = pp.align_script(["อัดแรงดัน", "3", "บาร์", "ฉีดโฟมข้นทั่วคัน"], chars(words), (3.1, 5.9))
+    assert mode == "aligned"
+    assert phr[2]["status"] == "matched", phr[2]

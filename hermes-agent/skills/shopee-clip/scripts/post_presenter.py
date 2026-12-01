@@ -107,10 +107,18 @@ def expand_mai_yamok(s):
     return s
 
 
+# a letter under the karan (์) is silent, with ิ/ุ before it too (พันธุ์); tone marks are spelled loosely by
+# Whisper (ลิงก์ / ลิ้ง). deli-foam-2l 2026-12-01: บาร์ heard as บาท matched 2/4 = "only 50 % heard", and Fix was
+# asked about a word she had said.
+SILENT = re.compile("[ก-ฮ][ิุ]?์")
+TONES = re.compile("[่-๋]")
+
+
 def norm(s):
     # numbers as spoken (175 -> หนึ่งร้อยเจ็ดสิบห้า): letters-only would drop digits and leave the phrase empty
     s = thainum.digits_to_thai(s)
     s = expand_mai_yamok(s).lower()
+    s = TONES.sub("", SILENT.sub("", s))
     return "".join(c for c in s if unicodedata.category(c)[0] in "LM")
 
 
