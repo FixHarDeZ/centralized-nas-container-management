@@ -11,8 +11,9 @@ trailer, ~1.8× the picture area. Fix approved the Harvest Moon mock (message 11
   → `"win_x": ±N` on that seg (px of the 1080p source, limit ±420). HUD / text / two subjects at both edges →
   `"wide": true` on that seg (whole 16:9 picture as a band inside the window). The OCR text check must read the
   1:1 crop, not the full frame: text outside the crop is gone, text inside it is bigger.
-- **Split-screen co-op footage: the centre crop frames NEITHER player — frame one half instead.** Confirm the
-  split with pixels, not vision: mean |Δ| between columns x952 and x968 over a frame's rows (a divider reads
+- **Split-screen co-op footage: the centre crop frames NEITHER player — frame one half instead.** `windows.py`
+  flags such windows `SPLIT` (2026-12-02; a short window can slip through) and `segplan` names a split pick with no
+  `+win_x` / `+hero_x` / `+wide`. Confirm the split with pixels, not vision: mean |Δ| between columns x952 and x968 over a frame's rows (a divider reads
   >45 on nearly every row and the two halves' mean colours differ; a single-screen frame reads <20), then set
   `hero_x = ±480` so the 608-px hero sits on one 960-px half's centre (`hero_x` is not range-checked — stay
   within ±656 or ffmpeg's crop walks off the frame) and `win_x = ±420` on the windows, which still covers a

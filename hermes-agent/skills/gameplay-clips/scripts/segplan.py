@@ -266,6 +266,11 @@ def layout(a, tabs):
         raise SystemExit(f"--dur {a.dur} is not a whole number of frames at {fps} fps")
     wins = {t: {w["n"]: w for w in tab["windows"]} for t, (_, tab) in tabs.items()}
     picks = place(parse_picks(a.picks), wins, fps)
+    centred = [p["raw"] for p in picks if wins[p["t"]][p["w"]].get("split")
+               and not ({"wide", "win_x", "hero_x"} & set(p["extra"]))]
+    if centred:          # windows.py SPLIT: the centre crop frames neither player (ittw-gameplay 2026-12-01)
+        print(f"SPLIT-SCREEN picked centre-cropped: {', '.join(centred)} — add +win_x=±420 (window) / +hero_x=±480 "
+              "(hero) to frame one player, or +wide for both (look-v5.md)")
     for p in picks:
         if p["cap_f"] < round(SEG_MIN * fps):
             raise SystemExit(f"{p['raw']}: only {p['cap_f'] / fps:.2f} s clean from {p['in']:.2f} "

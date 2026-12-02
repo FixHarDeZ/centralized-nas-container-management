@@ -200,3 +200,26 @@ def test_a_long_source_is_cut_into_parts():
     assert w.part_plan(700, 300) == [(0.0, 300.0), (300.0, 400.0)]          # a 100 s tail joins the last part
     assert w.part_plan(1200, 300)[-1] == (900.0, 300.0) and w.part_plan(1160, 300)[-1] == (900.0, 260.0)
     assert w.LONG_SRC > 292                                                 # a normal trailer / the fate capture: one pass
+
+
+def test_seam_ratio_finds_a_split_screen_divider():
+    """ittw-gameplay 2026-12-01: co-op split-screen footage, the centre crop framed neither player and nothing in
+    the table said so. Two unrelated halves meet at the centre column; a single picture has no seam there."""
+    import numpy as np
+    rng = np.random.default_rng(1)
+    H, W = w.SPLIT_H, w.SPLIT_W
+    smooth = np.cumsum(rng.normal(0, 2, (6, H, W)), axis=2)           # a picture: columns correlate
+    single = (smooth - smooth.min()) / (np.ptp(smooth) + 1e-6) * 200
+    split = single.copy()
+    split[:, :, W // 2:] = single[:, ::-1, W // 2:] * 0.5 + 60        # right half = a different view
+    assert all(r > w.SPLIT_EDGE for r in w.seam_ratio(split))
+    assert all(r < w.SPLIT_EDGE for r in w.seam_ratio(single))
+    flat = np.full((3, H, W), 10.0)
+    assert list(w.seam_ratio(flat)) == [0.0, 0.0, 0.0]                  # black / flat frames never count
+
+
+def test_split_share_of_a_window():
+    times = [i / w.SPLIT_FPS for i in range(20)]
+    ratio = [4.0] * 10 + [1.0] * 10
+    assert w.split_share(0.0, 4.5, times, ratio) == 1.0
+    assert w.split_share(5.0, 9.5, times, ratio) == 0.0

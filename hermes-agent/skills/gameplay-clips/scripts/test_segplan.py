@@ -11,9 +11,10 @@ _spec.loader.exec_module(sp)
 WINS = [(20.12, 21.62), (22.12, 23.88), (24.12, 25.37), (27.88 + 0.23, 35.38), (35.62, 39.88)]
 
 
-def table(tmp_path, wash=True, rebase=0.0):
+def table(tmp_path, wash=True, rebase=0.0, split=()):
     t = {"src": "/w/src_clean.mp4", "rebase": rebase, "speech_vtt": "/w/src_clean_speech.vtt",
-         "windows": [{"n": i, "start": a, "end": b, "dur": round(b - a, 2)} for i, (a, b) in enumerate(WINS, 1)]}
+         "windows": [{"n": i, "start": a, "end": b, "dur": round(b - a, 2), **({"split": 0.9} if i in split else {})}
+                     for i, (a, b) in enumerate(WINS, 1)]}
     if wash:
         t["wash"] = [[27.85, 28.11]]
     p = tmp_path / "t_windows.json"
@@ -182,3 +183,12 @@ def test_a_source_without_audio_is_refused(tmp_path, capsys, monkeypatch):
     rc = sp.main([raw, a, b, "--dur", "12", "--picks", "A:W1@10.4:hero,C:W1@0.1", "--write", plan])
     out = capsys.readouterr().out
     assert rc == 4 and "NO AUDIO" in out and "--audio C=" in out
+
+
+def test_a_split_screen_window_picked_without_an_offset_is_named(tmp_path, capsys):
+    """ittw-gameplay 2026-12-01: split-screen windows went into the plan centre-cropped, both players cut."""
+    rc, out = run(tmp_path, capsys, "--dur", "15.5", "--picks", "W4@31.9:hero,W1,W2,W3,W4,W5", split=(2, 4))
+    assert rc == 0 and "SPLIT-SCREEN" in out and "W2" in out and "W4@31.9:hero" in out
+    rc, out = run(tmp_path, capsys, "--dur", "15.5", "--picks", "W4@31.9:hero+hero_x=480,W1,W2+win_x=-420,W3,W4+wide,W5",
+                  split=(2, 4))
+    assert rc == 0 and "SPLIT-SCREEN" not in out

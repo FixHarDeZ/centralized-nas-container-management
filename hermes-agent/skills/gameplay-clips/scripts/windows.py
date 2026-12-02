@@ -58,6 +58,14 @@ import sys
 PAD = 0.15          # speech padding each side (auto-captions lag VAD by up to ~1 s; both are kept)
 DARK = 25.0         # mean luma below this = black dip / fade (footage-sourcing §5c)
 FPS = 4             # frame-stat rate
+# Split-screen co-op (ittw-gameplay 2026-12-01): two views meet at the centre column, the centre crop frames
+# neither player (look-v5.md -> hero_x / win_x). Measured at 320x180, 2 fps, edge ratio rolled over 5 frames:
+# > 2.5 on 46-48 % of ittw's two trailers, 1-8 % of rs3 / wo-long / eternal-anima / village (their hits =
+# centred logos / ESRB / subtitle cards, already text, and a few dark centred-subject frames, short runs).
+# 160x90 separated worse (33 % vs up to 11 %).
+SPLIT_FPS, SPLIT_W, SPLIT_H = 2, 320, 180
+SPLIT_EDGE = 2.5    # seam |dx| / median column |dx|
+SPLIT_SHARE = 0.6   # share of a window's frames over SPLIT_EDGE = a split-screen window
 WASH_MEAN, WASH_STD = 225.0, 12.0   # 64x36 gray (same numbers as build_v5's seg check)
 WASH_PAD = 0.1      # the ramp frames either side of a flash (205-215 luma) are half white too
 ASR_NEAR = 1.5      # s: a whisper word this close to a VAD span is the same speech, VAD cut its tail
@@ -364,6 +372,39 @@ def frame_stats(src):
     return times, luma, diff
 
 
+def seam_ratio(fr):
+    """fr = n x H x W gray frames -> per frame: |Δ| across the centre column / median |Δ| across other columns,
+    rolled (median of 5) so a seam must persist; 0 for flat frames (std <= 8: black, fades)."""
+    import numpy as np
+    fr = np.asarray(fr, np.float32)
+    if not len(fr):
+        return []
+    n, h, w = fr.shape
+    c = w // 2
+    d = np.abs(fr[:, :, 2:] - fr[:, :, :-2]).mean(axis=1)              # column k+1 vs k-1, k = 1..w-2
+    ks = [k - 1 for k in range(10, w - 10, 3) if abs(k - c) > 8]
+    r = np.where(fr.std(axis=(1, 2)) > 8, d[:, c - 1] / (np.median(d[:, ks], axis=1) + 1), 0.0)
+    p = np.pad(r, (2, 2), mode="edge")
+    return [float(np.median(p[i:i + 5])) for i in range(n)]
+
+
+def seam_stats(src):
+    """-> (times, seam_ratio) at SPLIT_FPS from a SPLIT_W x SPLIT_H gray decode."""
+    import numpy as np
+    w, h = SPLIT_W, SPLIT_H
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-an", "-vf",
+                          f"fps={SPLIT_FPS},scale={w}:{h},format=gray", "-f", "rawvideo", "-"],
+                         capture_output=True, check=True).stdout
+    n = len(raw) // (w * h)
+    fr = np.frombuffer(raw[: n * w * h], np.uint8).reshape(n, h, w)
+    return [round(i / SPLIT_FPS, 3) for i in range(n)], seam_ratio(fr)
+
+
+def split_share(a, b, times, ratio):
+    sel = [r for t, r in zip(times, ratio) if a <= t <= b]
+    return round(sum(r > SPLIT_EDGE for r in sel) / len(sel), 2) if sel else 0.0
+
+
 def wash_stats(src):
     """Per-frame mean / std at the source rate (64x36 gray) + that rate."""
     import numpy as np
@@ -568,8 +609,12 @@ def scan(a):
 
     clean = [s for s in subtract(cand, text) if s[1] - s[0] >= a.min]
     wins = [describe(x, y, times, luma, diff, cuts, ocr_map, skip, a.hud_ok) for x, y in clean]
+    st, sr = seam_stats(a.src)
     for i, w in enumerate(wins, 1):
         w["n"] = i
+        sh = split_share(w["start"], w["end"], st, sr)
+        if sh >= SPLIT_SHARE:
+            w["split"] = sh
         if a.rebase:
             w["master"] = [round(w["start"] - a.rebase, 2), round(w["end"] - a.rebase, 2)]
     usable = round(sum(w["dur"] for w in wins), 2)
@@ -599,11 +644,15 @@ def scan(a):
     print(" W    start    end   dur  luma  motion  cuts  flags" + ("   master" if a.rebase else ""))
     for w in wins:
         flags = (("STATIC " if w["static"] else "") + (f"suspect={w['suspect']} " if w["suspect"] else "")
-                 + (f"hud={w['hud'][:4]}" if w.get("hud") else ""))
+                 + (f"hud={w['hud'][:4]} " if w.get("hud") else "") + ("SPLIT" if w.get("split") else ""))
         cut = ",".join(f"{c:.1f}" for c in w["cuts"]) or "-"
         m = f"   {w['master'][0]:.2f}-{w['master'][1]:.2f}" if a.rebase else ""
         print(f"W{w['n']:<3} {w['start']:7.2f} {w['end']:7.2f} {w['dur']:5.2f} {w['luma_min']:5.0f} {w['motion']:7.1f}"
               f"  {cut:<10} {flags}{m}")
+    split = [w["n"] for w in wins if w.get("split")]
+    if split:
+        print(f"SPLIT-SCREEN in W{', W'.join(map(str, split))}: the centre crop frames neither player — confirm with "
+              "the x952/x968 pixel check, then pick them with +win_x=±420 / +hero_x=±480 (look-v5.md) or +wide")
     if vtt_out:
         print(f"speech VTT (VAD{' + whisper' if asr_n is not None else ' only'}) -> {vtt_out} = build_v5 \"vtt\"")
     print(f"-> {out}" + (f" + sheet {sheet_path} (W{', W'.join(str(n) for n in res['sheet_windows'])})" if sheet_path else ""))
