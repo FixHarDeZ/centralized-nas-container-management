@@ -2623,7 +2623,10 @@ Built (`faef5f1`, IU's live edits ported first in `10e6e5b` incl. `sub_bandprobe
   + `border_bg` (flood seeds from a plain light border ≥200, 80 % within sum-diff 38; else white). polo/shorts/
   sweatpant/lip5 lose the badge, moleculogy unchanged, andy-2 grey bg 89270 → 22318 px kept (frames intact).
   Tests in test_cutout.py (badge dropped, second item kept, grey bg cut, busy border → white).
-- **clip-prompt**: "every sign, price card and hang tag in the set is BLANK — no digits, no letters".
+- **clip-prompt**: "the signs, price cards and shelf cards in the set BEHIND her are blank — no digits, no letters
+  (the product keeps its own printing exactly as in the reference)" — first wording ("every sign … hang tag … BLANK")
+  could blank a garment's own tags / a box's print; rescoped. Checked on apothecary's gated shot1: handsrule ok, no
+  banned words, +161 chars (real shots run 5.6-6.7 k chars).
 - **windows.py `--min` default 1.2 → 1.0** = segplan SEG_MIN (IU's doc workaround line dropped).
 - Docs condensed back under DOC_BUDGETS (router 15348, house-rules 20479, gameplay SKILL 30430): switch/reshape/
   ingest detail → prompt-pack.md → Switch / reshape.
@@ -2634,5 +2637,7 @@ Live synced `faef5f1` (434 container tests); local 420 passed; dry-run 0 drift. 
 Proposals for Fix (not built): split-screen detection in windows/segplan; a time box for 🎬 jobs (ittw 349, rs3 352,
 gta6-gp2 498 min); faster 🧑 post stage; a revision keeps the first timing; zero-credit repair of cardigan's "150" card.
 Watch next: `face_boxes` verified share on the next 🧑 (expect most samples verified); sticker cut on a coloured /
-grey studio photo; Flow sets with blank signs.
+grey studio photo; Flow sets with blank signs; a small separate accessory beside the product (cap, remote, ear tip)
+is NOT dropped by `drop_islands` (< 10 % of the biggest + outside its bbox = dropped; the 2-item test was ~27 %).
+`face_boxes` 5th value: only consumer is `head_box` (slices [:4]) — checked.
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
