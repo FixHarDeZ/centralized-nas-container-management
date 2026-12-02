@@ -33,15 +33,16 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix
    (a clip with no caption is a shot coming back until `status` says otherwise, not a new order).
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), never from memory.
-   Rows carry `stage` + `last` (newest notes): after a context loss (a model refusal, a reset, a bare "ต่อ")
-   continue from `last` and the workdir — never rebuild it from `session_search`.
+   Rows carry `stage` + `last`: after a context loss (refusal, reset, bare "ต่อ") continue from `last` + the
+   workdir, never from `session_search`.
    Duplicate check: `grep -i "<product type word, not the brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`. A duplicate is confirmed with Fix before any spend (it may ride on the
-   board's ⚠️ line). Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job (gameplay-clips
-   reuses the old job's sources).
+   board's ⚠️ line) — how to prove it and the three buttons: `references/run-mode-gates.md` → Duplicate order.
+   Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job (reuse the old sources).
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
    `clipjob.py note <job> "<done; next>"` after Q1, the photo gate and the board (🎬: `new` here instead).
 1. **Intake** (before any question that costs time). Run
-   `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>`, then do
+   `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (the JOB workdir
+   `intake` made — never the shared root), then do
    one vision pass on the sheet (`question=` only; `prompt=` is ignored). The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
@@ -52,8 +53,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    mode. Rigid product (rack, shelf, device): add one line, Flow redrew its parts in 3 of 3 🧑/✋ jobs.
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`, one question): `["10 วิ (แนะนำ)", "20 วิ", "30 วิ", "40 วิ"]`.
    **🎬 skips Q2** (gameplay-clips picks 15–50 s; a length Fix names wins).
-   One shot = one Flow generation of 3–10 s, never 11–15 (Omni 1.2 Flash 720p = 3 credits/s; `house-rules.md`
-   → Credits). N = ceil(length / 10); size each shot to its speech (`--seconds`); clip = sum of shots.
+   One shot = one Flow generation of 3–10 s, never 11–15 (3 credits/s; `house-rules.md` → Credits). N = ceil(length / 10); size each shot to its speech (`--seconds`); clip = sum of shots.
    A mode/length already named in the order is not asked again.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; it holds the state across resets (`note` at each stage)
@@ -92,15 +92,14 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    ให้ไอยูทำ/กดใน Flow เอง = auto, skip Q3 (cost still on the board). Record: `clipjob.py production <job>
    prompt|auto` right after `new` (refused at `intake`; never `fallback` for this — it locks out `auto`).
    Credits short after his tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
-   Fix switches to 🤖 after `pack`: tap `🤖 ไอยูกด Flow แทน · <job>` → `clipjob.py decide --text "<text>"`, typed →
-   `clipjob.py production <job> auto`; then flow-driver from the shot it names (never after `fallback`).
-   Fix changes the shot plan before anything rendered (6+4 s → one 10 s): `clipjob.py reshape <job> --shots N
-   [--seconds …]`, rewrite the shot files, pack again — never cancel and reopen.
+   Fix switches to 🤖 after `pack`, or changes the shot plan: `references/prompt-pack.md` → Switch / reshape.
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
-     Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>"`;
-     no reply context → ask which shot (buttons), `--shot K` (don't ask when only one shot waits for a file).
-     **Fix's file IS his review:** `clipjob.py ready <job> K --raw <file>`, NO vision/idcheck/scan (approved at
+     Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>"`
+     (the WHOLE quote verbatim; trimmed = `not a reply to a shot prompt`); none → ask which shot (buttons),
+     `--shot K` (one shot waiting = that K, no ask).
+     **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
+     vision/idcheck/scan (approved at
      once, no ✅/🔁); a new file replaces an approved shot. Full rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
@@ -126,9 +125,11 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
     - Read `report.json` and every `FLAG:` line. Then make a frame sheet (`references/frame-check.md`) and
       make the cover: `references/poster-cover.md`.
 12. **Deliver — one command, nothing else sends the final clip:**
-    `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<hooks.md>" --comment "<hooks.md>" --hook-id <id> --category <cat> [--notes "…"] [--ack "<flag>=<Fix's call>"]`
+    `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     It refuses on unapproved shots, empty graphics, bad hashtags, a repeated post hook/comment, a failed verify-clip,
     a cut 🎬 end-card title, or a report flag Fix has not decided (one he passed is not — put it in `--notes`).
+    `--post-hook` / `--comment` (hooks.md → Post hook / Comment): another selling point than any hooks.md line
+    or the spoken hook — the bigram match refuses rephrasings.
     Undecided flag: ask with its frame time; as-is = one `--ack "<flag>=<his
     call>"` per flag (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`. A failed send =
     rerun it. No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end the turn (🤖: close

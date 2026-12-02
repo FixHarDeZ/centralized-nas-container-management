@@ -93,7 +93,10 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 - About 20 s per call. Each prints the plan it wrote and a `skipped` list. On the real hatari shots its hook card
   and punch came within 10 px of the hand-made ones.
 - **A skipped element is left out on purpose** (no face found, she leans into the camera, no free wall because the
-  product fills the frame). Do not fill the gap with a guessed coordinate. A clip with one sticker is fine. Judge emptiness from `gfx.json`'s own arrays
+  product fills the frame). Do not fill the gap with a guessed coordinate — but a skip whose reason is `no free wall`
+  / an all-busy freerect still has the measured path in the all-busy recipe below (avoid boxes = measured, not
+  guessed), so a board-promised vector sticker goes through that recipe FIRST and is reported as left out only when
+  those boxes leave no legal spot (outside every face rect, out of the pill/sub bands). A clip with one sticker is fine. Judge emptiness from `gfx.json`'s own arrays
   (`stickers` / `image_stickers` / `headlines` non-empty = the plan is NOT empty), never from the stdout banner:
   `skipped` also lists the fallback placement it DID take (`product sticker T0-T1s h N (beside face)`) and prints
   `NO sticker placed` before that entry, so the banner reads as an empty plan while gfx.json holds the sticker —
@@ -164,6 +167,11 @@ this host ships no numpy outside `uv`).
   window. Never group the chars into words by inter-word time gaps first: Thai ASR emits none, so the whole line
   merges into one "word" and you pay a second whisper pass for the same window. The same pass yields `link_start`,
   which the next bullet needs.
+  **One pass, print the window — never keyword-filter the word list.** ASR romanises loanwords (a script's
+  `โอเวอร์ไซส์` came back as the Latin token `Oversize`), so a Thai-only keyword filter misses exactly the word the
+  pill is timed on and buys a second full-scene pass: print every SEG line plus every word of the target window.
+  Re-reading ONE word is a windowed probe, not a re-run — `ffmpeg -ss T -t 0.8 -i scene -ac 1 -ar 16000 -f f32le -`
+  → array → `transcribe(..., word_timestamps=True)`: seconds instead of another whole-scene pass.
 - **Size every custom pill so it survives the auto-CTA (final scene):** the CTA pill first claims
   `[link_start − 0.1, …]` and every other pill of that scene ending after `link_start − 0.2` is pulled back to it,
   then every pill shorter than 0.8 s is dropped SILENTLY — no note, no report entry, it simply never renders.
@@ -188,6 +196,9 @@ Elements:
   - `hl` = the keyword highlighted in pink.
 - `stickers`: ASS vector shapes `sparkle|heart|arrow|check|ring|star|burst`.
   - Animations: `pop|twinkle|bounce`.
+  - `gfx` CHOOSES the kind for each window (there is no flag for it): when the BOARD named one (sparkle), edit
+    `kind`/`anim` in gfx.json to match — that is style, not geometry, so the tool's coordinates stay put and
+    `--check` (which gates only text elements) is unaffected.
 - `callouts`: ring on a product part + leader line + EN label.
   - The label is ≤2 words, ASCII, nothing money-shaped.
 - `badges`: ①②③ feature numbers.
@@ -224,7 +235,7 @@ Elements:
 1b. `uv run --with pillow python /opt/data/skills/gameplay-clips/scripts/sub_linecheck.py <workdir>` (`fonts/`
    is already populated once `post_presenter` has run — it copies the skill's own font files into `<workdir>/fonts`
    itself, so do NOT pre-create that directory with symlinks to those same files: the copy then dies with
-   `SameFileError`; drop your symlinks and let post_presenter write them): the per-event band count is deterministic, while vision OCR misreads small Thai and will invent a "truncated" subtitle that is not there — never clear a sub defect from a vision read alone. When it reports `bands=1 want=2`, settle it without OCR: crop the sub area at the event's mid-time (`-vf crop=720:340:0:580`) and count lit-row clusters of the subtitle FILL colour only (mask R≈255, G≈214, B≈102 with a TIGHT tolerance plus yellow dominance `(g−b)>70 and (r−b)>90`, rows with >4 px lit): two base-glyph clusters split by zero-ink rows = two lines = false fail — count only sustained clusters
+   `SameFileError`; drop your symlinks and let post_presenter write them): the per-event band count is deterministic, while vision OCR misreads small Thai and will invent a "truncated" subtitle that is not there — never clear a sub defect from a vision read alone. When it reports `bands=1 want=2`, settle it without OCR — `scripts/sub_bandprobe.py <final.mp4> <mid-times…>` (`uv run --with numpy --with pillow …`, pass a PASSING event's mid-time in the same run as the control) does the whole probe below and prints the zero-ink rows that prove two lines; by hand: crop the sub area at the event's mid-time (`-vf crop=720:340:0:580`) and count lit-row clusters of the subtitle FILL colour only (mask R≈255, G≈214, B≈102 with a TIGHT tolerance plus yellow dominance `(g−b)>70 and (r−b)>90`, rows with >4 px lit): two base-glyph clusters split by zero-ink rows = two lines = false fail — count only sustained clusters
 (~≥10 lit rows): a 1–3 row stray between the two tall ones is a tone mark or a descender, not a third line. A loose tolerance (±70 per channel) also matches skin and wall, so every row in the band reads lit, the two lines merge into one continuous cluster, and the check reports exactly the genuine-looking single-line defect it was meant to disprove — tighten the mask and find the zero-ink gap instead of trusting the merged result.
    The REVERSE case (`bands=2 want=1`, an EXTRA band) settles the same way and its `x=` runs name it first: one
    full-width run beside a run only a few px wide (a tone mark, a descender, a sticker edge) is a stray, not a
@@ -279,7 +290,11 @@ Practical slots:
 - Callout labels go beside the product.
 - Badges go in the left column, x≈120.
 - **When `autogfx gfx` drops a headline with `no y clear of her face and the pill/sub bands` — routine on a
-  10 s close-up, where Haar unions cover the whole frame — place it by hand from boxes already on disk:**
+  10 s close-up, where Haar unions cover the whole frame — FIRST re-run `gfx` with the same
+  `--headline "TEXT@T0-T1"` on a TIGHTER window: the drop is usually the SPAN (a wide window unions several
+  face boxes, and the tool only tries sizes 58/52/46), while the beat's own few seconds often has a legal y.
+  The re-run rewrites gfx.json deterministically from the same report/fx1, so every other element comes back
+  where it was. Only when that retry also prints `no y clear` place it by hand from boxes already on disk:**
   (`autogfx place_headline` tries ONLY sizes 58/52/46, so any gap under 72 px drops the headline even though
   42 fits — computing the size here is why this recipe exists, not a fallback for a broken tool.)
   1. Use the `avoid` rects gfx.json carries for that span. `--check` enforces THOSE (unions over ~2.4 s spans),

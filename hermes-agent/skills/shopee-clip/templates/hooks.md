@@ -27,6 +27,8 @@ invent one from the product noun.
 the log's prior rows of that class already sit, and `gadget`'s lines are generic enough to take a subject swap.
 Never invent a section id for such a product, and never re-pick because the wording feels off: swap the subject
 and keep the id (next paragraph).
+Split classes go by what the product sells on: an accessory sold on STYLE (a plain eyewear frame, bag, hat) takes
+`fashion`; the same form with electronics inside (smart glasses, smartwatch) takes `gadget`.
 When the picked hook's subject does not fit the product (a desk line for a wearable), keep the returned
 `hook_id` and swap only the subject noun — the LRU tracks ids, not wording, so a rewritten line with the
 original id keeps the history intact; do not re-pick for a subject mismatch.
@@ -46,7 +48,7 @@ gotg 11-20, metroid 11-26) เพราะทุกครั้งที่ฟ�
   แพลตฟอร์มที่เพิ่งมาลง — มาจาก `web_search` ครั้งเดียวข้างบน หรือจากชื่อสินค้าเอง. ประโยคที่ยกไปใส่เกมอื่นได้ทั้งดุ้น
   = ใช้ไม่ได้ ให้ข้ามไป id ถัดไปที่ข้อมูลครบ.
 - **ห้าม:** "เบื่อเกมเดิม / จำเจ / เกมซ้ำๆ" ทุกรูปแบบ, "เกมแนวนี้" ลอยๆ ไม่บอกแนว, "ของมันต้องมี" เปิดคลิป, และชั้นวาง/เพื่อนทัก (กฎ 10-28).
-- **ยาว ≤ ~36 ตัวอักษร** (นับแบบ `vo_rate`: ก-๙ + ละติน/ตัวเลข ≈ 3 วิ) — hook เป็นแค่ต้นประโยคของช็อต 1 ที่เหลือต้องพอให้จุดขาย.
+- **ยาว ≤ ~36 ตัวอักษร** (นับแบบ `vo_rate`: ก-๙ + ละติน/ตัวเลข ≈ 3 วิ) — hook เป็นแค่ต้นประโยคของช็อต 1 ที่เหลือต้องพอให้จุดขาย. **ชื่อเกม/ซีรีส์ยาวกินงบ ให้ตัดหางของแม่แบบ ไม่ใช่ตัดชื่อ** (`แฟน The Apothecary Diaries ภาคนี้ต้องมีติดเครื่อง` = 42 ตัวอักษร → ตัด `ติดเครื่อง` เหลือ `…ภาคนี้ต้องมี` = 35): ชื่อคือส่วนที่ทำให้ hook ระบุเกมนี้เกมเดียว ส่วนหางแม่แบบเป็นแค่คำเสริม — ตัดชื่อแล้ว hook ใช้กับเกมอื่นได้ทั้งดุ้น = ผิดกติกาข้อบน. วัดด้วย `len(re.findall(r'[ก-๙A-Za-z0-9]', hook))` ก่อนส่งบอร์ด.
 - เลือก id ด้วย `perf.py pick-hook --category game` แล้วส่ง id เดียวกันใน `clipjob.py board <job> --hook-id <id>`
   ทุกบอร์ด: picker นับทุกบอร์ดเป็นการใช้ (ฟิกเปลี่ยนเป็นประโยคของเขาเอง template นั้นก็ถือว่าใช้ไปแล้ว). id ที่ได้มา
   แต่ข้อมูลไม่ครบ (ไม่มีซีรีส์ / ไม่มี co-op) → `--candidates` เฉพาะ id ที่ข้อมูลครบ แล้วรันใหม่.

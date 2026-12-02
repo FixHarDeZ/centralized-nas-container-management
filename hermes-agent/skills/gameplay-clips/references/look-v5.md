@@ -11,6 +11,14 @@ trailer, ~1.8× the picture area. Fix approved the Harvest Moon mock (message 11
   → `"win_x": ±N` on that seg (px of the 1080p source, limit ±420). HUD / text / two subjects at both edges →
   `"wide": true` on that seg (whole 16:9 picture as a band inside the window). The OCR text check must read the
   1:1 crop, not the full frame: text outside the crop is gone, text inside it is bigger.
+- **Split-screen co-op footage: the centre crop frames NEITHER player — frame one half instead.** Confirm the
+  split with pixels, not vision: mean |Δ| between columns x952 and x968 over a frame's rows (a divider reads
+  >45 on nearly every row and the two halves' mean colours differ; a single-screen frame reads <20), then set
+  `hero_x = ±480` so the 608-px hero sits on one 960-px half's centre (`hero_x` is not range-checked — stay
+  within ±656 or ffmpeg's crop walks off the frame) and `win_x = ±420` on the windows, which still covers a
+  whole half plus a 120-px sliver of the other. The divider then lands near the window edge as a co-op cue
+  instead of down the middle with both characters cut at the borders; `wide` is the alternative when you want
+  BOTH screens, at the cost of a 405-px band.
 - **Pill and subs sit ON the footage** (pill y 210, subs MarginV 465, unchanged numbers). Check a frame per sub
   for a bright or busy patch behind the text.
 - **Cover sticker** (`gfx.json`): `"y": 1060` (not 960) and `avoid` footage `[0, 190, 720, 910]`.

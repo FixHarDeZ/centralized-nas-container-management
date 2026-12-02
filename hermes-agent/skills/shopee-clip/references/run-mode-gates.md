@@ -57,6 +57,20 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
 - **Pre-flight with `deliver` before asking anything.** It validates the whole package in one output — flags, hashtags, gfx, cover file, shot approval, verify — and a refusal sends NOTHING: clear the mechanical refusals yourself, then put only the remaining flags into ONE clarify. A clean pass ships the clip, so pre-flight only when that is the intent; asking before it buys a second stall for the next blocker.
 - The senders parse no flags — `S/send_status.py "<line>"` posts its FIRST argument verbatim as the message body, so probing one with `--help` or any flag posts that literal text to the chat. Read the script's docstring instead of running it to ask what it does.
 
+## Duplicate order — the same product arriving again
+A `clip-log.jsonl` row for that product does not say WHICH case this message is. Settle it before any spend:
+1. **Confirm the earlier one actually landed:** a `delivery-log.jsonl` row with `ok: true` for that job AND
+   `status` showing no open job. A delivered row WITH an open job means a shot is coming back, not a new order.
+2. **Prove the attached photo is the same one:** `sha256sum` the image he just sent against the old workdir's
+   `img*.jpg`. An exact match = he re-sent the SAME order, so that photo is not new material (skip the photo
+   gate) — and it decides which question to ask. ONE `clarify`, three buttons:
+   `ทำคลิปใหม่อีกชุด (หมดเครดิต)` / `ส่งแพ็กเกจเดิมซ้ำ (hashtag + ปักตะกร้า)` / `แก้ไขคลิปเดิม`.
+3. **On ใหม่:** `intake <job>-2 …` — a fresh job, never reopen the delivered one — then copy the old workdir's
+   clean photos in as the NEXT `imgN.jpg` numbers: they are his own photos of the same product and carry the
+   colourways and angles one attached image lacks, and the photo gate already passed them once (re-check only
+   what you crop new). A different link in the new order is not a different product: take the link HE sent this
+   time and say which link you used.
+
 ## Re-send of an already-delivered package
 12c. **Re-send of an already-delivered package** (`ขอคลิป hashtag และปักตะกร้า`, `สรุปอีกรอบ`): resolve WHICH
    clip first — the newest `clip-log.jsonl` row only when one job landed today; with several, scroll recent

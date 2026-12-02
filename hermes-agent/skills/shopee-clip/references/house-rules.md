@@ -93,8 +93,11 @@
 - **Every outbound Thai message passes the CJK/full-width gate** (a stray pair typed into Thai reads as corruption
   to Fix). `send_status.py` / `send_photo.py` refuse such a line (exit 3, nothing sent; emoji pass) — send through
   them, never a scratch sender (they also stamp the time `clip_heartbeat` reads); a `clarify` is typed
-  straight into the tool call, so run `send_status.py --check "<exact question>"` on that exact string first.
-  **A multi-line board goes out from its file:** write it to `<workdir>/board.txt`, then run `send_status.py --check "$(cat <file>)"` and send with the SAME `"$(cat <file>)"` substitution — the checked string and the sent string are then identical, which retyping the board into the send can never guarantee (and that file is the copy the job rules require you to keep anyway). Never
+  straight into the tool call, so run `send_status.py --check "<string>"` on EVERY string you type — each
+  `question`, each choice, and `deliver`'s `--caption` / `--post-hook` / `--comment` / `--notes` — then type that
+  exact string (a check covers only what it was pointed at).
+  **A multi-line board goes out from its file:** `<workdir>/board.txt` → `send_status.py --check "$(cat <file>)"`,
+  then send with the SAME `"$(cat <file>)"` (checked = sent; retyping can't promise that). Never
   send a flagged line, and never quote the characters when correcting — describe the word instead
   ("พิมพ์ผิด 1 คำเป็นอักขระแปลก ๆ ที่บรรทัดนั้น"). Do not leave the corrupted line as the last word.
 

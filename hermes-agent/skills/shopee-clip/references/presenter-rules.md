@@ -96,6 +96,26 @@ never a re-gen.
 6. Name the range, seconds removed and the new total against the board total in `deliver --notes`; report the
    shortened clip honestly — never re-cut it back to the planned length and never re-ask.
 
+### A price / promo sign Flow drew into the SET — repair the raw shot, 0 credits
+The ON-SCREEN TEXT block bans our text, but Flow still paints set dressing that carries digits (a red sale tag on a
+shop wall, a menu board, a rack card). A number that reads as a price breaks the no-price hard rule on screen, so it
+cannot ship — and it is not a re-gen: everything around it is background, so the repair is free.
+1. **Find it with OCR on FULL frames of the raw shot, not from the frame sheet.** `ffmpeg -ss T -i shotK_cut.mp4
+   -frames:v 1` over a few times, RapidOCR on each — free, and it reports the digits verbatim. A frame-sheet read
+   over-reports "price sign" on any number it happens to see and misses one sitting at the frame edge. When OCR and
+   vision disagree about whether the object is a price, ONE zoom read of that crop settles it.
+2. **Repair `shotK_cut.mp4` BEFORE `presenter_fx`, never the render.** `punch` re-frames, so a rect measured on
+   `scene_fx` / `out` is not the rect on the source — and patching after post forces the whole fx → post (whisper) →
+   gfx chain to re-run anyway. Patch the source once and the chain runs on clean pixels.
+3. **`delogo` cannot touch the frame border** — `Logo area is outside of the frame` writes nothing at all. A sign at
+   the very edge needs `x=1`, which leaves a few residual pixels; the verdict is OCR after the repair (no digit
+   readable), never a zero-red-pixel count.
+4. Judge the patch from a FULL-SIZE tile: a magnified zoom tile reports "smear / discoloured" on any out-of-focus
+   background even when the patch has no seam. Settle it with pixels instead — border gradient against a same-size
+   control region, local texture energy against that control, then one before/after comparison read.
+5. Re-run the whole chain, re-verify on the frame sheet, and name the repair (rect, method, "0 เครดิต") in
+   `deliver --notes`, offering a paid regen as his call.
+
 ## Lessons from the 2026-11-08 Pureen run → `references/pureen-run-lessons.md`
 Narrow-layout, two-scene presenter lessons. Read it when a run comes up at ~800 px or chains two presenter scenes.
 

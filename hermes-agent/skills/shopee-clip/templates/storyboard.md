@@ -61,6 +61,13 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   prompt's structure block — exact piece counts for each, "never merge them, never add a third garment" — so one
   idcheck verifies both. Split 2×5 s only if Fix insists both be worn, and read that duration's credit line from
   Settings before putting the number on a board.
+  **More than two colours ("ใส่สีเบจแล้วอีก 2 สีถือไว้"): the same one-shot shape, one held pair per hand.** Wear
+  the hero colour, give each remaining colour to a fixed hand and KEEP it there for every beat — a hand that
+  changes which garment it holds mid-clip is how two loose items merge or drop. Attach every colour's ref, lock
+  the total as an exact count ("THREE pairs: one worn, one in left, one in right — never a fourth, never two
+  merged"), and write the board's ⚠️ สำรอง as ONE conditional sentence OUTSIDE the beat rows (`if the pairs
+  cannot stay side by side, she drapes one over her LEFT forearm`), because `handsrule.py` parses only the
+  `Beat N hands:` rows and conditional prose can never break the ledger.
 - CTA: only on the final shot, and only if the clip is light (heavy-content clips skip it).
 - No price, no unverified claims (%, seconds, certifications) in any line.
 
@@ -101,7 +108,9 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ⚠️ ช็อตเสี่ยง: <n> (<why>) สำรอง: <alt>
 🔎 เช็คสินค้า: <ชั้น/ลิ้นชัก/ล้อ N> · <สี> · <สูงประมาณ เอว/อก/หัว>
 ```
-**กราฟิก: promise only what `autogfx` places** (`presenter-graphics.md` top): `pill "<EN ≤2 words>"`, `zoom <beat> (หน้า/สินค้า)`, `สติกเกอร์สินค้า` (cut-out, ช็อตสุดท้ายถ้าไม่ระบุ), `headline "<คำ>"`, and `sticker sparkle/heart` — the vector sticker is the one element with NO flag: `autogfx.py gfx` places it itself, one per ~2.6 s window with the kind cycling sparkle → star → heart, so a Fix ask for 「อีโมจิ/น่ารัก ๆ/ sparkle」 goes on the board as a sticker promise and lands without a flag. Emoji themselves go in the Thai caption at `deliver`, never in the Flow prompt (the ON-SCREEN TEXT block bans emoji there, so Flow would draw them) and never in the Thai subs. Each may be left out when it does not fit the real frames; the board says "ถ้ามีที่วาง" once, not per item.
+**กราฟิก: promise only what `autogfx` places** (`presenter-graphics.md` top): `pill "<EN ≤2 words>"`, `zoom <beat> (หน้า/สินค้า)`, `สติกเกอร์สินค้า` (cut-out; never write a TIME on this promise — `autogfx gfx` picks the window from where free
+wall exists, not from the beat you had in mind, so a board that says "ท้ายช็อต" ships a mid-clip sticker and turns
+into a delivery note; write `สติกเกอร์สินค้า (ถ้ามีที่วาง)` and let the tool place it), `headline "<คำ>"`, and `sticker sparkle/heart` — the vector sticker is the one element with NO flag: `autogfx.py gfx` places it itself, one per ~2.6 s window with the kind cycling sparkle → star → heart, so a Fix ask for 「อีโมจิ/น่ารัก ๆ/ sparkle」 goes on the board as a sticker promise and lands without a flag. Emoji themselves go in the Thai caption at `deliver`, never in the Flow prompt (the ON-SCREEN TEXT block bans emoji there, so Flow would draw them) and never in the Thai subs. Each may be left out when it does not fit the real frames; the board says "ถ้ามีที่วาง" once, not per item.
 **Shot count, seconds per shot, per-shot credits and the total are MANDATORY lines (Fix 2026-11-09).** Credits, Omni 1.2 Flash 720p x1 = 3 per second (4 s = 12, 6 s = 18, 8 s = 24, 10 s = 30; `clipjob.py cost --seconds 8,6`); published rates, not measured here yet, so mark every figure `≈`. Size each shot to its speech (6–8 s normal), never above 10 s, and cover the remaining clip seconds in post (0 credits). Before each submit read the Settings panel `Generating will use N credits`; if it differs from the board, tell Fix before generating.
 Then ask with `clarify`: `["ผ่าน เริ่ม gen (≈X เครดิต)", "แก้ storyboard", "ยกเลิก"]`. Unanswered = zero spend, no generation.
 The board itself goes out FIRST as its own message (`S/send_status.py`, posts its first argument verbatim); the `clarify` carries only the buttons (router step 6) — a board stuffed into a question text is a wall of text on the phone. When the source images show two colourways, make the approval buttons carry the colour choice, so the same tap approves the board and resolves the colour. **The button cap is 4 and two asks can compete for it:** the quota length fork needs both split buttons because it decides the credits, so with three or more colourways there is no button left for colour — name the default colourway in the board body (what the ad's hero shows) with the route to change it (`บอกใน แก้ storyboard`) and keep the fork on the buttons. **The same slot carries a photo-gate fork** (use the partial ref / wait for a
@@ -149,7 +158,10 @@ male rule below — skip the create: the outfit goes into the prompt's look line
   wearing <outfit>` and NO character chip is attached (a male chip image was ordered out after gens failed on both
   Omni versions; the runs since shipped prompt-only and kept one man off the chained last frames). `--character`
   still names the recorded face for the job record and the portrait grid, and the same look line repeats verbatim
-  in every shot so chained scenes keep one face.
+  in every shot so chained scenes keep one face. **When the roster holds more than one man, pick by whether that
+  character's RECORDED LOOK fits this clip's setting** — the prompt's look line is written from it, so a
+  work-uniform character would dress a lifestyle clip; a male pick is never a random roll, and the board names the
+  one chosen.
 - **Write the prompt's presenter line from that character's recorded look, never her NAME and never a generic
   "young Thai woman"** (`references/house-rules-history.md`). Looks of all twelve: `flow-driver` `references/flow-steps.md`
   step 2; flow-state `roster_note` = only the last three added. `pack`/`reserve` refuse a name in the prompt

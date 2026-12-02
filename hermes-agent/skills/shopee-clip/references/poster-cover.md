@@ -38,6 +38,10 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
 - **`circle`** = square-ish close-up (box w/h 0.8–1.25) with at least as many pixels as the circle shows (1 slot 340,
   2 slots 320, 3 slots 244 px). Exit 1 `too small` → a bigger box or a listing photo; exit 1 `square-ish` → a square box
   or `card`.
+  **A product narrower than the floor itself (a tube, pen, wand — content width under the floor after the trim)
+  can never fill a circle on ANY photo of it:** a wider box only adds background the script trims away, so every
+  attempt exits `square-ish`/`too small` forever — skip the slot (hero-only cover, 0 vision) or show the whole
+  product as `card` instead of spending enlarge rounds.
 - **`card`** = the whole picture at its own aspect: a game case, a pack, a box, a wide side profile. Nothing is cut.
 - **When a component probe of the packshot comes back every part at ratio ≈0.7 or ≈2.0 and the small parts sit
   under the circle floor, stop cropping and use ONE `card` slot holding the whole clean render** — no square box
@@ -56,8 +60,9 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
 
 1. **🧑 / 📦 / ✋ hero by measurement — `/opt/data/skills/shopee-clip/scripts/hero_pick.py`, no vision call** (2026-11-23: the grid pick was the day's slowest
    vision read — 390 s, 420 s timeout, 420 s timeout — to choose one letter):
-   `uv run --with numpy --with pillow python /opt/data/skills/shopee-clip/scripts/hero_pick.py <raw shot> --times <the moments the frame
-   check named product-forward> --out hero.jpg [--sheet cand.jpg]` → sharpest frame wins, a tie (within 85 %) goes to
+   `uv run --with numpy --with pillow python /opt/data/skills/shopee-clip/scripts/hero_pick.py <raw shot> --times 0.8,1.2,1.6
+   --out hero.jpg [--sheet cand.jpg]` — `--times` takes ONE comma-separated argument holding the product-forward
+   moments the frame check named; space-separated values die in argparse with `unrecognized arguments` → sharpest frame wins, a tie (within 85 %) goes to
    the LOWEST skin share (less face, more product); dark / white-flash frames never win. On 11-23 data it chose
    chihuahua 3.2 s (= the shipped hero) and pepita 5.5 s (the sharp back print, shipped 2.5 s = her face + small
    front print). `hero_pick` takes ONE source: on a multi-shot clip run it once per raw shot with that shot's own
@@ -66,10 +71,15 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
    comes from the pixel probe in `frame-check.md` → Locating a crop before cutting. Only when a slot has no listing
    photo and no probe can place it: ONE vision call on one sheet for that box. No per-slot pre-check call: step 3's
    sheet checks the hero and every slot at once.
-   **🎬 keeps ONE vision pick** on a sheet of the used segs' windows.py `tiles` (text-free by construction):
+   🎬 keeps ONE vision pick** on a sheet of the used segs' windows.py `tiles` (text-free by construction):
    sharpness favours crisp detail over the whole product on a trailer (tinzshop-zelda 11-23: the script chose a dock
    close-up at 39.67 s, the right hero was the whole console at 34.5 s; with no `--times` it chose the legal card).
-   🎬 cover = 2 calls (pick + check).
+   🎬 cover = 2 calls (pick + check). **A 🎬 pick may be 0 calls when the job already holds the information:** take
+   the moment from a window whose tile sheet THIS job read earlier (subject and text-freedom are then known), and
+   measure sharpness only across that window's own frames for the exact crop — the semantic choice comes from the
+   read verdict, sharpness only breaks a tie inside it. Never a blind sharpness search over the whole source: that is
+   exactly the failure above. Add the pick call only when no window of the chosen hero was ever read, and keep the
+   step-3b rule for slots untouched.
 2. Write `cover_spec.json`, run the script. Exit 1 names the element that does not fit or the refused word: shorten that
    text and rerun. Nothing is clipped silently.
 3. **`cover_check.py cover_spec.json` — pixels, no vision** (huawei / ps5 11-23: the check_sheet read timed out at

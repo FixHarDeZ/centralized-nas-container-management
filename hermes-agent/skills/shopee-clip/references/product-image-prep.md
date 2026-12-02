@@ -212,7 +212,15 @@ Ads frequently stamp a SECOND shop's watermark over the product artwork itself (
   printed on the product itself, so identity is not lost) and Flow reproducing it would only duplicate what the
   ON-SCREEN TEXT block already bans, fill it and save the result as `<workdir>/ref1.jpg` rather than keeping the
   mark or sacrificing the corner. Locate the rect with a hue-scoped pixel scan of that corner (never vision's
-  bbox), fill, then require zero non-background pixels inside the filled rect before attaching.
+  bbox) — but measure where the PRODUCT starts first (per-row non-white count over the centre columns; the first
+  row with a real count is its top edge) and scope the scan to the rows ABOVE that edge: a dark-predicate scan
+  over a dark product that is allowed to reach into the corner returns the product's own bbox as the "badge",
+  and the fill then paints background over the product itself. Sanity-check the detected rect BEFORE filling —
+  a badge is a small corner box, so a rect spanning a third of the frame, or the SAME rect coming back on two
+  different colourways, is the product, not the mark. Then assert the rect clears the measured product edge,
+  fill, and require BOTH zero non-background pixels inside the filled rect AND zero changed pixels in the
+  product region (diff against `img<n>.jpg`) before attaching. A bad fill costs nothing to undo: `img<n>.jpg` is
+  never written, so re-copy it over `ref<n>.jpg` and redo the probe.
 A clean product shot — a case or box on a plain white margin — often carries the shop's wordmark in a corner OUTSIDE the product, touching nothing but background. There is nothing to inpaint, and an interior crop needlessly sacrifices product area; what you need is the exact column where the product ends and the wordmark begins.
 - **When no crop can clear the mark, fill its rect with the SAMPLED background colour.** That happens whenever the mark's rect falls INSIDE the product's bounding band — it shares rows (or columns) with the product, so cutting to the product's edge leaves the mark in frame and cutting past it slices the product (two cases side by side spanning the same rows as a corner stamp is the classic case). Sample the background from a clean cell instead of hard-coding white, overwrite the rect with a few px of margin, and let the fill be invisible — which is the same condition that governs painting anywhere in this file: only over near-uniform surroundings. The "do NOT paint out of detailed artwork" rule is unchanged; this is its flat-background branch, chosen because cropping is unavailable.
 - **Derive that rect from a pixel scan, never from vision's bbox, and re-scan after filling.** Vision put a corner stamp's top edge ~50 px below its real one, so a fill built from the quoted bbox leaves a residual sliver of glyphs that the closing listing read reports as "a tiny stray mark". Count non-background pixels per row and per column over the corner region to get the true extents, fill, then require ZERO non-background pixels inside the filled rect before any vision check; residuals cluster just ABOVE the fill line, so extend the rect upward and re-scan rather than calling the first pass clean.
@@ -318,3 +326,13 @@ The sheet read can misattribute images across tiles, and one
    re-running `intake_images.py` re-numbers from `img1` and overwrites the files already there.
 
 - **The sheet file is `<workdir>/intake_sheet.jpg` — take the path from the intake run's printed `sheet` field, never a guessed name (`sheet.jpg`).** `vision_analyze` on a path that does not exist errors out AND still increments the job's `vision` counter, so one wrong filename buys zero information at the price of a budget slot — `ls` the workdir or read the JSON before the first sheet call.
+- **Two reads disagree on a COLOURWAY's name (navy vs black, cream vs beige) → settle it with a dominant-hue
+  probe, not a third read.** Count the most common quantised colour over the product's centre band (`y 35–80 %`,
+  `x 25–75 %`, skipping near-white pixels): `(24,24,24)` reads black, `(24,24,48)` reads navy. The colour word in
+  the prompt's identity lock is both what the model draws and what the frame check tests, so name it from pixels —
+  a read that disagreed with another read is a tie, and a tie is resolved by measurement.
+- **When Fix NAMES the colour himself — in the order or in a reply to the board — his word wins outright.** A
+  gateway/vision description of a translucent or neutral frame reads "crystal clear" while he calls it Flesh, and
+  the board's `สีที่สวม:` line is a promise he signs off on: put HIS colour there and in the prompt's identity
+  lock, use the hue probe only to corroborate (warm r>g>b vs neutral) or to word the prompt honestly, and never
+  let a pre-analysis description pick the colourway for you.
