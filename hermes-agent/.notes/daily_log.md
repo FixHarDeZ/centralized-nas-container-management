@@ -2596,3 +2596,43 @@ the left hand from beat 2) and re-packed 12:15. Fix: check this on every present
 - Watch next 🧑/✋ order (first run of the hand gate): `board --check --mode` refusal on a missing `มือ:` / mode,
   first Hands ledger in shot<K>.txt, false refusals of a possible beat, idcheck LIMBS/FLOAT answers (🤖).
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
+
+## 2026-12-02 🔎 — check of the 10 jobs of 12-01/12-02 (Fix: "ตรวจงานเมื่อวานกับวันนี้ แล้วดูให้หน่อยว่าต้อง enhance อะไรเพิ่ม")
+Read job records, Fix's messages (state.db), call traces, agent.log, 1-fps sheets of every final + full-res frames.
+| job | mode | min | verdict |
+|---|---|---|---|
+| sth-ps5-p | 🧑 | 66 | ✅ (first run of the 12-01 gates: sticker cut, vision locator, sub breaks — all fine) |
+| yuedpao-cardigan-2026 | 🧑📝 | 84 | ⚠ board approval timed out twice; shipped a red "150" mall price card at the frame edge; subs over the held cardigans |
+| yuedpao-polo-2026 | 🧑📝 | 63 | ⚠ YUEDPAO corner badge floated beside the sticker |
+| yuedpao-shorts-airflow | 🧑📝 | 81 | ⚠ 22 min / 9 hand probes removing a "390" sign; badge island |
+| yuedpao-sweatpant | 🧑📝 | 62 | ⚠ subs on the held pants (head box took her trousers for her face) |
+| ittw-gameplay | 🎬 | 349 | ⚠ split-screen trailer + end card; ~200k context, 27 scratch scripts; windows.py STOP 14.2 s on 15.4 s of usable windows |
+| moleculogy-lipmask | 🧑📝 | 39 | ⚠ close-up subs over lips/nose 2-6 s (close-up rule = by design); OFFICIAL STORE island |
+| blueelephant-andy | 🧑📝 | 48 | ⚠ tiny "Link below!" headline |
+| blueelephant-andy-2 | 🧑📝 | 44 | ⚠ grey-card sticker (232-grey studio photo never cut), faint frames |
+| apothecary-sw2 | 🧑📝 | — | ⚠ Fix's revision: sub across her eyes — root-caused below; revision overwrote the first timing |
+Hand gate (12-01 (4)) ran on its first orders: "hands ok", no false refusal seen.
+
+Built (`faef5f1`, IU's live edits ported first in `10e6e5b` incl. `sub_bandprobe.py`; clone stash `pulled-live-edits-20261202`):
+- **pillclear eye check**: Haar hits verified with `haarcascade_eye` (top 60 % of the box) + skin ≥ 0.6; `head_box`
+  trusts verified samples first. apothecary first sub window: face in 4 samples, cream sweater in 5 → median took the
+  sweater → subclear parked the sub over her eyes. Real faces: skin 0.71-0.92, 1-4 eyes; sweater/hands/trousers 0.
+  Replayed on the 9 finals: every changed window (apothecary 0/1, sweatpant 2/8) moved fabric → real face; +0.5 s/scene.
+  Live smoke: apothecary 0.14-2.95 head = [211,188,627,631] (the face).
+- **presenter_fx cutout (flood)**: `drop_islands` (component < 10 % of the biggest and outside its bbox = dropped)
+  + `border_bg` (flood seeds from a plain light border ≥200, 80 % within sum-diff 38; else white). polo/shorts/
+  sweatpant/lip5 lose the badge, moleculogy unchanged, andy-2 grey bg 89270 → 22318 px kept (frames intact).
+  Tests in test_cutout.py (badge dropped, second item kept, grey bg cut, busy border → white).
+- **clip-prompt**: "every sign, price card and hang tag in the set is BLANK — no digits, no letters".
+- **windows.py `--min` default 1.2 → 1.0** = segplan SEG_MIN (IU's doc workaround line dropped).
+- Docs condensed back under DOC_BUDGETS (router 15348, house-rules 20479, gameplay SKILL 30430): switch/reshape/
+  ingest detail → prompt-pack.md → Switch / reshape.
+Tried and dropped: a textsweep side-strip OCR pass for price signs. 2x OCR does read "150"/"390", but only on 1 of
+~10 frames, 3 of 8 raws gave false digits ("01" lipmask, "42" ps5), and it adds ~65 s per raw (whole sweep 61-77 s).
+Not worth a gate; prompt rule instead. Code kept in scratchpad only.
+Live synced `faef5f1` (434 container tests); local 420 passed; dry-run 0 drift. No deploy, no restart.
+Proposals for Fix (not built): split-screen detection in windows/segplan; a time box for 🎬 jobs (ittw 349, rs3 352,
+gta6-gp2 498 min); faster 🧑 post stage; a revision keeps the first timing; zero-credit repair of cardigan's "150" card.
+Watch next: `face_boxes` verified share on the next 🧑 (expect most samples verified); sticker cut on a coloured /
+grey studio photo; Flow sets with blank signs.
+- Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).

@@ -153,7 +153,7 @@ was not pulled; `--pull` records hashes in `<skill>/.pulled` so the next sync pa
 `/opt/data/clips/skill-drift/<ts>/` then overwrite. **To keep them:
 `make hermes-skills ARGS=--pull`** (copies live drift into Hermes' clone, changes nothing live) → review, commit,
 push → sync. Hermes also ports its own edits (it pushed `ff2a98f` itself on 2026-11-12). `sync.sh` refuses a dirty
-clone and is test-gated (`DOC_BUDGETS`: router ≤15 KB, house-rules ≤20 KB, gameplay SKILL ≤30 KB, flow-driver ≤8 KB).
+clone and is test-gated (`DOC_BUDGETS`: router ≤15 KB, house-rules ≤20 KB, gameplay SKILL ≤30 KB, flow-driver ≤8 KB). **Face/cut-out (2026-12-02):** `pillclear.face_boxes` returns 5-value boxes (5th = eye-verified); `head_box` trusts verified ones first. `presenter_fx.cutout_png` flood drops islands outside the product bbox and seeds from a plain light border (`border_bg`).
 Runtime data: `/opt/data/clips/jobs` (clipjob state), `/opt/data/clips/logs` (clip-log, delivery-log, perf-log),
 `/opt/data/clips/flow-state` (Flow project roster/edit ids), `/opt/data/clips/work/<job>` (durable job workdir —
 scratch is pruned ~24 h). Old skill archived at `/opt/data/skills-archive/flow-shopee-clips`.
@@ -203,6 +203,7 @@ registered, `presenter-shots` still registered, Telegram reconnected. Re-enablin
 
 | วันที่ | เรื่อง |
 |--------|--------|
+| 2026-12-02 | Check of 10 jobs (12-01/12-02): pillclear eye-verified head box (sub over apothecary's eyes), cutout drops badge islands + cuts light-grey studio bg, blank set signs in clip-prompt, windows `--min` 1.0; IU's edits ported (`10e6e5b`, `faef5f1`, live synced). |
 | 2026-11-25 | `reels.py` + `clipjob.py reel`: delivered clip → draft FB Reel (caption + hashtags + is_ai_generated); basket added by Fix in-app (`a6658e9`, dormant until vault token). |
 | 2026-11-25 | Pills slide beside the presenter's head (head box + 40→30 pt in band), CTA → autogfx headline when no room (`7ad72bb`); yuedpao live edits ported (`ca2a9d9`). |
 | 2026-11-25 | Live synced `a4672e9` (prodcheck, photo cap, plate gate, segplan multi-table, number subs live); yuedpao plate TRIAL backfilled as used. |
