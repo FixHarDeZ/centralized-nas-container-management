@@ -126,3 +126,34 @@ def test_quiet_never_counts_from_before_the_job_started():
     assert hb.decide(t0 + 180, job, msgs, {})[0] is None               # 3 min into the job: nothing to say
     line, _ = hb.decide(t0 + 17 * 60, job, msgs, {})
     assert line and "เงียบมา 17 นาที" in line
+
+
+def test_gameplay_past_the_time_box_tells_fix_once():
+    """ittw-gameplay 2026-12-01 ran 349 min, rs3 351, gta6 498 (normal 🎬 = 70-120): no line ever told Fix the run
+    was far past normal, so he never got the chance to say 'ship what you have'."""
+    import datetime as dt
+    t0 = dt.datetime(2026, 12, 1, 13, 0, tzinfo=dt.timezone(dt.timedelta(hours=7)))
+    job = {"job": "ittw-gameplay", "status": "open", "mode": "gameplay", "stage": "footage", "shots": [],
+           "started": t0.isoformat()}
+    now = t0.timestamp() + 151 * 60
+    msgs = [result("terminal", now - 30), call("terminal", "python3 windows.py tr.mp4", now - 40),
+            call("terminal", "send_status.py x", now - 60)]
+    line, st = hb.decide(now, job, msgs, {})
+    assert line and "151" in line and "ส่งเท่าที่มี" in line and st["gameplay_cap"] == "ittw-gameplay"
+    again = hb.decide(now + 600, job, msgs, st)[0]
+    assert again is None or "ส่งเท่าที่มี" not in again                          # once per job
+    assert hb.decide(t0.timestamp() + 140 * 60, job, msgs, {})[0] is None         # under the box: quiet rules
+    assert hb.decide(now, {**job, "mode": "presenter"}, msgs, {})[0] is None      # 🧑 has its own pacing
+
+
+def test_gameplay_time_box_skips_a_revision_and_counts_from_the_queue_gate():
+    import datetime as dt
+    t0 = dt.datetime(2026, 12, 1, 13, 0, tzinfo=dt.timezone(dt.timedelta(hours=7)))
+    job = {"job": "g-1", "status": "open", "mode": "gameplay", "stage": "footage", "shots": [], "started": t0.isoformat()}
+    now = t0.timestamp() + 200 * 60
+    msgs = [result("terminal", now - 30), call("terminal", "python3 windows.py tr.mp4", now - 40),
+            call("terminal", "send_status.py x", now - 60)]
+    assert hb.decide(now, {**job, "revision": "ฟิก: แก้ซับ"}, msgs, {})[0] is None      # intake days ago
+    assert hb.decide(now, job, msgs, {}, gate=t0.timestamp() + 100 * 60)[0] is None    # 100 min of own work
+    line = hb.decide(now, job, msgs, {}, gate=t0.timestamp() + 40 * 60)[0]
+    assert line and "160" in line

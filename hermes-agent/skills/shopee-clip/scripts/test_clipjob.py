@@ -497,6 +497,32 @@ def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
     assert json.loads(log.read_text(encoding="utf-8").splitlines()[-1])["style"] == "footage"
 
 
+def test_a_revision_keeps_the_first_delivery_timing(tmp_path, monkeypatch):
+    """apothecary-sw2 2026-12-02: Fix's revision overwrote the job's timing with the revision's 'แก้งาน' minutes and
+    the first delivery's stages were gone from the job record."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
+    monkeypatch.setattr(cj, "FINALS_DIR", str(tmp_path / "finals"))
+    monkeypatch.setattr(cj, "CLIP_LOG", str(tmp_path / "clip-log.jsonl"))
+    sent = []
+    monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append(text))
+    assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
+                    "--workdir", str(tmp_path / "w")]) == 0
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
+    monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
+            "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
+    assert cj.main(args) == 0
+    first = cj.load("g-1")["timing"]
+    assert cj.main(["reopen", "g-1", "--reason", "ฟิก: ซับทับหน้า"]) == 0
+    assert cj.load("g-1")["timing_earlier"] == [first]
+    final.write_bytes(b"b")
+    assert cj.main(args) == 0
+    j = cj.load("g-1")
+    assert j["timing"]["stages"][0][0] == "แก้งาน" and j["timing_earlier"] == [first]
+    assert "รอบแรก" in sent[-1]
+
+
 def test_flow_mode_still_needs_a_report(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
     j = job(shots=1, mode="product", prod="prompt"); cj.save(j)
@@ -2039,3 +2065,21 @@ def test_board_check_runs_before_the_send_and_needs_a_mode(tmp_path, monkeypatch
     assert cj.main(["board", "c-1", "--hook-id", "fashion-4"]) == 0
     j = cj.load("c-1")
     assert j["mode"] == "presenter" and j["board"]["hook_id"] == "fashion-4"
+
+
+def test_gameplay_note_past_the_time_box_tells_iu_to_wrap_up(tmp_path, monkeypatch, capsys):
+    """ittw-gameplay 2026-12-01: 346 min in 'ทำคลิป' with 27 scratch scripts; nothing in the job told IU to stop
+    exploring. Past TIMEBOX_MIN of work (waits on Fix excluded) note / stage print a `timebox` order."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
+    monkeypatch.setattr(cj, "clarify_spans", lambda a, b: [])
+    assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
+                    "--workdir", str(tmp_path / "w")]) == 0
+    t0 = cj._epoch(cj.load("g-1")["created"])
+    monkeypatch.setattr(cj, "now", lambda: t0 + 100 * 60)
+    capsys.readouterr()
+    assert cj.main(["stage", "g-1", "footage"]) == 0
+    assert "timebox" not in json.loads(capsys.readouterr().out)
+    monkeypatch.setattr(cj, "now", lambda: t0 + 155 * 60)
+    assert cj.main(["note", "g-1", "OCR map done"]) == 0
+    tb = json.loads(capsys.readouterr().out)["timebox"]
+    assert "155" in tb and "no new sources" in tb

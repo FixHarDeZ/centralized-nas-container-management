@@ -17,7 +17,8 @@ It prints ONE line when all hold:
     send_photo.py write, or this heartbeat's own last line.
 A turn with no new message for STUCK_MIN minutes gets a different line (maybe hung) once. A job still before its
 board PREP_CAP_MIN after intake gets one line naming the photo gate, so Fix can answer it (his message interrupts
-the turn) — cal-d-protein-1mo 2026-11-25: 191 min of hand pixel work on one ad photo, never asked.
+the turn) — cal-d-protein-1mo 2026-11-25: 191 min of hand pixel work on one ad photo, never asked. A 🎬 job past
+GAMEPLAY_CAP_MIN gets one line offering "ship what you have" (ittw-gameplay 349 min, 2026-12-01).
 Always exits 0 (a failing cron job only notifies `local`).
 """
 import datetime as dt
@@ -31,6 +32,7 @@ import time
 
 QUIET_MIN = 15                          # replayed on ps2-hdd-175: 10 min = 17 lines in 4 h, noise
 STUCK_MIN = 20
+GAMEPLAY_CAP_MIN = 150                  # 🎬 normal 70-120 min; ittw 349, rs3 351, gta6 498 never said so (12-02)
 PREP_CAP_MIN = 30                       # intake -> board; cal-d-protein-1mo 2026-11-25 spent 191 min on one photo
 DB = os.environ.get("HERMES_STATE_DB", "/opt/data/state.db")
 JOBS = os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
@@ -109,9 +111,10 @@ def prep_minutes(job, now):
         return None
 
 
-def decide(now, job, msgs, stamp, sent=0):
+def decide(now, job, msgs, stamp, sent=0, gate=None):
     """now: epoch s, msgs: newest first [{role, content, tool_calls, tool_name, timestamp}], stamp: dict,
-    sent: epoch of the last send_status / send_photo. -> (line or None, new stamp)."""
+    sent: epoch of the last send_status / send_photo, gate: clipjob.queue_gate (a queued job's own clock starts
+    there). -> (line or None, new stamp)."""
     if not job or not msgs:
         return None, stamp
     last = msgs[0]
@@ -124,6 +127,13 @@ def decide(now, job, msgs, stamp, sent=0):
         line = (f"⚠️ {job['job']} · เตรียมรูปสินค้ามา {int(prep)} นาทีแล้ว ยังไม่ถึงบอร์ด — ถ้ารูปมีปัญหา "
                 "ตอบไอยูได้เลย: ใช้รูปที่ดีที่สุดไปก่อน / จะส่งรูปสินค้าใหม่")
         return line, {**stamp, "sent": now, "prep_cap": job["job"], "job": job["job"]}
+    if job.get("mode") == "gameplay" and not job.get("revision") and stamp.get("gameplay_cap") != job["job"]:
+        t0 = max(job_start(job), gate or 0)            # a revision / the queue wait is not this run's time
+        gp = (now - t0) / 60 if t0 else 0
+        if gp >= GAMEPLAY_CAP_MIN:
+            line = (f"⏰ {job['job']} · 🎬 ทำมา {int(gp)} นาทีแล้ว ({stage_of(job)}) ปกติ 70-120 นาที — "
+                    "ตอบไอยูได้เลย: ส่งเท่าที่มี (สั้นลงได้) / ทำต่อ")
+            return line, {**stamp, "sent": now, "gameplay_cap": job["job"], "job": job["job"]}
     # never older than the job itself: deli-trekking-pole 2026-11-30 09:08, 3 min after intake, read "เงียบมา 355
     # นาที" off the last reply of the night before
     seen = max([m["timestamp"] for m in msgs if is_visible(m)] + [stamp.get("sent", 0), sent, job_start(job)])
@@ -178,7 +188,15 @@ def main():
                 sent = float(json.load(f).get("ts") or 0)
         except (OSError, ValueError, AttributeError):
             sent = 0
-        line, new = decide(time.time(), job, load_msgs(), stamp, sent)
+        gate = None
+        if job.get("mode") == "gameplay":
+            try:
+                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+                import clipjob
+                gate = clipjob.queue_gate(job, time.time())
+            except Exception:                                   # no gate = count from intake, as before
+                gate = None
+        line, new = decide(time.time(), job, load_msgs(), stamp, sent, gate)
         if line:
             os.makedirs(os.path.dirname(STAMP), exist_ok=True)
             with open(STAMP + ".tmp", "w", encoding="utf-8") as f:

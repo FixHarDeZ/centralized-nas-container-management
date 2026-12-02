@@ -569,6 +569,24 @@ def vision_warning(v):
             "and `note` why; no more vision_analyze unless Fix asks")
 
 
+TIMEBOX_MIN = 150     # 🎬 work minutes (waits on Fix excluded): 41 delivered 🎬 jobs ran 36-166 normally, the long
+                      # ones 175-545 (rs3 351, ittw 349, gta6 498) all in footage exploration
+
+
+def timebox(j):
+    """🎬 past TIMEBOX_MIN of work -> the wrap-up order for note/stage output, else None."""
+    if j.get("mode") != "gameplay" or j.get("revision"):
+        return None
+    t = now()
+    tl = timeline(j, t, job_asks(j, t), queue_gate(j, t))
+    work = tl["total_min"] - tl["wait_fix_min"]
+    if work < TIMEBOX_MIN:
+        return None
+    return (f"🎬 {work} min of work, past the {TIMEBOX_MIN}-min time box: no new sources, downloads or experiments. "
+            "Build from the best footage already counted (DUR down to that count, 15 s floor), name what was cut "
+            "in deliver --notes, and send Fix one status line now (he can answer ส่งเท่าที่มี / ทำต่อ).")
+
+
 def job_asks(j, end):
     """clarify waits inside this job's clock (see timeline): from its queue gate, not the job ahead's asks."""
     start = job_start(j)
@@ -2586,7 +2604,9 @@ def cmd_deliver(j, a):
                                "link": j["link"], "product": j["product"], "label": label,
                                "post_hook": a.post_hook.strip(), "comment": a.comment.strip()}
     arm_close(j)
+    first = (j.get("timing_earlier") or [None])[0]
     notify(f"ส่งงาน {j['job']} ครบแล้วค่ะ\n{timeline_text(j['timing'])}\n"
+           + (f"(รอบแรก {timeline_text(first).removeprefix('⏱ ')})\n" if first else "") +
            f"กด {CLOSE_BTN} เพื่อปิดงาน · ไม่กดภายใน {CLOSE_S // 60} นาที ปิดให้เอง",
            close_keyboard(j["job"]))                  # replaces the review reply keyboard
     return j["delivery"]
@@ -2956,7 +2976,9 @@ def main(argv=None):
             log(j, f"{a.cmd}: {a.text}"); save(j)
             v = job_vision(j)
             warn = vision_warning(v)
-            return out({**summary(j), "events": j["events"][-5:], "vision": v, **({"warning": warn} if warn else {})})
+            tb = timebox(j)
+            return out({**summary(j), "events": j["events"][-5:], "vision": v, **({"warning": warn} if warn else {}),
+                        **({"timebox": tb} if tb else {})})
         if a.cmd == "mirror":
             m = (j.get("delivery") or {}).get("mirror")
             if j["status"] != "delivered" or not m:
@@ -2979,6 +3001,8 @@ def main(argv=None):
             if j["status"] != "delivered":
                 raise Refused(f"job {a.job} is {j['status']}; only a delivered job is reopened for a revision")
             j["status"] = "open"; j["revision"] = a.reason; j.pop("close", None)        # a waiting timer is now void
+            if j.get("timing"):          # the revision's deliver writes its own; keep the earlier rounds (apothecary-sw2)
+                j.setdefault("timing_earlier", []).append(j["timing"])
             log(j, f"reopened for a revision: {a.reason}"); save(j)
             return out({**summary(j), "next": "rebuild, rerun the gates, then the same deliver command with the new final"})
         if a.cmd in ("submit-failed", "trouble"):
