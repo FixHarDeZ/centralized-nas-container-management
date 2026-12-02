@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Labelled frame sheet of a clip for ONE vision_analyze — the post check, a defect window, a zoom.
 
-    uv run --with pillow python framesheet.py final.mp4 --at 0.5=hook --at 3.35=sub --at 5.62="pill Air Flow" \
+    uv run --with pillow python postsheet.py final.mp4 --at 0.5=hook --at 3.35=sub --at 5.62="pill Air Flow" \
         [--zoom "0.5=0,395,170,515"] [--tile 300] [--cols 4] --out frame_sheet.jpg
 
 Every 🧑 post of 12-01/12-02 wrote its own sheet script (framesheet_*, framesheet2/3_*, qcsheet_*), 1-3 per job.
@@ -43,7 +43,7 @@ def font(size):
 
 
 def layout(n, cols, tw, th):
-    """-> (sheet w, sheet h, [(x, y_label, y_tile)]) for n tiles. Pure: test_framesheet.py."""
+    """-> (sheet w, sheet h, [(x, y_label, y_tile)]) for n tiles. Pure: test_postsheet.py."""
     cols = max(1, min(cols, n))
     rows = math.ceil(n / cols)
     w = PAD + cols * (tw + PAD)

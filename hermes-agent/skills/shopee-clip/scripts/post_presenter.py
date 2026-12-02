@@ -854,12 +854,12 @@ def main():
 
 
 def contact_sheet(video, pills, events, path):
-    """One tile per pill and sub event, via framesheet.py (labels in a gutter, not on the frame)."""
-    import framesheet
+    """One tile per pill and sub event, via postsheet.py (labels in a gutter, not on the frame)."""
+    import postsheet
     pts = [((p["t0"] + p["t1"]) / 2, "pill " + p["text"]) for p in pills]
     pts += [((e["t0"] + e["t1"]) / 2, f"sub {i}") for i, e in enumerate(events)]
     pts.sort()
-    framesheet.sheet(video, [(t, f"{t:.2f}s {lab}"[:38], None) for t, lab in pts], path, tile=240, cols=6)
+    postsheet.sheet(video, [(t, f"{t:.2f}s {lab}"[:38], None) for t, lab in pts], path, tile=240, cols=6)
     print("sheet:", path, [f"{t:.2f} {l}" for t, l in pts])
 
 

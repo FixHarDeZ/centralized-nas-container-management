@@ -1,4 +1,4 @@
-"""framesheet.py: layout keeps labels off the pictures; a real sheet from a generated clip."""
+"""postsheet.py: layout keeps labels off the pictures; a real sheet from a generated clip."""
 import os
 import shutil
 import subprocess
@@ -7,7 +7,7 @@ import sys
 import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import framesheet as fs  # noqa: E402
+import postsheet as fs  # noqa: E402
 
 
 def test_label_gutter_never_touches_a_tile():

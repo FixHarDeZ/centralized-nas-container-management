@@ -122,7 +122,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
       then render. `autogfx` MEASURES every coordinate: never work one out by hand.
     - 📦/✋: `references/product-mode.md`: `product_build.py` (gameplay VO recipe), then
       `graphics_layer --report <workdir>/report.json`.
-    - Read `report.json` and every `FLAG:` line, then a frame sheet `S/framesheet.py` (`references/frame-check.md`)
+    - Read `report.json` and every `FLAG:` line, then a frame sheet `S/postsheet.py` (`references/frame-check.md`)
       and the cover: `references/poster-cover.md`.
 12. **Deliver — one command, nothing else sends the final clip:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--notes "…"] [--ack "<flag>=<Fix's call>"]`
