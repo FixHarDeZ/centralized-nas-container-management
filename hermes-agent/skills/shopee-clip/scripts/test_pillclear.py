@@ -81,3 +81,34 @@ def test_window_indexes_like_on_face():
 def test_width_fn_falls_back_without_the_font():
     w = pc.width_fn("/nonexistent/font.ttf")
     assert w("NEW", 32) < w("NEW", 40) == pc.pill_width("NEW")
+
+
+
+# ---- apothecary-sw2 2026-12-02: face_boxes over the first sub's window (0.14-2.95 s, 0.25 s steps). Her face
+# (eyes found, verified = 1) in 4 samples, her cream cable-knit sweater / hand (no eye) in 5: the median of all
+# took the sweater for her head and subclear moved the sub onto her real face.
+APOTH_FIRST_SUB = [[288, 337, 556, 605, 1], [268, 323, 559, 614, 1], [374, 700, 512, 838, 0],
+                   [160, 977, 233, 1050, 0], [370, 774, 466, 870, 0], [379, 709, 510, 840, 0],
+                   [282, 344, 569, 631, 1], None, None, [379, 783, 458, 862, 0], [318, 345, 571, 598, 1]]
+
+
+def test_head_box_trusts_verified_faces_over_the_majority():
+    head = pc.head_box(APOTH_FIRST_SUB)
+    assert head[1] < 323 and 631 <= head[3] < 700 and head[0] < 268 and head[2] > 571
+    # unverified-only windows keep the old median rule (4-value boxes = an old measure)
+    assert pc.head_box([b[:4] if b else b for b in APOTH_FIRST_SUB])[1] > 600
+
+
+# Haar hits of one frame as measured (x, y, w, h, skin, eyes)
+def test_pick_face_prefers_the_verified_face_to_a_bigger_hit():
+    # yuedpao-sweatpant 0.50 s: the beige trousers she holds (283 px, skin 0.91, no eye) vs her face (136 px)
+    assert pc.pick_face([(224, 519, 283, 283, 0.91, 0), (279, 225, 136, 136, 0.86, 2)]) == [279, 225, 415, 361, 1]
+    # 3.00 s: folded trousers with a stray eye hit but little skin vs her face
+    assert pc.pick_face([(30, 290, 297, 297, 0.38, 1), (315, 259, 165, 165, 0.78, 1)])[4] == 1
+    assert pc.pick_face([(30, 290, 297, 297, 0.38, 1), (315, 259, 165, 165, 0.78, 1)])[0] == 315
+
+
+def test_pick_face_without_an_eye_falls_back_to_the_biggest_skin_hit():
+    # apothecary 0.75 s: she is behind the case, only sweater / hand hits -> biggest, unverified
+    assert pc.pick_face([(374, 700, 138, 138, 0.76, 0), (155, 978, 74, 74, 0.93, 0)]) == [374, 700, 512, 838, 0]
+    assert pc.pick_face([(10, 10, 100, 100, 0.1, 2)]) is None

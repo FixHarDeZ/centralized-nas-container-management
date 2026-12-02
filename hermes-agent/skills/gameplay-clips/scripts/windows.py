@@ -3,7 +3,7 @@
 
 Run (in the container, from the clip workdir):
   uv run --with faster-whisper --with rapidocr-onnxruntime --with numpy --with pillow \
-      python <skill>/scripts/windows.py tr_x.mp4 [--vtt subs_x.en.vtt] [--rebase S] [--min 1.2]
+      python <skill>/scripts/windows.py tr_x.mp4 [--vtt subs_x.en.vtt] [--rebase S] [--min 1.0]
   -> tr_x_windows.json + tr_x_windows.jpg (one labelled sheet, already vision-sized) + a table on stdout
 
 Why (lego-hp-switch2-gameplay 2026-11-17, 535 min): Hermes found the windows by hand — ASR, VTT, OCR,
@@ -453,7 +453,9 @@ def main():
     ap.add_argument("src")
     ap.add_argument("--vtt", help="auto-caption VTT of the same file (yt-dlp --write-auto-subs)")
     ap.add_argument("--rebase", type=float, default=0.0, help="master encoded from -ss S: also print t - S")
-    ap.add_argument("--min", type=float, default=1.2, help="shortest window kept (s)")
+    # = segplan.SEG_MIN: ittw-gameplay 2026-12-01, the old 1.2 printed STOP 14.2 s on a source holding 15.4 s of
+    # windows segplan could pick
+    ap.add_argument("--min", type=float, default=1.0, help="shortest window kept (s)")
     ap.add_argument("--max-tiles", type=int, default=36)
     ap.add_argument("--no-asr", action="store_true", help="no --vtt: skip the whisper pass (VAD only)")
     ap.add_argument("--song", action="store_true", help="soundtrack is a song, no narration: no speech spans")

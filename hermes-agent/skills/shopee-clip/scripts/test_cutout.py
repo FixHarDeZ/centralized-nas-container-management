@@ -110,3 +110,45 @@ def test_autogfx_product_sticker_needs_a_cut(tmp_path):
         ag.main(["gfx", str(tmp_path / "v.mp4"), "--report", str(tmp_path / "r.json"), "--out",
                  str(tmp_path / "g.json"), "--product-sticker", str(tmp_path / "ref.jpg")])
     assert "--sticker-cut" in str(e.value)
+
+
+# ---- 2026-12-02: the shop's corner badge rode along as a floating island (yuedpao polo / shorts, moleculogy),
+# and a light-grey studio background was never removed (blueelephant-andy-2 shipped a grey card).
+def badge_photo(path, bg=(255, 255, 255), second=False):
+    a = np.zeros((300, 300, 3), np.uint8)
+    a[:] = bg
+    a[60:260, 90:200] = (40, 40, 40)          # the product
+    a[8:22, 240:292] = (20, 20, 20)           # "YUEDPAO"-style corner badge, white all around it
+    if second:
+        a[150:260, 215:270] = (200, 60, 60)   # a second item beside it (case next to the buds)
+    Image.fromarray(a).save(path)
+
+
+def test_corner_badge_is_dropped_product_kept(tmp_path):
+    src, out = str(tmp_path / "p.jpg"), str(tmp_path / "s.png")
+    badge_photo(src)
+    pfx.cutout_png(src, out, h=300)
+    a = alpha_of(out)
+    assert a[M + 15, M + 266] == 0                  # badge gone
+    assert a[M + 160, M + 145] == 255               # product body kept
+
+
+def test_a_second_item_beside_the_product_is_kept(tmp_path):
+    src, out = str(tmp_path / "p.jpg"), str(tmp_path / "s.png")
+    badge_photo(src, second=True)
+    pfx.cutout_png(src, out, h=300)
+    a = alpha_of(out)
+    assert a[M + 200, M + 242] == 255 and a[M + 15, M + 266] == 0
+
+
+def test_light_grey_studio_background_is_removed(tmp_path):
+    src, out = str(tmp_path / "p.jpg"), str(tmp_path / "s.png")
+    badge_photo(src, bg=(232, 232, 232))
+    pfx.cutout_png(src, out, h=300)
+    a = alpha_of(out)
+    assert a[M + 280, M + 20] == 0 and a[M + 160, M + 145] == 255
+
+
+def test_busy_border_keeps_the_white_seed():
+    img = Image.new("RGB", (100, 100), (30, 30, 30))   # dark / busy photo: no plain light border
+    assert pfx.border_bg(img) == (255, 255, 255)

@@ -65,3 +65,15 @@ def test_moments_where_the_product_was_not_found_never_crash():
     late = sc.choose(W2, H2, [None, drill, drill], face)
     assert late["how"] == "moved" and late == sc.choose(W2, H2, drill, face)
     assert sc.choose(W2, H2, [None, None, drill], face)["how"] == "moved"
+
+
+def test_apothecary_first_sub_moves_off_the_case_but_not_onto_her_face():
+    # apothecary-sw2 2026-12-02 (Fix: "ซับตอนเริ่มทับหน้าตัวละครเราเต็มๆ"): the case at chest height covered 50 %
+    # of the band; with the sweater taken for her head the sub was moved up to y 484-612, across her eyes.
+    # Her real head leaves no clear spot above the case -> the sub stays in its band (the revision Fix took).
+    import pillclear
+    from test_pillclear import APOTH_FIRST_SUB
+    face = pillclear.head_box(APOTH_FIRST_SUB)
+    ch = sc.choose(460, 128, [None, [171, 616, 255, 750], None], face)
+    assert ch["how"] == "stuck"                                      # = where Fix's revision put it (the band)
+    assert sc.inter(ch["rect"], (268, 323, 571, 631)) == 0          # her measured face (Haar boxes' extent)

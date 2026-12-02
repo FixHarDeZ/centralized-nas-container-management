@@ -39,6 +39,10 @@ HAIR_X, HAIR_TOP = 0.2, 0.5     # head = Haar face box widened by 0.2 w a side a
 SLOT_GAP = 10                   # top 57 px over a 140 px box, hair 21-29 px beside it in the pill rows)
 FACE_MIN = 60           # Haar minSize: a full-body face is 103-145 px (yuedpao); smaller hits were hands / shirt
 SKIN_MIN = 0.35         # facecheck.py: middle 60 % of a real face box is 0.82-0.98 skin, knit / phone 0.00-0.08
+VERIFY_SKIN = 0.6       # a box with an eye (haarcascade_eye) in its top 60 % AND this much skin = a verified face.
+# apothecary-sw2 / yuedpao-sweatpant 2026-12-02 (every 0.25 s): her face 0.71-0.92 skin with 1-4 eyes; a cream
+# cable-knit sweater (0.68-0.99), her hand / beige trousers (0.91-1.00) never showed an eye; folded trousers held
+# beside her (0.36-0.48) sometimes did. Skin alone let the sweater out-vote her face for a whole sub.
 
 
 def pill_width(text):
@@ -88,10 +92,14 @@ def relocate(fit, t0, t1, lo, hi, taken=(), step=STEP):
 
 def head_box(boxes):
     """Face boxes [x0, y0, x1, y1] sampled over one window (None = no face in that sample) -> her head with
-    hair as one rect, or None when no sample found a face. One stray box (shirt, hand) is dropped by the median."""
+    hair as one rect, or None when no sample found a face. One stray box (shirt, hand) is dropped by the median.
+    When any sample is a verified face (5th value, pick_face) only those count: apothecary-sw2 2026-12-02 had her
+    face in 4 samples and her sweater in 5 of the first sub's window, the median took the sweater for her head and
+    subclear moved the sub up onto her real face."""
     fl = [b for b in boxes if b]
     if not fl:
         return None
+    fl = [b[:4] for b in ([b for b in fl if len(b) > 4 and b[4]] or fl)]
     med = [sorted(c)[len(c) // 2] for c in zip(*fl)]
     ok = [b for b in fl if all(abs(v - m) < 80 for v, m in zip(b, med))] or fl
     w, h = med[2] - med[0], med[3] - med[1]
@@ -142,8 +150,18 @@ def _skin(r, g, b):
     return (cr > 135) & (cr < 175) & (cb > 85) & (cb < 128) & (y > 90)
 
 
+def pick_face(cands):
+    """cands = [(x, y, w, h, skin, eyes)] Haar hits of one frame -> [x0, y0, x1, y1, verified] or None.
+    Skin under SKIN_MIN is never a face; a verified face (an eye + VERIFY_SKIN) beats any bigger unverified hit."""
+    ok = [c for c in cands if c[4] >= SKIN_MIN]
+    if not ok:
+        return None
+    x, y, w, h, sk, e = max(ok, key=lambda c: (c[5] >= 1 and c[4] >= VERIFY_SKIN, c[2] * c[3]))
+    return [int(x), int(y), int(x + w), int(y + h), int(e >= 1 and sk >= VERIFY_SKIN)]
+
+
 def face_boxes(video, ss=0.0, dur=None, step=STEP):
-    """The biggest Haar face whose middle is skin, one sample every `step` s from `ss`: [[x0, y0, x1, y1] | None].
+    """One face per sample every `step` s from `ss` (pick_face): [[x0, y0, x1, y1, verified] | None].
     Needs cv2 (opencv-python-headless<5 ships the cascades); post_presenter calls measure_faces()."""
     import cv2
     import numpy as np
@@ -153,18 +171,22 @@ def face_boxes(video, ss=0.0, dur=None, step=STEP):
     cmd += ["-vf", f"fps={1 / step},scale={W}:{H}", "-f", "rawvideo", "-pix_fmt", "bgr24", "-"]
     raw = subprocess.run(cmd, capture_output=True, check=True).stdout
     casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
+    eye = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_eye.xml")
     out = []
     for i in range(len(raw) // (W * H * 3)):
         img = np.frombuffer(raw[i * W * H * 3:(i + 1) * W * H * 3], np.uint8).reshape(H, W, 3)
         g = cv2.equalizeHist(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
-        box = None
-        for x, y, w, h in sorted(casc.detectMultiScale(g, 1.1, 5, minSize=(FACE_MIN, FACE_MIN)),
-                                 key=lambda r: -r[2] * r[3]):
+        cands = []
+        for x, y, w, h in casc.detectMultiScale(g, 1.1, 5, minSize=(FACE_MIN, FACE_MIN)):
             a = img[y + h // 5:y + h - h // 5, x + w // 5:x + w - w // 5].astype(np.float32)
-            if a.size and _skin(a[..., 2], a[..., 1], a[..., 0]).mean() >= SKIN_MIN:
-                box = [int(x), int(y), int(x + w), int(y + h)]
-                break
-        out.append(box)
+            sk = float(_skin(a[..., 2], a[..., 1], a[..., 0]).mean()) if a.size else 0.0
+            e = 0
+            if sk >= SKIN_MIN:
+                m = max(8, w // 10)
+                e = len(eye.detectMultiScale(g[y:y + h * 6 // 10, x:x + w], 1.1, 3, minSize=(m, m),
+                                             maxSize=(w // 2, w // 2)))
+            cands.append((x, y, w, h, sk, e))
+        out.append(pick_face(cands))
     return out
 
 

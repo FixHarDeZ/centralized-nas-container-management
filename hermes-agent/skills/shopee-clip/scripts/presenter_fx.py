@@ -79,6 +79,61 @@ def card_full(src, out, bg="pink"):
 
 
 CUTS = ("flood", "rect")
+ISLAND_MAX = 0.1      # a flood-cut part under this share of the biggest part, outside its box = a shop mark
+
+
+def border_bg(im, light=200, share=0.8, thresh=38):
+    """The colour the flood starts from: the photo's own border colour when that border is one plain light colour
+    (a grey studio sweep), else white. blueelephant-andy-2 2026-12-02: the frames sat on (232, 232, 232); PIL's
+    flood threshold is the SUM of the channel differences (3 x 23 = 69 > 38), so a white seed removed nothing and
+    the sticker shipped as a grey card with faint frames on it."""
+    w, h = im.size
+    px = im.load()
+    edge = [px[x, y] for x in range(w) for y in (0, h - 1)] + [px[x, y] for y in range(h) for x in (0, w - 1)]
+    med = tuple(sorted(c[i] for c in edge)[len(edge) // 2] for i in range(3))
+    near = sum(1 for c in edge if sum(abs(a - b) for a, b in zip(c, med)) <= thresh)
+    return med if min(med) >= light and near >= share * len(edge) else (255, 255, 255)
+
+
+def drop_islands(alpha):
+    """L mask (0/255) -> the same mask without small parts that sit outside the product's own box.
+
+    yuedpao polo / shorts + moleculogy 2026-12-01/02: the flood cut removes only the white that touches the photo
+    border, so the shop's corner badge ("YUEDPAO", "OFFICIAL STORE") stayed as a floating island beside the
+    sticker (0.5-3 % of the product's area). Parts of the product itself are kept: anything inside the biggest
+    part's box, or at least ISLAND_MAX of its area (a second item, a cap beside the tube)."""
+    w, h = alpha.size
+    px = alpha.load()
+    seen = bytearray(w * h)
+    parts = []
+    for y0 in range(h):
+        for x0 in range(w):
+            if seen[y0 * w + x0] or not px[x0, y0]:
+                continue
+            seen[y0 * w + x0] = 1
+            stack, pts = [(x0, y0)], []
+            while stack:
+                x, y = stack.pop()
+                pts.append((x, y))
+                for nx in (x - 1, x, x + 1):
+                    for ny in (y - 1, y, y + 1):
+                        if 0 <= nx < w and 0 <= ny < h and not seen[ny * w + nx] and px[nx, ny]:
+                            seen[ny * w + nx] = 1
+                            stack.append((nx, ny))
+            xs, ys = [q[0] for q in pts], [q[1] for q in pts]
+            parts.append((len(pts), (min(xs), min(ys), max(xs), max(ys)), pts))
+    if len(parts) < 2:
+        return alpha
+    big = max(parts, key=lambda q: q[0])
+    bx0, by0, bx1, by1 = big[1]
+    out = alpha.copy()
+    po = out.load()
+    for n, (x0, y0, x1, y1), pts in parts:
+        inside = x0 >= bx0 and y0 >= by0 and x1 <= bx1 and y1 <= by1
+        if n < ISLAND_MAX * big[0] and not inside:
+            for x, y in pts:
+                po[x, y] = 0
+    return out
 
 
 def cutout_png(src, out, h=260, outline=7, cut="flood"):
@@ -112,13 +167,13 @@ def cutout_png(src, out, h=260, outline=7, cut="flood"):
     else:
         # flood-fill near-white from the border on a padded copy
         pad = 4
-        big = Image.new("RGB", (im.width + 2 * pad, im.height + 2 * pad), (255, 255, 255))
+        big = Image.new("RGB", (im.width + 2 * pad, im.height + 2 * pad), border_bg(im))
         big.paste(im, (pad, pad))
         ImageDraw.floodfill(big, (0, 0), (255, 0, 255), thresh=38)
         mag = Image.new("RGB", big.size, (255, 0, 255))
         diff = ImageChops.difference(big, mag).convert("L")
         alpha = diff.point(lambda v: 255 if v > 8 else 0).crop((pad, pad, pad + im.width, pad + im.height))
-        alpha = alpha.filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+        alpha = drop_islands(alpha).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
     M = outline + 14
     W2, H2 = im.width + 2 * M, im.height + 2 * M
     a_big = Image.new("L", (W2, H2), 0); a_big.paste(alpha, (M, M))
