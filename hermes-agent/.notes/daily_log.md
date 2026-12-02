@@ -2666,3 +2666,14 @@ is NOT dropped by `drop_islands` (< 10 % of the biggest + outside its bbox = dro
 - Live synced `2f41225` (447 container tests), dry-run 0 drift, NAS /tmp cleaned. No deploy, no restart.
 - Watch next: 🎬 past 150 min → `timebox` in note output + one ⏰ line (may land near IU's own status line);
   first 🧑 post using pilltime/postsheet (no asr_*/framesheet_* scratch files); first split-screen 🎬 SPLIT row.
+
+### 2026-12-02 — session closed (Fix: "จบงาน") ✅
+- All hermes-agent work pushed (last `ff03b45` + this close), tree clean for hermes-agent; live = `2f41225` (dry-run
+  0 drift, 447 container tests). No deploy, no restart, no open job. NAS clone stash@{0} =
+  `pulled-live-edits-20261202` (ported `10e6e5b`). NAS /tmp scratch removed.
+- Fix's calls: proposals 1-4 built; old clips (cardigan "150" card etc.) NOT repaired — judge on new jobs.
+- Open / not built: textsweep price-sign OCR pass (dropped: 2x read ~1 frame in 10, false digits on 2 of 8 raws,
+  +65 s/raw; code only in session scratchpad); split detection misses short windows (ittw W2 1.3 s).
+- Watch next: next 🧑 = eye-verified head box, sticker on grey/coloured studio photo, small accessory not dropped,
+  blank set signs, pilltime/postsheet used; next long 🎬 = `timebox` + one ⏰; co-op footage = `SPLIT` row.
+- Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
