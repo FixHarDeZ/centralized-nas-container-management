@@ -154,24 +154,15 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
 Run it as `uv run --with numpy --with faster-whisper python …/post_presenter.py <plan> --workdir <wd> --out out.mp4`,
 with each scene's `video` pointing at its `scene_fx.mp4` (PCM load needs numpy, sub timing needs faster-whisper;
 this host ships no numpy outside `uv`).
-- **Pill `start`/`end` are scene-local seconds you write into `plan.json` BEFORE this run, so measure them first**:
-  one word-level ASR pass over the raw scene gives the real window — ffmpeg the audio to 16 kHz mono, load it with
-  the stdlib `wave` module and hand the FLOAT ARRAY to `transcribe(..., word_timestamps=True)` (that skips
-  faster-whisper's own av-based file decoder entirely, which is the part that breaks on the av build `uv` ships),
-  then place each EN pill ~0.1 s before its word starts to its end + 0.3 s. Guessing lands the pill on the face or
-  a beat late; post's own ASR runs only AFTER the plan is fixed and times the SUBS, never the pills.
-  **Align the target phrase FUZZILY, never by exact substring** — unprompted ASR misspells Thai on every pass
-  (ไร้สาย→ร้ายสาย, ดีเลย์→ดีเลย, ลิงก์→ลิง), so `s.find(key)` returns MISS on a line that was spoken correctly.
-  Build the char→time list exactly as `detect_repeats.asr_chars` does, slide a window of `len(key)±4` over it
-  taking the best `difflib.SequenceMatcher(...).ratio()` (≥0.6 is a hit); `chars[i][1]` → `chars[i+L-1][2]` is the
-  window. Never group the chars into words by inter-word time gaps first: Thai ASR emits none, so the whole line
-  merges into one "word" and you pay a second whisper pass for the same window. The same pass yields `link_start`,
-  which the next bullet needs.
-  **One pass, print the window — never keyword-filter the word list.** ASR romanises loanwords (a script's
-  `โอเวอร์ไซส์` came back as the Latin token `Oversize`), so a Thai-only keyword filter misses exactly the word the
-  pill is timed on and buys a second full-scene pass: print every SEG line plus every word of the target window.
-  Re-reading ONE word is a windowed probe, not a re-run — `ffmpeg -ss T -t 0.8 -i scene -ac 1 -ar 16000 -f f32le -`
-  → array → `transcribe(..., word_timestamps=True)`: seconds instead of another whole-scene pass.
+- **Pill `start`/`end` are scene-local seconds you write into `plan.json` BEFORE this run — measure them with
+  `scripts/pilltime.py`, never a hand-written ASR script** (12-01/12-02: 2-3 scratch ASR scripts per job, 4-5 min):
+  `uv run --with faster-whisper --with numpy python S/pilltime.py <scene_fx.mp4> --shot <wd>/shotK.txt
+  --pill "<EN pill>=<the Thai words she says for it>[|<latin alt>]" [--pill …] [--final]` — one whisper pass
+  (post_presenter's own pipeline, heavylock), fuzzy match, prints every SEG line + each pill's `start`/`end`
+  (word − 0.1 … word + 0.3) and, with `--final` (scene with the link line), `link_start` with the end already pulled
+  back and `SHORT` when under 0.8 s. Key = the whole phrase the pill covers (one word → a short pill). `MISS` =
+  read the SEG lines and add the heard spelling as `|alt` (ASR romanises loanwords: `โอเวอร์ไซส์` → `Oversize`).
+  Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
 - **Size every custom pill so it survives the auto-CTA (final scene):** the CTA pill first claims
   `[link_start − 0.1, …]` and every other pill of that scene ending after `link_start − 0.2` is pulled back to it,
   then every pill shorter than 0.8 s is dropped SILENTLY — no note, no report entry, it simply never renders.

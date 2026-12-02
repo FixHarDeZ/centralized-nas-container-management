@@ -1,0 +1,49 @@
+"""pilltime.py: the pure aligner (no whisper)."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pilltime as pt  # noqa: E402
+
+
+def norm(s):
+    return "".join(c for c in s.lower() if c.isalpha())
+
+
+def chars_of(words):
+    """[(word, t0, t1)] -> char list the way post_presenter.asr spreads a word over its chars."""
+    out = []
+    for w, t0, t1 in words:
+        n = norm(w)
+        step = (t1 - t0) / len(n)
+        out += [(c, t0 + k * step, t0 + (k + 1) * step) for k, c in enumerate(n)]
+    return out
+
+
+POLO = chars_of([("ใส่สบาย", 0.4, 1.2), ("ทรง", 1.3, 1.6), ("Oversize", 4.5, 5.2), ("ผ้าฟลีซ", 5.4, 6.0),
+                 ("ลิงก์ใต้คลิป", 8.6, 9.5)])
+
+
+def test_fuzzy_key_and_latin_alt():
+    rows, link = pt.plan_pills(POLO, [("Oversized Fit", ["โอเวอร์ไซส์", "oversize"])], norm)
+    r = rows[0]
+    assert r["heard"] == "oversize" and r["start"] == 4.4 and r["end"] == 5.5 and link is None
+
+
+def test_miss_reports_the_best_ratio():
+    rows, _ = pt.plan_pills(POLO, [("Waterproof", ["กันน้ำ"])], norm)
+    assert rows[0]["miss"] and rows[0]["best"] < pt.HIT
+
+
+def test_final_scene_pulls_back_to_the_link_line_and_marks_short():
+    rows, link = pt.plan_pills(POLO, [("Fleece", ["ผ้าฟลีซ"]), ("Comfy", ["ใส่สบาย"])], norm, final=True)
+    assert link == 8.6
+    fleece, comfy = rows
+    assert fleece["end"] == 6.3 and "short" not in fleece             # 5.3-6.3, ends before 8.4
+    late = chars_of([("ผ้าดี", 7.9, 8.3), ("ลิงก์", 8.6, 9.0)])
+    rows, link = pt.plan_pills(late, [("Soft", ["ผ้าดี"])], norm, final=True)
+    assert rows[0]["end"] == 8.4 and rows[0]["short"]                  # 7.8-8.4 = 0.6 s: post would drop it
+
+
+def test_parse_pill():
+    assert pt.parse_pill("Air Flow=ระบายอากาศ|airflow") == ("Air Flow", ["ระบายอากาศ", "airflow"])

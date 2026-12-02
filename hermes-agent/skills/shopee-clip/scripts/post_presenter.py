@@ -854,26 +854,12 @@ def main():
 
 
 def contact_sheet(video, pills, events, path):
-    from PIL import Image, ImageDraw
+    """One tile per pill and sub event, via framesheet.py (labels in a gutter, not on the frame)."""
+    import framesheet
     pts = [((p["t0"] + p["t1"]) / 2, "pill " + p["text"]) for p in pills]
     pts += [((e["t0"] + e["t1"]) / 2, f"sub {i}") for i, e in enumerate(events)]
     pts.sort()
-    tiles = []
-    for t, lab in pts:
-        f = path + f".{t:.2f}.png"
-        sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{t:.3f}", "-i", video, "-frames:v", "1",
-            "-vf", "scale=240:-2", f])
-        im = Image.open(f).convert("RGB"); os.remove(f)
-        d = ImageDraw.Draw(im)
-        d.rectangle((0, 0, 240, 18), fill=(0, 0, 0)); d.text((3, 3), f"{t:.2f}s {lab}"[:38], fill=(255, 255, 0))
-        tiles.append(im)
-    cols = 6
-    rows = math.ceil(len(tiles) / cols)
-    W, H = tiles[0].size
-    sheet = Image.new("RGB", (cols * W, rows * H), (40, 40, 40))
-    for i, im in enumerate(tiles):
-        sheet.paste(im, ((i % cols) * W, (i // cols) * H))
-    sheet.save(path, quality=88)
+    framesheet.sheet(video, [(t, f"{t:.2f}s {lab}"[:38], None) for t, lab in pts], path, tile=240, cols=6)
     print("sheet:", path, [f"{t:.2f} {l}" for t, l in pts])
 
 
