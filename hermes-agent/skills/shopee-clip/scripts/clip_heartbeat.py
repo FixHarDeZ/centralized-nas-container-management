@@ -37,6 +37,7 @@ PREP_CAP_MIN = 30                       # intake -> board; cal-d-protein-1mo 202
 DB = os.environ.get("HERMES_STATE_DB", "/opt/data/state.db")
 JOBS = os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
 STAMP = os.environ.get("HEARTBEAT_STAMP", "/opt/data/clips/logs/heartbeat.json")
+SKILL_SCRIPTS = os.environ.get("CLIP_SKILL_SCRIPTS", "/opt/data/skills/shopee-clip/scripts")
 SENT = os.environ.get("CLIP_SENT_STAMP", "/opt/data/clips/logs/last-sent.json")   # send_status / send_photo
 # a call naming a sender script put something on his phone — send_status.py, send_photo.py and a scratch
 # sendphoto_x.py / status1_x.py alike — but `clipjob.py status` (run all the time) sends nothing
@@ -191,7 +192,8 @@ def main():
         gate = None
         if job.get("mode") == "gameplay":
             try:
-                sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+                # cron runs the copy in /opt/data/scripts; clipjob lives with the skill
+                sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), SKILL_SCRIPTS]
                 import clipjob
                 gate = clipjob.queue_gate(job, time.time())
             except Exception:                                   # no gate = count from intake, as before
