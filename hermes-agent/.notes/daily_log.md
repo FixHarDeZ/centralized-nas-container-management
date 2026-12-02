@@ -2641,3 +2641,28 @@ grey studio photo; Flow sets with blank signs; a small separate accessory beside
 is NOT dropped by `drop_islands` (< 10 % of the biggest + outside its bbox = dropped; the 2-item test was ~27 %).
 `face_boxes` 5th value: only consumer is `head_box` (slices [:4]) — checked.
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
+
+### 2026-12-02 (2) 🛠 — Fix: "ที่แนะนำมาทำได้เลย งานแก้คลิปเดิมช่างมัน" — proposals 1-4 built, no old-clip repair
+- **4 revision keeps the first timing** (`45011a4`): `reopen` moves `timing` into `timing_earlier`; the revision's
+  delivery message adds "(รอบแรก …)".
+- **2 🎬 time box** (`45011a4`, `2f41225`): `TIMEBOX_MIN` 150 work-min (waits on Fix + queue excluded, revisions
+  exempt) → `note`/`stage` print `timebox` (no new sources/experiments, build from counted footage, say what was
+  cut). Heartbeat ⏰ line to Fix once (ส่งเท่าที่มี / ทำต่อ), clocked from `clipjob.queue_gate` — cron runs the copy
+  in `/opt/data/scripts`, so it imports clipjob from `CLIP_SKILL_SCRIPTS` (first version fell back silently).
+  Basis: 41 delivered 🎬 ran 36-166 min normally; long ones 175-545 all in footage.
+- **3 faster 🧑 post** (`1e0b6b8`, `2f166a2`): traces of polo (43 min) / shorts (48) / anessa (56) post: 2-3
+  hand-written ASR scripts per job for pill timing (4-5 min), 1-3 hand-written frame sheets, hand OCR. Built
+  `pilltime.py` (post_presenter's pcm16k/asr/norm + heavylock, fuzzy key|alt, `--final` link_start pull-back,
+  SHORT < 0.8 s) — replay vs IU's hand windows: polo 4.56/5.42 vs 4.50/5.50, shorts start 5.32 = 5.32, ps5 start
+  4.60 vs 4.46; 55 s cold, 19 s warm. `postsheet.py` (labels in a gutter, `--zoom`, ≤1600 px JPEG, prints the
+  "labels are not on-screen text" line; post_presenter `--sheet` uses it). Named postsheet because gameplay-clips
+  already has `framesheet.py` (commit 1e0b6b8 went out red on the unique-name test, fixed 2f166a2 — my chain let
+  `tail` swallow pytest's exit code). presenter-graphics §2's manual recipe → pilltime call; router step 11 +
+  frame-check → postsheet. NOT fixed by tools: polo's flag probe → clarify (8 min) and a ~7-min vision call.
+- **1 split-screen** (`cb29e70`): windows.py second decode 320x180 2 fps, centre-column edge / median column edge,
+  rolled ×5; window with ≥60 % frames > 2.5 = `SPLIT` + recipe line; segplan warns on a split pick without
+  `+win_x`/`+hero_x`/`+wide`. Replay: ittw trailer 5/6 split windows flagged (1.3 s W2 missed), single window
+  clean; rs3 0/3, village 0/20, wo-long 0/9. 160x90 separated worse (33 % vs 11 %). +~44 s per 172 s trailer.
+- Live synced `2f41225` (447 container tests), dry-run 0 drift, NAS /tmp cleaned. No deploy, no restart.
+- Watch next: 🎬 past 150 min → `timebox` in note output + one ⏰ line (may land near IU's own status line);
+  first 🧑 post using pilltime/postsheet (no asr_*/framesheet_* scratch files); first split-screen 🎬 SPLIT row.
