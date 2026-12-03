@@ -80,7 +80,7 @@ def test_a_model_number_stays_with_the_latin_name_before_it():
     rows = [("บินทะยานได้อิสระ", 2.4, 3.6), ("เนื้อเรื่องครบทั้งซีรีส์", 3.6, 5.0), ("บน", 5.06, 5.2),
             ("Switch", 5.2, 5.62), ("2", 5.62, 5.8), ("วางขายสิบธันวาคม", 5.9, 7.7)]
     out = pp.glue_connectors(pp.glue_numbers(phr(rows)))
-    assert [p["text"] for p in out] == ["บินทะยานได้อิสระ", "เนื้อเรื่องครบทั้งซีรีส์", "บน Switch 2", "วางขายสิบธันวาคม"]
+    assert [p["text"] for p in out] == ["บินทะยานได้อิสระ", "เนื้อเรื่องครบทั้งซีรีส์", "บน Switch 2", "วางขาย 10 ธันวาคม"]
     ev = texts(pp.build_events(out))
     assert not any(t.endswith("บน") for t in ev), ev
     assert not any("Switch / 2" in t or t.startswith("2") for t in ev), ev

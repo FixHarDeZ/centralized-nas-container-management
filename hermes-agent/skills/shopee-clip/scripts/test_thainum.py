@@ -109,3 +109,12 @@ def test_a_loanword_ending_in_a_silent_letter_is_not_flagged():
     phr, _, mode, _, _ = pp.align_script(["อัดแรงดัน", "3", "บาร์", "ฉีดโฟมข้นทั่วคัน"], chars(words), (3.1, 5.9))
     assert mode == "aligned"
     assert phr[2]["status"] == "matched", phr[2]
+
+
+def test_a_spelled_day_before_a_month_shows_as_digits():
+    """aot3 2026-12-02: the sub read "วางขายสิบธันวาคม"."""
+    assert tn.display_numbers("วางขายสิบธันวาคม") == "วางขาย 10 ธันวาคม"
+    assert tn.display_numbers("ยี่สิบห้ากุมภาพันธ์นี้") == "25 กุมภาพันธ์นี้"
+    assert tn.display_numbers("เริ่มสามสิบเอ็ดมีนาคม") == "เริ่ม 31 มีนาคม"
+    for s in ["กุมภาพันธ์", "เดือนธันวาคม", "หนึ่งเดียว", "สี่สิบสองธันวาคม"]:
+        assert tn.display_numbers(s) == s, s

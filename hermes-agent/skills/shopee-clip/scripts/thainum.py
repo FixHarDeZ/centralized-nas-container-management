@@ -92,6 +92,10 @@ UNITS = sorted("""ปี เดือน วัน สัปดาห์ อา�
 ซม เมตร วัตต์ องศา ปุ่ม ข้อ ใบ แผ่น ม้วน เม็ด แคปซูล ลูก ช่อ ห้อง ชั้น เครื่อง""".split(), key=len, reverse=True)
 NUM_WORDS = re.compile("((?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|ยี่|สิบ|เอ็ด|ร้อย|พัน|หมื่น)+)(?=(?:"
                        + "|".join(UNITS) + "))")
+MONTHS = ("มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน",
+          "ตุลาคม", "พฤศจิกายน", "ธันวาคม")
+# a spelled day before a month name: aot3 2026-12-02 shipped "วางขายสิบธันวาคม" (Fix: digits read faster)
+DAY_WORDS = re.compile("((?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|ยี่|สิบ|เอ็ด)+)(?=(?:" + "|".join(MONTHS) + "))")
 _WORD_INT = {}
 
 
@@ -105,14 +109,22 @@ def word_to_int(words):
 def display_numbers(text):
     """A spelled count before a unit shows as digits on screen: หนึ่งปีขึ้นไป -> 1 ปีขึ้นไป, สามพันมิลลิกรัม ->
     3,000 มิลลิกรัม (promom-cal-d-kiiz 2026-11-25: the sub read หนึ่งปีขึ้นไป under a 1 ปีขึ้นไป label). Only an
-    exact Thai reading followed by a unit word changes; the VO line itself is not touched."""
+    exact Thai reading followed by a unit word changes, or a day 1-31 before a month name (สิบธันวาคม -> 10 ธันวาคม);
+    the VO line itself is not touched."""
     def sub(m):
         n = word_to_int(m.group(1))
         if n is None:
             return m.group(0)
         lead = " " if m.start() and unicodedata.category(text[m.start() - 1])[0] in "LM" else ""
         return f"{lead}{n:,} "
-    return NUM_WORDS.sub(sub, text)
+
+    def day(m):
+        n = word_to_int(m.group(1))
+        if n is None or not 1 <= n <= 31:
+            return m.group(0)
+        lead = " " if m.start() and unicodedata.category(text[m.start() - 1])[0] in "LM" else ""
+        return f"{lead}{n} "
+    return DAY_WORDS.sub(day, NUM_WORDS.sub(sub, text))
 
 
 def is_number(text):
