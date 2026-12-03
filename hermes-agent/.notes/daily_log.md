@@ -2713,10 +2713,19 @@ Built:
   cue spans. Rolling format is in most trailer VTTs (dqm, tomb, gta6, ittw, rs3, sniper, m105, ps5-discdrive …).
   Replay on the dqm trailer: 0 → 13.8 s clean in 3 windows (IU's scratch 16.1 s: it dropped each cue's untagged
   first word — "Two" 21.28, "There" 26.84 — plus OCR text-span drift between runs, date reveal 73.40 vs 74.15).
-  STOP < 15 s is now honest for dqm (he built from 16.1). `vtt_is_song` unescapes `&gt;&gt;` (false `SONG?` on dqm's
+  Not apples-to-apples (ocr_frames 101 vs 125; the lost 72.46-74.15 died on OCR sample position, 25.58-26.73 on
+  PAD) — dqm shipped ✅ at 16.1 s; expect talky trailers to hit STOP < 15 s somewhat more often. `vtt_is_song` unescapes `&gt;&gt;` (false `SONG?` on dqm's
   narration). footage-sourcing §0 hand recipe → pointer.
-- Live synced `9fdfca8` (458 container tests), `--pull` = 0 new live edits, NAS /tmp scratch removed. No deploy,
-  no restart. Local suite 431 passed / 25 skipped.
+- `37e5444` build_v5 got the RAW captions as its `vtt` key: `vtt_gaps` unions cues, so dqm's `>> [music]` cue
+  (13.1-21.3) = speech where the table said W1 12.6-19.6 clean. windows.py now writes `<stem>_speech.vtt` with
+  `--vtt` too (word spans + VAD) and names its source; SKILL step 4 + footage-sourcing: plan `vtt` = that file.
+- `95df1c0` IU's 3 live edits made during highneck (specific-noun dup grep → run-mode-gates step 0, brand
+  sitemap/embedded-JSON gallery + free-probe triage, >2 colours = count free hands / fetch official renders);
+  clone stash `pulled-live-edits-20261203-b`.
+- Checked: post_presenter's sub clock does NOT share pilltime's head miss — it runs unprompted + prompted passes
+  (sweatpant-2 report: 8/8 phrases matched, first phrase t0 0.0).
+- Live synced `95df1c0` (458 container tests) at 10:58 while highneck sat at `packed shots [1]` (10:49, Fix renders
+  in Flow; post not started). NAS /tmp scratch removed. No deploy, no restart. Local suite 431 passed / 25 skipped.
 
 Proposals for Fix (not built):
 1. Subs over a WORN garment (cami-bra, vest; sweatpant 12-01 was the held one): subclear only tries beside/above
@@ -2730,7 +2739,7 @@ corner-wordmark erase helper (cami 4 scratch scripts); autogfx fx punch hunting 
 2.4-4.6, cause = the punch window, not a bug); windows PAD + build_v5 speech_margin double-up.
 12-02 watch items: pilltime/postsheet partly used (moleculogy skipped pilltime; sweatpant-2 hit the opening bug, now
 fixed); timebox / SPLIT not exercised; eye-verified head box + sticker on grey: no failure seen.
-Watch next: yuedpao-highneck-sweatshirt (open, waiting on Fix's board revision at sync time) = first 🧑 post on the
+Watch next: yuedpao-highneck-sweatshirt (open, packed 10:49 at the last sync) = first 🧑 post on the
 sub fix → `sub_linecheck` should PASS without a "break inside a word" line; next 🎬 with auto-subs → `vtt_spans`
 windows without a hand parser.
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
