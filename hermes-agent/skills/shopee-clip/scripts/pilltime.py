@@ -13,6 +13,7 @@ when ASR may romanise a loanword (โอเวอร์ไซส์ came back as
 len(key)±4, SequenceMatcher ratio >= 0.6). Window = [word start - 0.1, word end + 0.3]; with --final (the scene
 holding the link line) it ends by link_start - 0.2, and < 0.8 s is marked `short` (post drops it silently:
 plan it as a gfx --headline instead).
+An opening the prompted pass skipped (first SEG > 1 s in) is re-read without the prompt and printed first.
 Prints every SEG line, then the heard chars of each pill's window, then one JSON line:
   {"pills": [{"text", "start", "end", "heard", "ratio"} | {"text", "miss": true, "best": r}], "link_start": t|null}
 """
@@ -29,6 +30,7 @@ HIT = 0.6
 LEAD, TAIL = 0.1, 0.3          # presenter-graphics.md §2: ~0.1 s before the word, to its end + 0.3 s
 LINK_GAP, MIN_LEN = 0.2, 0.8   # auto-CTA pulls pills back to link_start - 0.2; shorter than 0.8 s = dropped
 LINK_KEY = "ลิงก์"
+HEAD_GAP = 1.0                 # first prompted segment later than this = re-read the head without the prompt
 
 
 def best_window(chars, key):
@@ -73,6 +75,22 @@ def plan_pills(chars, pills, norm, final=False):
     return rows, link_start
 
 
+def with_head(r, head_asr, gap=HEAD_GAP):
+    """Prompted whisper skips an opening it 'already read' in the prompt (yuedpao-sweatpant-2 2026-12-02: SEG from
+    3.06 s, the hook said at 0.20-2.66 missing, then a hand-written probe). When the first segment starts later
+    than `gap`, transcribe [0, that start] again WITHOUT the prompt and put it in front."""
+    if not r["segments"] or r["segments"][0][0] <= gap:
+        return r
+    t = r["segments"][0][0]
+    h = head_asr(t)
+    segs = [(s0, min(s1, t), x) for s0, s1, x in h["segments"] if s0 < t and x]
+    chars = [c for c in h["chars"] if c[1] < t]
+    if not segs:
+        return r
+    return {"text": (h["text"] + " " + r["text"]).strip(), "segments": segs + r["segments"],
+            "chars": chars + r["chars"], "head": True}
+
+
 def parse_pill(s):
     if "=" not in s:
         raise SystemExit(f"--pill needs '<pill text>=<spoken key>': {s!r}")
@@ -96,6 +114,7 @@ def main(argv=None):
     script = pp.script_from_prompt(a.shot) if a.shot else a.script
     dur = pp.ffdur(a.scene, "a:0")
     r = pp.asr(pp.pcm16k(a.scene, 0.0, dur), a.model, prompt=script)
+    r = with_head(r, lambda t: pp.asr(pp.pcm16k(a.scene, 0.0, t), a.model, prompt=None))
     for s0, s1, t in r["segments"]:
         print(f"SEG {s0:6.2f}-{s1:6.2f} {t}")
     rows, link = plan_pills(r["chars"], [parse_pill(p) for p in a.pill], pp.norm, a.final)

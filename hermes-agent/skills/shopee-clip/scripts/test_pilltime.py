@@ -47,3 +47,23 @@ def test_final_scene_pulls_back_to_the_link_line_and_marks_short():
 
 def test_parse_pill():
     assert pt.parse_pill("Air Flow=ระบายอากาศ|airflow") == ("Air Flow", ["ระบายอากาศ", "airflow"])
+
+
+def test_a_skipped_opening_is_read_again_without_the_prompt():
+    """yuedpao-sweatpant-2 2026-12-02: the prompted pass began at 3.06 s; the hook (0.20-2.66) was missing."""
+    r = {"text": "กางเกงวอร์มขายาว", "segments": [(3.06, 10.0, "กางเกงวอร์มขายาว")], "chars": chars_of([("กางเกง", 3.1, 3.6)])}
+    seen = []
+
+    def head(t):
+        seen.append(t)
+        return {"text": "ลุคนี้ใส่ไปไหน", "segments": [(0.2, 2.66, "ลุคนี้ใส่ไปไหน")],
+                "chars": chars_of([("ลุคนี้", 0.2, 0.9)])}
+    out = pt.with_head(r, head)
+    assert seen == [3.06]
+    assert out["segments"][0] == (0.2, 2.66, "ลุคนี้ใส่ไปไหน") and out["chars"][0][1] == 0.2
+    assert out["chars"][-1][1] >= 3.1
+
+
+def test_an_opening_already_heard_is_not_read_twice():
+    r = {"text": "x", "segments": [(0.3, 2.0, "x")], "chars": []}
+    assert pt.with_head(r, lambda t: (_ for _ in ()).throw(AssertionError("no head pass"))) is r

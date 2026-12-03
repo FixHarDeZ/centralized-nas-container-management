@@ -168,11 +168,8 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
   (word − 0.1 … word + 0.3) and, with `--final` (scene with the link line), `link_start` with the end already pulled
   back and `SHORT` when under 0.8 s. Key = the whole phrase the pill covers (one word → a short pill). `MISS` =
   read the SEG lines and add the heard spelling as `|alt` (ASR romanises loanwords: `โอเวอร์ไซส์` → `Oversize`).
-  **A SEG that starts mid-script is not proof the opening was not spoken** — SEG is an alignment aid, not a full
-  transcript of the clip; before flagging a dropped line, probe that window directly: `ffmpeg -t <end> -i <scene>
-  -vn -ac 1 -ar 16000 -f f32le -` → numpy float32 → `WhisperModel('small').transcribe(audio, language='th',
-  word_timestamps=True)`, passing the ARRAY rather than a file path (the file loader is what errors against the av
-  build uv resolves). ~20 s, 0 credits — a false "Flow dropped the line" costs a paid regen.
+  The prompted pass skips an opening it "already read" in the prompt, so pilltime re-reads a head before a first
+  SEG past 1 s WITHOUT the prompt and prints it first (sweatpant-2 12-02: hook 0.20-2.64 back) — no hand probe.
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
 - **Size every custom pill so it survives the auto-CTA (final scene):** the CTA pill first claims
   `[link_start − 0.1, …]` and every other pill of that scene ending after `link_start − 0.2` is pulled back to it,
