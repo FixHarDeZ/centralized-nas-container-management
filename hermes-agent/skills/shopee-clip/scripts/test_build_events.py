@@ -32,3 +32,69 @@ def test_a_word_said_after_a_pause_and_run_into_the_next_opens_the_next_event():
 def test_phrases_said_in_one_breath_still_share_an_event():
     rows = [("รถเปื้อนแค่ไหน", 0.0, 1.0), ("ดูก่อนกับหลังใช้ตัวนี้", 1.32, 2.62)]
     assert len(pp.build_events(phr(rows))) == 1
+
+
+# The 2-line subs that shipped broken while pythainlp was missing from the run (11-29..12-03)
+SHIPPED_BROKEN = ["เกมนี้ได้เล่นเป็นนักล่าไททัน", "ลุคนี้ใส่ไปไหนก็มีคนถามว่าซื้อที่ไหน", "ต้องการตัวที่เบาและกระชับ",
+                  "หูฟังเกมไร้สายตัวนี้ใช้ได้ทั้งมือถือและคอนโซล", "หยิบมาใส่บ่อยที่สุดในสัปดาห์นี้",
+                  "แว่นทรงกลมคู่นี้ใส่แล้วเกาหลีเกาใจสุดๆ"]
+
+
+def _clean(lines):
+    return all(pp.safe_break(a, b) for a, b in zip(lines, lines[1:])) and "".join(lines) != ""
+
+
+def test_split_never_orphans_a_vowel_or_tone_mark_without_pythainlp(monkeypatch):
+    monkeypatch.setitem(sys.modules, "pythainlp", None)        # the 11-29..12-03 run: no pythainlp
+    monkeypatch.setitem(sys.modules, "pythainlp.tokenize", None)
+    for s in SHIPPED_BROKEN:
+        lines = pp.split_thai(s)
+        assert "".join(lines) == s, lines
+        assert _clean(lines), lines
+
+
+def test_split_is_word_aware_with_pythainlp():
+    import pytest
+    pytest.importorskip("pythainlp")
+    from pythainlp.tokenize import word_tokenize
+    for s in SHIPPED_BROKEN:
+        lines = pp.split_thai(s)
+        assert "".join(lines) == s
+        if len(lines) == 2:
+            cut, pos = len(lines[0]), 0
+            ends = set()
+            for w in word_tokenize(s, engine="newmm"):
+                pos += len(w)
+                ends.add(pos)
+            assert cut in ends, (s, lines)
+
+
+def test_safe_break_rules():
+    assert not pp.safe_break("เล่นเป", "็นนักล่า")
+    assert not pp.safe_break("ตัวที่เ", "บาและ")
+    assert not pp.safe_break("Switch", "2")
+    assert pp.safe_break("เกมนี้ได้เล่น", "เป็นนักล่า")
+
+
+def test_a_model_number_stays_with_the_latin_name_before_it():
+    rows = [("บินทะยานได้อิสระ", 2.4, 3.6), ("เนื้อเรื่องครบทั้งซีรีส์", 3.6, 5.0), ("บน", 5.06, 5.2),
+            ("Switch", 5.2, 5.62), ("2", 5.62, 5.8), ("วางขายสิบธันวาคม", 5.9, 7.7)]
+    out = pp.glue_connectors(pp.glue_numbers(phr(rows)))
+    assert [p["text"] for p in out] == ["บินทะยานได้อิสระ", "เนื้อเรื่องครบทั้งซีรีส์", "บน Switch 2", "วางขายสิบธันวาคม"]
+    ev = texts(pp.build_events(out))
+    assert not any(t.endswith("บน") for t in ev), ev
+    assert not any("Switch / 2" in t or t.startswith("2") for t in ev), ev
+
+
+def test_a_count_still_joins_its_unit():
+    out = pp.glue_numbers(phr([("ได้", 0.0, 0.4), ("20", 0.5, 0.8), ("กรัมโปรตีน", 0.8, 1.5)]))
+    assert [p["text"] for p in out] == ["ได้", "20 กรัมโปรตีน"]
+
+
+def test_main_refuses_without_pythainlp(monkeypatch, tmp_path):
+    import pytest
+    monkeypatch.setitem(sys.modules, "pythainlp", None)
+    monkeypatch.setattr(sys, "argv", ["post_presenter.py", str(tmp_path / "plan.json")])
+    with pytest.raises(SystemExit) as e:
+        pp.main()
+    assert "pythainlp" in str(e.value.code) and "--with pythainlp" in str(e.value.code)

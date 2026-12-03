@@ -77,6 +77,11 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   `Beat N hands:` rows and conditional prose can never break the ledger.
 - CTA: only on the final shot, and only if the clip is light (heavy-content clips skip it).
 - No price, no unverified claims (%, seconds, certifications) in any line.
+- **CJK title (JP/CN import):** the product's OWN title is the usual CJK-gate trigger — habit puts it in the
+  board's พากย์ line and the 🔎 cover line. It enters neither: Thai TTS garbles a non-Thai title (the brand-name
+  rule already keeps an uncertain reading out of VO), and CJK never goes into any outbound line — describe the
+  cover in Thai prose (`ชื่อเกมภาษาญี่ปุ่นสีเงิน` plus the Latin subtitle when the box prints one) and write the VO
+  without the title (the wordmark is on the box in frame).
 
 ## Running an approved board
 - Each shot is its own independent generation (Settings: Video, Ingredients, 9:16, 720p, the shot's seconds, x1). Shot 2 onward starts from the previous shot's last frame (router step 6; `clipjob.py pack` sends that frame and `reserve` enforces the order). Repeat one continuity block (presenter look, backdrop, lighting) verbatim in every shot prompt.

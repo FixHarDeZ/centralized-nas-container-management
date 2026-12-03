@@ -101,7 +101,7 @@ def expand_mai_yamok(s):
         try:
             from pythainlp.tokenize import word_tokenize
             last = word_tokenize(head, engine="newmm")[-1] if head else ""
-        except Exception:
+        except ImportError:
             last = head[-2:]
         s = head + last + s[i + 1:]
     return s
@@ -325,29 +325,78 @@ def glue_names(words, known):
     return out
 
 
+# A Thai vowel / tone mark written AFTER its consonant, and one written BEFORE it. A line may never start with
+# the first or end with the second: "เล่นเป" / "็นนักล่า" (aot3 2026-12-02) and "ตัวที่เ" / "บาและ" (yuedpao-vest
+# 2026-12-03) shipped when pythainlp was missing from the run and the split fell back to single characters.
+FOLLOW_MARKS = set("\u0e30\u0e31\u0e32\u0e33\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a\u0e45"
+                   "\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e")
+LEAD_VOWELS = set("\u0e40\u0e41\u0e42\u0e43\u0e44")
+NLP_RUN = ("uv run --with faster-whisper --with numpy --with pillow --with pythainlp "
+           "python <skill>/scripts/post_presenter.py <plan> --workdir <wd> --out out.mp4")
+
+
+def safe_break(left, right):
+    """True when a line may end with `left` and the next one start with `right`."""
+    if not left or not right:
+        return False
+    if right[0] in FOLLOW_MARKS or left[-1] in LEAD_VOWELS:
+        return False
+    return not (left[-1].isascii() and left[-1].isalnum() and right[0].isascii() and right[0].isalnum())
+
+
+def clusters(s):
+    """Dictionary-free fallback: cut only where `safe_break` allows (no orphan vowel / tone mark, no Latin word
+    cut). Not word-aware - `main` refuses to run without pythainlp; this keeps a library caller readable."""
+    out = []
+    for ch in s:
+        if out and safe_break(out[-1], ch):
+            out.append(ch)
+        elif out:
+            out[-1] += ch
+        else:
+            out.append(ch)
+    return out
+
+
+def glue_latin_numbers(words):
+    """`Switch` `·` `2` -> `Switch 2`: a model number stays with the Latin name before it (aot3 2026-12-02 broke
+    "Switch" / "2 วางขาย…")."""
+    out = []
+    for w in words:
+        if (len(out) >= 2 and w.strip() and w.strip().isdigit() and not out[-1].strip()
+                and out[-2][-1:].isascii() and out[-2][-1:].isalpha()):
+            sp = out.pop()
+            out[-1] += sp + w
+        else:
+            out.append(w)
+    return out
+
+
 def thai_words(s):
     try:
         from pythainlp.tokenize import word_tokenize
         from pythainlp.corpus import thai_words as corpus
         from pythainlp.util import dict_trie
-        known = set(corpus()) | set(KEEP)
-        return glue_names(word_tokenize(s, engine="newmm", custom_dict=dict_trie(known)), known)
-    except Exception:
-        return list(s)
+    except ImportError:
+        return glue_latin_numbers(clusters(s))
+    known = set(corpus()) | set(KEEP)
+    return glue_latin_numbers(glue_names(word_tokenize(s, engine="newmm", custom_dict=dict_trie(known)), known))
 
 
 def split_thai(s):
-    """Split one long Thai phrase into 2 lines at a word boundary near the middle."""
+    """Split one long Thai phrase into 2 lines at a word boundary near the middle (never inside a cluster)."""
     words = thai_words(s)
     best, bi = None, None
     acc = ""
     for k in range(1, len(words)):
         acc += words[k - 1]
         rest = "".join(words[k:])
+        if not safe_break(acc.rstrip(), rest.lstrip()):
+            continue
         cost = max(text_w(acc), text_w(rest))
         if best is None or cost < best:
             best, bi = cost, acc
-    return [bi, s[len(bi):]] if bi else [s]
+    return [bi.rstrip(), s[len(bi):].lstrip()] if bi else [s]
 
 
 RANK = {"matched": 0, "partial": 1, "fallback": 2, "unmatched": 3}
@@ -367,9 +416,41 @@ def glue_numbers(phr):
                         status=max(prev["status"], q["status"], key=lambda s: RANK.get(s, 9)))
             continue
         q["_num"] = thainum.is_number(p["text"])
+        if (q["_num"] and prev and q["status"] != "SKIPPED" and prev["status"] != "SKIPPED"
+                and prev["text"][-1:].isascii() and prev["text"][-1:].isalpha()):
+            # a model number after a Latin name: `Switch` `2` -> `Switch 2`, not "2 วางขาย…" (aot3 2026-12-02)
+            prev.update(text=prev["text"] + " " + q["text"], t1=q["t1"],
+                        status=max(prev["status"], q["status"], key=lambda s: RANK.get(s, 9)))
+            continue
         out.append(q)
     for q in out:
         q.pop("_num", None)
+    return out
+
+
+# a preposition / conjunction said as its own phrase opens what follows: it never ends a sub event
+# (aot3 2026-12-02: "…เนื้อเรื่องครบทั้งซีรีส์ บน" / "Switch 2 วางขาย…")
+CONNECTORS = {"บน", "ใน", "ที่", "กับ", "ของ", "จาก", "สำหรับ", "และ", "หรือ", "แต่", "ถึง", "เพื่อ", "ตาม"}
+
+
+def glue_connectors(phr, max_gap=0.6):
+    """A phrase that is only a connector joins the next phrase (t0 of the connector, t1 of the next)."""
+    out, hold = [], None
+    for p in phr:
+        q = dict(p)
+        if hold is not None:
+            if q["status"] != "SKIPPED" and q["t0"] - hold["t1"] <= max_gap:
+                q.update(text=hold["text"] + " " + q["text"], t0=hold["t0"],
+                         status=max(hold["status"], q["status"], key=lambda s: RANK.get(s, 9)))
+            else:
+                out.append(hold)
+            hold = None
+        if q["status"] != "SKIPPED" and q["text"].strip() in CONNECTORS:
+            hold = q
+            continue
+        out.append(q)
+    if hold is not None:
+        out.append(hold)
     return out
 
 
@@ -454,6 +535,10 @@ def main():
                     help="210 = pill box ~y196-252, below the y192 top-UI band (safe-zones.md)")
     ap.add_argument("--whoosh-gain", type=float, default=0.35, help="linear gain of whoosh vs VO bed")
     a = ap.parse_args()
+    try:   # word-aware sub line breaks; without it they fell back to single characters (11-29..12-03, 6+ clips)
+        import pythainlp  # noqa: F401
+    except ImportError:
+        sys.exit("REFUSED: pythainlp is missing - subtitle lines would break inside words. Rerun as:\n  " + NLP_RUN)
     import heavylock
     heavylock.acquire("post_presenter")
     plan = json.load(open(a.plan, encoding="utf-8"))
@@ -534,7 +619,7 @@ def main():
         # silence snapping: speech edges from silencedetect beat Whisper's cross-attention times
         starts = [b for a_, b in sil]           # speech resumes
         ends = [a_ for a_, b in sil]            # speech stops
-        evs = build_events(glue_numbers(phr))
+        evs = build_events(glue_connectors(glue_numbers(phr)))
         nsnap = 0
         for e in evs:
             s = snap(e["t0"], starts, 0.30)

@@ -16,6 +16,9 @@ Verdict:
   * every gap sample: 0 bands
   * x-extent per band is printed, so a truncated line shows up as a width
     far shorter than the other band of the same event.
+  * no line break inside a Thai cluster: a line may not START with a vowel / tone mark written after its
+    consonant, nor END with a vowel written before it ("เล่นเป" / "็นนักล่า", "ตัวที่เ" / "บาและ" shipped
+    11-29..12-03 while post_presenter ran without pythainlp). Text-only, no render needed.
 
 Exit 0 = structure OK, 1 = mismatch. Do NOT try to catch this with vision
 OCR instead: it tends to report only the first line either way.
@@ -122,6 +125,18 @@ def verdict(rows, want):
     return False, ""
 
 
+FOLLOW_MARKS = set("\u0e30\u0e31\u0e32\u0e33\u0e34\u0e35\u0e36\u0e37\u0e38\u0e39\u0e3a\u0e45"
+                   "\u0e47\u0e48\u0e49\u0e4a\u0e4b\u0e4c\u0e4d\u0e4e")
+LEAD_VOWELS = set("\u0e40\u0e41\u0e42\u0e43\u0e44")
+
+
+def broken_breaks(text):
+    """-> ['left|right', ...] for every \\N that cuts a Thai cluster."""
+    parts = text.split("\\N")
+    return [f"{a}|{b}" for a, b in zip(parts, parts[1:])
+            if (b[:1] in FOLLOW_MARKS) or (a[-1:] in LEAD_VOWELS)]
+
+
 def bands(png):
     """-> [(y0, y1, x_min, x_max)] of lit text bands in Y0-Y1."""
     return bands_of(lit_rows(png))
@@ -154,6 +169,10 @@ def main():
         samples.append(("gap", "tail", min(ev[-1][1] + 0.5, dur - 0.1), 0, 0))
 
     fail = 0
+    for i, (_, _, t, _) in enumerate(ev):
+        for bad in broken_breaks(t):
+            fail += 1
+            print(f"event {i}: FAIL line break inside a word '{bad}' - re-run post_presenter WITH pythainlp")
     tmp = os.path.join(wd, ".subline.png")
     for kind, idx, t, want, mv in samples:
         grab(probe, t, tmp)

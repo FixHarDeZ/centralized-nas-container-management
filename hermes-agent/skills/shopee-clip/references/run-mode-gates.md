@@ -59,6 +59,9 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
 
 ## Duplicate order — the same product arriving again
 A `clip-log.jsonl` row for that product does not say WHICH case this message is. Settle it before any spend:
+0. **A grep hit is not yet a duplicate:** print each hit WITH context (`grep -io ".\{0,15\}<word>.\{0,15\}"`)
+   and read it — a type word sits inside unrelated words (`บรา` inside `แถบราคา`, a price phrase), so only a hit
+   whose surrounding TEXT names the product type counts.
 1. **Confirm the earlier one actually landed:** a `delivery-log.jsonl` row with `ok: true` for that job AND
    `status` showing no open job. A delivered row WITH an open job means a shot is coming back, not a new order.
 2. **Prove which of this order's photos are the same ones:** `sha256sum` EVERY image he sent this time (an

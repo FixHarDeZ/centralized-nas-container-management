@@ -19,7 +19,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
   → Skill sync. Runtime data: `/opt/data/clips/` (workdirs in `work/<job>`).
 - **A missed gate is fixed in code, not in prose.** If you skipped a rule, add the check to `clipjob.py`
   (with a test) instead of adding another paragraph here. 15 KB budget, enforced by a test.
-- File names are unique across the 3 clip skills: one not in this skill lives in flow-driver/gameplay-clips.
+- File names are unique across the 3 clip skills: one not here lives in flow-driver/gameplay-clips.
 
 ## Hard rules (every mode)
 - No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags.
@@ -32,22 +32,18 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 ## Flow of an order
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix
    (a clip with no caption is a shot coming back until `status` says otherwise, not a new order).
-   Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), never from memory.
-   Rows carry `stage` + `last`: after a context loss (refusal, reset, bare "ต่อ") continue from `last` + the
-   workdir, never from `session_search`.
-   Duplicate check: `grep -i "<product type word, not the brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`. Exit 0 is not yet a duplicate — print each hit WITH context
-   (`grep -io ".\{0,15\}<word>.\{0,15\}"`) and read it first: a type word sits inside unrelated words
-   (`บรา` inside `แถบราคา`, a price phrase), so only a hit whose surrounding TEXT names the product type counts. A duplicate is confirmed with Fix before any spend (it may ride on the
-   board's ⚠️ line) — how to prove it and the three buttons: `references/run-mode-gates.md` → Duplicate order.
-   Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job (reuse the old sources).
+   Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
+   After a context loss (refusal, reset, bare "ต่อ") continue from the row's `last` + the workdir, never
+   `session_search`.
+   Duplicate check: `grep -i "<product type word, not the brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`; exit 0 = read each hit in context first. A duplicate is confirmed with Fix before any spend (it may ride on the
+   ⚠️ line) — proof + buttons: `references/run-mode-gates.md` → Duplicate order.
+   Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job, reuse the sources.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
    `clipjob.py note <job> "<done; next>"` after Q1, the photo gate and the board (🎬: `new` here instead).
 1. **Intake** (before any question that costs time). Run
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (the JOB workdir
    `intake` made — never the shared root), then do
-   one vision pass on the sheet (`question=` only; `prompt=` is ignored). Take the sheet path from the JSON
-   line the script prints (`sheet` key): it is `<workdir>/intake_sheet.jpg`, not a guessed `sheet.jpg` — a wrong
-   path fails the vision call, and a failed call still burns the job's vision budget. The gateway already described each
+   one vision pass on the sheet (`question=` only; `prompt=` is ignored). Sheet = the printed `sheet` key. The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode** (`clarify`, one question, buttons):
@@ -89,10 +85,8 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    plus the no-on-screen-text block. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Never write the character's
    name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Then:
-   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). Credits (board, Q3): `clipjob.py cost --seconds 8,6` — standalone, because
-   `cost <job>` before `new` reads an empty shot plan and prints 0. The ref is whatever path you pass: `intake`
-   names it `img1.jpg`, so every downstream `--product` and plan.json `product` repeats THAT path, not the
-   `ref1.jpg` the examples show. workdir = `/opt/data/clips/work/<job>`
+   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). Credits (board, Q3): `clipjob.py cost --seconds 8,6` (standalone: `cost <job>` before
+   `new` prints 0); later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
 8. **Q3 — who drives Flow** (`clarify`, one question, cost in the text):
    `["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈<cost> เครดิต ถ้าติดจะสลับเป็นโหมด prompt ให้เอง)"]`.
    Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
@@ -103,9 +97,8 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>"`
-     (pass the quote exactly as received — `ingest` parses only the `[ช็อต K · job]` tag, so a quote the
-     gateway cut mid-prompt is still fine as-is; rebuilding/paraphrasing the body is what fails, and text with
-     no tag = `not a reply to a shot prompt`); none → ask which shot (buttons),
+     (the quote as received — only its `[ช็อต K · job]` tag is read, a cut quote is fine; no tag =
+     `not a reply to a shot prompt`); none → ask which shot (buttons),
      `--shot K` (one shot waiting = that K, no ask).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at
@@ -137,16 +130,14 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     It refuses on unapproved shots, empty graphics, bad hashtags, a repeated post hook/comment, a failed verify-clip,
     a cut 🎬 end-card title, or a report flag Fix has not decided (one he passed is not — put it in `--notes`).
-    `--post-hook` / `--comment` (hooks.md → Post hook / Comment): another selling point than any hooks.md line
-    or the spoken hook — the bigram match refuses rephrasings.
+    `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (a rephrasing is refused).
     Undecided flag: ask with its frame time; as-is = one `--ack "<flag>=<his
     call>"` per flag (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`. A failed send =
     rerun it. No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end the turn (🤖: close
     Chrome first). A 🏁 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
 12b. **Close-out with no clip** (Fix orders the skip, `status` shows no shot file): `references/run-mode-gates.md`
    → Close-out. Never stage or imply a clip.
-12c. **Re-send of an already-delivered package** (`ขอคลิป hashtag และปักตะกร้า`, `สรุปอีกรอบ`): resolve WHICH
-   clip first — `references/run-mode-gates.md` → Re-send.
+12c. **Re-send of a delivered package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,
     close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed shot review (✅/🔁), never a cancel.
 
@@ -157,9 +148,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 ## Talking to Fix
 - One status line when something blocks, sent then, not at the end. Credit cost goes inside any question
   that spends credits. Short "ok/ได้" to your own go/no-go question = yes.
-- **A long silent stretch also needs a line** (post, 🤖 browser drive, per-shot frame review): one short
-  line at each stage transition — `references/house-rules.md` → Status lines.
-- He reads on the phone: buttons over typing, no walls of text, never ask him to check a UI.
+- **A long silent stretch needs a line** at each stage transition (post, 🤖 drive, frame review):
+  `references/house-rules.md` → Status lines.
+- He reads on a phone: buttons over typing, no walls of text, never ask him to check a UI.
 - **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).
 - Senders parse no flags: `S/send_status.py` posts its FIRST argument as is (never `--help`).

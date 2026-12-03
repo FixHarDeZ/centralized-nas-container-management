@@ -60,3 +60,10 @@ def test_a_sub_moved_off_the_product_is_read_where_it_was_drawn(tmp_path):
     y0, y1 = slc.window(608, 2)
     assert y0 <= 672 - 2 * 58 and y1 >= 672 and y1 <= slc.Y0 + 30     # the moved sub's rows, not the band
     assert slc.window(0, 1) == (slc.Y0, slc.Y1)
+
+
+def test_a_break_inside_a_thai_cluster_is_caught():
+    assert slc.broken_breaks("เกมนี้ได้เล่นเป\\N็นนักล่าไททัน") == ["เกมนี้ได้เล่นเป|็นนักล่าไททัน"]
+    assert slc.broken_breaks("ต้องการตัวที่เ\\Nบาและกระชับ") == ["ต้องการตัวที่เ|บาและกระชับ"]
+    assert slc.broken_breaks("เกมนี้ได้เล่น\\Nเป็นนักล่าไททัน") == []
+    assert slc.broken_breaks("ลิงก์ใต้คลิปเลย") == []

@@ -157,9 +157,9 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
   the flags leave out is reported to Fix as not fitting, never placed by hand.
 
 ### 2. `post_presenter.py`
-Run it as `uv run --with numpy --with faster-whisper python …/post_presenter.py <plan> --workdir <wd> --out out.mp4`,
-with each scene's `video` pointing at its `scene_fx.mp4` (PCM load needs numpy, sub timing needs faster-whisper;
-this host ships no numpy outside `uv`).
+Run it as `uv run --with numpy --with faster-whisper --with pillow --with pythainlp python …/post_presenter.py <plan> --workdir <wd> --out out.mp4`,
+with each scene's `video` pointing at its `scene_fx.mp4` (PCM load needs numpy, sub timing needs faster-whisper,
+sub line breaks need pythainlp — without it they cut inside words, `เป` / `็น`, 11-29..12-03; the script refuses).
 - **Pill `start`/`end` are scene-local seconds you write into `plan.json` BEFORE this run — measure them with
   `scripts/pilltime.py`, never a hand-written ASR script** (12-01/12-02: 2-3 scratch ASR scripts per job, 4-5 min):
   `uv run --with faster-whisper --with numpy python S/pilltime.py <scene_fx.mp4> --shot <wd>/shotK.txt

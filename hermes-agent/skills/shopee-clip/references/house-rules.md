@@ -90,21 +90,15 @@
   images (headline text, staged lifestyle shots) are storyboard input only; apply that default and say so in one line.
 - **Answer repeated image sends once per batch**: one short line per image (usable or not, what is still missing).
 - Once an order is clear, never repeat a question across several image messages.
-- **Every outbound Thai message passes the CJK/full-width gate** (a stray pair typed into Thai reads as corruption
-  to Fix). `send_status.py` / `send_photo.py` refuse such a line (exit 3, nothing sent; emoji pass) — send through
+- **Every outbound Thai message passes the CJK/full-width gate** (a stray pair in Thai reads as corruption). `send_status.py` / `send_photo.py` refuse such a line (exit 3, nothing sent; emoji pass) — send through
   them, never a scratch sender (they also stamp the time `clip_heartbeat` reads); a `clarify` is typed
-  straight into the tool call, so run `send_status.py --check "<string>"` on EVERY string you type — each
+  straight into the tool call: run `send_status.py --check "<string>"` on EVERY string you type — each
   `question`, each choice, and `deliver`'s `--caption` / `--post-hook` / `--comment` / `--notes` — then type that
   exact string (a check covers only what it was pointed at).
   **A multi-line board goes out from its file:** `<workdir>/board.txt` → `send_status.py --check "$(cat <file>)"`,
-  then send with the SAME `"$(cat <file>)"` (checked = sent; retyping can't promise that). Never
-  send a flagged line, and never quote the characters when correcting — describe the word instead
-  ("พิมพ์ผิด 1 คำเป็นอักขระแปลก ๆ ที่บรรทัดนั้น"). Do not leave the corrupted line as the last word.
-  **The usual trigger on a JP/CN import is the PRODUCT'S OWN title** — habit puts it in the board's พากย์ line and
-  the 🔎 cover line. It enters neither: Thai TTS garbles a non-Thai title (the brand-name rule already keeps an
-  uncertain reading out of VO), and CJK never goes into any outbound line — describe the cover in Thai prose
-  (`ชื่อเกมภาษาญี่ปุ่นสีเงิน` plus the Latin subtitle when the box prints one) and write the VO without the title
-  (the wordmark is on the box in frame).
+  then send the SAME `"$(cat <file>)"`. Never send a flagged line, never quote the characters when correcting —
+  describe the word ("พิมพ์ผิด 1 คำเป็นอักขระแปลก ๆ ที่บรรทัดนั้น"); never leave the corrupted line as the last word.
+  Usual trigger: a JP/CN title on the board (`templates/storyboard.md` → CJK title).
 
 ## Vision budget
 **Every `vision_analyze` counts, a TIMED-OUT call included** (it burns the check whether or not it answered —
