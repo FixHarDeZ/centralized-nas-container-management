@@ -98,3 +98,31 @@ def test_main_refuses_without_pythainlp(monkeypatch, tmp_path):
     with pytest.raises(SystemExit) as e:
         pp.main()
     assert "pythainlp" in str(e.value.code) and "--with pythainlp" in str(e.value.code)
+
+
+# aot3-20261115 report.json scene 1 (2026-12-02): "บน Switch" heard as 'ส์บนสวิต', Fix waited 7 min on the flag
+AOT3 = [("เกมนี้ได้เล่นเป็นนักล่าไททัน", "matched", 0.0, 2.1), ("บินทะยานได้อิสระ", "matched", 2.5, 3.58),
+        ("เนื้อเรื่องครบทั้งซีรีส์", "matched", 3.58, 5.06), ("บน", "fallback", 5.06, 5.2),
+        ("Switch", "fallback", 5.2, 5.62), ("2", "matched", 5.62, 5.96), ("วางขายสิบธันวาคม", "matched", 6.36, 7.62)]
+AOT3_INS = [{"asr": "ส์บนสวิต", "t0": 5.06, "t1": 5.62}]
+
+
+def aot3():
+    return [{"text": t, "status": s, "t0": a, "t1": b} for t, s, a, b in AOT3]
+
+
+def test_a_latin_word_heard_in_thai_between_matched_phrases_is_auto_ok():
+    okp, oki, notes = pp.auto_ok(aot3(), AOT3_INS)
+    assert okp == {3, 4} and oki == {0}
+    assert "auto-ok" in notes[0] and "Switch" in notes[0] and "ส์บนสวิต" in notes[0]
+
+
+def test_without_speech_there_the_flag_stays():
+    assert pp.auto_ok(aot3(), []) == (set(), set(), [])                        # Flow may never have said it
+    rows = aot3()
+    rows[5]["status"] = "fallback"                                              # "2" unmatched too: no anchor
+    rows[6]["status"] = "partial"
+    assert pp.auto_ok(rows, AOT3_INS)[0] == set()
+    thai = aot3()
+    thai[4]["text"] = "สวิตช์"                                                  # a Thai word is not excused
+    assert pp.auto_ok(thai, AOT3_INS)[0] == set()

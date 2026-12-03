@@ -400,6 +400,42 @@ def split_thai(s):
 
 
 RANK = {"matched": 0, "partial": 1, "fallback": 2, "unmatched": 3}
+LATIN = re.compile(r"[A-Za-z]")
+HEARD_SHARE = 0.6
+
+
+def auto_ok(phr, ins):
+    """Interpolated phrases that need no listen: -> (phrase indices, insertion indices, notes).
+    aot3 2026-12-02: "บน Switch" came back as ASR 'ส์บนสวิต' — Whisper spelled the Latin word in Thai, so both
+    phrases fell back to interpolated timing and Fix waited 7 min on a clarify for a line Flow said fine.
+    A run of `fallback` phrases counts as said when ALL hold: matched phrases on both sides; every phrase is
+    Latin or a connector (CONNECTORS / <= 3 chars) and at least one is Latin; and an ASR insertion covers at least
+    HEARD_SHARE of the run's window (Flow spoke something there). Without that insertion the flag stays: that is
+    presenter-post.md's "Flow never spoke it" case."""
+    okp, oki, notes = set(), set(), []
+    i = 0
+    while i < len(phr):
+        if phr[i]["status"] != "fallback":
+            i += 1
+            continue
+        j = i
+        while j + 1 < len(phr) and phr[j + 1]["status"] == "fallback":
+            j += 1
+        run = phr[i:j + 1]
+        texts = [p["text"].strip() for p in run]
+        sides = i > 0 and j + 1 < len(phr) and phr[i - 1]["status"] == phr[j + 1]["status"] == "matched"
+        kinds = all(LATIN.search(t) or t in CONNECTORS or len(t) <= 3 for t in texts) and any(LATIN.search(t) for t in texts)
+        t0, t1 = run[0]["t0"], run[-1]["t1"]
+        cover = [(k, x) for k, x in enumerate(ins) if x["t0"] < t1 and t0 < x["t1"]]
+        heard = sum(min(t1, x["t1"]) - max(t0, x["t0"]) for _, x in cover)
+        if sides and kinds and t1 > t0 and heard >= HEARD_SHARE * (t1 - t0):
+            okp.update(range(i, j + 1))
+            oki.update(k for k, _ in cover)
+            notes.append(f"'{' '.join(texts)}' {t0:.2f}-{t1:.2f}s auto-ok: ASR heard "
+                         f"'{' '.join(x['asr'] for _, x in cover)}' there between matched phrases (a Latin word "
+                         "spelled in Thai) - timing interpolated, no listen needed")
+        i = j + 1
+    return okp, oki, notes
 
 
 def glue_numbers(phr):
@@ -666,7 +702,11 @@ def main():
                            "t0": round(p["t0"], 2), "t1": round(p["t1"], 2)} for p in phr],
               "inserted_by_flow": ins, "speech_onset_err_s": onset, "pause_errors": terr,
               "boundaries_snapped": nsnap, "events": len(evs)}
-        for p in phr:
+        okp, oki, oknotes = auto_ok(phr, ins)
+        report.setdefault("notes", []).extend(f"scene{k+1}: {n}" for n in oknotes)
+        for n_, p in enumerate(phr):
+            if n_ in okp:
+                continue
             if p["status"] == "SKIPPED":
                 report["flags"].append(f"scene{k+1}: script phrase '{p['text']}' SKIPPED - no audio "
                                        f"left for it between its neighbours; subtitle dropped")
@@ -678,7 +718,9 @@ def main():
                 report["flags"].append(f"scene{k+1}: script phrase '{p['text']}' timing interpolated "
                                        f"{p['t0']:.2f}-{p['t1']:.2f}s (ASR spelled it differently, e.g. "
                                        f"Latin brand name, or Flow garbled it) - listen to confirm")
-        for i in ins:
+        for n_, i in enumerate(ins):
+            if n_ in oki:
+                continue
             report["flags"].append(f"scene{k+1}: Flow said '{i['asr']}' @{i['t0']}-{i['t1']}s "
                                    f"(ASR) - not in script, no subtitle shown")
         report["scenes"].append(st)
