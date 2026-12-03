@@ -2743,3 +2743,35 @@ Watch next: yuedpao-highneck-sweatshirt (open, packed 10:49 at the last sync) = 
 sub fix → `sub_linecheck` should PASS without a "break inside a word" line; next 🎬 with auto-subs → `vtt_spans`
 windows without a hand parser.
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
+
+### 2026-12-03 (2) 🛠 — Fix: "ซับขึ้นบรรทัดใหม่โดยสระแยกกับพยัญชนะ (vest 'เ / บา') … และที่แนะนำมาทำได้เลย"
+- **Vest "เ / บา"** = the per-character split fixed in `bf1aa1e` (live 10:40). Proof: yuedpao-highneck-sweatshirt
+  (post 10:59, delivered 11:13) = first 🧑 on it — "หยิบมาใส่บ่อย / ที่สุดในสัปดาห์นี้" (12-01 shipped "บ่อยท / ี่สุด");
+  vest's own lines re-split on live code: "ต้องการตัวที่ / เบาและกระชับ". Vest clip itself NOT re-rendered (offered).
+- `1b5c0e1` IU's live poster-cover edit ported (measure detail regions in one PIL pass); clone stashes
+  `pulled-live-edits-20261203-c` / `-d` (the second = same edit before the clone pulled the port).
+- **3 day → digits** `e52062f`: `display_numbers` turns a Thai day 1-31 before a full month name into digits
+  ("วางขายสิบธันวาคม" → "วางขาย 10 ธันวาคม"); bare กุมภาพันธ์ (holds พัน) and > 31 untouched.
+- **5 end card** `e53b83c`: rescoped after a replay — dqm's 'SS2' was the PS5 logo TOP RIGHT, and SQUARE ENIX top
+  LEFT was kept as title (corner rule dropped bottom corners only), so the union spanned the frame → crop null →
+  IU hand-OCR'd. Corner logos dropped top or bottom now; dqm replay crop [351,274,1228,432], no problem line (IU's
+  hand crop 381,261,1159,499), preview = title only. My first guess ("badge inside the title = logo art") was wrong
+  and reverted before commit. The 4.3 s card is NOT too long: it holds the CTA line (`--last-min`) — earlier
+  proposal text was wrong on that.
+- **4 sticker** `292ea48`: `cutout_png` kept the photo's margin (transparent) — moleculogy's thin bottle on a
+  950x950 packshot rendered at ~60 % of h. `presenter_fx.cut_layers` cuts at ≤2x, crops to the alpha box, scales
+  so h = product height (rect without own alpha unchanged); `cut_aspect()` feeds autogfx placement (w_est = render);
+  w/h < 0.5 may grow to h 300. Real ref1.jpg: aspect 0.21, 0.7 s at h 220. Also affects presenter_fx overlay mode
+  (h = product height there too).
+- **2 auto-ok** `5801f39`: `post_presenter.auto_ok` clears a fallback run with matched neighbours, Latin/connector
+  texts (≥1 Latin) and an ASR insertion over ≥ 60 % of its window → report note "auto-ok … no listen needed", both
+  flags dropped (aot3 "บน Switch" / 'ส์บนสวิต'). No insertion = flag stays. presenter-post.md: mention it in the recap.
+- **1 subs over a worn garment — not built.** Sheet of cami/vest at the stuck subs: the band already sits on the
+  hem / lower body; straps, neckline, bra (cami) and chest pockets (vest) stay clear. The safe zone (x 60-580,
+  y 270-832) has no spot that misses a torso-wide box, the only move is 17 px lower, and geometry cannot tell a
+  worn garment from a big product held at the chest (test_subclear's stuck case). Lever = board framing (offered).
+- Live synced `5801f39` (464 container tests), no open job. Local suite 437 passed / 25 skipped (an
+  opencv-headless wheel locally breaks test_facecheck — env only, not the code).
+- Watch next: next 🧑 with a tall/thin or wide product on a square photo → sticker size + no overlap with her face
+  (`graphics_layer --check`); next 🎬 end card with a top-corner publisher logo → `crop` not null; next Latin brand
+  flag → `auto-ok` note.
