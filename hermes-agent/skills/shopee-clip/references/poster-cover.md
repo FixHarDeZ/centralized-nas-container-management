@@ -103,7 +103,9 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
 - **The banned-word regex matches Thai SUBSTRINGS:** `ลด` inside `เวิลด์` trips `REFUSED … contains price/discount
   wording` on a title like `โอเพนเวิลด์สุดอิสระ`. Reword the spec (e.g. `เปิดเมืองอิสระเต็มที่`) — never edit the
   script's `BANNED` list to let a word through. Franchise and product names count too: `เซลด้า` contains `ลด`, so
-  write those in Latin (`ลาย Zelda ลิมิเต็ด`).
+  write those in Latin (`ลาย Zelda ลิมิเต็ด`). English claim words trip it too: `Alcohol Free` / `PEG-Free` in a
+  badge refuses as price wording because `Free` reads as free-gift pricing — write the claim in Thai
+  (`ไม่มีแอลกอฮอล์`): same meaning, gate passes, and never edit `BANNED`.
 - **Zoomed band crops use scale expressions, not percentages:** `scale=150%` fails with `Error initializing
   filters` (the graph never builds, so it reads as a broken filter chain) — write `scale=iw*3/2:ih*3/2`
   (2× = `iw*2:ih*2`).

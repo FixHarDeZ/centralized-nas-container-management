@@ -110,6 +110,12 @@ read — it costs no extra vision round when folded into the question you alread
 - **When Fix STATES the unseen side in the order ("ด้านหลังไม่มีลาย"), that is authoritative:** no locator read
   needed — write both sides verbatim into the prompt's product-identity block (front artwork, back plain) and
   still require the turn-around beat for the side no photo shows.
+- **NO photo shows the unseen side and Fix did not state it, yet the order asks for the turn-around ("หมุนตัวให้ดู
+  ด้านหลัง"):** name the assumed back on the board's ⚠️ line BEFORE he approves — write the assumption into the
+  prompt's identity block (e.g. plain back, no print) and give the route to correct it ("ถ้าด้านหลังมีลาย/กระเป๋า
+  บอกก่อน gen") — and keep the turn-around beat. An assumed side that reaches a paid gen unspoken is a
+  wrong-product defect no frame check can un-fail; his approval tap on the ⚠️ line is what turns the assumption
+  into his call instead of a silent invention.
 - The cue that works: the neck label is sewn into the inside BACK, so a folded tee showing its label through the
   open collar is the FRONT view; a hanging shot with no collar label and one large centred graphic is usually the
   BACK. Confirm against any worn photo (whichever side the person is showing).
@@ -212,8 +218,11 @@ Ads frequently stamp a SECOND shop's watermark over the product artwork itself (
   printed on the product itself, so identity is not lost) and Flow reproducing it would only duplicate what the
   ON-SCREEN TEXT block already bans, fill it and save the result as `<workdir>/ref1.jpg` rather than keeping the
   mark or sacrificing the corner. Locate the rect with a hue-scoped pixel scan of that corner (never vision's
-  bbox) — but measure where the PRODUCT starts first (per-row non-white count over the centre columns; the first
-  row with a real count is its top edge) and scope the scan to the rows ABOVE that edge: a dark-predicate scan
+  bbox) — but measure where the PRODUCT starts first: per-row non-white count over the columns the product
+  actually SPANS, taking the EARLIEST top row across several column windows — never one centre window, which
+  reads late when the product's top is thin parts outside it (garment straps, a handle, an antenna), and the
+  mark band then swallows those rows so the sanity check trips on a "badge" as wide as the product. Scope the
+  scan to the rows ABOVE that top row minus ~10 px of margin: a dark-predicate scan
   over a dark product that is allowed to reach into the corner returns the product's own bbox as the "badge",
   and the fill then paints background over the product itself. Sanity-check the detected rect BEFORE filling —
   a badge is a small corner box, so a rect spanning a third of the frame, or the SAME rect coming back on two

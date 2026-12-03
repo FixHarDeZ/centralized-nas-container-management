@@ -35,7 +35,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), never from memory.
    Rows carry `stage` + `last`: after a context loss (refusal, reset, bare "ต่อ") continue from `last` + the
    workdir, never from `session_search`.
-   Duplicate check: `grep -i "<product type word, not the brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`. A duplicate is confirmed with Fix before any spend (it may ride on the
+   Duplicate check: `grep -i "<product type word, not the brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`. Exit 0 is not yet a duplicate — print each hit WITH context
+   (`grep -io ".\{0,15\}<word>.\{0,15\}"`) and read it first: a type word sits inside unrelated words
+   (`บรา` inside `แถบราคา`, a price phrase), so only a hit whose surrounding TEXT names the product type counts. A duplicate is confirmed with Fix before any spend (it may ride on the
    board's ⚠️ line) — how to prove it and the three buttons: `references/run-mode-gates.md` → Duplicate order.
    Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job (reuse the old sources).
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
@@ -43,7 +45,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 1. **Intake** (before any question that costs time). Run
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (the JOB workdir
    `intake` made — never the shared root), then do
-   one vision pass on the sheet (`question=` only; `prompt=` is ignored). The gateway already described each
+   one vision pass on the sheet (`question=` only; `prompt=` is ignored). Take the sheet path from the JSON
+   line the script prints (`sheet` key): it is `<workdir>/intake_sheet.jpg`, not a guessed `sheet.jpg` — a wrong
+   path fails the vision call, and a failed call still burns the job's vision budget. The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode** (`clarify`, one question, buttons):
@@ -85,7 +89,10 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    plus the no-on-screen-text block. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Never write the character's
    name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Then:
-   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). Credits (board, Q3): `clipjob.py cost --seconds 8,6`. workdir = `/opt/data/clips/work/<job>`
+   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). Credits (board, Q3): `clipjob.py cost --seconds 8,6` — standalone, because
+   `cost <job>` before `new` reads an empty shot plan and prints 0. The ref is whatever path you pass: `intake`
+   names it `img1.jpg`, so every downstream `--product` and plan.json `product` repeats THAT path, not the
+   `ref1.jpg` the examples show. workdir = `/opt/data/clips/work/<job>`
 8. **Q3 — who drives Flow** (`clarify`, one question, cost in the text):
    `["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈<cost> เครดิต ถ้าติดจะสลับเป็นโหมด prompt ให้เอง)"]`.
    Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
@@ -96,7 +103,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>"`
-     (the WHOLE quote verbatim; trimmed = `not a reply to a shot prompt`); none → ask which shot (buttons),
+     (pass the quote exactly as received — `ingest` parses only the `[ช็อต K · job]` tag, so a quote the
+     gateway cut mid-prompt is still fine as-is; rebuilding/paraphrasing the body is what fails, and text with
+     no tag = `not a reply to a shot prompt`); none → ask which shot (buttons),
      `--shot K` (one shot waiting = that K, no ask).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at

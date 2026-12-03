@@ -27,7 +27,14 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   approval tap, and the board marks which option fits what is left in the account (read the live balance first,
   `house-rules.md` → Credits) — 10 + 10 = 60 does not, and a regen on
   top of 48 usually does not either (`house-rules.md` → Credits).
-- **Keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
+- **Keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the  control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
+- **An ODD ordered length no split can hit exactly (สั่ง 15 วิ, 2 shots) is the same fork shape, settled BEFORE
+  the board:** put the nearest expressible totals on the approval buttons (`ผ่าน 8+8 = 16 วิ (≈48 เครดิต)`,
+  `ผ่าน 8+6 = 14 วิ (≈42 เครดิต)`, `แก้ storyboard`, `ยกเลิก`) and say the mismatch in the question text — one
+  tap approves AND picks, no extra ask. Size the final shot's line so it passes the length gate at the fork's
+  SHORTER shot (≤11.5 chars/s there) while still filling the longer one ≥70 % speech: the quota-fork rule below
+  sizes to the LONGER split to avoid underfill, an odd-length fork fails the OTHER way — a line sized only for
+  the 8 s half is refused by `pack` when he taps the 6 s one.
 - **In 📝 mode Fix sets the durations himself, so plan only what the duration buttons offer (4/6/8/10 s) unless
   this run has SEEN the 1-s slider work** — a board promising 3 s per shot comes back as three 4 s files, and then
   the clip length and the credits follow the FILES: sum the actual durations, and put the delta from the board's
@@ -82,6 +89,9 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 - For a R/result shot the voiceover lists, write each on-screen touch or prop state into the prompt as its own numbered action (open the compact, touch the cheek, then the eyelid, then the lips). A single sentence that bundles them lets the model skip some of them.
 - **Product-identity checklist (one line per board, under the shots):** the parts a viewer could count or
   measure: tiers/drawers/doors/wheels, colour, proportions against a person (height ≈ waist / chest / head).
+  Take those numbers from ONE vision read of the ref BEFORE the board goes out — the 🔎 line is what Fix signs
+  off and what `count:` tests, so a count guessed from the gateway's one-line description lands on an APPROVED
+  board and can then be fixed only by a revision round (`templates/clip-prompt.md` → Physical counts).
   Every shot prompt carries those counts as exact numbers, and every per-shot frame verdict answers each item;
   one miss = `--frame flag:<item>`. Rigid products drifted on both 🧑 jobs that had none (2026-11-10/11).
   **When the source photos disagree on a count** (a size-dependent button count that differs between colourways),
@@ -134,6 +144,10 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
   `character` value in clip-log — reading it alone repeats the face Fix already saw in the last clip. Take the
   newest `character` row in clip-log, exclude that name, choose at random from `character_roster` in
   `/opt/data/clips/flow-state/<project-id>.json`, and name the pick on the board.
+  **Read that newest row from the FULL log (`tail` / a parse of the last rows), never from the duplicate-check
+  grep's output** — the dup grep filters on the product-type word, so same-day rows for OTHER products never
+  appear in it, and a pick made from that filtered view excludes a stale face and repeats the one Fix just saw
+  (a busy day can land several clips behind a single product-shaped grep hit).
 - **Draw only from roster names that have a portrait** in `/opt/data/clips/characters/` **and that are female** —
   the roster holds male characters too (each one named in the flow-state file's `notes` array, e.g. "first MALE
   character" / "MALE … Male = pick ONLY when Fix asks"). Read those notes and drop the male names from the pool
@@ -172,4 +186,4 @@ male rule below — skip the create: the outfit goes into the prompt's look line
 - **When Chrome is up later anyway and the live read differs from the board's dated figure, send the live number
   as a status line BEFORE the submit** — a stale quota line is what makes the "ยังพอไหม" answer wrong, and the
   board's own number stays as the record of when it was read.
-- **The last-read figure is on disk:** grep `/opt/data/clips/jobs/*.json` and clip-log `notes` for `balance`/`เหลือ` before concluding you have none — another open job's note usually carries the newest reading, and going to the browser for that one number costs a Chrome launch you did not need pre-approval for.
+- **The last-read figure is on disk:** grep `/opt/data/clips/jobs/*.json` and clip-log `notes` for `balance`/`เหลือ` before concluding you have none — and going to the browser for that one number costs a Chrome launch you did not need pre-approval for. **The newest NOTE is not the newest FIGURE:** rank candidate readings by the read's own date and wording (`live read`, an explicit date), not by file mtime or file order — a note phrased `read from <other job>` copies an OLDER figure into a newer file, so the newest file on disk can hold the stalest number.

@@ -44,12 +44,12 @@ nothing to attach in Ingredients. `--shot` is a resend of prompts only — the r
 - Hermes passes the replied-to message text to you. Read it, find `[ช็อต K · job]`, and run
   `clipjob.py ingest <job> <file> --reply-text "<that text>"`. The tag, not the message id or the file name,
   maps the file to its shot.
-- **When that quote is missing or cut mid-prompt, REBUILD it from the code instead of paraphrasing** — a pack
-  prompt is longer than what the reply quote carries, and a paraphrase is exactly what the refusal is written to
-  catch. The message is `prompt_messages()`'s own output: header `[ช็อต K · <job>] ช็อต K/N · 9:16 · <s> วิ`
-  (+ ` · ส่วน i/M (ก๊อปทุกส่วนต่อกัน)` when the prompt splits, + `\nreply ข้อความนี้พร้อมแนบ mp4 ของช็อตนี้`
-  on part 1 only, + the chain line for K≥2), then `\n\n` and `shot<K>.txt` sliced at `PROMPT_CHUNK` (3500 chars)
-  for part i. Read those constants out of `clipjob.py`, never from memory, and quote the part he replied to.
+- **A quote the gateway delivers cut mid-prompt is still the WHOLE quote — pass it exactly as received.** `ingest`
+  parses only the `[ช็อต K · job]` tag out of `--reply-text`; nothing of the prompt body is compared, so a quote
+  truncated anywhere ingests fine, and what the refusal catches is you TRIMMING or paraphrasing it.
+  Do not rebuild the prompt body from `prompt_messages()` to "complete" a short quote — the tag is all that is
+  read, and a rebuilt body can drift from what he actually replied to. A quote carrying no tag, or a tag naming
+  another job, is unusable → ask the shot and rerun with `--shot K`.
 - A video with no reply context means ask which shot it is (buttons `ช็อต 1 … ช็อต N`), then run `--shot K`.
   Never guess from the order or the file name: a wrong guess puts a good shot in the wrong slot.
   **Exception: a job with ONE shot has exactly one slot** — ingest the bare video with `--shot 1` and ask
@@ -127,15 +127,17 @@ Fix's own submits spend his Flow credits like 🤖. `ingest` records the publish
 `deliver` refuses while the report has a flag Fix has not decided. Tell him each flag with its frame time; he
 picks "ส่งแบบนี้" or regen. As-is = `--ack "<flag text>=<his call>"` (logged), ONE `--ack` per flag: they append
 and each splits on its first `=`, so `|`-joining two flags in one `--ack` leaves the second undecided and the
-refusal repeats.
+refusal repeats. Flags matching `auto-added` (post's own CTA pill) are informational — `deliver` skips them, so
+never spend a question on one. Each ack's KEY is matched as a SUBSTRING of the flag text, not as a paraphrase: a
+key naming the phrase two flags share acks both in one `--ack`, while a key that appears in no flag changes
+nothing and the refusal repeats.
 
 ## Switch / reshape (moved from the router, 2026-12-02)
 - Fix switches to 🤖 after `pack`: tap `🤖 ไอยูกด Flow แทน · <job>` → `clipjob.py decide --text "<text>"`, typed →
   `clipjob.py production <job> auto`; then flow-driver from the shot it names (never after `fallback`).
 - Fix changes the shot plan before anything rendered (6+4 s → one 10 s): `clipjob.py reshape <job> --shots N
   [--seconds …]`, rewrite the shot files, pack again — never cancel and reopen.
-- Ingest details: pass the WHOLE replied-to message as `--reply-text` (a trimmed or paraphrased copy answers
-  `not a reply to a shot prompt` even for a genuine reply); with one shot waiting `--shot K` is the answer, not a
+- Ingest details: with one shot waiting `--shot K` is the answer, not a
   guess. `ready` before `ingest` refuses with `ready needs --raw FILE and --frame …` — the ingested attempt is what
   makes `fix_reviewed` true and lets `ready` skip `--frame`.
 - `intake_images.py` writes into the JOB workdir `intake` created; given `/opt/data/clips/work` itself it scatters

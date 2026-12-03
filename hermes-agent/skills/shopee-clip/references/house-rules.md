@@ -100,6 +100,11 @@
   then send with the SAME `"$(cat <file>)"` (checked = sent; retyping can't promise that). Never
   send a flagged line, and never quote the characters when correcting — describe the word instead
   ("พิมพ์ผิด 1 คำเป็นอักขระแปลก ๆ ที่บรรทัดนั้น"). Do not leave the corrupted line as the last word.
+  **The usual trigger on a JP/CN import is the PRODUCT'S OWN title** — habit puts it in the board's พากย์ line and
+  the 🔎 cover line. It enters neither: Thai TTS garbles a non-Thai title (the brand-name rule already keeps an
+  uncertain reading out of VO), and CJK never goes into any outbound line — describe the cover in Thai prose
+  (`ชื่อเกมภาษาญี่ปุ่นสีเงิน` plus the Latin subtitle when the box prints one) and write the VO without the title
+  (the wordmark is on the box in frame).
 
 ## Vision budget
 **Every `vision_analyze` counts, a TIMED-OUT call included** (it burns the check whether or not it answered —

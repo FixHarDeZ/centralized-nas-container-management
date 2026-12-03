@@ -59,6 +59,10 @@ The gate stops once one delivered job used a plate (Fix's verdict decides the re
   clarify as its own 0-credit question instead of deciding alone, then record `plate <job> skipped --why
   "<his choice> — 1 shot, no cross-shot continuity to protect"` (or `used` when he picks ลอง). The verdict still
   goes in after `new` → `production`, before `reserve`.
+  **A third question does not survive the merged re-ask:** that re-ask is capped at 4 buttons (approval + Q3),
+  so after a timeout the plate choice is gone — default it to skip and record
+  `plate <job> skipped --why "<approval clarify timed out — plate not re-asked>"`; never spend the one re-ask
+  on a second plate question.
 
 ## Report it
 - Clip-log `--notes`: `plate: used|skipped|refused (<why>)`.

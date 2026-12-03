@@ -38,7 +38,9 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 ```
 - `--punch-at T0-T1[:face|:product|:auto]` (scene-local, repeatable) REPLACES the automatic punch: `:face` = her
   steady face, `:product` = the ref's saturated colour found in the frames (a scan / screen / label close-up has no
-  face), `:auto` = face, else product. End capped at `dur − 0.5`. At zoom 1.12 the crop moves ≤ 40 px, so the
+  face), `:auto` = face, else product. End capped at `dur − 0.5`, and the window must STILL be ≥1 s after that
+  cap — a shorter candidate comes back `under 1 s inside the scene` and is skipped, which reads like a failed
+  detection rather than a too-short one, so never iterate sub-second windows of a beat. At zoom 1.12 the crop moves ≤ 40 px, so the
   measured centre is enough; never refine it by hand.
   **`:product` and `:auto` need `--product <ref.jpg>` on the `fx` call itself** — without it the punch is skipped
   with `no --product to find the product by`, which reads like a failed detection rather than a missing argument.
@@ -62,7 +64,11 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   `{wrote, plan, skipped}` while `--out` holds the plan itself (`{"punch": […]}`), so a loop reading stdout's
   `plan` key sees `null` on every working candidate. And reject a punch whose centre lands on a frame edge (a
   corner cx/cy = the colour lock caught the background or her leggings, not the product): a usable centre sits
-  inside the frame with margin, and the fix is the next window, never a hand-edited coordinate.
+  inside the frame with margin, and the fix is the next window, never a hand-edited coordinate. A black / white /
+  grey ref has no hue, so `:product` / `:auto` REPORT SUCCESS with exactly such a corner centre (x≈717, y≈1273
+  on 720×1280) instead of failing — reject that lock like any edge hit, then either move the punch to the nearest
+  steady-face window ≥1 s inside or adjacent to the promised beat (name the moved punch in the delivery) or leave
+  it out; never accept it just because no `skipped` entry was printed.
 - `--sticker-cut` is required with `--product-sticker`: `flood` = a product photo on a plain white background, `rect` = a game case / box cover crop (flood eats its white PS5 header / regulation band). A PNG with its own transparency keeps it either way.
 - `--product-sticker` = the board's cut-out as `image_stickers`, in the `--sticker-at` window (default: the last
   scene) where it fits biggest: on free wall, else beside a plausible face box, never on the face, the body under
@@ -101,7 +107,7 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   `skipped` also lists the fallback placement it DID take (`product sticker T0-T1s h N (beside face)`) and prints
   `NO sticker placed` before that entry, so the banner reads as an empty plan while gfx.json holds the sticker —
   hand-adding an element there duplicates it. Only a genuinely empty `gfx.json` needs you: add ONE element by hand
-  with step 0b's probe, because `deliver` refuses an empty plan. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill band (y186–262) and sub band (y700–835) while those show, and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed).
+  with step 0b's probe, because `deliver` refuses an empty plan. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill band (y186–262) and sub band (y700–835) while those show, and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed) — a black/white/grey ref has NO hue, so then the anchor is the product sticker's OWN rect already in gfx.json: keep the vector sticker ≥20 px outside it.
 - Add what the product needs on top (a callout on a close-up, a headline): keep the numbers already in the file.
 - The gates after it are unchanged: `graphics_layer.py --check`, then ONE vision look at a frame sheet of the
   render (each sticker's start + 0.3 s). The check that the hook card is clear at both ends of its window is
@@ -162,6 +168,11 @@ this host ships no numpy outside `uv`).
   (word − 0.1 … word + 0.3) and, with `--final` (scene with the link line), `link_start` with the end already pulled
   back and `SHORT` when under 0.8 s. Key = the whole phrase the pill covers (one word → a short pill). `MISS` =
   read the SEG lines and add the heard spelling as `|alt` (ASR romanises loanwords: `โอเวอร์ไซส์` → `Oversize`).
+  **A SEG that starts mid-script is not proof the opening was not spoken** — SEG is an alignment aid, not a full
+  transcript of the clip; before flagging a dropped line, probe that window directly: `ffmpeg -t <end> -i <scene>
+  -vn -ac 1 -ar 16000 -f f32le -` → numpy float32 → `WhisperModel('small').transcribe(audio, language='th',
+  word_timestamps=True)`, passing the ARRAY rather than a file path (the file loader is what errors against the av
+  build uv resolves). ~20 s, 0 credits — a false "Flow dropped the line" costs a paid regen.
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
 - **Size every custom pill so it survives the auto-CTA (final scene):** the CTA pill first claims
   `[link_start − 0.1, …]` and every other pill of that scene ending after `link_start − 0.2` is pulled back to it,
@@ -291,10 +302,16 @@ Practical slots:
   1. Use the `avoid` rects gfx.json carries for that span. `--check` enforces THOSE (unions over ~2.4 s spans),
      not the tighter boxes a fresh `layout_probe --window` returns — they are a superset of her real face, so
      clearing them clears reality; a fine probe is only for confirming the strip is genuinely empty of her.
-  2. `gap = sub_top − face_bottom` (sub_top = 700 while a sub shows, else 832). One line needs
-     `h = size*1.3 + 12`, so 46 needs 72 px of gap, 40 needs 64, 30 needs 51. Take the largest size that fits,
-     `y = face_bottom + 2`, require `bottom ≤ sub_top`. A gap under ~51 px has no legal size: fall back to the
-     pill band (y192–262) **only while no pill shows in that window**, and when two headlines both need that band
+  2. `gap = sub_top − face_bottom`, where **`sub_top` is the MEASURED top of the sub showing in that window —
+     `report.json` `sub_rects`, not the nominal band** (700/832 are fallbacks only when no rect exists; `--check`
+     compares against the measured rect, where a two-line sub sits at 687 or 745). One line needs
+     `h = size*1.3 + 12`, so 46 needs 72 px of gap, 40 needs 64, 30 needs 51. Take the largest size that fits
+     with `y = face_bottom + 2` — the `+ 2` counts against the gap, so size 46 needs 74 px of measured gap — and
+     require     `bottom ≤ sub_top`. A gap under ~51 px has no legal size: fall back to the
+     pill band (y192–262) **only while no pill shows in that window** — and size it against that span's face_TOP
+     with the same formula, `bottom = y + 1.3·size + 12 ≤ face_top − 1`: y192 against a face top near 257 leaves
+     size 40, which is exactly why `autogfx`'s 58/52/46 all drop there while a hand edit lands. When two
+     headlines both need that band
      stagger their windows in time instead of stacking them at one `y`. A band with no legal y at all still drops
      the headline — say so in the delivery.
   3. Keep the whole window inside ONE avoid span — a window straddling two spans inherits the taller box.

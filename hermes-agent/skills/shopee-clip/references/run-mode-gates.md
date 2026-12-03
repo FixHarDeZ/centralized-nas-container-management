@@ -61,9 +61,13 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
 A `clip-log.jsonl` row for that product does not say WHICH case this message is. Settle it before any spend:
 1. **Confirm the earlier one actually landed:** a `delivery-log.jsonl` row with `ok: true` for that job AND
    `status` showing no open job. A delivered row WITH an open job means a shot is coming back, not a new order.
-2. **Prove the attached photo is the same one:** `sha256sum` the image he just sent against the old workdir's
-   `img*.jpg`. An exact match = he re-sent the SAME order, so that photo is not new material (skip the photo
-   gate) — and it decides which question to ask. ONE `clarify`, three buttons:
+2. **Prove which of this order's photos are the same ones:** `sha256sum` EVERY image he sent this time (an
+   order can arrive across several messages) against the old workdir's `img*.jpg`. An exact match = he re-sent
+   the SAME order, so that photo is not new material (skip the photo gate for it) — and the split decides which
+   question to ask. A MIXED batch (some matched, some new) is normal: the matched ones go in as `imgN` without
+   re-gating, only the unmatched ones run the photo gate — assuming the whole batch is a re-send drops fresh
+   material ungated, re-gating the duplicates burns the 2-check budget on pixels that already passed. ONE
+   `clarify`, three buttons:
    `ทำคลิปใหม่อีกชุด (หมดเครดิต)` / `ส่งแพ็กเกจเดิมซ้ำ (hashtag + ปักตะกร้า)` / `แก้ไขคลิปเดิม`.
 3. **On ใหม่:** `intake <job>-2 …` — a fresh job, never reopen the delivered one — then copy the old workdir's
    clean photos in as the NEXT `imgN.jpg` numbers: they are his own photos of the same product and carry the
