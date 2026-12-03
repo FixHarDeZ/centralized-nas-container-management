@@ -68,13 +68,18 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   prompt's structure block — exact piece counts for each, "never merge them, never add a third garment" — so one
   idcheck verifies both. Split 2×5 s only if Fix insists both be worn, and read that duration's credit line from
   Settings before putting the number on a board.
-  **More than two colours ("ใส่สีเบจแล้วอีก 2 สีถือไว้"): the same one-shot shape, one held pair per hand.** Wear
-  the hero colour, give each remaining colour to a fixed hand and KEEP it there for every beat — a hand that
-  changes which garment it holds mid-clip is how two loose items merge or drop. Attach every colour's ref, lock
-  the total as an exact count ("THREE pairs: one worn, one in left, one in right — never a fourth, never two
-  merged"), and write the board's ⚠️ สำรอง as ONE conditional sentence OUTSIDE the beat rows (`if the pairs
-  cannot stay side by side, she drapes one over her LEFT forearm`), because `handsrule.py` parses only the
-  `Beat N hands:` rows and conditional prose can never break the ledger.
+  **More than two colours ("ใส่สีเบจแล้วอีก 2 สีถือไว้"): the same one-shot shape — wear the hero colour, then
+  count the FREE hands, not the colours.** The style card's closing point-down takes one hand, so with two
+  colours left to show BOTH go in the remaining hand (stacked, or draped one over that forearm) and the
+  point-down hand stays empty; give every held colour a fixed place and KEEP it there for every beat — a hand
+  that changes which garment it holds mid-clip is how two loose items merge or drop. **When Fix names colours
+  you hold no photo of (a board revision swapping the colourways), fetch the brand's official renders instead of
+  shipping prompt-only colours** (`references/product-image-prep.md` → official brand renders): a recolour in the
+  prompt leaves `idcheck` nothing to compare against. Attach every colour's ref, lock the total as an exact count
+  ("THREE garments: one worn, two held — never a fourth, never two merged"), and write the board's ⚠️ สำรอง as
+  ONE conditional sentence OUTSIDE the beat rows (`if the pair cannot stay side by side, she drapes one over her
+  LEFT forearm`), because `handsrule.py` parses only the `Beat N hands:` rows and conditional prose can never
+  break the ledger.
 - CTA: only on the final shot, and only if the clip is light (heavy-content clips skip it).
 - No price, no unverified claims (%, seconds, certifications) in any line.
 - **CJK title (JP/CN import):** the product's OWN title is the usual CJK-gate trigger — habit puts it in the

@@ -35,7 +35,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
    After a context loss (refusal, reset, bare "ต่อ") continue from the row's `last` + the workdir, never
    `session_search`.
-   Duplicate check: `grep -i "<product type word, not the brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`; exit 0 = read each hit in context first. A duplicate is confirmed with Fix before any spend (it may ride on the
+   Duplicate check: `grep -i "<most specific type noun, not brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`; exit 0 = read each hit in context. A duplicate is confirmed with Fix before any spend (it may ride on the
    ⚠️ line) — proof + buttons: `references/run-mode-gates.md` → Duplicate order.
    Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job, reuse the sources.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
