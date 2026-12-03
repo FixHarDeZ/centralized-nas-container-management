@@ -14,7 +14,8 @@ turn. This script does that join once. A window here is a run of the source that
     that overlaps or sits within ASR_NEAR s of a VAD span EXTENDS it (switch2-oblivion-rd 2026-11-22: VAD
     ended quiet speech under music ~1 s early). A whisper word far from any VAD span is dropped (music
     hallucinates words, "do do do" on lego-hp). The joined speech is written as <stem>_speech.vtt (master
-    time with --rebase) = the build_v5 "vtt" key, so build and table agree. --no-asr skips it;
+    time with --rebase) = the build_v5 "vtt" key, so build and table agree — with --vtt too (word spans
+    + VAD, never the raw captions). --no-asr skips whisper;
   * not dark: per-frame luma (4 fps, whole frame) >= DARK; a black dip at a cut never starts a seg;
   * not washed out: every frame at the source rate (64x36 gray) — mean > WASH_MEAN with almost no detail
     = a white flash cut (switch2-oblivion-rd 2026-11-22: 2-5 frame flashes at most of the trailer's cuts,
@@ -639,8 +640,9 @@ def scan(a):
         speech_raw = asr_extend(vad, asr)
         asr_n = len(asr)
     speech = pad(speech_raw, PAD, 0.0, dur) if speech_raw else []
-    if a.song or not a.vtt:
-        vtt_out = write_vtt(speech, stem + "_speech.vtt", a.rebase)
+    # always: build_v5's vtt_gaps unions CUES, so a raw rolling .en.vtt there ("&gt;&gt; [music]" 13.1-21.3 on dqm)
+    # = speech where this table says clean. The build reads this file, never the raw captions.
+    vtt_out = write_vtt(speech, stem + "_speech.vtt", a.rebase)
     times, luma, diff = frame_stats(a.src)
     dark, cuts, med = frame_flags(times, luma, diff)
     wash = wash_spans(*wash_stats(a.src))
@@ -705,7 +707,9 @@ def scan(a):
         print(f"SPLIT-SCREEN in W{', W'.join(map(str, split))}: the centre crop frames neither player — confirm with "
               "the x952/x968 pixel check, then pick them with +win_x=±420 / +hero_x=±480 (look-v5.md) or +wide")
     if vtt_out:
-        print(f"speech VTT (VAD{' + whisper' if asr_n is not None else ' only'}) -> {vtt_out} = build_v5 \"vtt\"")
+        how = "song: none" if a.song else ("VAD + caption words" if a.vtt else
+                                           "VAD + whisper" if asr_n is not None else "VAD only")
+        print(f"speech VTT ({how}) -> {vtt_out} = build_v5 \"vtt\" (not the raw captions)")
     print(f"-> {out}" + (f" + sheet {sheet_path} (W{', W'.join(str(n) for n in res['sheet_windows'])})" if sheet_path else ""))
     if a.vtt and not a.song and vtt_is_song(a.vtt):
         print(f"SONG? {a.vtt} has [Music]/♪ cues and no >> speaker mark = lyrics, not narration (footage-sourcing §0). "
