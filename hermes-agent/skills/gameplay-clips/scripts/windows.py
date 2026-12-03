@@ -337,25 +337,76 @@ def write_vtt(spans, path, rebase=0.0):
     return path
 
 
-def vtt_spans(path):
-    tm = r"(\d+):(\d\d):(\d\d)[.,](\d{3})"
+VTT_TM = r"(\d+):(\d\d):(\d\d)[.,](\d{3})"
+WORD_TAG = re.compile(r"<" + VTT_TM + r">\s*<c>(.*?)</c>")
+VTT_NOISE = re.compile(r"\[[^\]]*\]|&gt;|&lt;|&amp;|>>|<[^>]*>")
+WORD_HOLD, WORD_PAD, WORD_MERGE, ECHO = 0.55, 0.12, 0.35, 0.15
 
-    def sec(m, o):
-        return int(m.group(o + 1)) * 3600 + int(m.group(o + 2)) * 60 + int(m.group(o + 3)) + int(m.group(o + 4)) / 1000
 
+def _sec(m, o):
+    return int(m.group(o + 1)) * 3600 + int(m.group(o + 2)) * 60 + int(m.group(o + 3)) + int(m.group(o + 4)) / 1000
+
+
+def vtt_words(text):
+    """YouTube auto-captions ROLL: each cue repeats the previous line and adds a new one whose words carry
+    `<t><c> word</c>` tags, and the cue runs until the next one starts — through music ("[music]" cues) and
+    pauses. Unioning cue bodies marked dqm-withered-ps5's whole 92 s trailer as speech (0 usable, 2026-12-02;
+    IU hand-wrote a word parser). -> [(t, word)]: the new line's first word at the cue start, then each tag."""
     out = []
+    for block in text.replace("\r\n", "\n").split("\n\n"):   # a space-only line sits INSIDE a cue
+        lines = block.strip("\n").split("\n")
+        hdr = next((k for k, ln in enumerate(lines) if "-->" in ln), None)
+        if hdr is None:
+            continue
+        m = re.search(VTT_TM + r"\s*-->\s*" + VTT_TM, lines[hdr])
+        if not m:
+            continue
+        t0, t1 = _sec(m, 0), _sec(m, 4)
+        body = [ln for ln in lines[hdr + 1:] if ln.strip()]
+        if t1 - t0 < ECHO or not body:
+            continue                       # echo cue: the finished line again, ~10 ms long
+        new = body[-1]
+        if not WORD_TAG.search(new):
+            words = VTT_NOISE.sub(" ", new).split()
+            out += [(t0 + k * WORD_HOLD, w) for k, w in enumerate(words) if t0 + k * WORD_HOLD < t1]
+            continue
+        head = VTT_NOISE.sub(" ", new[:new.index("<")]).split()
+        out += [(t0, w) for w in head]
+        for wm in WORD_TAG.finditer(new):
+            w = VTT_NOISE.sub(" ", wm.group(5)).strip()
+            if w:
+                out.append((_sec(wm, 0), w))
+    return sorted(out)
+
+
+def word_spans(words):
+    """[(t, word)] -> merged speech spans: each word [t - pad, t + min(next - t, hold) + pad]."""
+    spans = []
+    for k, (t, _) in enumerate(words):
+        nxt = words[k + 1][0] if k + 1 < len(words) else t + WORD_HOLD
+        a, b = max(0.0, t - WORD_PAD), t + min(max(nxt - t, 0.0), WORD_HOLD) + WORD_PAD
+        if spans and a - spans[-1][1] < WORD_MERGE:
+            spans[-1] = (spans[-1][0], max(spans[-1][1], b))
+        else:
+            spans.append((a, b))
+    return spans
+
+
+def vtt_spans(path):
+    """Speech spans of a caption file: word timestamps when it carries them (rolling auto-captions), else the
+    cue spans (manual captions: a cue is the line being said)."""
     with open(path, encoding="utf-8", errors="replace") as f:
-        for line in f:
-            m = re.search(tm + r"\s*-->\s*" + tm, line)
-            if m:
-                out.append((sec(m, 0), sec(m, 4)))
-    return out
+        text = f.read()
+    if WORD_TAG.search(text):
+        return word_spans(vtt_words(text))
+    return [(_sec(m, 0), _sec(m, 4)) for m in re.finditer(VTT_TM + r"\s*-->\s*" + VTT_TM, text)]
 
 
 def vtt_is_song(path):
-    """Auto-captions of a song: [Music] / ♪ cues and no ">>" speaker change mark anywhere."""
+    """Auto-captions of a song: [Music] / ♪ cues and no ">>" speaker change mark anywhere. Rolling auto-captions
+    write the mark escaped (`&gt;&gt;`): dqm-withered-ps5 2026-12-03 got a false SONG? on a narrated trailer."""
     with open(path, encoding="utf-8", errors="replace") as f:
-        txt = f.read()
+        txt = f.read().replace("&gt;", ">")
     return ">>" not in txt and bool(re.search(r"\[\s*music\s*\]|♪", txt, re.I))
 
 

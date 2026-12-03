@@ -223,3 +223,37 @@ def test_split_share_of_a_window():
     ratio = [4.0] * 10 + [1.0] * 10
     assert w.split_share(0.0, 4.5, times, ratio) == 1.0
     assert w.split_share(5.0, 9.5, times, ratio) == 0.0
+
+
+# dqm-withered-ps5 2026-12-02: YouTube rolling auto-captions (first 28 s, verbatim). Unioning cue bodies marked
+# the whole trailer as speech (0 usable s) - the [music] cue alone runs 13.10-21.27.
+DQM_ROLLING = 'WEBVTT\nKind: captions\nLanguage: en\n\n00:00:03.200 --> 00:00:06.230 align:start position:0%\n \nPrepare<00:00:03.760><c> for</c>\n\n00:00:06.230 --> 00:00:06.240 align:start position:0%\nPrepare for\n \n\n00:00:06.240 --> 00:00:09.230 align:start position:0%\nPrepare for\nan<00:00:06.560><c> all</c><00:00:06.920><c> new</c>\n\n00:00:09.230 --> 00:00:09.240 align:start position:0%\nan all new\n \n\n00:00:09.240 --> 00:00:13.090 align:start position:0%\nan all new\nmonster<00:00:09.880><c> filled</c><00:00:10.240><c> adventure.</c>\n\n00:00:13.090 --> 00:00:13.100 align:start position:0%\n \n \n\n00:00:13.100 --> 00:00:21.270 align:start position:0%\n \n&gt;&gt; [music]\n\n00:00:21.270 --> 00:00:21.280 align:start position:0%\n \n \n\n00:00:21.280 --> 00:00:23.310 align:start position:0%\n \n&gt;&gt; Two<00:00:21.520><c> girls</c><00:00:21.960><c> find</c><00:00:22.200><c> themselves</c><00:00:22.640><c> lost</c><00:00:23.120><c> in</c><00:00:23.200><c> the</c>\n\n00:00:23.310 --> 00:00:23.320 align:start position:0%\n&gt;&gt; Two girls find themselves lost in the\n \n\n00:00:23.320 --> 00:00:26.830 align:start position:0%\n&gt;&gt; Two girls find themselves lost in the\nkingdom<00:00:23.760><c> of</c><00:00:23.920><c> Witherwood.</c>\n\n00:00:26.830 --> 00:00:26.840 align:start position:0%\n \n \n\n00:00:26.840 --> 00:00:28.550 align:start position:0%\n \nThere<00:00:27.200><c> they</c><00:00:27.360><c> gain</c><00:00:27.600><c> the</c><00:00:27.720><c> power</c><00:00:28.160><c> to</c><00:00:28.320><c> turn</c>\n\n00:00:28.550 --> 00:00:28.560 align:start position:0%\nThere they gain the power to turn\n \n'
+
+
+def test_rolling_auto_captions_use_word_timestamps(tmp_path):
+    p = tmp_path / "subs.en.vtt"
+    p.write_text(DQM_ROLLING, encoding="utf-8")
+    words = w.vtt_words(DQM_ROLLING)
+    assert words[0] == (3.2, "Prepare") and (21.28, "Two") in words      # untagged first word = cue start
+    assert not any("music" in x.lower() or "&gt" in x for _, x in words)
+    spans = w.vtt_spans(str(p))
+    assert not any(a < 17.0 < b for a, b in spans), spans                # the [music] stretch stays free
+    assert not any(a < 12.0 < b for a, b in spans), spans                # cue 9.24-13.09 ends at 10.24 + hold
+    assert spans[0][0] < 3.2 < spans[0][1]
+
+
+def test_manual_captions_keep_cue_spans(tmp_path):
+    p = tmp_path / "manual.en.vtt"
+    p.write_text("WEBVTT\n\n00:00:04.037 --> 00:00:05.805\nThe letter arrived.\n\n"
+                 "00:00:07.874 --> 00:00:09.609\nThe wand chose.\n", encoding="utf-8")
+    assert w.vtt_spans(str(p)) == [(4.037, 5.805), (7.874, 9.609)]
+
+
+def test_an_escaped_speaker_mark_is_not_a_song(tmp_path):
+    p = tmp_path / "subs.en.vtt"
+    p.write_text(DQM_ROLLING, encoding="utf-8")        # [music] cues + "&gt;&gt; Two girls ..."
+    assert not w.vtt_is_song(str(p))
+    q = tmp_path / "song.en.vtt"
+    q.write_text("WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n[Music]\n\n00:00:04.000 --> 00:00:06.000\n♪ la la ♪\n",
+                 encoding="utf-8")
+    assert w.vtt_is_song(str(q))
