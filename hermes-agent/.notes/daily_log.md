@@ -2775,3 +2775,18 @@ windows without a hand parser.
 - Watch next: next 🧑 with a tall/thin or wide product on a square photo → sticker size + no overlap with her face
   (`graphics_layer --check`); next 🎬 end card with a top-corner publisher logo → `crop` not null; next Latin brand
   flag → `auto-ok` note.
+
+### 2026-12-03 — session closed (Fix: "จบงาน") ✅
+- All hermes-agent work pushed (code last `5801f39`, notes `aafe06d` + this close); live = `5801f39` (dry-run 0
+  drift, 464 container tests). No deploy, no restart, no open job. NAS /tmp scratch removed.
+- NAS clone stashes from today: `pulled-live-edits-20261203` (ported `766fa6b`), `-b` (`95df1c0`), `-c`/`-d`
+  (`1b5c0e1`) — all ported, safe to drop.
+- Waiting on Fix (offered, not answered): re-render the delivered vest clip's subs (0 credits); a board framing
+  rule for worn garments (subs sit on the hem; no geometric fix).
+- Open / not built: autogfx headline size from measured `sub_rects`; corner-wordmark erase helper (cami);
+  windows PAD + build_v5 speech_margin double-up; talky trailers may hit windows STOP < 15 s more often now that
+  rolling captions are read by word.
+- Watch next: next 🧑 = `sub_linecheck` PASS with no in-word break, sticker size on a thin/wide product, `auto-ok`
+  note on a Latin brand; next 🎬 = no hand caption parser, plan `vtt` = `trailer_speech.vtt`, end card crop not null
+  with a top-corner publisher logo.
+- Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
