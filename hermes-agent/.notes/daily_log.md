@@ -2677,3 +2677,60 @@ is NOT dropped by `drop_islands` (< 10 % of the biggest + outside its bbox = dro
 - Watch next: next 🧑 = eye-verified head box, sticker on grey/coloured studio photo, small accessory not dropped,
   blank set signs, pilltime/postsheet used; next long 🎬 = `timebox` + one ⏰; co-op footage = `SPLIT` row.
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
+
+## 2026-12-03 🔎 — check of the 7 jobs of 12-02 pm / 12-03 am (Fix: "ตรวจงานเมื่อวานกับวันนี้ว่ามีจุดไหนต้อง enhance อีกบ้าง")
+Read job records, Fix's messages + call traces (state.db), 1-fps sheets of every final, the subs.ass of every job.
+| job | mode | min | verdict |
+|---|---|---|---|
+| dqm-withered-ps5 | 🎬 | 66 | ✅ on screen. windows.py read YouTube rolling captions as 0 usable s → IU hand-wrote a word parser (16.1 s); endcard_crop picked the promo card (hand OCR); 4.3 s logo-only end card |
+| aot3-20261115 | 🧑 | 82 | ⚠ sub "เกมนี้ได้เล่นเป / ็นนักล่าไททัน", "Switch / 2", "บน" left dangling; 7-min clarify on an ASR flag for the Latin "Switch"; "สิบธันวาคม" spelled out |
+| moleculogy-oil | 🧑 | 46 | ⚠ tiny sticker (tall bottle); pills dropped on a close-up → hand headlines (5 min); hand ASR probe, not pilltime |
+| yuedpao-cami-bra | 🧑 | 62 | ⚠ subs over the worn black cami all clip (subclear tries beside/above only); 4 scratch scripts to erase the corner wordmark |
+| yuedpao-sweatpant-2 | 🧑 | 41 | ⚠ sub "ก็ม / ีคน"; pilltime SEG began 3.06 s (hook missing) → hand probe |
+| tomb-raider-atlantis-ps5 | 🎬 | 82 | ✅ |
+| yuedpao-vest | 🧑 | 47 | ⚠ sub "ที่เ / บา"; subs over the worn vest; autogfx fx 7 runs hunting a steady-face punch window |
+
+**Main finding — subtitle lines cut inside Thai words.** `post_presenter.thai_words` fell back to `list(s)` on
+ImportError and the documented run command had no `--with pythainlp` → 2-line subs split per CHARACTER. pythainlp
+re-scan of every `work/*/subs.ass`: 7 presenter clips 11-29 → 12-03 shipped broken lines (onikuma-t27 ×3, anessa-
+brushon, yuedpao-sweatpant, blueelephant-andy-2, aot3, yuedpao-sweatpant-2, yuedpao-vest); other hits = tokenizer
+false positives (word-boundary breaks it scores as mid-word).
+
+Built:
+- `766fa6b` IU's 13 live edits (12-02 pm..12-03 am) ported; NAS clone stash `pulled-live-edits-20261203`.
+- `bf1aa1e` subs never break inside a Thai word: `main()` refuses without pythainlp (prints the full command);
+  `split_thai` cuts only where `safe_break` allows (no orphan vowel/tone mark, no leading vowel at line end, no
+  Latin alnum|alnum); fallback = clusters, not chars; `glue_numbers` keeps `Switch 2`; `glue_connectors` makes
+  บน/ใน/ที่/… open the next event. `sub_linecheck` FAILs a break inside a cluster (live smoke: aot3 FAIL, tomb
+  PASS). presenter-graphics §2 command adds pillow + pythainlp. Docs condensed under DOC_BUDGETS.
+  Live synced `bf1aa1e` at 10:40 (453 container tests) while yuedpao-highneck-sweatshirt waited on Fix's board
+  revision (no post stage yet) — it is the first 🧑 on the fix.
+- `f2dd053` pilltime re-reads an opening the prompted pass skipped (first SEG > 1 s → whisper [0, SEG0] without the
+  prompt): sweatpant-2 replay SEG 0.20-2.64 "ลูกนี้ใส่ไปไหน ก็มีคนถามว่าซื้อที่ไหน" back (+4 s run). IU's hand-probe
+  paragraph in presenter-graphics replaced.
+- `9fdfca8` windows.py `vtt_spans` reads word timestamps of rolling auto-captions (tag-less first word = cue start,
+  `[music]`/`&gt;&gt;` dropped, ~10 ms echo cues skipped, word hold 0.55 s, merge < 0.35 s); manual captions keep
+  cue spans. Rolling format is in most trailer VTTs (dqm, tomb, gta6, ittw, rs3, sniper, m105, ps5-discdrive …).
+  Replay on the dqm trailer: 0 → 13.8 s clean in 3 windows (IU's scratch 16.1 s: it dropped each cue's untagged
+  first word — "Two" 21.28, "There" 26.84 — plus OCR text-span drift between runs, date reveal 73.40 vs 74.15).
+  STOP < 15 s is now honest for dqm (he built from 16.1). `vtt_is_song` unescapes `&gt;&gt;` (false `SONG?` on dqm's
+  narration). footage-sourcing §0 hand recipe → pointer.
+- Live synced `9fdfca8` (458 container tests), `--pull` = 0 new live edits, NAS /tmp scratch removed. No deploy,
+  no restart. Local suite 431 passed / 25 skipped.
+
+Proposals for Fix (not built):
+1. Subs over a WORN garment (cami-bra, vest; sweatpant 12-01 was the held one): subclear only tries beside/above
+   the product box; allow below the garment or a smaller sub, or skip the product box when she wears it.
+2. Auto-ack an ASR `interpolated` flag on a Latin word whose neighbours both matched (aot3 "Switch": 7-min clarify).
+3. Thai number words → digits in subs ("สิบธันวาคม" → "10 ธันวาคม").
+4. Tiny sticker for tall-thin products (moleculogy bottle) — size by the long side.
+5. 🎬 end card: endcard_crop picks the promo card, and a 4.3 s logo-only card is long.
+Not built (follow-ups, smaller): autogfx headline size from measured `sub_rects` (moleculogy manual headlines);
+corner-wordmark erase helper (cami 4 scratch scripts); autogfx fx punch hunting (vest 7 runs = no steady face on
+2.4-4.6, cause = the punch window, not a bug); windows PAD + build_v5 speech_margin double-up.
+12-02 watch items: pilltime/postsheet partly used (moleculogy skipped pilltime; sweatpant-2 hit the opening bug, now
+fixed); timebox / SPLIT not exercised; eye-verified head box + sticker on grey: no failure seen.
+Watch next: yuedpao-highneck-sweatshirt (open, waiting on Fix's board revision at sync time) = first 🧑 post on the
+sub fix → `sub_linecheck` should PASS without a "break inside a word" line; next 🎬 with auto-subs → `vtt_spans`
+windows without a hand parser.
+- Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
