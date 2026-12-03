@@ -111,7 +111,13 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
   (2× = `iw*2:ih*2`).
 - **A circle exit-1 `too small` is fixed by a BIGGER box on the same photo, not a new photo** — the box vision
   reads off the grid is often a tight bbox of the part; pad it outward toward the whole product view until the
-  crop is ≥ the circle's pixel floor (2 slots = 320 px), then re-run. Two enlarge rounds is normal.
+  crop is ≥ the circle's pixel floor (2 slots = 320 px), then re-run. **Do not iterate to reach that: measure
+  first, in ONE PIL pass over 3–4 candidate regions** — for each, print the region's non-white content bbox
+  (exactly what the script trims before it measures), that bbox's w/h ratio and its min side, then pick the
+  region whose content fills the box (the trim is a no-op), whose min side clears the floor and whose ratio sits
+  in 0.8–1.25; the first `make_poster_cover` run then exits 0 with no enlarge round and no vision call. While
+  picking, keep the labelled detail OFF the box edge: a circle masks the square's corners, so a detail flush
+  against the top edge reads clipped even though the box passed every check.
 - **On a white (or black) background photo the circle box must hug the PRODUCT's own bbox, not the square you
   eyeballed around it** — the script trims that uniform padding BEFORE measuring w/h, so a visually square box
   on white comes back non-square after the trim and exits 1 `square-ish` (340×340 → 250×326 on a packshot).
