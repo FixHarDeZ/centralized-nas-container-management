@@ -298,3 +298,14 @@ def test_a_small_colour_accent_is_not_a_hue_model():
     assert ag.hue_model(bgr(ref)) is None
     ref[60:340, 100:200] = (30, 200, 230)                     # the same device all yellow: located by hue
     assert ag.hue_model(bgr(ref))["hue"] in range(26, 35)
+
+
+def test_a_tall_thin_product_sticker_gets_more_height():
+    """moleculogy-oil 2026-12-02: a bottle (w/h 0.21 once cropped to itself) capped at 220 px is a 46 px sliver."""
+    busy = np.ones((ag.H // ag.S, ag.W // ag.S), np.uint8)
+    wins = [{"t0": 7.1, "t1": 9.7, "face": FACE, "busy": busy}]
+    thin, _ = ag.place_product_sticker(wins, "ref1.jpg", 0.21, 7.0, 10.0)
+    square, _ = ag.place_product_sticker(wins, "ref1.jpg", 1.0, 7.0, 10.0)
+    assert thin["h"] > 220 >= square["h"] and thin["w_est"] == round(0.21 * thin["h"])
+    r = ag.image_rect(thin["x"], thin["y"], thin["h"], 0.21)
+    assert r[1] >= ag.PILL_BOTTOM and r[3] <= ag.SUB_TOP and not ag.overlap(r, ag.pad(FACE, 20))

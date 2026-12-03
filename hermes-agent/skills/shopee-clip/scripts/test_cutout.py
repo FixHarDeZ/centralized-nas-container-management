@@ -42,8 +42,8 @@ def test_flood_eats_the_white_header_of_a_case(tmp_path):
     src, out = tmp_path / "cover.jpg", tmp_path / "s.png"
     case_cover(src)
     pfx.cutout_png(str(src), str(out), 240, cut="flood")
-    a = alpha_of(out)[M:-M, M:-M]
-    assert (a[:30] < 128).mean() > 0.8          # the header is gone: the defect rect fixes
+    a = alpha_of(out)[M:-M, M:-M]                # the blue rims run full height, so the box keeps the header rows
+    assert (a[:30, 20:-20] < 128).mean() > 0.8   # the header is gone: the defect rect fixes
 
 
 def test_rect_keeps_the_whole_case(tmp_path):
@@ -62,9 +62,10 @@ def test_rect_keeps_the_whole_case(tmp_path):
 def test_flood_still_cuts_a_product_out_of_white(tmp_path):
     src, out = tmp_path / "p.jpg", tmp_path / "s.png"
     product_on_white(src)
-    pfx.cutout_png(str(src), str(out), 240, cut="flood")
-    a = alpha_of(out)[M:-M, M:-M]
-    assert a[5, 5] == 0 and a[120, 120] == 255
+    w, h = pfx.cutout_png(str(src), str(out), 240, cut="flood")
+    a = alpha_of(out)
+    assert h - 2 * M == 240 and abs((w - 2 * M) / 240 - 100 / 140) < 0.04   # cropped to the product, h = its height
+    assert a[h // 2, w // 2] == 255 and a[2, 2] == 0
 
 
 @pytest.mark.parametrize("cut", ["flood", "rect"])
@@ -73,10 +74,10 @@ def test_a_png_cut_out_keeps_its_own_alpha(tmp_path, cut):
     a = np.zeros((300, 300, 4), np.uint8)       # transparent, black underneath (honor-600-gp product_cut.png)
     a[80:220, 100:200] = (40, 120, 200, 255)
     Image.fromarray(a, "RGBA").save(src)
-    pfx.cutout_png(str(src), str(out), 240, cut=cut)
-    al = alpha_of(out)[M:-M, M:-M]
-    assert al[120, 120] == 255
-    assert al[3, 3] == 0                        # the old code drew it as a white card
+    w, h = pfx.cutout_png(str(src), str(out), 240, cut=cut)
+    al = alpha_of(out)
+    assert al[h // 2, w // 2] == 255
+    assert abs((w - 2 * M) / (h - 2 * M) - 100 / 140) < 0.04   # its own alpha's box; a white card would be square
 
 
 def test_unknown_cut_is_refused(tmp_path):
@@ -127,28 +128,39 @@ def badge_photo(path, bg=(255, 255, 255), second=False):
 def test_corner_badge_is_dropped_product_kept(tmp_path):
     src, out = str(tmp_path / "p.jpg"), str(tmp_path / "s.png")
     badge_photo(src)
-    pfx.cutout_png(src, out, h=300)
+    w, h = pfx.cutout_png(src, out, h=300)
     a = alpha_of(out)
-    assert a[M + 15, M + 266] == 0                  # badge gone
-    assert a[M + 160, M + 145] == 255               # product body kept
+    assert abs((w - 2 * M) / (h - 2 * M) - 110 / 200) < 0.04   # badge gone: the box is the product's alone
+    assert a[h // 2, w // 2] == 255                             # product body kept
 
 
 def test_a_second_item_beside_the_product_is_kept(tmp_path):
     src, out = str(tmp_path / "p.jpg"), str(tmp_path / "s.png")
     badge_photo(src, second=True)
-    pfx.cutout_png(src, out, h=300)
-    a = alpha_of(out)
-    assert a[M + 200, M + 242] == 255 and a[M + 15, M + 266] == 0
+    w, h = pfx.cutout_png(src, out, h=300)
+    assert abs((w - 2 * M) / (h - 2 * M) - 180 / 200) < 0.04   # both items in the box (90-270), the badge not
 
 
 def test_light_grey_studio_background_is_removed(tmp_path):
     src, out = str(tmp_path / "p.jpg"), str(tmp_path / "s.png")
     badge_photo(src, bg=(232, 232, 232))
-    pfx.cutout_png(src, out, h=300)
-    a = alpha_of(out)
-    assert a[M + 280, M + 20] == 0 and a[M + 160, M + 145] == 255
+    w, h = pfx.cutout_png(src, out, h=300)
+    assert abs((w - 2 * M) / (h - 2 * M) - 110 / 200) < 0.04   # the grey went: a grey card would be square
 
 
 def test_busy_border_keeps_the_white_seed():
     img = Image.new("RGB", (100, 100), (30, 30, 30))   # dark / busy photo: no plain light border
     assert pfx.border_bg(img) == (255, 255, 255)
+
+
+def test_a_thin_product_on_a_square_packshot_is_drawn_at_its_own_height(tmp_path):
+    """moleculogy-oil 2026-12-02: a thin bottle in the middle of a 950x950 packshot got h 140 for the PHOTO, so the
+    bottle itself showed ~60 % of that and the layout reserved a square for a sliver."""
+    a = np.full((950, 950, 3), 255, np.uint8)
+    a[190:760, 400:550] = (60, 110, 60)       # bottle: 150 x 570 px
+    src, out = str(tmp_path / "ref1.jpg"), str(tmp_path / "s.png")
+    Image.fromarray(a).save(src)
+    w, h = pfx.cutout_png(src, out, h=140)
+    assert h - 2 * M == 140                                     # the bottle is 140 px tall, not 84
+    assert abs(pfx.cut_aspect(src) - 150 / 570) < 0.03
+    assert abs((w - 2 * M) / 140 - 150 / 570) < 0.04

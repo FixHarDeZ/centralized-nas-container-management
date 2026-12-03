@@ -136,23 +136,19 @@ def drop_islands(alpha):
     return out
 
 
-def cutout_png(src, out, h=260, outline=7, cut="flood"):
-    """Product photo / game case -> RGBA sticker with a white sticker outline and a soft drop shadow.
-    Returns (w, h) of the PNG.
-      cut="flood": a product photo on a plain light background - the white around it is removed by an
-                   edge flood-fill (so cream/white parts INSIDE the product survive).
-      cut="rect":  a tight crop of a rectangular object (game case / box cover) - the whole crop is kept.
-                   A flood-fill eats any white band that touches the crop edge: the PS5 header, the
-                   regulation strip, a white sky (sth-ps5 lost 9 % of its case, forza-h6-ps5 35 %).
-    A source that already carries transparency (a PNG cut-out) keeps its own alpha in either mode."""
+def cut_layers(src, h, cut="flood"):
+    """-> (RGB image, L alpha) of the product alone, `h` px tall.
+    The cut runs at up to 2x the target size, then the result is cropped to the product's own box and scaled to
+    `h` — so `h` is the PRODUCT's height, not the photo's. moleculogy-oil 2026-12-02: a thin bottle in the middle
+    of a 950x950 packshot was drawn at h 140 with the white margin (now transparent) still in the frame, so the
+    bottle showed ~60 % of that. cut="rect" without its own alpha keeps the whole crop (it IS the product)."""
     from PIL import Image, ImageDraw, ImageFilter, ImageChops
     if cut not in CUTS:
         raise ValueError(f"cut must be one of {CUTS}, got {cut!r}")
-    src_im = Image.open(src)
-    rgba = src_im.convert("RGBA")
+    rgba = Image.open(src).convert("RGBA")
     own_alpha = rgba.getchannel("A").getextrema()[0] < 250
-    s = h / rgba.height
-    size = (max(1, int(rgba.width * s)), h)
+    wh = max(h, min(rgba.height, 2 * h))
+    size = (max(1, round(rgba.width * wh / rgba.height)), wh)
     if own_alpha:   # premultiplied resize: transparent pixels are often black underneath and would bleed into the edge
         rgba = rgba.convert("RGBa").resize(size, Image.LANCZOS).convert("RGBA")
     else:
@@ -174,6 +170,33 @@ def cutout_png(src, out, h=260, outline=7, cut="flood"):
         diff = ImageChops.difference(big, mag).convert("L")
         alpha = diff.point(lambda v: 255 if v > 8 else 0).crop((pad, pad, pad + im.width, pad + im.height))
         alpha = drop_islands(alpha).filter(ImageFilter.MinFilter(3)).filter(ImageFilter.GaussianBlur(0.8))
+    if own_alpha or cut != "rect":
+        box = alpha.point(lambda v: 255 if v > 64 else 0).getbbox()
+        if box:
+            im, alpha = im.crop(box), alpha.crop(box)
+    if im.height != h:
+        fs = (max(1, round(im.width * h / im.height)), h)
+        im, alpha = im.resize(fs, Image.LANCZOS), alpha.resize(fs, Image.LANCZOS)
+    return im, alpha
+
+
+def cut_aspect(src, cut="flood"):
+    """w / h of the product as cutout_png draws it — what a layout must reserve (autogfx), not the photo's aspect."""
+    im, _ = cut_layers(src, 160, cut)
+    return im.width / im.height
+
+
+def cutout_png(src, out, h=260, outline=7, cut="flood"):
+    """Product photo / game case -> RGBA sticker with a white sticker outline and a soft drop shadow, the product
+    `h` px tall (cut_layers). Returns (w, h) of the PNG.
+      cut="flood": a product photo on a plain light background - the white around it is removed by an
+                   edge flood-fill (so cream/white parts INSIDE the product survive).
+      cut="rect":  a tight crop of a rectangular object (game case / box cover) - the whole crop is kept.
+                   A flood-fill eats any white band that touches the crop edge: the PS5 header, the
+                   regulation strip, a white sky (sth-ps5 lost 9 % of its case, forza-h6-ps5 35 %).
+    A source that already carries transparency (a PNG cut-out) keeps its own alpha in either mode."""
+    from PIL import Image, ImageFilter
+    im, alpha = cut_layers(src, h, cut)
     M = outline + 14
     W2, H2 = im.width + 2 * M, im.height + 2 * M
     a_big = Image.new("L", (W2, H2), 0); a_big.paste(alpha, (M, M))

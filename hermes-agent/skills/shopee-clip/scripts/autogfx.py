@@ -198,6 +198,7 @@ def plan_gfx(windows, hook=None, subs=()):
 
 # ---------------------------------------------------------------- board-named beats and elements
 SUB_TOP, PILL_BOTTOM = 700, 262          # graphics_layer SUB_BAND top / PILL_BAND bottom
+TALL_ASPECT, TALL_H = 0.5, 300            # product w/h under this -> sticker height cap (fits 262..700 with pad)
 IMG_PAD = 42                             # image sticker border + shadow (graphics_layer: w_est + 42, h + 42)
 # only strongly saturated pixels count as product colour: at 70 blonde hair, skin and a cream sweater matched an
 # orange strap (huawei-watchfit5: the "product" landed on her hair, 300 px off the watch)
@@ -273,7 +274,8 @@ def place_product_sticker(windows, image, aspect, t0, t1, hook=None, subs=()):
             continue
         blocked = [RAIL] + list(w.get("product") or []) + ([hook["rect"]] if hook and w["t0"] < hook["end"] else []) \
             + [r for s0, s1, r in subs if s0 < w["t1"] and w["t0"] < s1]
-        fit = fit_image(w.get("busy"), w.get("face"), aspect, blocked)
+        # a tall thin product (bottle, tube, pen) gets more height: at 220 px it is a 50 px sliver
+        fit = fit_image(w.get("busy"), w.get("face"), aspect, blocked, h_max=TALL_H if aspect < TALL_ASPECT else 220)
         # free wall beats beside-face, then the bigger cut-out, then the later window (the CTA beat)
         if fit and (best is None or (fit[3] == "free wall", fit[0], w["t0"]) > (best[1][3] == "free wall", best[1][0], best[0]["t0"])):
             best = (w, fit)
@@ -673,17 +675,19 @@ def cmd_gfx(a):
     placed = []
     held = [(w["t0"], w["t1"], b) for w in wins for b in w["product"]]
     if a.product_sticker:
-        import cv2
-        im = cv2.imread(a.product_sticker)
+        from presenter_fx import cut_aspect
+        # the product's own aspect as the sticker draws it (cropped to the product), not the photo's: a thin
+        # bottle on a square packshot reserved a square and rendered a sliver (moleculogy-oil 2026-12-02)
+        asp = cut_aspect(a.product_sticker, a.sticker_cut)
         scenes = report.get("scenes") or []
         last0 = float(scenes[-1].get("global_start") or 0) if scenes else 0.0
         t0, t1, _ = parse_span(a.sticker_at) if a.sticker_at else (last0, float(report.get("v_dur") or 0), None)
-        entry, note = place_product_sticker(wins, a.product_sticker, im.shape[1] / im.shape[0], t0, t1, hook, moved)
+        entry, note = place_product_sticker(wins, a.product_sticker, asp, t0, t1, hook, moved)
         skipped.append(note)
         if entry:
             entry["cut"] = a.sticker_cut
             plan["image_stickers"] = [entry]
-            r = image_rect(entry["x"], entry["y"], entry["h"], im.shape[1] / im.shape[0])
+            r = image_rect(entry["x"], entry["y"], entry["h"], asp)
             placed.append((entry["start"], entry["end"], r))
             # a vector sticker under the cut-out would be hidden by it
             plan["stickers"] = [st for st in plan["stickers"] if not (st["start"] < entry["end"] and entry["start"] < st["end"]
