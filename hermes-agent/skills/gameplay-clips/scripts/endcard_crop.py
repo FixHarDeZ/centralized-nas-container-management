@@ -11,7 +11,7 @@ file whose `wide` seg stretched it 1.8x and left "OUT NOW" 1 px from the picture
 * Without --at: OCR the last --tail s at 2 fps; the card = the longest run of frames whose title text is up
   (>= 60 % of the most title characters seen). --at = use those times instead (a card mid-trailer).
 * Each OCR box is the title (kept) or not: legal / platform / rating / store / date words, anything in the
-  bottom 10 % of the frame and the corner logos (publisher, studio) are dropped.
+  bottom 10 % of the frame and the corner logos (publisher, studio, platform; top or bottom) are dropped.
 * crop = the kept boxes' union + MARGIN, widened to the window's aspect (it is scaled to the window width,
   never stretched), clamped to the frame, and pulled back from any dropped box it would show.
 Prints a table + one JSON line {"in", "dur", "crop", "kept", "dropped", "seg", "problem"}; writes the same
@@ -58,7 +58,9 @@ def classify(result, w, h):
             continue
         r = box_rect(box)
         cx, cy = (r[0] + r[2]) / 2, (r[1] + r[3]) / 2
-        corner = (cx < 0.15 * w or cx > 0.85 * w) and cy > 0.6 * h
+        # publisher / platform logos sit in a corner, top or bottom (dqm-withered-ps5 2026-12-02: SQUARE ENIX top
+        # left was kept, the title union spanned the frame and swallowed the PS5 logo top right -> crop null)
+        corner = (cx < 0.15 * w or cx > 0.85 * w) and (cy > 0.6 * h or cy < 0.15 * h)
         alnum = re.sub(r"[^0-9A-Za-z]", "", text)
         badge = len(alnum) <= 3 and any(c.isdigit() for c in alnum)   # oblivion: the Switch 2 badge read "B2"/"92"
         why = ("words" if DROP_RE.search(text) else "badge" if badge else "bottom" if cy > 0.9 * h

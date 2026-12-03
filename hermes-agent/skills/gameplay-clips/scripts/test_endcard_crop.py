@@ -57,3 +57,16 @@ def test_card_run_is_the_longest_title_run_and_the_core_is_fully_up():
     assert ec.card_run(samples) == (99.7, 103.7)
     assert ec.card_run(samples, ec.CORE_SHARE) == (101.2, 103.7)
     assert ec.card_run([(1.0, []), (1.5, [])]) is None
+
+
+def test_top_corner_logos_are_dropped():
+    """dqm-withered-ps5 2026-12-02 (1920x1080 at 83.5 s): SQUARE ENIX top left was kept, the union ran corner to
+    corner and the PS5 logo top right ('SS2') sat 'inside the title block' -> crop null, IU hand-OCR'd the card."""
+    ocr = [(box(97, 77, 421, 110), "SQUARE ENIX", 0.9), (box(1503, 68, 1814, 128), "SS2", 0.8),
+           (box(645, 331, 1273, 449), "DRAGON QUEST", 0.9), (box(436, 406, 1490, 560), "MONSTERS", 0.9),
+           (box(640, 600, 1280, 660), "The Withered World", 0.9), (box(720, 831, 1204, 895), "Pre-order now", 0.9)]
+    kept, dropped = ec.classify(ocr, 1920, 1080)
+    assert [k["text"] for k in kept] == ["DRAGON QUEST", "MONSTERS", "The Withered World"]
+    assert {d["text"]: d["why"] for d in dropped}["SQUARE ENIX"] == "corner"
+    crop, problem = ec.plan_crop(kept, dropped, 1920, 1080, 720)
+    assert crop is not None and problem is None, problem
