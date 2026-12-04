@@ -2930,6 +2930,11 @@ Fix: "mimo มีปัญหาแล้ว fallback ไป gemini เปลี
   (cost = one refused mimo call). "Stay on Haiku until the job ends" would need a core patch — not built, offered.
 - Watch next: agent.log `Fallback activated: … → claude-haiku-5-5[1m]` with no spawn/auth error; per-call latency at
   300k+ context (the plugin replays the whole history each call, one ~200 MB `claude` process per call); 5h-window use.
+  Also grep `system memory pressure` on that turn: aux tasks (compression, background review, children) likely ride the
+  main provider during a fallback turn = more `claude` processes. Haiku shares the ai-deck desks' subscription quota.
+- After recreate: restarts 0, Telegram connected 00:33:00, startup notice sent, reset-policy armed, dashboard 302.
+  Expect a Kuma DOWN/UP pair for hermes ~00:32 (no ops-bot window) — not an incident. `refs/deploy/hermes-agent` = ec7ffe6.
+  Push refused 403 (gh active account = work account) → Fix: `gh auth switch -u FixHarDeZ && git push origin main`.
 
 **Review — 6 jobs, all 🧑 📝 one shot** (none hit cut_segs / ocr_scan verdicts / shade gate — still unproven live):
 | job | total | note |
