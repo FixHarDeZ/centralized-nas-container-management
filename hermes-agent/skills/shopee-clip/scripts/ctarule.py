@@ -19,6 +19,9 @@ LINK = re.compile(r"ลิ[้]?ง[กค]์|ใต้คลิป|คำอ�
 # the call to action that rides on the link line ("ไปดูรายละเอียดกันได้เลย", "กดดูได้เลย") — narrow on purpose:
 # a bare สั่ง / ดู is ordinary speech
 CLOSER = re.compile(r"ไปดูรายละเอียด|กดดู|กดเลย|กดสั่ง|จิ้มเลย|ไปตำ|ตามไปดู", re.I)
+# the link GESTURE an old shot file still carries (the 2026-11 style card ended every clip on ท่าชี้ลง + wink, and
+# new prompts are copied from the last delivered shot<K>.txt) — read over the WHOLE prompt, not just the VO
+GESTURE = re.compile(r"ชี้ลง|points? down|pointing down|CTA อยู่เฉพาะ|CTA gesture", re.I)
 # a pill / headline / caption that points at the link ("Link below!", "LINK IN BIO", "Tap the cart")
 PILL = re.compile(r"\blink|below|\bcart\b|basket|\bbio\b|ใต้คลิป|ลิงก์|ลิ้ง|ตะกร้า|พิกัด", re.I)
 
@@ -48,6 +51,14 @@ def problem(script):
     return ""
 
 
+def gesture_problem(prompt):
+    hits = sorted(set(m.group(0) for m in GESTURE.finditer(prompt)))
+    if hits:
+        return ("prompt ยังมีท่า/บรรทัด CTA ลิงก์เดิม: " + " / ".join(hits)
+                + " — จบด้วยถือสินค้าโชว์เข้ากล้องแทน (templates/style-card.md)")
+    return ""
+
+
 def pill_problem(text):
     return (f"'{text}' points at the link — no link CTA on screen (Fix 2026-12-04)"
             if PILL.search(text or "") else "")
@@ -56,7 +67,8 @@ def pill_problem(text):
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit(__doc__)
-    why = problem(voiceover(open(sys.argv[1], encoding="utf-8").read()))
+    text = open(sys.argv[1], encoding="utf-8").read()
+    why = problem(voiceover(text)) or gesture_problem(text)
     if why:
         sys.exit(why)
     print("ok")

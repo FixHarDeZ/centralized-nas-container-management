@@ -152,10 +152,10 @@ Rules (clip-log not flow-state, female + portrait only, look not name): `templat
   ask Fix for `make hermes-skills`.
 
 ## No link CTA (Fix 2026-12-04)
-- No clip says or shows where the link is: no ลิงก์ / ใต้คลิป / คำอธิบาย / พิกัด / ตะกร้า / "ไปดูรายละเอียด" line, no
-  `Link below!` pill, no point-down CTA pose or arrow. End on the product + a short closer (a selling point, "ของมันต้องมี").
-  The basket link goes out only as the 🛒 copy button. Code-gated: `pack`/`reserve` (prompt VO), `ready` (ASR, every
-  shot), post_presenter/build_v5/product_build (pills, VO subs), `deliver` (pills + gfx text). `CTA_OK=1` = Fix asked for one.
+- No ลิงก์ / ใต้คลิป / คำอธิบาย / พิกัด / ตะกร้า / "ไปดูรายละเอียด" line, no `Link below!` pill, no point-down pose
+  or arrow. End on the product held to camera + a short closer. The basket link goes out only as the 🛒 button.
+  Gated: `pack`/`reserve` (VO + gesture), `ready` (ASR), post_presenter/build_v5/product_build, `deliver` (on-screen
+  text). `CTA_OK=1` = Fix asked for one, or the hit is no link (a basket product, บลิ้งค์): say so in the delivery.
 
 ## HARD RULE — never mention price
 - **ห้ามพูดถึงราคา/ตัวเลขเงินเด็ดขาด** (no "2,390", no "ราคาดี๊ดี", no Baht figures, spoken OR on screen). Fix:

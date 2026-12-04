@@ -49,7 +49,7 @@ def _no_prompt_left_behind():
 
 def cj_ledger():
     return ("HANDS AND LIMBS: exactly TWO arms and TWO hands, nothing floats.\n"
-            "Beat 1 hands: left = holds the product; right = free, points down; products = product in left\n")
+            "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
 
 
 def _prompt(j, script, k=None):
@@ -80,6 +80,18 @@ def test_pack_refuses_a_link_line_in_any_shot():
     _prompt(j, LINK, 1)
     with pytest.raises(cj.Refused, match="shot 1 .*ห้ามมีประโยคลิงก์"):
         cj.cmd_pack(j, None, True)
+
+
+def test_an_old_point_down_ending_copied_into_a_prompt_is_refused():
+    """110 delivered shot files end on ท่าชี้ลง + wink, and new prompts are copied from the last one."""
+    j = tc.job(shots=1, prod="auto")
+    k = _prompt(j, GOOD)
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    open(path, "a", encoding="utf-8").write("4. wink + points down next to the product\n")
+    with pytest.raises(cj.Refused, match="points down"):
+        cj.reserve(j, k, None, 1000.0)
+    assert ctarule.gesture_problem("จังหวะคลิป: ... → ท่าชี้ลง + ยิ้มขยิบตาตอนจบ")
+    assert ctarule.gesture_problem("she holds the product up to the camera and smiles, a wink") == ""
 
 
 def test_deliver_names_link_text_on_screen():

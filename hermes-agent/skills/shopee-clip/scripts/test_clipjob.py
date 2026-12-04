@@ -30,8 +30,8 @@ cj.PLATE_TRIAL = False                                          # the plate test
 cj.prod_check = lambda raw, refs, out: {"verdict": "no-match"}  # no test runs OpenCV; prodcheck tests override it
 # a 🧑/✋ prompt passes handsrule only with its hand ledger (yuedpao-cardigan-2026); test_handsrule covers the rules
 LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
-          "Beat 1 hands: left = holds the product; right = free, points down; products = product in left\n")
-BOARD_OK = "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้ลง · สินค้า มือซ้ายจนจบ\n"
+          "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
+BOARD_OK = "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ\n"
 
 
 def job(shots=3, mode="presenter", prod=None):
@@ -2027,7 +2027,7 @@ def test_hand_ledger_gates_presenter_and_hands_shots_only(tmp_path):
     with pytest.raises(cj.Refused, match="hand ledger"):
         cj.cmd_pack(j, None, True)
     (tmp_path / "shot1.txt").write_text(
-        "1. She holds both and points.\n" + LEDGER.replace("right = free, points down", "right = holds the box, "
+        "1. She holds both and points.\n" + LEDGER.replace("right = free, points at it", "right = holds the box, "
                                                           "points at the buttons"), encoding="utf-8")
     with pytest.raises(cj.Refused, match="cannot point"):
         cj.hands_check(j, 1)

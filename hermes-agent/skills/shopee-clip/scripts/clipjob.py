@@ -1285,10 +1285,11 @@ def cta_order_check(j, k):
     if not os.path.exists(path):
         return
     import ctarule
-    why = ctarule.problem(ctarule.voiceover(open(path, encoding="utf-8").read()))
+    text = open(path, encoding="utf-8").read()
+    why = ctarule.problem(ctarule.voiceover(text)) or ctarule.gesture_problem(text)
     if why:
-        raise Refused(f"shot {k} ({path}): {why}. แก้ Audio (Thai voiceover) แล้วสั่งใหม่ "
-                      "(ฟิกสั่งให้มีประโยคลิงก์ในคลิปนี้เองเท่านั้นถึงใช้ CTA_OK=1)")
+        raise Refused(f"shot {k} ({path}): {why}. แก้ prompt แล้วสั่งใหม่ (CTA_OK=1 เฉพาะเมื่อฟิกสั่งให้มีประโยคลิงก์เอง "
+                      "หรือคำที่โดนไม่ใช่การบอกลิงก์ เช่น สินค้าเป็นตะกร้า / บลิ้งค์ — บอกฟิกใน delivery)")
 
 
 HANDS_MODES = ("presenter", "hands")
