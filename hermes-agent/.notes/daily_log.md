@@ -2818,8 +2818,48 @@ windows without a hand parser.
     presenter-post/graphics/rules, product/hands-mode, flow-driver pitfalls/notes cleaned.
   - Tests: 446 passed / 26 skipped (new: any-link-line, pill, gesture, deliver on-screen text, product_build VO).
   - Hermes memory files (MEMORY.md / USER.md / SOUL.md) hold no CTA rule — nothing to undo there.
-- **Push refused (403)**: the Mac's active gh account is the work account; push needs FixHarDeZ → asked Fix.
-  Live NOT synced until pushed (sync pulls from GitHub).
+- **Push refused (403)** at first: the Mac's active gh account was the work account → Fix ran
+  `gh auth switch -u FixHarDeZ && git push origin main` (FixHarDeZ is the active account now).
+- **Synced live** after the push: NAS clone edits stashed as `pulled-live-edits-20261204`, no open job, `make hermes-skills`.
+- **Post-sync bug, fixed `4658c43`**: the style card says "(ไม่มีท่าชี้ลง)" and clip-prompt says "no pointing down" —
+  both pasted into EVERY prompt, so the whole-prompt gesture gate would have refused every shot. `GESTURE` now skips
+  a negated mention (lookbehinds ไม่มีท่า/ไม่ต้อง/ห้าม, no/never/not); every template checked by script. Pushed +
+  synced: **live = `4658c43`**.
 - Watch next: first 🧑 board/prompt = no link line, no point-down (a `pack` refusal should be a real old-template
   copy, not a false positive); first 🎬 plan has no `cta` key; first deliver passes `link_text_problems`.
 - Not mine, left untouched: ai-deck Dockerfile/compose, shopee-analyst notes, `uv.lock` working-tree edits.
+
+## 2026-12-04 (2) — 🔎 review of the 7 Shopee jobs 12-03/04 (Fix: "enhance อะไรอีกได้ไหม")
+
+Jobs: yuedpao-highneck (55 min), huawei-freebuds-se5max 🧑 (119), -se5max-gp 🎬 (77), yuedpao-plaid (42),
+moleculogy-lipmask-2 🧑 📝 (161), huawei-freeclip2s-2 🎬 (178), shinchan-dpack2 🧑 📝 (61). Source: `agent.log`
+`API call #` lines (in/out tokens, latency) + `state.db` messages (reasoning vs tool-call chars) + workdirs.
+
+- **Time goes to the model, not tools**: 482 of 693 wall-min = LLM latency. Latency tracks OUTPUT tokens, not
+  context (in 400k+ median 15 s). The slow two: freeclip2s-2 900k reasoning chars vs 151k tool-call chars,
+  single turns of 40-50k reasoning chars before an 80-char status line; lipmask-2 638k. Turns with >5k out
+  tokens = 192 min (upper bound of any saving, not a promise): freeclip 102, lipmask 68, se5max 15, shinchan 8,
+  the other three 0.
+- **`agent.reasoning_effort: low` never reaches mimo.** `providers/xiaomi` has no `build_api_kwargs_extras`
+  (base returns `({}, {})`); offline `ChatCompletionsTransport.build_kwargs(xiaomi)` with effort low → body
+  `{model, timeout}` only; the 11-23 mimo request dump body = `{model}` while the 12-02 Gemini dump carries
+  `thinking_config.thinkingLevel: low` — same class as the opencode snake_case drop. `request_overrides`
+  `{"reasoning_effort": "low"}` DOES reach the wire, but the main agent gets overrides only from a
+  `custom_providers[].extra_body` (switching loses xiaomi profile flags, e.g. `supports_vision_tool_messages=False`)
+  or a patched profile in the Dockerfile. Not changed — Fix's call (it changes every conversation).
+- A/B on token-plan-sgp `mimo-v2.6-flash` (same planning prompt, ×2 each): default 16.3k out/438 s + 11.6k/352 s, `low` 13.4k/367 s + 9.4k/279 s → endpoint accepts
+  the field (no 400) but saves only ~18% and the ranges overlap; usage reports no reasoning split. **The effort knob
+  is a small lever** — the big one is the skill keeping IU off open-ended investigations (below). Probe scripts
+  `/tmp/ab.py`, `/tmp/wire.py` in the container (key read from `/opt/data/.env`, never left the box).
+- **freeclip2s-2 (🎬, reuse of the 11-24 job)**: ~30 min reverse-engineering the old clip's band/blur recipe by
+  pixel correlation (band y280, cover-fit blur, eq brightness −0.12); ~44 min proving one OCR hit at RS 5.1 s was
+  scene content, not a burned caption (static vs moving glyph diff, by hand, 5 scripts). Proposals: build writes
+  its recipe (band y, blur, brightness, source offsets) into the job; `windows.py` labels each text run
+  static/moving.
+- **lipmask-2 (🧑 📝, 7-shade set)**: photo gate 80 min of ad-hoc OCR, sha256 dedupe vs the old workdir, tube
+  colour sampling; Fix then reported wrong shades + tube 07 missing → SHADE COLOUR LOCK re-pack. Proposal: a
+  shade table (number → sampled colour swatch) generated from the ref and shown on the board for Fix to confirm.
+- **se5max 13:58**: Fix replied 3 shot mp4s within 8 s; the first two turns were interrupted ("Your request was
+  not processed") but the last turn ingested all three (14:00-14:03). Harmless noise.
+- **All 7 delivered clips still say the link line + `Link below!` pill** (built before the 12-04 rule): plan/gfx/
+  subs/report in every workdir. Not re-cut — ask Fix which are not posted yet.
