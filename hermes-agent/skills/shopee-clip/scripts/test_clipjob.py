@@ -2254,7 +2254,7 @@ def test_vision_gate_cli_fails_open(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["allow"] is True
 
 
-def test_plugin_shim_only_asks_for_vision(monkeypatch):
+def test_plugin_shim_only_asks_for_vision(monkeypatch, capsys):
     path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
     if not os.path.exists(path):
         pytest.skip("plugin source lives in the repo, not in the synced skills dir")
@@ -2264,6 +2264,7 @@ def test_plugin_shim_only_asks_for_vision(monkeypatch):
 
     class R:
         stdout = json.dumps({"block": "BLOCKED (clip vision gate): x"}) + "\n"
+        returncode, stderr = 0, ""
     monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
     assert shim._pre_tool_call("terminal", {"command": "ls"}) is None and not calls
     res = shim._pre_tool_call("vision_analyze", {"image_url": "/a.jpg"}, session_id="s", tool_call_id="c")
@@ -2274,6 +2275,12 @@ def test_plugin_shim_only_asks_for_vision(monkeypatch):
         raise shim.subprocess.TimeoutExpired(cmd, 8)
     monkeypatch.setattr(shim.subprocess, "run", hang)
     assert shim._pre_tool_call("vision_analyze", {"image_url": "/a.jpg"}) is None          # fail open
+
+    class Old:                     # live clipjob before the sync: no vision-gate subcommand
+        stdout, stderr, returncode = "", "invalid choice: 'vision-gate'", 2
+    monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: Old())
+    assert shim._pre_tool_call("vision_analyze", {"image_url": "/a.jpg"}) is None
+    assert "gate broken rc=2" in capsys.readouterr().err
 
 
 # ---------------------------------------------------------------- Flow credits (one file, Fix 2026-12-05)

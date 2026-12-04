@@ -27,9 +27,12 @@ def _pre_tool_call(tool_name=None, args=None, session_id="", tool_call_id="", **
         r = subprocess.run([sys.executable, SCRIPT, "vision-gate", "--session", session_id or "",
                             "--call", tool_call_id or "", "--url", url],
                            capture_output=True, text=True, timeout=TIMEOUT_S)
-        msg = json.loads(r.stdout.strip().splitlines()[-1]).get("block") if r.stdout.strip() else None
-        if msg:
-            return {"action": "block", "message": msg}
+        res = json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {}
+        if r.returncode or res.get("error") or not res:   # a broken gate must be told apart from "allow"
+            print(f"clip-vision-gate: gate broken rc={r.returncode} error={res.get('error')!r} "
+                  f"stderr={r.stderr.strip()[-200:]!r}", file=sys.stderr)
+        if res.get("block"):
+            return {"action": "block", "message": res["block"]}
     except Exception as e:  # fail open
         print(f"clip-vision-gate: {e}", file=sys.stderr)
     return None
