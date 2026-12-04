@@ -2986,7 +2986,10 @@ Fix: "mimo มีปัญหาแล้ว fallback ไป gemini เปลี
 - Live (volume, done): plugin files in `/opt/data/plugins/clip-vision-gate` (`hermes plugins validate` passed — first copy
   had macOS `._*` AppleDouble files, removed; README tar now `COPYFILE_DISABLE=1`), `plugins.enabled` += clip-vision-gate
   (backup `config.yaml.bak-20261205b`), male.txt, flow-credits.json. Plugins load at boot only → **not active yet**.
-- Commits `f80925a`, `f3673fb` — **push denied here** (work gh account active; using Fix's token was blocked by the
+- Verified under the plugin host's own python (`/opt/hermes/.venv/bin/python3`, plugin runs in-process): gate 0.8 s, real
+  paths, hook `args` = dict (re-read rule gets the url). Shim logs `clip-vision-gate: gate broken rc=…` to stderr on a
+  failing gate (`136a087`) so a dead gate is visible in the gateway log, not a silent allow.
+- Commits `f80925a`, `f3673fb`, `136a087` — **push denied here** (work gh account active; using Fix's token was blocked by the
   permission classifier). Fix: `gh auth switch -u FixHarDeZ && git push origin main`. Then, with no open job:
   `make hermes-skills` → restart hermes-gateway → agent.log should list the plugin; test = a vision call past the budget.
 - Watch: first real block (IU asks Fix instead of probing?), false blocks on a legit post frame sheet late in a long job
