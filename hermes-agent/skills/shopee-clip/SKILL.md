@@ -72,6 +72,10 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Send it and wait for approval: a standing gate, "don't ask me" does not waive it. Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 as TWO questions in ONE `clarify`
    (`references/run-mode-gates.md` → Board stamp).
+   **Stamp the id of the opener you ACTUALLY put on the board:** `perf.py pick-hook` is a recommendation — if you
+   wrote the line yourself instead of using its wording, stamp `custom-<slug>-N`. A wrong id cannot be corrected
+   after approval: re-running `board` resets `board.sent`, and the approval gate times the reply against that
+   stamp, so a re-stamp destroys the recorded answer — record the correction in a `note` and move on.
    - 🧑: random pick from the roster, never the same face twice in a row, name the pick
      (`references/house-rules.md`); `new --character <name>` refuses a name with no portrait in
      `/opt/data/clips/characters/`. The Thai voiceover is spoken by the presenter inside Flow.

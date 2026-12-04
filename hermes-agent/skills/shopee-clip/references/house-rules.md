@@ -105,7 +105,9 @@
 a 420 s timeout is one of the two photo-gate verdicts gone) — the photo-gate locator and page-state screenshot
 reads alike — so settle
 edges/positions with pixel probes and DOM reads: the budget runs out exactly when post needs its frame sheet
-and cover reads. The counter is per job (another job's workdir and the queue wait do not count). Reserve the
+and cover reads. **A call you did not make still costs a slot:** `post_presenter` runs its own vision read when
+the product ref has no hue (the `report.json` note `product located by vision (1 call …)`), so a black / white /
+grey garment job spends one in post on top of your own tally — count it when planning. The counter is per job (another job's workdir and the queue wait do not count). Reserve the
 reads that cannot be substituted (idcheck, plate gate, post frame sheet, cover). Chip identity is `flow-driver/scripts/chipcheck.py` (pixels, 0 vision; Fix 2026-11-23).
 Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame reads.
 **Past the budget, decide from substitutes and `note` which** (`frame-check.md` → Past the vision budget).

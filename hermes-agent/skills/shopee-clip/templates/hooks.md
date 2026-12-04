@@ -18,6 +18,12 @@ the VO never spoke corrupts that category's LRU. Slug = short product/job name; 
 clips. This includes when LRU lands on a template whose wording plainly does not fit the product (a
 before/after hook for a product with no before state): write the opener from the ad's own creative and
 log the custom id — rotation never justifies a mismatched hook.
+**Settle that id BEFORE the board is stamped, from the line you actually wrote on it:** the template's
+wording (even with its subject or verb swapped to fit the product) keeps the template id; an opener taken
+from the ad's creative takes `custom-<slug>-N`. Never stamp a template id over a bespoke line — the stamp
+is one-way: `clipjob.py board --hook-id` rewrites the board record, so once Fix has tapped approval it
+resets `sent` (the window `new` reads his reply in) and drops `answer`, and `new` then refuses as
+unapproved. A wrong id discovered after the tap can only be recorded in the job's `note`.
 
 ## Picking (moved from house-rules 2026-11-26)
 The category argument is the `hooks.md` section id (`game|gadget|home|beauty|fashion|food`); an id outside that
@@ -186,6 +192,10 @@ the Secretary copy); he pastes it as the first line of his post.
   (char-bigram ≥ 0.6 after the product's own name words are removed, or one inside the other). The refusal quotes
   the line it matched and its date: write ONE line from a different angle, never re-word the matched one. A rerun
   or revision of the same job may reuse its own line.
+- **The spoken opener is usually one of the template lines above, so the first draft of a post-hook naturally
+  comes out as that opener re-worded — the bigram check catches it and `deliver` refuses.** Draft the post-hook
+  from a DIFFERENT fact than the opener (the closer, the count, the use-context, the shape of the product) and
+  `send_status.py --check` it before the deliver call, so a refusal never costs a full deliver round.
 
 ## Comment — the 💬 copy button (Fix 2026-11-30)
 Fix: "เพิ่มปุ่ม copy อีกปุ่มสำหรับเอาไว้ไป comment ในคลิปผมเอง เป็นคำชวนคุยกับคนที่มาสนใจโพส". `clipjob.py deliver

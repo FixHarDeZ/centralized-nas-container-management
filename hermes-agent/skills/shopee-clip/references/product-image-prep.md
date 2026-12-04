@@ -5,8 +5,19 @@ Fix's screenshot is always the primary ingredient (the Shopee listing itself is 
 **Decision before any salvage — vision-read the source once, then branch.** ONE read on the FULL image asking for every readable text plus any price / currency / discount / coupon / QR / shop wordmark. Any of those present → run the salvage recipe below. NONE present → attach the ORIGINAL file un-cropped: the no-price rule bans price / promo / wordmark TEXT, not ad layout, and cropping a clean ad only throws away product context (branding, spec badges, feature icons) the model can use as reference. Name the branch in the delivery — which file was attached, and that the source was checked clean.
 
 **Photo gate — free probes first, ONE vision read (keem-herm-loud-800a 2026-11-27):** the job's vision budget
-also has to cover post, so settle text with OCR + pixel/component probes first — free — and spend ONE vision read
-on the decisive question (does the whole product fit inside the largest text-free rect?). Claim text printed OVER
+also has to cover post, so settle text with OCR + pixel probes first — free — and spend ONE vision read
+on the decisive question (does the whole product fit inside the largest text-free rect?).
+**The intake sheet's own "no text / clean" prose does NOT clear a source: run free OCR over every `img<n>.jpg`
+yourself before accepting one AS IS.** A sheet read describes what is salient at thumbnail scale — dashed grey
+dimension leader lines and small `76cm` labels are exactly the low-contrast annotation it skips, while OCR returns
+them with boxes in seconds at zero budget cost; a source called clean on the sheet then reaches the ref carrying
+spec numbers the no-size rule bans.
+**The inverse settles it too: when a vision verdict CLAIMS text or a watermark that free OCR cannot find, OCR
+wins.** Re-run OCR on that exact region — upscaled 2–3× and autocontrasted, seconds, zero budget — and when
+those passes return nothing the claim is unconfirmed: close the gate on the measured verdicts, keep the crop,
+and let the prompt's standing ignore-text line (added beside the ON-SCREEN TEXT block) carry the residual risk.
+Never spend a third vision check chasing a mark measurement cannot see; the remaining slots belong to the post
+frame sheet and the cover.
 the product is source-limited: that answer goes to Fix in ONE clarify (use the best partial crop / send a clean
 photo / cancel), never another candidate sheet. While a storyboard is pending, that fork rides on the board's
 approval buttons instead (`templates/storyboard.md` → button cap).
@@ -177,6 +188,17 @@ WITHOUT an `ar_…` transform). Fetch at
   and the fill then smears product pixels across the whole rect as a grey band. Check the sample column per-row
   (or fall back only where the guard rows above AND below are clean across the full rect width); vertical
   interpolation is safe only when both guard rows are clean for every column of the rect.
+- **Take the rect from a dark-pixel scan of the region, not from OCR's box.** OCR reports the glyph core and
+  under-reports its extent (antialiasing, plus any icon, connector rule or line fragment sitting beside the text,
+  falls outside its box and often outside its output entirely), so a rect built from OCR coordinates leaves a rim
+  the verdict read then names as a stray mark. Scan `min(rgb)<200` over the whole region, cover every hit plus a
+  few px, and paint the neighbours in the SAME rect — one process, one scan.
+- **OCR-clean is not paint-clean: close the paint with a banded dark scan, not with OCR alone.** After the paint,
+  count dark pixels per y-band (and per x-band) across the whole image and require every band with hits to fall
+  inside the product's own measured extent; a hit band OUTSIDE it is leftover decoration OCR cannot see — OCR
+  answers `NO TEXT` while a faint icon still fails the vision verdict, and that verdict is a budget slot spent on
+  something measurement already could have found. Extend the rect and repaint in the same process, re-scan, and
+  only a scan with no band outside the product may stand in for the second vision check.
 5. Ship the clean crop and tell Fix in the delivery which promo elements you cut away (headline, 0 % / installment banner, bank logos, CTA button, variant-colour label).
    - **Run the final listing read as FIVE questions on EVERY crop, in one call:** every readable text verbatim, any price/currency, any shop wordmark, whether any HUMAN OR HUMANOID FIGURE appears, and WHAT PRODUCT the crop shows — a real photo, a face at any size, or a rendered/stylized game character printed on the product's own artwork (character livery on a controller strap or faceplate counts). The figure question is not optional — Flow's prominent-person refusal is driven by the ATTACHED image, not the wording, so a figure caught here costs one vision round-trip while one that reaches the submit costs a whole refused generation (SKILL.md → Pitfalls). **A read that answers "no real human face" while character art sits ON the product is NOT a clearance**: ask about humanoid figures explicitly, and when the product's surface is covered in character art, crop a region WITHOUT a figure (grip, panel, spec band) instead of shipping the whole product shot. **Exception — a printed game box/case:** its cover art IS the product and no figure-free crop keeps identity, so attach the official packshot whole (the figure bar targets real people and photographs — a rendered game character on a cover has submitted as an ingredient without refusal); still run the humanoid read, and name the on-box figure in the storyboard. Ask it of the crops, not only of the source ad: a rectangle placed by eye can put a head at an edge the full-image read never mentioned.
    - **A reference that shows a real child or toddler is not attachable, even when the product is clean.** Ad composites often put a child in the bath or in use beside the product. Drop that image, or crop to the bottle only with the child fully outside the crop, and verify with a humanoid read on the crop. Vision bboxes around such ads place the bottle's base close to the child, so pad outward and verify.
@@ -210,6 +232,30 @@ Ads frequently stamp a SECOND shop's watermark over the product artwork itself (
 - **Vision's watermark bboxes are unreliable — verify by LISTING text, never yes/no.** Two reads of one crop returned different shop names AND different coordinates, so use pixel probes to choose the crop, then run ONE `vision_analyze` asking it to list EVERY piece of readable text. A clean crop answers with the product's own branding only — a brand wordmark printed ON the product (e.g. "LEGION" on a mat) is the product, not a watermark, and must stay.
 - **A promo badge straddling the product's EDGE (half on the product, half on the background) cannot be cropped away without cutting the product — paint it out when the surface under it is near-uniform, in three measured fills.** A red circular shop badge ("x2", a quantity sticker) centred on a box's top-right corner is the classic shape: cropping it removes the corner, keeping it fails the gate. Recipe (flat-faced packaging only — busy art stays a crop per the rule above): (1) fill the on-product part PER ROW with the colour sampled from a clean product column on the SAME row, which preserves any vertical gradient and the top-edge shading; (2) rebuild the product's own EDGE columns (right-edge highlight, corner) from an unoccluded row of that same edge below the badge — the edge colours are near-constant down the side, so a sample row reconstructs them; (3) fill the off-product part with the sampled background colour. Then verify with a residual scan of the badge's own hue predicate inside the repaired rect (red pixels → 0) and close with the standard OCR listing read — packaging printing only = clean. This is the flat-background fill rule above applied to a badge that crosses the object boundary; the edge reconstruction in (2) is what keeps the box from looking amputated.
 - **When the surface UNDER a straddling badge is not near-uniform (printed bands, a gradient, a curved bottle), neither remedy exists: cropping away the badge removes the product's own corner, and the three fills smear the art.** That defect is source-limited exactly like claim text printed across the product — stop measuring, run no more probes, and ask Fix in ONE clarify (use the photo as-is with the badge / he sends a clean photo / cancel), zero spend while waiting. The badge's own hue scan + free OCR on whatever candidate you keep is the whole verification; a later clean photo restarts the gate on that photo (see the a0 heartbeat answer).
+
+## Spec diagram — dimension labels and leader lines OUTSIDE the product
+A spec-sheet photo puts `76cm` / `35cm` labels with dashed leader lines on the plain background AROUND the product
+(never overlapping it). This is the easy annotation case — crop to the product's own bbox, then paint the leader
+remnants:
+1. **Measure the bbox with a product-hue predicate, never a vision bbox** (warm wood: `r>140 and r>b+12` — grey
+   annotation fails it, so product pixels and leader dashes separate cleanly): per row / column count hue hits and
+   take the contiguous band holding ≥ ~12 % of the peak (step 2c). The dimension text itself is excluded from the
+   count by scoping the scan to the product's own x/y span.
+2. **Crop bbox + 15–25 px margin on every side.** A flush crop is what a later vision read reports as "the top /
+   bottom is cut off" even if the measured bbox says otherwise — the margin, not the verdict, is the defect.
+3. **In ONE process (paint → crop → OCR), white-fill every pixel inside the crop that is neither white nor
+   product-hue.** This hue-scoped paint can only touch annotation, so leader dashes crossing right up to the
+   product's edge are safe to erase — unlike step 4's vertical interpolation, it needs no flat-surrounding guard.
+   **The blanket fill assumes the crop's background IS near-white** (the spec-diagram case): when it is a tinted
+   wall or a grey sweep, "neither white nor product-hue" matches the background itself and wipes it — then
+   restrict the fill to the measured leader bands only (the rows/columns where the neutral-pixel count spikes
+   outside the product bbox), which is the same paint scoped to where annotation actually lives.
+4. **Close free: OCR on the final crop (`NO TEXT`) + a measured margin check (bbox inside the crop on all four
+   sides), no vision round.** When a vision verdict later claims the product is cut off but the measured margins
+   are ≥ 15 px, the margins are the answer — pad and re-measure instead of re-reading (vision completeness
+   verdicts flip between runs; the row/column count does not).
+Name the dropped dimension values in the delivery — no size/dimension numbers may reach VO, pills or the cover
+(`house-rules.md` → Claims, specs).
 
 ## Watermark sitting in the BACKGROUND beside the product
 - **A corner mark on FLAT background is erased IN PLACE, not cropped: fill its rect with the sampled background
@@ -318,6 +364,12 @@ Ad layouts put headlines and badges across the product area. When the remaining 
 
 ## Dead ends (do not re-walk)
 - **Hue segmentation fails only when the hue is shared with the ad's art** — mask the strong-red pixels of a red/coupon ad and the mask covers the whole canvas (background art, banners and prop graphics are the same hue), so the bbox comes back as the full image; crop that one by POSITION — but position need not be a guess, because a same-hue product still separates by **run structure**: per row, take contiguous runs of the shared hue and look for the band where ONE wide run spans the product (a case's solid colour top bar gives exactly that) while the ad's own rows fragment into scattered runs; confirm the sides with a dark-pixel column profile over the product's artwork and the top/bottom with a per-row background-white fraction (rows at ~1.0 = banner strip, rows near 0 = product band). One PIL pass, measured edges, no vision round-trip. When the product's hue is absent from the ad (yellow vehicle on red/white), the same mask is the fastest locator there is (recipe step 2c). Decide by hue, not by rule — and for a photo-in-a-frame screenshot, step 2a beats both, since it locates the frame instead of the product.
+- **A structure probe needs product/background CONTRAST: a wood-coloured product on a wood floor returns the
+  whole canvas from a hue mask and no edge at all from a row/column edge profile.** One failed probe is enough —
+do not tune thresholds for a second round; settle tier/part counts with the single identity vision read the
+  storyboard already requires (`templates/storyboard.md` → Product-identity checklist), and when the reads still
+  disagree, lock no number (prompt says the count follows the reference images, board's 🔎 line says it is not
+  locked) instead of guessing a figure that the frame check will fail on a paid generation.
 - **Asking vision for a pixel bounding box ON A CROP.** Pointed at a 460 px-wide crop it returned coordinates in the ORIGINAL 950 px image's space (`right_x: 764` > the crop width), i.e. it answers about the product, not about your crop frame. Never interpolate a bbox from a crop-space answer.
 - **Chasing a formatted answer out of vision.** The same model that ignores "output exactly four integers" also ignores "answer in under 30 words" and "binary only" — repeated rephrasings buy prose, not compliance. Ask for the full-image bbox ONCE; if it comes back as description, switch to the pixel probes (recipe step 3) rather than spending more calls on wording. A prose read that happens to mention no promo text and no cut-off parts is a useful second opinion, never the primary check.
 - **Treating a printed set/model number as legible.** Repeated vision reads of the same box returned OP-15, OP-06 and OP-16 in turn. When two reads disagree (or the code is small/stylised), the code is illegible — keep it out of the clip entirely (see the variant-mismatch rule in SKILL.md step 1) rather than trusting one reading.
@@ -357,6 +409,11 @@ The sheet read can misattribute images across tiles, and one
    N, and the wrong guess costs a paid regen (a duplicated or a missing product in frame, unrecoverable in post).
    This is what the intake's ≤2 single-image reads exist for (SKILL.md step 1) — ask it of the source
    `img<n>.jpg`, never of the sheet, and carry the verdict into the cover's detail label as well.
+   - **A lineup labelled with a per-item size (`20*15cm`, `30*15cm`, `40*15cm`) is ONE product in N sizes, not a
+     set of N — free OCR settles the count, so spend no single-image read on it.** The locked count is what
+     `count:` tests in every frame verdict, so reading a size range as a bundle ships a wrong identity lock;
+     the printed sizes must also leave the ref (`house-rules.md` → no size numbers), so paint them out while
+     you are reading them and name the dropped values in the delivery.
    A late image is part of the order: copy it into the workdir by hand as the NEXT number (`img6.jpg`, …);
    re-running `intake_images.py` re-numbers from `img1` and overwrites the files already there.
 

@@ -100,6 +100,12 @@ never a re-gen.
 The ON-SCREEN TEXT block bans our text, but Flow still paints set dressing that carries digits (a red sale tag on a
 shop wall, a menu board, a rack card). A number that reads as a price breaks the no-price hard rule on screen, so it
 cannot ship — and it is not a re-gen: everything around it is background, so the repair is free.
+0. **Settle WHAT the glyphs sit on before repairing anything.** The `ready` text gate's note asserts "Flow วาดเอง"
+   by default, but in a shelf, retail or tabletop scene the flagged span is usually print on a PROP — book covers,
+   box faces, magazine spines — which the style card already allows and which a delogo or freeze would damage.
+   Free OCR gives the bboxes; ONE vision read of a crop of the flagged y-band at two times, asking "printed on an
+   object, or floating over the floor/wall with no object behind it?", decides it. On an object → no repair, note
+   the false positive in `deliver --notes`. Floating → repair per the steps below.
 1. **Find it with OCR on FULL frames of the raw shot, not from the frame sheet.** `ffmpeg -ss T -i shotK_cut.mp4
    -frames:v 1` over a few times, RapidOCR on each — free, and it reports the digits verbatim. A frame-sheet read
    over-reports "price sign" on any number it happens to see and misses one sitting at the frame edge. When OCR and

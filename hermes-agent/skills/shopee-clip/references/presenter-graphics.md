@@ -44,9 +44,16 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   measured centre is enough; never refine it by hand.
   **`:product` and `:auto` need `--product <ref.jpg>` on the `fx` call itself** — without it the punch is skipped
   with `no --product to find the product by`, which reads like a failed detection rather than a missing argument.
+  The path must EXIST too: intake copies Fix's photos as `imgN.jpg`, and `refN.jpg` appears only when you cropped
+  one, so `no such file: ref2.jpg` is that naming convention, not a broken tool — pass the file on disk.
 - **A close-up beat often comes back `product not located …` — read WHICH message before iterating.**
   `the product moves N px across the beat` is a window problem: iterate neighbouring windows of the SAME beat
   (and drop to `:auto`/`:face`) until one lands — the promise is the beat, not the exact seconds.
+  **But when the colour patch sits on a moving body or a gesturing hand, plan `:face` for that beat up front:**
+  `:product` reports the same `moves N px` in EVERY window there (the lock follows a patch that never stays
+  still), so iterating windows buys nothing, and `:auto` on that beat falls back to face anyway — which is the
+  punch you wanted. Reserve `:product` for a patch that holds still across the beat (a screen, a label, an item
+  at rest).
   **But the magnitude is the stop signal:** a beat where the tool and the presenter are in continuous MOTION
   (drilling, hammering, sanding) reports the same ~300+ px move in EVERY window and `:face` answers
   `no steady face` — several windows × both levers × a second ref all failing means the beat cannot be locked,
@@ -69,10 +76,20 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   on 720×1280) instead of failing — reject that lock like any edge hit, then either move the punch to the nearest
   steady-face window ≥1 s inside or adjacent to the promised beat (name the moved punch in the delivery) or leave
   it out; never accept it just because no `skipped` entry was printed.
-- `--sticker-cut` is required with `--product-sticker`: `flood` = a product photo on a plain white background, `rect` = a game case / box cover crop (flood eats its white PS5 header / regulation band). A PNG with its own transparency keeps it either way.
+- `--sticker-cut` is required with `--product-sticker`: `flood` = a product photo on a plain white background, `rect` = a game case / box cover crop (flood eats its white PS5 header / regulation band). A PNG with its own transparency keeps it either way. flood needs a UNIFORM background, not a white one: a rack or flat-lay shot on a plain pale wall floods cleanly
+(it keeps the hanger and drops the wall), while a room scene with bedding and props does not — that one is `rect`
+on a tight crop of ONE unit, because a whole-photo `rect` sticker carries the neighbouring unit and contradicts
+the prompt's exactly-ONE lock. Judge from the background itself, not from "lifestyle vs packshot".
 - `--product-sticker` = the board's cut-out as `image_stickers`, in the `--sticker-at` window (default: the last
   scene) where it fits biggest: on free wall, else beside a plausible face box, never on the face, the body under
   it, the product she holds, the pill/sub bands or the right rail.
+- **`graphics_layer --check` (with `--report`) gates IMAGE stickers too, not just text:** it flags a sticker whose
+  rect covers an `avoid` face rect ("image sticker … covers avoid-zone …", exit 2) and, from `report.json`, one
+  crossing a burned `sub_rect` ("sits in the subtitle band"). Run `--check` BEFORE rendering and treat its rects
+  as the truth — when it flags one, shift x/y by arithmetic on its printed boxes (sticker half-width =
+  `(w_est+42)/2`, half-height = `(h+42)/2`, the cut-out canvas padding included) until both clear, then re-check;
+  that is measurement, not a guessed coordinate. The old claim that check "gates TEXT elements only" is wrong —
+  it is what let a face-covering sticker through when people skipped the check.
 - **The product she holds is found by the ref's HUE** (`--product REF`, default the `--product-sticker` image; 5
   frames a window, every patch of that hue joined and padded for the black parts): decker-cordless-drill 2026-11-27
   put the cut-out ON the drill in his hand and `2 BATTERIES` across its body because the old saturation-110 colour
@@ -170,7 +187,8 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
 - **When her face fills the pill band post DROPPED the pill and says so** (`put that word in gfx.json as a
   headline`) — take that path: a headline can use the face_bottom → sub_top gap (Practical slots), a pill never can.
-- **Put `"product": "ref1.jpg"` in plan.json on the FIRST run** (default = `ref1.jpg` next to the plan). Without it
+- **Put `"product": "<a ref that exists>"` in plan.json on the FIRST run** (default = `ref1.jpg` next to the
+  plan; when the workdir holds only the intake copies, name one of those — `img1.jpg`). Without it
   post prints `NOTE: subtitles not checked against the product`, never moves a sub off the product she holds, and
   fixing that later costs a second whisper pass over the whole scene.
 - The plan path is opened from the process CWD, NOT from `--workdir` (which only sets where the scene
@@ -243,17 +261,23 @@ Elements:
    fail. The control proves the tolerance against THIS clip's wall, skin and uniform, which no fixed tolerance can:
    even ±40 per channel matches a tan backdrop, so a standalone mask counts background rows as glyph rows.
 2. Make a frame sheet at each element's start + 0.3 s.
+   **An element the sheet cannot make out is settled by a WINDOW DIFFERENTIAL, not a zoom read:** sample the
+   element's own rect at one time INSIDE its window and one time just OUTSIDE it — content present inside and
+   absent outside (or the reverse) proves it rendered, in one PIL pass over two ffmpeg frames. The zoom read is
+   for what pixels cannot answer (is that cut-out the RIGHT product, is a face under it), so spend it only when
+   the differential is inconclusive.
 3. Vision-check the sheet:
    - every element is present;
    - Thai marks are stacked;
    - nothing covers the face;
    - no price.
-   **A read that reports price/currency/discount inside the burned Thai subs is unproven, not a defect:** at sub
-   size vision invents plausible Thai (it has read an approved script line as `ราคาเพียง … บาท` on a passing
-   clip), so settle CONTENT free before any re-render or panic — the `subs.ass` event text IS the approved script
-   verbatim (the authority for Thai), and rapidocr on a crop of the sub band at that time covers Latin/digits (its
-   Thai misses stylised glyphs, but an absent price there is a real absence). Only those two can produce a hit;
-   the sheet remains the check for presence and position.
+   **A read that reports price/currency/discount — or ANY stray word — inside or beside the burned Thai subs is
+   unproven, not a defect:** at sub size vision invents plausible Thai (it has read an approved script line as
+   `ราคาเพียง … บาท`, and a two-word sub as a different phrase entirely), so settle CONTENT free before any
+   re-render or panic — the `subs.ass` event text IS the approved script verbatim (the authority for Thai), and
+   rapidocr on a FULL frame at that time covers Latin/digits (its Thai misses stylised glyphs, but an absent price
+   there is a real absence). Proof that a reported word IS the sub: its OCR box lands on that event's `report.json`
+   `sub_rect`. Only those two can produce a hit; the sheet remains the check for presence and position.
 4. Send.
 
 ## Layout rules (enforced by `graphics_layer.py --check`)
