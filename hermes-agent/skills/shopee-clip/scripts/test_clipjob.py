@@ -2196,6 +2196,21 @@ def test_vision_gate_hard_stop_at_budget_plus_two(gate):
     assert msg and "hard stop 8" in msg and "vision-more wallshelf" in msg
 
 
+def test_vision_gate_parallel_siblings_do_not_count_each_other(gate):
+    """Two reads sent in ONE message share a timestamp: the 8th must not be blocked by its 9th sibling."""
+    import sqlite3
+    t0, wd = gate["t0"], gate["wd"]
+    rows = [(t0 + 10, "user", "s1", "ทำคลิปนี้")]
+    rows += [(t0 + 100 * i, "vision", "s1", (f"v{i}", f"{wd}/img{i}.jpg")) for i in range(1, 8)]   # 7 before
+    db = _gate_db(gate["db"], rows)
+    c = sqlite3.connect(db)
+    tc = json.dumps([{"id": k, "function": {"name": "vision_analyze",
+                                            "arguments": json.dumps({"image_url": f"{wd}/{k}.jpg"})}} for k in ("p8", "p9")])
+    c.execute("INSERT INTO messages (session_id, role, tool_calls, timestamp) VALUES ('s1','assistant',?,?)", (tc, t0 + 900))
+    c.commit(); c.close()
+    assert cj.vision_gate("s1", "p8", f"{wd}/p8.jpg", t0 + 905) is None
+
+
 def test_vision_gate_blocks_the_third_reread_since_fixs_message(gate):
     """wallshelf-304: Fix's demo screenshot, then reads of it and of scratch crops of it for 1 h 53 min."""
     t0 = gate["t0"]
@@ -2348,3 +2363,19 @@ def test_pack_names_the_shot_when_it_is_already_packed():
     with pytest.raises(cj.Refused, match=r"already packed \(msg 17620\).*pack t-1 --shot 1"):
         cj.cmd_pack(j, None, True)
     assert cj.pack_targets(j, 1) == [1]
+
+
+def test_a_blocked_call_costs_no_slot(gate):
+    """A blocked vision_analyze still gets a tool row (the block message): it must not eat vision-more's +3."""
+    import sqlite3
+    t0, wd = gate["t0"], gate["wd"]
+    rows = [(t0 + 10, "user", "s1", "ทำคลิปนี้")]
+    rows += [(t0 + 100 * i, "vision", "s1", (f"v{i}", f"{wd}/img{i}.jpg")) for i in range(1, 9)]   # 8 = at the stop
+    db = _gate_db(gate["db"], rows)
+    c = sqlite3.connect(db)
+    c.execute("UPDATE messages SET content='BLOCKED (clip vision gate): job wallshelf has used 8' "
+              "WHERE role='tool' AND tool_call_id='v8'")
+    c.commit(); c.close()
+    j = cj.load("wallshelf")
+    assert cj.job_vision(j, t0 + 1000)["calls"] == 7
+    assert cj.vision_gate("s1", "v9", f"{wd}/img9.jpg", t0 + 1000) is None

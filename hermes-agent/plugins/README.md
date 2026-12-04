@@ -4,7 +4,7 @@ Not synced by `make hermes-skills` (that syncs `skills/` only). Install or updat
 
 ```sh
 # from the repo root, for each plugin dir
-tar -C hermes-agent/plugins -cf - clip-vision-gate | ssh nas "sudo -n /usr/local/bin/docker exec -i -u hermes hermes-gateway tar -C /opt/data/plugins -xf -"
+COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-vision-gate | ssh nas "sudo -n /usr/local/bin/docker exec -i -u hermes hermes-gateway tar -C /opt/data/plugins -xf -"
 # once: add the name to plugins.enabled in /opt/data/config.yaml, then restart hermes-gateway (plugins load at boot)
 ```
 

@@ -462,6 +462,21 @@ def _image_url(call):
         return ""
 
 
+GATE_MARK = "clip vision gate"     # in every block message: a blocked call read nothing and costs no slot
+
+
+def _gate_blocked(c, ids):
+    """Call ids among `ids` whose tool result is the vision gate's block message."""
+    if not ids:
+        return set()
+    try:
+        marks = ",".join("?" * len(ids))
+        return {r[0] for r in c.execute(f"SELECT tool_call_id FROM messages WHERE role='tool' AND tool_call_id "
+                                        f"IN ({marks}) AND content LIKE ?", [*ids, f"%{GATE_MARK}%"])}
+    except sqlite3.Error:            # an older schema without `content`
+        return set()
+
+
 def vision_calls(a, b, db=None, urls=False, skip=None):
     """[(asked, answered)] epochs of Hermes `vision_analyze` calls between a and b (state.db); a call with no
     result yet counts up to b. switch2-oblivion-rd 2026-11-22: 13 calls + one 420 s hang on a 🎬 job whose budget
@@ -489,6 +504,8 @@ def vision_calls(a, b, db=None, urls=False, skip=None):
                 marks = ",".join("?" * len(asked))
                 done = dict(c.execute(f"SELECT tool_call_id, timestamp FROM messages WHERE role='tool' "
                                       f"AND tool_call_id IN ({marks})", list(asked)).fetchall())
+                for cid in _gate_blocked(c, list(asked)):
+                    asked.pop(cid, None)
         finally:
             c.close()
     except (sqlite3.Error, ValueError, TypeError, AttributeError):
@@ -619,7 +636,7 @@ def session_reads(session, skip=None, db=None, floor=0):
             since = c.execute("SELECT MAX(timestamp) FROM messages WHERE session_id=? AND role='user'",
                               (session,)).fetchone()[0] or 0
             since = max(since, floor or 0)
-            seen, urls = set(), []
+            seen, calls = set(), []
             for (tc,) in c.execute("SELECT tool_calls FROM messages WHERE session_id=? AND role='assistant' AND "
                                    "timestamp>=? AND tool_calls LIKE '%vision_analyze%' ORDER BY timestamp, id",
                                    (session, since)):
@@ -628,12 +645,31 @@ def session_reads(session, skip=None, db=None, floor=0):
                     if (call.get("function") or {}).get("name") != "vision_analyze" or (cid and (cid == skip or cid in seen)):
                         continue
                     seen.add(cid)
-                    urls.append(_image_url(call))
+                    calls.append((cid, _image_url(call)))
+            blocked = _gate_blocked(c, [cid for cid, _ in calls if cid])
+            urls = [u for cid, u in calls if cid not in blocked]
         finally:
             c.close()
     except (sqlite3.Error, ValueError, TypeError, AttributeError):
         return [], 0
     return urls, since
+
+
+def call_asked(call, db=None):
+    """Epoch of the assistant message that holds tool call `call`, or None."""
+    db = db or HERMES_DB
+    if not call or not os.path.exists(db):
+        return None
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            row = c.execute("SELECT MIN(timestamp) FROM messages WHERE role='assistant' AND tool_calls LIKE ?",
+                            (f'%"{call}"%',)).fetchone()
+        finally:
+            c.close()
+        return row[0] if row else None
+    except sqlite3.Error:
+        return None
 
 
 def rereads(urls):
@@ -652,7 +688,8 @@ def vision_gate(session, call=None, url="", t=None, db=None):
     if not j:
         return None
     more = j.get("vision_more") or []
-    v = job_vision(j, t, skip=call)
+    asked = call_asked(call, db)       # parallel calls in one message do not count against each other
+    v = job_vision(j, min(t, asked - 0.001) if asked else t, skip=call)
     hard = v["budget"] + VISION_HARD_EXTRA + VISION_MORE * len(more)
     unlock = (f"Only after Fix asks for another look: clipjob.py vision-more {j['job']} --fix \"<his words>\" "
               f"(+{VISION_MORE}).")
