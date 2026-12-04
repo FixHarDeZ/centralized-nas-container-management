@@ -2083,3 +2083,58 @@ def test_gameplay_note_past_the_time_box_tells_iu_to_wrap_up(tmp_path, monkeypat
     assert cj.main(["note", "g-1", "OCR map done"]) == 0
     tb = json.loads(capsys.readouterr().out)["timebox"]
     assert "155" in tb and "no new sources" in tb
+
+
+# ---------------------------------------------------------------- shade sets (shades.py)
+def shade_job(tmp_path, product="Lip Mask"):
+    return cj.intake_job("s-1", product, mode="presenter", workdir=str(tmp_path))
+
+
+def write_shades(tmp_path, names=("rose red", "muted wine", "plum")):
+    data = {"n": len(names), "shades": [{"num": f"{i + 1:02d}", "name": n} for i, n in enumerate(names)]}
+    (tmp_path / "shades.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    return data
+
+
+def test_a_shade_set_board_needs_the_table_and_its_line(tmp_path, monkeypatch):
+    """moleculogy-lipmask-2 2026-12-03: 7 shades from memory -> 02 pink, 03 beige, 07 missing on Fix's render."""
+    monkeypatch.delenv("SHADES_OK", raising=False)
+    j = shade_job(tmp_path)
+    (tmp_path / "board.txt").write_text(BOARD_OK + "เซต 3 สี\n", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="3-shade set"):
+        cj.shade_board_check(j)
+    write_shades(tmp_path)
+    with pytest.raises(cj.Refused, match="shade line"):
+        cj.shade_board_check(j)
+    (tmp_path / "board.txt").write_text(BOARD_OK + "เซต 3 สี\n🎨 เฉดสี: 01=rose red · 02=muted wine · 03=plum\n",
+                                        encoding="utf-8")
+    assert "shades.jpg" in cj.shade_board_check(j)
+    monkeypatch.setenv("SHADES_OK", "1")                          # not a set: the escape
+    (tmp_path / "board.txt").write_text(BOARD_OK + "เซต 3 สี\n", encoding="utf-8")
+    assert cj.shade_board_check(j) is None
+
+
+def test_a_colour_choice_is_not_a_set(tmp_path, monkeypatch):
+    monkeypatch.delenv("SHADES_OK", raising=False)
+    j = shade_job(tmp_path, "Yuedpao Sweat Pants กางเกงวอร์มขายาว (5 สี)")
+    (tmp_path / "board.txt").write_text(BOARD_OK, encoding="utf-8")
+    assert cj.shade_board_check(j) is None
+
+
+def test_pack_refuses_a_set_prompt_without_the_lock(tmp_path, monkeypatch):
+    monkeypatch.delenv("SHADES_OK", raising=False)
+    import shades
+    j = shade_job(tmp_path)
+    (tmp_path / "shot1.txt").write_text("THREE tubes numbered 01 to 03 on the table.\n", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="3-shade set"):
+        cj.shade_check(j, 1)
+    data = write_shades(tmp_path)
+    with pytest.raises(cj.Refused, match="SHADE COLOUR LOCK"):
+        cj.shade_check(j, 1)
+    (tmp_path / "shot1.txt").write_text("THREE tubes numbered 01 to 03.\n" + shades.lock_block(data["shades"]),
+                                        encoding="utf-8")
+    cj.shade_check(j, 1)
+    data["shades"][1]["name"] = "deep chocolate"                   # Fix's correction lands in shades.json
+    (tmp_path / "shades.json").write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(cj.Refused, match="02 = deep chocolate"):
+        cj.shade_check(j, 1)

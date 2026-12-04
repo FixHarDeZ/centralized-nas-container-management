@@ -84,6 +84,19 @@ def mean_db(path):
 
 
 # ---------------------------------------------------------------- pure helpers (tested)
+def segs_problem(shots, xfade, segs):
+    """cut_segs.py sliced the bed for ITS xfade: a build plan that crossfades differently opens a hole (or a
+    double) in the music at every seam. segs = the workdir's segs.json (None = shots not cut by cut_segs)."""
+    if not segs or not segs.get("shots"):
+        return ""
+    cut = set(segs["shots"])
+    mine = {os.path.basename(x) for x in shots}
+    if cut & mine and abs(float(segs.get("xfade", 0.25)) - float(xfade)) > 1e-6:
+        return (f"plan xfade {xfade} but segs.json cut the bed for xfade {segs.get('xfade')} — use the same value "
+                "(or re-run cut_segs.py with the new one)")
+    return ""
+
+
 def check_pills(pills, total):
     probs = []
     ps = sorted(pills, key=lambda p: p["start"])
@@ -149,6 +162,12 @@ def main():
     shots = [P(s) for s in plan["shots"]]
     if not shots or any(not os.path.exists(s) for s in shots):
         sys.exit(f"missing shot files: {[s for s in shots if not os.path.exists(s)]}")
+    segs_json = os.path.join(base, "segs.json")
+    if os.path.exists(segs_json):
+        with open(segs_json, encoding="utf-8") as f:
+            why = segs_problem(plan["shots"], plan.get("xfade", 0.25), json.load(f))
+        if why:
+            sys.exit(why)
     flags, notes = [], []
     fdir = os.path.join(wd, "fonts")
     os.makedirs(fdir, exist_ok=True)

@@ -101,7 +101,12 @@ and `hook_id: "pft-N"`.
   ambiguous.
 - **A non-empty `overlays` list in `<stem>_windows.json` means burned text the 1 s OCR cadence did not turn into
   a `text` run** (a small corner title passes unseen while the window reads clean). Confirm every candidate
-  window with `ocr_scan.py SRC START END out.json 0.5` before cutting — only frames with no hit are clean.
+  window with `ocr_scan.py SRC START END out.json 0.5` before cutting. Every hit carries a verdict: **TEXT = burned
+  text, dirty, final** (crop its band out or move the in/out — never re-prove it with your own pixel/OCR scripts);
+  **MOVING / BORDER = one vision read of the `<out>_hits.jpg` sheet it writes**, which settles them all. A score
+  under 0.6 is NOT noise: RapidOCR has no Thai model, so a Thai legal line ("สื่อเพื่อการโฆษณา | สี รูปร่าง…")
+  reads as Latin gibberish at 0.5-0.6 (huawei-freeclip2s-2 2026-12-04: 44 min of probes called it scene content
+  and the clip shipped with it). `windows.py` lists such reads per window as `WEAK=` — scan those windows.
   **`overlays` is a hint, not the gate — it changes between two runs of the same file (empty one run,
   `['HUAWEI']` the next),** so run the 0.5-step scan anyway. Brand films also carry a tiny legal line in a
   bottom corner ("content is for reference only") that the 1 s cadence almost never records: take its bbox
@@ -112,10 +117,9 @@ and `hook_id: "pft-N"`.
   `speech` span is proved with `vad_check.py SRC START DUR` first: no speech there = a false VAD on the music →
   re-run `windows.py … --song` to drop the speech spans instead of cutting those seconds away. The OCR side is
   not stable between runs (the same file's `text` runs differ from run to run), so re-scan the surviving window
-  with `ocr_scan.py SRC START END out.json 0.5` and vision-read ONE sheet of crops around every hit: OCR reads
-  product geometry as text (an earbud tip as `O`, a stem recess as `0`, moulded L/R as letters) — a hit that is a
-  product part does not dirty the window, a hit that is real text is an exclusion the 1 s cadence missed. One
-  sheet settles every hit in a single call.
+  with `ocr_scan.py SRC START END out.json 0.5`: its TEXT hits are exclusions, its MOVING / BORDER hits go on the
+  `<out>_hits.jpg` sheet for ONE vision read — OCR reads product geometry as text (an earbud tip as `O`, a stem
+  recess as `0`, moulded L/R as letters), and a hit that is a product part does not dirty the window.
 - **A persistent corner title is cropped out of the source, not refused**: take its box from the OCR hits (a
   centred hit on the end card pins the boxes' pixel scale), `ffmpeg -vf crop=W:H:X:Y` the band plus ~12 px, then
   re-run `windows.py` on the cropped file so the clean table is measured, not hand-edited. Intermittent legal
@@ -168,10 +172,15 @@ and `hook_id: "pft-N"`.
 ## Step 8 — build: `product_build.py` when the footage spans several files
 Mixing orientations (a 16:9 brand film plus vertical listing videos) does not fit `build_v5`'s single
 master/trailer pair — pre-cut each seg to its own file and drive `product_build.py` instead.
-- **Cut every seg to 9:16 before the build** so its `scale=…:increase,crop=720:1280` is a no-op: a portrait
-  source scales straight to 720×1280; a 16:9 source becomes a 720×405 band at `y=280` over its own blurred
-  stretch (`split` → `boxblur=24:2,eq=brightness=-0.12` → `overlay=(W-w)/2:280`) — the whole picture survives
-  and the pill band (186–262) and subtitle band (700–835) stay clear.
+- **Cut every seg with `cut_segs.py segs.json`** (`{"bed", "xfade", "fps", "segs": [{"src", "in", "out"}]}`, run
+  in the workdir) — never hand-roll the ffmpeg: a portrait source covers 720×1280; a landscape one becomes a band
+  (720 wide) at `y=280` over its own **cover-fit** copy blurred `boxblur=24:2,eq=brightness=-0.12` (cover-fit,
+  not a stretch) — the pill band (186–262) and subtitle band (700–835) stay clear. It slices the bed at the
+  running offset below, rewrites `segs.json` as the job's recipe record and prints the `shots` + `xfade` lines
+  for the build plan; `product_build` refuses a plan whose xfade differs from the one the bed was cut for.
+  **Re-using a product's footage: copy the old job's `segs.json` with its sources and edit it. A job from before
+  2026-12-04 has none — the layout is this recipe as written; never match an old clip's pixels to "find" it**
+  (huawei-freeclip2s-2: ~30 min of frame correlation to re-derive what this paragraph says).
 - **The music bed must be ONE track cut into consecutive slices**: give shot *k* the audio of a single
   music-only source at a running offset, so `acrossfade` blends the same musical moment with itself and the
   seams are silent. The offset is `Σ_{j<k}(d_j − xfade)`, **not `Σ d_j`** — `acrossfade` pulls shot *k* forward by

@@ -824,6 +824,7 @@ def reserve(j, k, last_reserve, t=None):
     cta_order_check(j, k)
     name_check(j, k)
     spec_check(j, k)
+    shade_check(j, k)
     vo_rate_check(j, k)
     hands_check(j, k)
     plate_check(j, k)
@@ -1290,6 +1291,70 @@ def cta_order_check(j, k):
     if why:
         raise Refused(f"shot {k} ({path}): {why}. แก้ prompt แล้วสั่งใหม่ (CTA_OK=1 เฉพาะเมื่อฟิกสั่งให้มีประโยคลิงก์เอง "
                       "หรือคำที่โดนไม่ใช่การบอกลิงก์ เช่น สินค้าเป็นตะกร้า / บลิ้งค์ — บอกฟิกใน delivery)")
+
+
+def _read(path):
+    if not os.path.exists(path):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def shade_set(j, extra=""):
+    """-> (count, shades.json data or None) for a multi-shade set (shades.py count over the title, board.txt and
+    `extra`), or (None, None) when the job is not one. SHADES_OK=1 = not a set (say why in the delivery)."""
+    if j.get("mode") not in FLOW_MODES or os.environ.get("SHADES_OK"):
+        return None, None
+    import shades
+    wd = j.get("workdir") or ""
+    n = shades.count(" ".join([j.get("product") or "", _read(os.path.join(wd, "board.txt")), extra]))
+    if not n:
+        return None, None
+    path = os.path.join(wd, "shades.json")
+    return n, (shades.load(path) if os.path.exists(path) else None)
+
+
+def shade_why(j, n):
+    return (f"{j['job']} is a {n}-shade set (moleculogy-lipmask-2: shades from memory -> Fix's render had 02 pink, "
+            f"03 beige, tube 07 missing). Measure the table first: uv run --with rapidocr-onnxruntime --with numpy "
+            f"--with pillow python {os.path.join(HERE, 'shades.py')} scan {j.get('workdir')}/<the set photo> --n {n} "
+            f"-> shades.json + shades.jpg. SHADES_OK=1 only when it is not a set (a colour CHOICE of one item)")
+
+
+def shade_board_check(j):
+    """board: the 🎨 shade line (every number = its name) is on the board Fix approves, next to shades.jpg."""
+    n, data = shade_set(j)
+    if not n:
+        return None
+    if not data:
+        raise Refused(shade_why(j, n))
+    if len(data["shades"]) != n:
+        raise Refused(f"shades.json holds {len(data['shades'])} shades, the set has {n} — re-scan with --n {n}")
+    import shades
+    board = _read(os.path.join(j["workdir"], "board.txt"))
+    miss = [f"{s['num']}={s['name']}" for s in data["shades"] if f"{s['num']}={s['name']}" not in board]
+    if miss:
+        raise Refused(f"board.txt lacks the shade line ({', '.join(miss[:3])}…) — add `{shades.board_line(data['shades'])}` "
+                      f"and send {j['workdir']}/shades.jpg WITH the board so Fix matches colour to number")
+    return f"send {j['workdir']}/shades.jpg with the board (Fix corrects a shade: shades.py set … NN=\"name\")"
+
+
+def shade_check(j, k):
+    """pack / reserve: a set's shot prompt carries the SHADE COLOUR LOCK = shades.json (Fix's corrections in)."""
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    text = _read(path)
+    if not text:
+        return
+    n, data = shade_set(j, text)
+    if not n:
+        return
+    if not data:
+        raise Refused(f"shot {k}: " + shade_why(j, n))
+    import shades
+    probs = shades.lock_problems(text, data["shades"])
+    if probs:
+        raise Refused(f"shot {k} ({path}): {'; '.join(probs)} — paste `python3 {os.path.join(HERE, 'shades.py')} lock "
+                      f"{j['workdir']}/shades.json` into the prompt (templates/clip-prompt.md → Shade sets)")
 
 
 HANDS_MODES = ("presenter", "hands")
@@ -2084,6 +2149,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
         cta_order_check(j, k)
         name_check(j, k)
         spec_check(j, k)
+        shade_check(j, k)
         vo_rate_check(j, k)
         hands_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
@@ -2794,16 +2860,19 @@ def main(argv=None):
                               "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
             if a.check:
                 board_hands_check(j)
+                sh_next = shade_board_check(j)
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
                 return out({"job": a.job, "mode": j["mode"], "board_ok": True,
-                            "next": "send the board from board.txt now, then clipjob.py board <job> --hook-id <id>"})
+                            "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
+                            + ", then clipjob.py board <job> --hook-id <id>"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
                 raise Refused("board needs --hook-id: the hooks.md id of the hook on this board (`perf.py pick-hook`), "
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
             board_hands_check(j)
+            shade_board_check(j)
             t = iso()
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
             j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks}

@@ -39,3 +39,11 @@ def test_a_link_line_in_the_vo_is_named():
     """Fix 2026-12-04: no clip ends on 'ลิงก์อยู่ใต้คลิป'."""
     assert pb.link_said('{"phrases": [{"text": "ใช้ง่ายมาก"}, {"text": "ลิงก์อยู่ใต้คลิปนะ"}]}') == ["ลิงก์", "ใต้คลิป"]
     assert pb.link_said('{"vo_link": "x", "phrases": [{"text": "ของมันต้องมี"}]}') == []
+
+
+def test_build_xfade_must_match_the_one_cut_segs_sliced_the_bed_for():
+    segs = {"shots": ["shot1.mp4", "shot2.mp4"], "xfade": 0.25}
+    assert pb.segs_problem(["shot1.mp4", "shot2.mp4"], 0.25, segs) == ""
+    assert "xfade 0.4" in pb.segs_problem(["/w/shot1.mp4", "/w/shot2.mp4"], 0.4, segs)
+    assert pb.segs_problem(["a.mp4"], 0.4, segs) == ""          # not the shots cut_segs made
+    assert pb.segs_problem(["shot1.mp4"], 0.4, None) == ""

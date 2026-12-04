@@ -126,7 +126,12 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 🔁 กด gen ทั้งหมด <N> ครั้ง (≥5 ครั้ง = ต้องเว้นระยะ ใช้เวลานานขึ้น)
 ⚠️ ช็อตเสี่ยง: <n> (<why>) สำรอง: <alt>
 🔎 เช็คสินค้า: <ชั้น/ลิ้นชัก/ล้อ N> · <สี> · <สูงประมาณ เอว/อก/หัว>
+🎨 เฉดสี (เทียบรูป shades.jpg): 01=<name> · 02=<name> · …   ← เฉพาะสินค้าเซตหลายเฉด (`shades.py board`)
 ```
+**A multi-shade SET (เซต 7 สี / 7 เฉด / numbered 01-07)**: before the board, `shades.py scan <set photo> --n N` → paste its 🎨 line
+above and send `shades.jpg` right after the board message (photo + the same line), so Fix checks colour against number on the
+phone; a correction (`02 ไม่ใช่ wine เป็นน้ำตาลเข้ม`) → `shades.py set shades.json 02="deep chocolate brown"` before pack.
+`board --check` refuses a set without both (`SHADES_OK=1` = a colour choice of one item, not a set — say so in delivery).
 **กราฟิก: promise only what `autogfx` places** (`presenter-graphics.md` top): `pill "<EN ≤2 words>"`, `zoom <beat> (หน้า/สินค้า)`, `สติกเกอร์สินค้า` (cut-out; never write a TIME on this promise — `autogfx gfx` picks the window from where free
 wall exists, not from the beat you had in mind, so a board that says "ท้ายช็อต" ships a mid-clip sticker and turns
 into a delivery note; write `สติกเกอร์สินค้า (ถ้ามีที่วาง)` and let the tool place it), `headline "<คำ>"`, and `sticker sparkle/heart` — the vector sticker is the one element with NO flag: `autogfx.py gfx` places it itself, one per ~2.6 s window with the kind cycling sparkle → star → heart, so a Fix ask for 「อีโมจิ/น่ารัก ๆ/ sparkle」 goes on the board as a sticker promise and lands without a flag. Emoji themselves go in the Thai caption at `deliver`, never in the Flow prompt (the ON-SCREEN TEXT block bans emoji there, so Flow would draw them) and never in the Thai subs. Each may be left out when it does not fit the real frames; the board says "ถ้ามีที่วาง" once, not per item.

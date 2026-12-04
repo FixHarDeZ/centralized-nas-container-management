@@ -257,3 +257,15 @@ def test_an_escaped_speaker_mark_is_not_a_song(tmp_path):
     q.write_text("WEBVTT\n\n00:00:01.000 --> 00:00:04.000\n[Music]\n\n00:00:04.000 --> 00:00:06.000\n♪ la la ♪\n",
                  encoding="utf-8")
     assert w.vtt_is_song(str(q))
+
+
+def test_a_weak_multi_char_read_is_listed_never_silent():
+    # huawei-freeclip2s-2 2026-12-04: the Thai legal line read as Latin gibberish at 0.52-0.59 and vanished
+    ocr = {"4.0": [], "5.0": hit("wmsuuunI asus unosiw aw", 0.587), "6.0": hit("O", 0.5), "7.0": hit("ab", 0.55)}
+    assert w.classify(ocr["5.0"], set()) == ("clean", [])                # still not dirty on its own
+    assert w.weak_reads(ocr["5.0"], set()) == ["wmsuuunI asus unosiw aw"]
+    assert w.weak_reads(ocr["6.0"], set()) == [] and w.weak_reads(ocr["7.0"], set()) == []   # 1-2 chars
+    assert w.weak_reads(hit("garbage", 0.3), set()) == []                # under WEAK_MIN
+    d = w.describe(4.0, 7.0, [4.0, 5.0, 6.0, 7.0], [100] * 4, [5.0] * 4, [], ocr, set())
+    assert d["weak"] == ["wmsuuunI asus unosiw aw"]
+    assert "weak" not in w.describe(4.0, 7.0, [4.0, 5.0], [100] * 2, [5.0] * 2, [], {"4.0": []}, set())

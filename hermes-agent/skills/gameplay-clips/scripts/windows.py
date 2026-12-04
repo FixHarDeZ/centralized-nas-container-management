@@ -73,6 +73,12 @@ ASR_NEAR = 1.5      # s: a whisper word this close to a VAD span is the same spe
 OCR_STEP = 1.0
 REFINE = (0.25, 0.5, 0.75)
 MIN_SCORE = 0.6     # RapidOCR confidence for a hit
+# RapidOCR has no Thai model: a Thai line comes back as Latin gibberish at 0.5-0.6 ("wsaunasusunsiw aw" = the
+# "สื่อเพื่อการโฆษณา | สี รูปร่าง…" legal line huawei-freeclip2s-2 2026-12-04 shipped). Under MIN_SCORE it never
+# dirties a window, but a WEAK_MIN+ read of >= WEAK_CHARS is listed per window as `weak` so it is never silent:
+# `ocr_scan.py SRC A B out.json 0.5` gives each one a TEXT / MOVING verdict.
+WEAK_MIN = 0.45
+WEAK_CHARS = 3
 BIG_GLYPH = 0.12    # x frame height: a one-character hit this tall is typography (fate: '8' 0.32, '21' 0.14)
 BIG_SCORE = 0.8     # ... and this confident
 THIN = {"I", "L", "1"}   # poles, edges and rails read as these: never "big typography" on their own
@@ -166,6 +172,12 @@ def classify(items, skip, hud=False):
         else:
             sus.append(i["text"])
     return (("text", real) if real else ("suspect", sus) if sus else ("hud", small) if small else ("clean", []))
+
+
+def weak_reads(items, skip):
+    """Multi-character reads under MIN_SCORE (WEAK_MIN+): Thai text looks like this, so the table lists them."""
+    return [i["text"] for i in items if norm(i["text"]) not in skip and len(norm(i["text"])) >= WEAK_CHARS
+            and WEAK_MIN <= float(i.get("score", 1)) < MIN_SCORE]
 
 
 def date_hits(ocr_map, skip):
@@ -266,12 +278,13 @@ def describe(a, b, times, luma, diff, cuts, ocr_map, skip, hud=False):
     near = [classify(items, skip, hud) for t, items in ocr_map.items() if a - 0.5 <= float(t) <= b + 0.5]
     sus = sorted({s for kind, strs in near if kind == "suspect" for s in strs})
     hud_s = sorted({s for kind, strs in near if kind == "hud" for s in strs})
+    weak = sorted({s for t, items in ocr_map.items() if a - 0.5 <= float(t) <= b + 0.5 for s in weak_reads(items, skip)})
     inner = [c for c in cuts if a + 0.1 < c < b - 0.1]
     dur = b - a
     tiles = [round(a + 0.2, 2), round((a + b) / 2, 2), round(b - 0.2, 2)] if dur >= 1.0 else [round((a + b) / 2, 2)]
     return {"start": round(a, 2), "end": round(b, 2), "dur": round(dur, 2),
             "luma_min": round(min(ys), 1), "motion": round(motion, 2), "static": motion < STATIC,
-            "cuts": inner, "suspect": sus, **({"hud": hud_s} if hud else {}), "tiles": tiles,
+            "cuts": inner, "suspect": sus, **({"weak": weak} if weak else {}), **({"hud": hud_s} if hud else {}), "tiles": tiles,
             "score": round(dur * (0.3 if motion < STATIC else 1.0), 2)}
 
 
@@ -697,6 +710,7 @@ def scan(a):
     print(" W    start    end   dur  luma  motion  cuts  flags" + ("   master" if a.rebase else ""))
     for w in wins:
         flags = (("STATIC " if w["static"] else "") + (f"suspect={w['suspect']} " if w["suspect"] else "")
+                 + (f"WEAK={[x[:16] for x in w['weak'][:3]]} " if w.get("weak") else "")
                  + (f"hud={w['hud'][:4]} " if w.get("hud") else "") + ("SPLIT" if w.get("split") else ""))
         cut = ",".join(f"{c:.1f}" for c in w["cuts"]) or "-"
         m = f"   {w['master'][0]:.2f}-{w['master'][1]:.2f}" if a.rebase else ""
@@ -706,6 +720,11 @@ def scan(a):
     if split:
         print(f"SPLIT-SCREEN in W{', W'.join(map(str, split))}: the centre crop frames neither player — confirm with "
               "the x952/x968 pixel check, then pick them with +win_x=±420 / +hero_x=±480 (look-v5.md) or +wide")
+    weak = [w["n"] for w in wins if w.get("weak")]
+    if weak:
+        print(f"WEAK reads in W{', W'.join(map(str, weak))}: under {MIN_SCORE} = not counted as text, but Thai lines "
+              f"read like this (no Thai OCR model) — run ocr_scan.py SRC <start> <end> out.json 0.5 on those windows; "
+              f"its TEXT verdict is final, never prove a hit with your own pixel scripts")
     if vtt_out:
         how = "song: none" if a.song else ("VAD + caption words" if a.vtt else
                                            "VAD + whisper" if asr_n is not None else "VAD only")
