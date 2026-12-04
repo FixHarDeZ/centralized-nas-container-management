@@ -2790,3 +2790,36 @@ windows without a hand parser.
   note on a Latin brand; next 🎬 = no hand caption parser, plan `vtt` = `trailer_speech.vtt`, end card crop not null
   with a top-corner publisher logo.
 - Not mine, left untouched: shopee-analyst notes + `uv.lock` working-tree edits (other sessions).
+
+
+### 2026-12-04 🛠 — Fix: "ทุกคลิปหลังจากนี้ไม่อยากให้ทิ้งท้ายประมาณว่า link อยู่ใต้คลิปแล้ว เอาออกไปให้หมดเลย"
+- `make hermes-skills ARGS=--pull` → 14 IU live edits ported `be3ca37` (router / house-rules / gameplay SKILL went
+  over their doc budgets; brought back in the next commit: price-angle brief → run-mode-gates, `--raw` cache-path
+  note → prompt-pack). No open job at the pull (latest: shinchan-dpack2 delivered 08:43).
+- **No link CTA in any clip** `42f27f4` + `408beb9` (code first, docs after; basket link stays as the 🛒 copy button):
+  - `ctarule.py`: any link line (ลิงก์/ใต้คลิป/คำอธิบาย/พิกัด/ตะกร้า + ไปดูรายละเอียด/กดดู) is a problem wherever it
+    sits; reads only the `Audio (Thai voiceover)` block (no more whole-file fallback); `pill_problem`,
+    `gesture_problem` (ชี้ลง / points down / "CTA อยู่เฉพาะ" over the WHOLE prompt — 110 delivered shot files end on
+    the old ท่าชี้ลง + wink and new prompts are copied from them).
+  - `clipjob.py`: `pack`/`reserve` refuse a link line or the old gesture in ANY Flow-mode shot (was: final-shot
+    order only); `ready`'s ASR CTA gate runs on every shot incl. the last; `deliver` refuses link text in report
+    pills + every `text` in gfx.json (`link_text_problems`). `CTA_OK=1` = Fix asked for one, or the hit is no link
+    (a basket product, บลิ้งค์) — say so in the delivery.
+  - `post_presenter.py`: auto `Link below!` pill + tie-to-link-line + CTA-first pill order + CTA headline handover
+    removed; a planned link pill exits; a spoken link line in any scene → FLAG. `NO_AUTO_CTA` gone.
+  - `autogfx.py`: the last window gets a normal sticker (no bouncing CTA arrow); `graphics_layer` endcard arrow
+    default off.
+  - 🎬 `build_v5.py`: `plan.cta` dies (retired), link pills die, a sub saying a link line dies; `product_build.py`
+    refuses link pills and a VO plan / subs with a link line (before any TTS request). segplan `--last-min` /
+    `CTA_TAIL` math kept, docs call it the closer now.
+  - Docs: style card / clip-prompt / storyboard / styles end on "ถือสินค้าโชว์เข้ากล้อง + ยิ้ม"; hooks.md soft CTA
+    `cta-1..3` retired (no hook row hits the new gates — grepped); house-rules `## No link CTA`; history line
+    marks the old CTA bullets superseded; gameplay natural-vo/look-v5/product-footage/footage-sourcing/pitfalls,
+    presenter-post/graphics/rules, product/hands-mode, flow-driver pitfalls/notes cleaned.
+  - Tests: 446 passed / 26 skipped (new: any-link-line, pill, gesture, deliver on-screen text, product_build VO).
+  - Hermes memory files (MEMORY.md / USER.md / SOUL.md) hold no CTA rule — nothing to undo there.
+- **Push refused (403)**: the Mac's active gh account is the work account; push needs FixHarDeZ → asked Fix.
+  Live NOT synced until pushed (sync pulls from GitHub).
+- Watch next: first 🧑 board/prompt = no link line, no point-down (a `pack` refusal should be a real old-template
+  copy, not a false positive); first 🎬 plan has no `cta` key; first deliver passes `link_text_problems`.
+- Not mine, left untouched: ai-deck Dockerfile/compose, shopee-analyst notes, `uv.lock` working-tree edits.
