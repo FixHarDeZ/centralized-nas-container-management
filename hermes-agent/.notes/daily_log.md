@@ -2891,3 +2891,12 @@ moleculogy-lipmask-2 🧑 📝 (161), huawei-freeclip2s-2 🎬 (178), shinchan-d
   Honest saving: the shade work in lipmask-2 was ~25 min + one re-pack, not the whole job.
 - Watch next: first 🎬 job using cut_segs (segs.json in workdir), first ocr_scan with verdict lines (no pixel scratch scripts),
   first shade-set order (board refusal → scan → shades.jpg sent with board).
+
+## 2026-12-04 — session closed (จบงาน)
+- All hermes-agent work pushed: `3bcc87d` (build) + `4b99c5f` (notes) + this close. Live skills = `3bcc87d` (490 container tests),
+  no open job at sync, no deploy, no gateway restart. Container `/tmp` scratch from this session removed.
+- Waiting on Fix: re-cut of huawei-freeclip2s-2 (Thai legal line visible; move in/out or crop the bottom band) + check the 11-24
+  freeclip clip for the same line. All 7 clips of 12-03/04 still carry the old link line + pill (not repaired).
+- Not built: cut_segs `out` cap at source end − 1 frame (shot8 of freeclip reached the source's last frame).
+- Tree: other sessions' edits left alone (ai-deck Dockerfile/compose, shopee-analyst notes, uv.lock) — not this session's work.
+- **Next order first**: check which of cut_segs / ocr_scan verdicts / shade gate it hit, and false refusals.
