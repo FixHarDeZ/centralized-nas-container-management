@@ -2863,3 +2863,31 @@ moleculogy-lipmask-2 🧑 📝 (161), huawei-freeclip2s-2 🎬 (178), shinchan-d
   not processed") but the last turn ingested all three (14:00-14:03). Harmless noise.
 - **All 7 delivered clips still say the link line + `Link below!` pill** (built before the 12-04 rule): plan/gfx/
   subs/report in every workdir. Not re-cut — ask Fix which are not posted yet.
+
+## 2026-12-04 (3) — built review proposals 1-3 (Fix: "ทำข้อ 1-3 ให้หมดเลย") — `3bcc87d`, pushed + live synced
+- `--pull` first: 0 live edits. No open job at sync. Local 468 passed / 26 skipped; container 490 passed / 8 skipped.
+- **1. OCR verdict** (gameplay-clips `ocr_scan.py` rewritten + `test_ocr_scan.py`): every hit gets `persist` + `verdict` from edge
+  persistence over ±0.5 s (9 frames, only frames where the box shows edges count — a fading caption was zeroed otherwise).
+  TEXT ≥0.5 = dirty + final; MOVING <0.4; BORDER between / None. MOVING/BORDER → ONE read of `<out>_hits.jpg`.
+  Calibrated on freeclip2s-2's real sources: Thai legal line over moving shots 0.67/0.82/0.88, HUAWEI title 0.92/0.93 → TEXT;
+  same line over a still white shot 0.45 → BORDER; scene reads ('96', '中', 'J') 0.0 → MOVING. End-to-end RS 4.6-11.4 s @0.5 = 31 s.
+  `windows.py` lists `WEAK=` reads (score 0.45-0.6, ≥3 chars — Thai gibberish band) instead of dropping them silently.
+  Advisor's "apply MIN_SCORE 0.6 in ocr_scan" rejected: the 0.5-0.6 hit WAS the real Thai disclaimer.
+- **Finding: huawei-freeclip2s-2 shipped with the Thai legal disclaimer visible** (small, bottom of the band; out.mp4 1 s and 5 s).
+  IU's 44-min probe concluded "scene content" — wrong. The 11-24 freeclip job likely has it too. Offered Fix a re-cut (not done).
+- **2. Footage recipe** (`cut_segs.py` + `test_cut_segs.py`): segs.json `{bed, xfade, fps, segs:[{src,in,out}]}` → shotN.mp4 with
+  the fixed recipe (portrait cover; landscape = 720-wide band at y=280 over cover-fit copy `boxblur=24:2,eq=brightness=-0.12`),
+  bed slice at Σ(d−xfade), rewrites segs.json as the record (`recipe band280-coverblur24-b-0.12`). `product_build` refuses an
+  xfade different from segs.json's. Docs: product-footage step 8 ("cover-fit", use cut_segs, reuse = copy segs.json, never match
+  old pixels), footage-sourcing §2b. Acceptance vs IU's 8 freeclip shots: band mad 0.13-3.18 (match); bg mad ~10-11 because IU
+  used brightness −0.15 vs the doc's −0.12; 8 shots in 18.5 s. Not done: cap `out` at source end − 1 frame (shot8 reaches the end).
+- **3. Shade table** (shopee-clip `shades.py` + `test_shades.py`): `count()` trigger = set wording + count + colour word / `N เฉด` /
+  `numbered 01 to N` / `N shades` — 0 false hits on 237 past product titles (5 "(N สี)" colour choices) and 110 shot prompts
+  (only the two moleculogy jobs). `scan REF --n N` OCRs labels 01..N (or `--x`), samples the lower band of each item, names the
+  set distinctly (lip family hue×depth + darkest/lightest) → shades.json + shades.jpg swatch sheet; `set` (Fix's correction),
+  `lock`, `board`. Live run on lipmask ref1: all 7 labels, 7 distinct names. clipjob: `board --check` / `board` need shades.json
+  + the 🎨 line in board.txt; `pack`/`reserve` need the SHADE COLOUR LOCK with every `NN = name` (Fix-corrected names included);
+  `SHADES_OK=1` escape. Templates: clip-prompt.md shade paragraph rewritten (lock from the FIRST prompt), storyboard.md 🎨 line.
+  Honest saving: the shade work in lipmask-2 was ~25 min + one re-pack, not the whole job.
+- Watch next: first 🎬 job using cut_segs (segs.json in workdir), first ocr_scan with verdict lines (no pixel scratch scripts),
+  first shade-set order (board refusal → scan → shades.jpg sent with board).
