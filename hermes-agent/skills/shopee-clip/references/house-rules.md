@@ -20,16 +20,13 @@
   generations for the same wrong cover. (4) A product Flow cannot hold (new game cover art, rigid rack) is not
   fixed by a reworded prompt: offer 🎬/📦 or a post insert of the real photo. A 360p generation saved at 720p
   is reported as a third of the price but softer, and is untested here: only when Fix says so (`cost --res 360p`).
-- **The board's quota line = Flow's LIVE balance + its reset date** (account menu → `Account details` →
-  `N Google Flow credits`, `Resets <date>`; `flow-driver` → `flow-browser-env.md`). The account pools credits
-  far above 50/day (282 left on 2026-11-22), so never write "ต้องรอรอบโควต้า" from a 50/day sum; only when the
-  live figure is below the plan. **When the balance has not been read in this run** (the board goes out before any
-  browser session exists, and a 📝 run may never open one), quote the LAST-read figure WITH its read date on the
-  board instead of omitting the line or launching Chrome pre-approval for that one number — a figure genuinely
-  below the plan still surfaces in the cost question Fix answers.
-  A later live read that differs, and where the last read sits on disk: `templates/storyboard.md` → Quota line.
-  Spend per job: clipjob records it (📝 = the published rate per shot length,
-  `credits_est` in the row, since 2026-11-22), so no figure is needed in `--notes`.
+- **The board's quota line = `clipjob.py credits` → `line`, verbatim** (one file, Fix 2026-12-05: every 12-04 board
+  grepped old jobs and quoted 144 from 26 พ.ย. with the 29 พ.ย. reset long past; the line now says a passed reset is
+  unread). A live read (account menu → `Account details` → `N Google Flow credits`, `Resets <date>`;
+  `flow-driver` → `flow-browser-env.md`) or Fix's figure → `credits --set N --src 'live read'|'Fix' [--reset
+  YYYY-MM-DD]` at once. Never launch Chrome pre-approval for that number; the account pools far above 50/day, so
+  never write "ต้องรอรอบโควต้า" from a 50/day sum.
+  Spend per job: clipjob records it (📝 = `credits_est` in the row), so no figure in `--notes`.
 - Never edit inside Flow (40 credits per edit). Never retry a failed submit with his credits without saying so.
 - **Do not pre-run `verify-clip.py` before `deliver`** (`deliver` runs it; the copy it leaves in Downloads can make
   `deliver` refuse as a resend). If `deliver` refuses so, delete that copy from both Downloads dirs and re-run it.
@@ -101,14 +98,14 @@
   Usual trigger: a JP/CN title on the board (`templates/storyboard.md` → CJK title).
 
 ## Vision budget
-**Every `vision_analyze` counts — a timed-out call AND a call that errors before reading the image (a JSON/ASS path passed instead of a picture)** (it burns the check whether or not it answered —
-a 420 s timeout is one of the two photo-gate verdicts gone) — the photo-gate locator and page-state screenshot
-reads alike — so settle
-edges/positions with pixel probes and DOM reads: the budget runs out exactly when post needs its frame sheet
-and cover reads. **A call you did not make still costs a slot:** `post_presenter` runs its own vision read when
-the product ref has no hue (the `report.json` note `product located by vision (1 call …)`), so a black / white /
-grey garment job spends one in post on top of your own tally — count it when planning. The counter is per job (another job's workdir and the queue wait do not count). Reserve the
-reads that cannot be substituted (idcheck, plate gate, post frame sheet, cover). Chip identity is `flow-driver/scripts/chipcheck.py` (pixels, 0 vision; Fix 2026-11-23).
+**Every `vision_analyze` counts** (timed out or errored too); `post_presenter`'s own locator read on a hue-less
+ref (`product located by vision`) costs one more in post. Settle edges/positions with pixel probes, OCR and DOM
+reads; reserve reads for idcheck, plate gate, post frame sheet, cover. Per job (other workdirs, queue wait excluded).
+**A plugin BLOCKS the call at budget + 2 and at the 3rd RE-read since Fix's last message** (same picture again,
+or a `cache/scratch/` crop; wallshelf-304: 1 h 53 min, 14 reads on which way the shelf folds, Fix "นานมาก").
+Blocked = decide, or send Fix ONE line asking the exact fact and end the turn (his reply resets the count).
+**A physical fact a photo leaves open (fold direction, which side opens, part count) is Fix's to answer: ask
+after two reads.** Fix asked for another look → `clipjob.py vision-more <job> --fix "<his words>"` (+3). Chip identity is `flow-driver/scripts/chipcheck.py` (pixels, 0 vision; Fix 2026-11-23).
 Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame reads.
 **Past the budget, decide from substitutes and `note` which** (`frame-check.md` → Past the vision budget).
 
@@ -132,7 +129,8 @@ Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame r
 - Style reference: Shopee Video `sv.shopee.co.th/share-video/KUNZuOMsCgCKQAICAAAAAA==`.
 
 ## Character pick (🧑)
-Rules (clip-log not flow-state, female + portrait only, look not name): `templates/storyboard.md` → Character pick.
+`clipjob.py pick-character` (females with a portrait; males = `characters/male.txt`; minus today's faces + the
+newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person). Looks: `templates/storyboard.md`.
 
 ## Storyboard gate (Flow modes)
 - No Flow generation before Fix approves the board (`templates/storyboard.md`). Reason: two 10 s "hold / press / set down"

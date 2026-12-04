@@ -1,0 +1,8 @@
+name: clip-vision-gate
+version: "0.1.0"
+description: Block vision_analyze past a Shopee clip job's vision budget or in a re-read loop (asks clipjob.py).
+author: centralized-nas-container-management
+hooks:
+  - pre_tool_call
+provides_hooks:
+  - pre_tool_call

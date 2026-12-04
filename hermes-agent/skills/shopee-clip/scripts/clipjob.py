@@ -462,12 +462,13 @@ def _image_url(call):
         return ""
 
 
-def vision_calls(a, b, db=None, urls=False):
+def vision_calls(a, b, db=None, urls=False, skip=None):
     """[(asked, answered)] epochs of Hermes `vision_analyze` calls between a and b (state.db); a call with no
     result yet counts up to b. switch2-oblivion-rd 2026-11-22: 13 calls + one 420 s hang on a 🎬 job whose budget
     is ~8 — the budget was prose only. `urls` adds the call's image_url as a third item (job_vision attributes
-    calls by workdir). Hermes core stores some rows twice (same call id): counted once. Read-only, best effort:
-    no db / a changed schema = []."""
+    calls by workdir). Hermes core stores some rows twice (same call id): counted once. `skip` = a call id left
+    out (the call the vision gate is deciding on: its row is in state.db before the tool runs). Read-only, best
+    effort: no db / a changed schema = []."""
     db = db or HERMES_DB
     if not os.path.exists(db):
         return []
@@ -480,6 +481,8 @@ def vision_calls(a, b, db=None, urls=False):
                 for call in json.loads(tc or "[]"):
                     if (call.get("function") or {}).get("name") == "vision_analyze":
                         cid = call.get("id") or call.get("call_id") or f"anon{len(asked)}"
+                        if skip and cid == skip:
+                            continue
                         asked[cid], where[cid] = ts, _image_url(call)
             done = {}
             if asked:
@@ -547,7 +550,7 @@ def queue_gate(j, end=None):
     return gate
 
 
-def job_vision(j, end=None):
+def job_vision(j, end=None, skip=None):
     """Vision calls that belong to this job: any call on an image under its own workdir, plus calls on images
     outside every job workdir (Fix's photos in Hermes' cache) once its queue gate opened. Calls on another
     job's workdir never count."""
@@ -556,7 +559,7 @@ def job_vision(j, end=None):
     gate = max(start, queue_gate(j, end) or start)
     work = WORK.rstrip("/") + "/"
     mine = j["workdir"].rstrip("/") + "/"
-    calls = [(a, b) for a, b, url in vision_calls(start, end, urls=True)
+    calls = [(a, b) for a, b, url in vision_calls(start, end, urls=True, skip=skip)
              if url.startswith(mine) or (not url.startswith(work) and a >= gate)]
     return {"calls": len(calls), "budget": vision_budget(j), "min": round(sum(b - a for a, b in calls) / 60),
             "timeouts": sum(1 for a, b in calls if b - a >= VISION_TIMEOUT_S)}
@@ -567,6 +570,273 @@ def vision_warning(v):
         return None
     return (f"vision {v['calls']}/{v['budget']} for this job ({v['min']} min) — budget used: decide on what you have "
             "and `note` why; no more vision_analyze unless Fix asks")
+
+
+# ---------------------------------------------------------------- vision gate (Hermes plugin clip-vision-gate)
+# Fix 2026-12-05 ("ทำข้อ 1-4"): wallshelf-304 2026-12-04 spent 1 h 53 min and 14 reads on ONE question (which way the
+# real shelf folds) after Fix sent a demo screenshot; job total 20 reads on a budget of 6, Fix: "นานมาก". The budget
+# was a printed warning only. Hermes' pre_tool_call hook (hermes-agent/plugins/clip-vision-gate) now asks
+# `clipjob.py vision-gate` before every vision_analyze and blocks:
+#  - the job's (budget + VISION_HARD_EXTRA + vision-more)th+1 read — 79 delivered jobs: 23 ended exactly at budget,
+#    3 at +1, the runaways at +3..+14, so +2 never cuts a normal post sheet / cover read;
+#  - a re-read past REREAD_FREE since Fix's last message: the same image again, or a crop saved under cache/scratch/
+#    (2 weeks of sessions: 9 gaps went past 2 re-reads, every one a zoom-probe loop; normal runs re-read 0-2).
+VISION_HARD_EXTRA = 2
+REREAD_FREE = 2
+VISION_MORE = 3            # reads one `vision-more` (Fix asked for another look) adds
+ACTIVE_FRESH_H = 24        # an open job untouched this long is abandoned, not the one being worked on
+
+
+def active_job(t=None):
+    """The open job the agent is working on: open, touched within ACTIVE_FRESH_H, not queued behind another open
+    job; the most recently updated wins. None = no clip job (the gate stays out of other conversations)."""
+    t = now() if t is None else t
+    rows = []
+    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
+        if not f.endswith(".json") or f == "pacing.json":
+            continue
+        try:
+            with open(os.path.join(DIR, f), encoding="utf-8") as fh:
+                jj = json.load(fh)
+            if jj.get("status") == "open" and t - _epoch(jj["updated"]) < ACTIVE_FRESH_H * 3600:
+                rows.append(jj)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    names = {jj["job"] for jj in rows}
+    free = [jj for jj in rows if not (set(jj.get("queued_behind") or []) & names)]
+    return max(free, key=lambda jj: _epoch(jj["updated"])) if free else None
+
+
+def session_reads(session, skip=None, db=None, floor=0):
+    """image_urls of one Hermes session's vision calls since its last user message (Fix's message, or a gateway
+    note) or `floor` if later, in order, without `skip`; plus that start epoch. Read-only, best effort."""
+    db = db or HERMES_DB
+    if not session or not os.path.exists(db):
+        return [], 0
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            since = c.execute("SELECT MAX(timestamp) FROM messages WHERE session_id=? AND role='user'",
+                              (session,)).fetchone()[0] or 0
+            since = max(since, floor or 0)
+            seen, urls = set(), []
+            for (tc,) in c.execute("SELECT tool_calls FROM messages WHERE session_id=? AND role='assistant' AND "
+                                   "timestamp>=? AND tool_calls LIKE '%vision_analyze%' ORDER BY timestamp, id",
+                                   (session, since)):
+                for call in json.loads(tc or "[]"):
+                    cid = call.get("id") or call.get("call_id")
+                    if (call.get("function") or {}).get("name") != "vision_analyze" or (cid and (cid == skip or cid in seen)):
+                        continue
+                    seen.add(cid)
+                    urls.append(_image_url(call))
+        finally:
+            c.close()
+    except (sqlite3.Error, ValueError, TypeError, AttributeError):
+        return [], 0
+    return urls, since
+
+
+def rereads(urls):
+    """How many reads in `urls` re-read: the same image again, or a crop/zoom saved under cache/scratch/."""
+    seen, n = set(), 0
+    for u in urls:
+        n += u in seen or "/cache/scratch/" in u
+        seen.add(u)
+    return n
+
+
+def vision_gate(session, call=None, url="", t=None, db=None):
+    """-> a block message for this vision_analyze, or None to let it run."""
+    t = now() if t is None else t
+    j = active_job(t)
+    if not j:
+        return None
+    more = j.get("vision_more") or []
+    v = job_vision(j, t, skip=call)
+    hard = v["budget"] + VISION_HARD_EXTRA + VISION_MORE * len(more)
+    unlock = (f"Only after Fix asks for another look: clipjob.py vision-more {j['job']} --fix \"<his words>\" "
+              f"(+{VISION_MORE}).")
+    if v["calls"] >= hard:
+        return (f"BLOCKED (clip vision gate): job {j['job']} has used {v['calls']} vision reads (budget "
+                f"{v['budget']}, hard stop {hard}). Decide from what you already have — pixels, OCR, the reads that "
+                f"answered — and `clipjob.py note` what you decided. A fact you still cannot settle: ASK Fix in one "
+                f"line (send_status.py) and end the turn. {unlock}")
+    floor = _epoch(more[-1]["at"]) if more and more[-1].get("at") else 0   # a vision-more restarts the count
+    urls, _ = session_reads(session, call, db, floor)
+    n = rereads(urls)
+    if url and (url in urls or "/cache/scratch/" in url) and n >= REREAD_FREE:
+        return (f"BLOCKED (clip vision gate): {n} re-reads of the same picture or its crops since Fix's last "
+                "message — another zoom will not settle it (wallshelf-304 2026-12-04: 14 reads, 1 h 53 min on one "
+                "fold question; Fix: นานมาก). Send Fix ONE line asking the exact fact you need (e.g. "
+                "'ของจริงพับลงใช่ไหมคะ') with send_status.py and end the turn; his reply resets this count. "
+                + unlock)
+    return None
+
+
+def fix_said(words, since, db=None):
+    """True when `words` (whitespace ignored, ≥2 chars) is in a user message of state.db at/after `since`."""
+    key = re.sub(r"\s+", "", words or "")
+    if len(key) < 2:
+        return False
+    db = db or HERMES_DB
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT content FROM messages WHERE role='user' AND timestamp>=?", (since,)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return False
+    return any(key in re.sub(r"\s+", "", r[0] or "") for r in rows)
+
+
+def vision_more(j, words, t=None, db=None):
+    """Fix asked for another look: +VISION_MORE reads and a fresh re-read count. Refused unless his words are in
+    one of his messages since the job started (the agent cannot unlock itself)."""
+    need_open(j)
+    if not fix_said(words, job_start(j), db):
+        raise Refused("vision-more needs Fix's own words: --fix \"<a phrase from his message>\" was not found in his "
+                      "messages since this job started. Without his ask, decide from what you have or ask him")
+    j.setdefault("vision_more", []).append({"at": iso(t), "fix": words.strip()[:200]})
+    log(j, f"vision-more +{VISION_MORE} (Fix: {words.strip()[:60]!r})")
+    return {"job": j["job"], "extra_reads": VISION_MORE * len(j["vision_more"])}
+
+
+# ---------------------------------------------------------------- Flow credit balance (one file, not a grep hunt)
+# Every 🧑 board of 12-04 grepped job JSONs / clip-log / board.txt for the last balance (3-15 greps a job) and still
+# quoted 144 read 26 พ.ย. with the 29 พ.ย. reset long past.
+CREDITS_FILE = os.environ.get("CLIPJOB_CREDITS", "/opt/data/clips/flow-credits.json")
+TH_MON = ("ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค.")
+
+
+def _th_date(d):
+    d = dt.date.fromisoformat(d)
+    return f"{d.day} {TH_MON[d.month - 1]}"
+
+
+def credits_load():
+    try:
+        with open(CREDITS_FILE, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return None
+
+
+def credits_set(balance, read=None, reset=None, src="", t=None):
+    if balance is None or balance < 0:
+        raise Refused("--set takes the balance Flow shows (0 or more)")
+    for d in (read, reset):
+        if d:
+            try:
+                dt.date.fromisoformat(d)
+            except ValueError:
+                raise Refused(f"dates are YYYY-MM-DD ({d!r})")
+    if not src.strip():
+        raise Refused("--src says where the number came from: 'live read' (Flow panel) or 'Fix' (his message)")
+    old = credits_load() or {}
+    cur = {"balance": balance, "read": read or dt.date.fromtimestamp(now() if t is None else t).isoformat(),
+           "reset": reset if reset is not None else old.get("reset"), "src": src.strip(), "at": iso(t)}
+    hist = (old.get("history") or []) + ([{k: old[k] for k in ("balance", "read", "reset", "src", "at") if k in old}]
+                                         if old.get("balance") is not None else [])
+    cur["history"] = hist[-20:]
+    os.makedirs(os.path.dirname(CREDITS_FILE) or ".", exist_ok=True)
+    tmp = CREDITS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(cur, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, CREDITS_FILE)
+    return cur
+
+
+def credits_spent_since(read, t=None):
+    """Credits billed on every job's attempts submitted after the read day began (🤖 submits and 📝 ingests)."""
+    floor = dt.datetime.combine(dt.date.fromisoformat(read), dt.time()).timestamp()
+    total = 0
+    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
+        if not f.endswith(".json") or f == "pacing.json":
+            continue
+        try:
+            with open(os.path.join(DIR, f), encoding="utf-8") as fh:
+                jj = json.load(fh)
+            for sh in jj.get("shots") or []:
+                for at in sh.get("attempts") or []:
+                    if (at.get("submitted_at") and _epoch(at["submitted_at"]) >= floor
+                            and not (at.get("failed") and not at.get("credits_spent"))):
+                        total += int(at.get("credits") or 0)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return total
+
+
+def credits_line(c=None, t=None):
+    """The board's 💳 balance half, verbatim."""
+    c = c if c is not None else credits_load()
+    if not c or c.get("balance") is None:
+        return ("เครดิตที่เหลือจากบัญชี Flow: ยังไม่มีตัวเลข (อ่านสดตอนเปิด Flow ครั้งถัดไป)")
+    today = dt.date.fromtimestamp(now() if t is None else t).isoformat()
+    if c.get("reset") and today >= c["reset"] and c["read"] < c["reset"]:
+        return (f"เครดิตที่เหลือจากบัญชี Flow: ยอดหลังรีเซ็ต {_th_date(c['reset'])} ยังไม่ได้อ่าน "
+                f"(อ่านล่าสุด {c['balance']} เมื่อ {_th_date(c['read'])})")
+    spent = credits_spent_since(c["read"], t)
+    return (f"เครดิตที่เหลือจากบัญชี Flow: {c['balance']} (อ่าน {_th_date(c['read'])}"
+            + (f" · รีเซ็ต {_th_date(c['reset'])}" if c.get("reset") else "") + ")"
+            + (f" · หลังอ่านใช้ไป ≈{spent} → เหลือ ≈{max(0, c['balance'] - spent)}" if spent else ""))
+
+
+# ---------------------------------------------------------------- presenter pick (🧑)
+# Every 🧑 job of 12-04 picked the face with its own python (4-8 probes a job); the flow-state note even calls
+# น้องบีม "MALE" while her portrait is a woman. The male list is a file, the pick is a command, `new` checks it.
+FLOW_STATE = os.environ.get("CLIPJOB_FLOW_STATE", "/opt/data/clips/flow-state")
+POOL_MIN = 5
+
+
+def roster_names():
+    out = []
+    for f in sorted(glob.glob(os.path.join(FLOW_STATE, "*.json"))):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                names = json.load(fh).get("character_roster") or []
+        except (OSError, ValueError, AttributeError):
+            continue
+        out += [n for n in names if isinstance(n, str) and n not in out]
+    return out
+
+
+def male_names():
+    try:
+        with open(os.path.join(CHAR_DIR, "male.txt"), encoding="utf-8") as f:
+            return {ln.strip() for ln in f if ln.strip() and not ln.startswith("#")}
+    except OSError:
+        return set()
+
+
+def character_pool(t=None):
+    """Female roster names with a portrait, minus every face used today and the newest clip's face (only the
+    newest when that leaves fewer than POOL_MIN)."""
+    today = dt.date.fromtimestamp(now() if t is None else t).isoformat()
+    rows = [r for r in read_jsonl(CLIP_LOG) if r.get("character")]
+    newest = rows[-1]["character"] if rows else None
+    used = {r["character"] for r in rows if r.get("date") == today}
+    males = male_names()
+    names = [n for n in roster_names() if n not in males and character_image(n)]
+    pool, fallback = [n for n in names if n not in used and n != newest], False
+    if len(pool) < POOL_MIN:
+        pool, fallback = [n for n in names if n != newest], True
+    return {"pool": pool, "newest": newest, "today": sorted(used), "males": sorted(males), "fallback": fallback}
+
+
+def character_check(name, t=None):
+    """`new --mode presenter --character`: a male name or a face the pool excludes is refused unless
+    CLIPJOB_CHAR_OK=1 (Fix named this person). A name outside the roster (created for this job) passes."""
+    if os.environ.get("CLIPJOB_CHAR_OK"):
+        return
+    if name in male_names():
+        raise Refused(f"{name} is in characters/male.txt — a male presenter only when Fix names him "
+                      "(then CLIPJOB_CHAR_OK=1); otherwise `clipjob.py pick-character`")
+    info = character_pool(t)
+    if name in roster_names() and name not in info["pool"]:
+        why = "the newest clip's face" if name == info["newest"] else "already used today"
+        raise Refused(f"{name} is {why} — `clipjob.py pick-character` picks from {', '.join(info['pool'])} "
+                      "(CLIPJOB_CHAR_OK=1 only when Fix named her)")
 
 
 TIMEBOX_MIN = 150     # 🎬 work minutes (waits on Fix excluded): 41 delivered 🎬 jobs ran 36-166 normally, the long
@@ -2140,6 +2410,12 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
     targets = pack_targets(j, only)
     no_frame_text = set()
     if not targets:
+        packed = [s for s in j["shots"] if s["state"] == "packed"]
+        if packed:
+            k = packed[0]["k"]
+            raise Refused(f"shot(s) {', '.join(str(s['k']) for s in packed)} already packed (msg "
+                          f"{packed[0].get('pack_msg')}) — to re-send after editing shot{k}.txt: "
+                          f"clipjob.py pack {j['job']} --shot {k}")
         raise Refused("nothing to pack (every shot is submitted, in review or approved)")
     wd = j["workdir"]
     missing = [k for k in targets if not os.path.exists(os.path.join(wd, f"shot{k}.txt"))]
@@ -2800,6 +3076,16 @@ def main(argv=None):
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)
     s = sub.add_parser("note"); s.add_argument("job"); s.add_argument("text")
+    s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
+    s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
+    s = sub.add_parser("vision-more"); s.add_argument("job")
+    s.add_argument("--fix", required=True, help="Fix's own words asking for another look")
+    s = sub.add_parser("credits")
+    s.add_argument("--set", type=int, dest="balance", help="the balance Flow shows / Fix's figure")
+    s.add_argument("--read", help="YYYY-MM-DD the number was read (default today)")
+    s.add_argument("--reset", help="YYYY-MM-DD of the next credit reset, when Flow shows it")
+    s.add_argument("--src", default="", help="'live read' or 'Fix'")
+    s = sub.add_parser("pick-character"); s.add_argument("--seed", type=int)
     s = sub.add_parser("wait"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("stage"); s.add_argument("job"); s.add_argument("text", metavar="name")
     s = sub.add_parser("plate"); s.add_argument("job"); s.add_argument("state", choices=PLATE_STATES)
@@ -2812,6 +3098,14 @@ def main(argv=None):
     s.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)       # the deliver timer
     s.add_argument("--token", help=argparse.SUPPRESS); s.add_argument("--after", type=float, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    if a.cmd == "vision-gate":       # every vision_analyze: no env adoption, no close sweep, never an error
+        try:
+            msg = vision_gate(a.session, a.call or None, a.url)
+        except Exception as e:      # fail open: a broken gate must not stop the agent's eyes
+            print(json.dumps({"allow": True, "error": str(e)[:200]}))
+            return 0
+        print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
+        return 0
     adopt_gateway_env()
     if a.cmd != "close":
         sweep_closes()
@@ -2863,8 +3157,17 @@ def main(argv=None):
                 sh_next = shade_board_check(j)
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
-                return out({"job": a.job, "mode": j["mode"], "board_ok": True,
-                            "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
+                res = {"job": a.job, "mode": j["mode"], "board_ok": True}
+                if j["mode"] in FLOW_MODES:
+                    res["credits_line"] = credits_line()
+                    btxt = os.path.join(j["workdir"], "board.txt")
+                    try:
+                        has = res["credits_line"].split(": ", 1)[1][:12] in open(btxt, encoding="utf-8").read()
+                    except (OSError, IndexError):
+                        has = True
+                    if not has:
+                        res["warning"] = "board.txt's 💳 line does not quote credits_line — paste it verbatim"
+                return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
                             + ", then clipjob.py board <job> --hook-id <id>"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
                 raise Refused("board needs --hook-id: the hooks.md id of the hook on this board (`perf.py pick-hook`), "
@@ -2899,6 +3202,8 @@ def main(argv=None):
                               "woman). Create the character in Flow first (0 credits, also in 📝) or open its tile, "
                               "and save its image there (flow-driver templates/character-prompt.md) "
                               "or pick a roster name that has one")
+            if a.mode == "presenter" and a.character:
+                character_check(a.character)
             j = new_job(a.job, a.mode, a.product, a.link, a.shots, a.ref, a.workdir, a.character, a.seconds)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
@@ -2917,6 +3222,26 @@ def main(argv=None):
             rates = {k: vo_rate(j, k) for k in range(1, len(j["shots"]) + 1)}
             return out({**summary(j), **({"board": j["board"]} if j.get("board") else {}),
                         "vo_rate": {k: f"{r[0]} chars / {r[1]} s = {r[2]}/s" for k, r in rates.items() if r}})
+        if a.cmd == "vision-more":
+            j = load(a.job); res = vision_more(j, a.fix); save(j)
+            return out({**res, "next": "one more look is allowed now; settle it, then answer Fix"})
+        if a.cmd == "credits":
+            if a.balance is not None:
+                c = credits_set(a.balance, a.read, a.reset, a.src)
+                return out({"saved": {k: c[k] for k in ("balance", "read", "reset", "src")}, "line": credits_line(c)})
+            return out({"credits": {k: v for k, v in (credits_load() or {}).items() if k != "history"},
+                        "line": credits_line(),
+                        "next": "quote `line` on the board's 💳 line verbatim; a live read in Flow or Fix's figure -> "
+                                "credits --set N --src 'live read'|'Fix' [--reset YYYY-MM-DD]"})
+        if a.cmd == "pick-character":
+            import random
+            info = character_pool()
+            if not info["pool"]:
+                raise Refused("no female roster name with a portrait is left — create a character "
+                              "(flow-driver templates/character-prompt.md) or ask Fix")
+            pick = random.Random(a.seed).choice(info["pool"])
+            return out({"pick": pick, **info,
+                        "next": f"name {pick} on the board; new ... --character {pick}"})
         if a.cmd == "cost":
             if a.job:
                 return out(cost([shot_seconds(s) for s in load(a.job)["shots"]], a.res))

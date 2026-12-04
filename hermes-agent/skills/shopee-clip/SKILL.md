@@ -72,13 +72,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Send it and wait for approval: a standing gate, "don't ask me" does not waive it. Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 as TWO questions in ONE `clarify`
    (`references/run-mode-gates.md` → Board stamp).
-   **Stamp the id of the opener you ACTUALLY put on the board:** `perf.py pick-hook` is a recommendation — if you
-   wrote the line yourself instead of using its wording, stamp `custom-<slug>-N`. A wrong id cannot be corrected
-   after approval: re-running `board` resets `board.sent`, and the approval gate times the reply against that
-   stamp, so a re-stamp destroys the recorded answer — record the correction in a `note` and move on.
-   - 🧑: random pick from the roster, never the same face twice in a row, name the pick
-     (`references/house-rules.md`); `new --character <name>` refuses a name with no portrait in
-     `/opt/data/clips/characters/`. The Thai voiceover is spoken by the presenter inside Flow.
+   Stamp the id of the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
+   - 🧑: `clipjob.py pick-character` (not by hand), name it; `new --character` refuses a male,
+     today's / the newest face, or no portrait (`references/house-rules.md` → Character pick). The Thai voiceover is spoken by the presenter inside Flow.
    - 📦: no person, no hands: hero shots, macro, texture, lifestyle set. The prompt says **no speech** (VO is
      added in post); write the VO script into the storyboard.
    - ✋: every 📦 step from here on (no speech, VO in post), but hands use the product in frame and no
@@ -143,9 +139,8 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,
     close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed shot review (✅/🔁), never a cancel.
 
-**Vision budget per job** = **6 + 1 per auto shot** (🎬 = 8; split: house-rules):
-`note`/`status` print `vision N/budget`; past it: decide + `note`. Chips = 0 vision →
-`references/house-rules.md` → Vision budget.
+**Vision budget per job** = **6 + 1 per auto shot** (🎬 = 8); blocked past budget + 2 or at a 3rd re-read since
+Fix's message → ask Fix one line, end the turn (house-rules).
 
 ## Talking to Fix
 - One status line when something blocks, sent then, not at the end. Credit cost goes inside any question

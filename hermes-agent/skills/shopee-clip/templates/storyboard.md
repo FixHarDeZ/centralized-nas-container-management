@@ -125,7 +125,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 - ช็อต 1: <s> วิ ≈ <c> เครดิต
 - ช็อต 2: <s> วิ ≈ <c> เครดิต
 - ...
-💳 เครดิตรวม ≈ <sum> (ถ้าต้อง gen ช็อตเสี่ยงใหม่ 1 ครั้ง +<c>) · เครดิตที่เหลือจากบัญชี Flow: <N · รีเซ็ต <date>> · <พอ / ไม่พอต้องรอรอบรีเซ็ต>
+💳 เครดิตรวม ≈ <sum> (ถ้าต้อง gen ช็อตเสี่ยงใหม่ 1 ครั้ง +<c>) · <`clipjob.py credits` → line, verbatim> · <พอ / ไม่พอต้องรอรอบรีเซ็ต>
 🔁 กด gen ทั้งหมด <N> ครั้ง (≥5 ครั้ง = ต้องเว้นระยะ ใช้เวลานานขึ้น)
 ⚠️ ช็อตเสี่ยง: <n> (<why>) สำรอง: <alt>
 🔎 เช็คสินค้า: <ชั้น/ลิ้นชัก/ล้อ N> · <สี> · <สูงประมาณ เอว/อก/หัว>
@@ -159,29 +159,14 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
 5. [R/P 4s] flat bags stacked neatly in the wardrobe, presenter smiles - before/after card
 
 ## Character pick (🧑)
-- **Pick the face from `clip-log.jsonl`, never from flow-state's `last_character_used`.** That field is only
-  written when the agent drives Flow, so a 📝 prompt-mode run never updates it and it lags behind the newest
-  `character` value in clip-log — reading it alone repeats the face Fix already saw in the last clip. Take the
-  newest `character` row in clip-log, exclude that name, choose at random from `character_roster` in
-  `/opt/data/clips/flow-state/<project-id>.json`, and name the pick on the board. **When the log holds several
-  rows dated TODAY (a busy day ships several clips), exclude EVERY face used today, not only the newest row** —
-a face repeated twice in one day reads as repetition across consecutive posts even though only the last row is
-  "in a row"; keep the males + no-portrait names out as below, and fall back to excluding just the newest row only
-  when that leaves fewer than ~5 candidates.
-  **Read that newest row from the FULL log (`tail` / a parse of the last rows), never from the duplicate-check
-  grep's output** — the dup grep filters on the product-type word, so same-day rows for OTHER products never
-  appear in it, and a pick made from that filtered view excludes a stale face and repeats the one Fix just saw
-  (a busy day can land several clips behind a single product-shaped grep hit).
-- **Draw only from roster names that have a portrait** in `/opt/data/clips/characters/` **and that are female** —
-  the roster holds male characters too (each one named in the flow-state file's `notes` array, e.g. "first MALE
-  character" / "MALE … Male = pick ONLY when Fix asks"). Read those notes and drop the male names from the pool
-  TOGETHER with the last-used face BEFORE `random.choice`: a raw roll over `character_roster` lands on a man and
-  costs a re-roll, and a male presenter is prompt-only with no chip (rule below). `--character` is MANDATORY for a
-  presenter job — `new` refuses without it and refuses a name with no
-  file on disk — so when the exclude-the-last-use rule leaves a roster name that exists in Flow but not on disk,
-  export that tile (`flow-driver` `templates/character-prompt.md` → Export an EXISTING character) rather than
-  creating a character: one fetch beats a create → rename → export cycle, and it costs no browser round of its
-  own beyond the session the run already has open.
+- **`clipjob.py pick-character` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and
+  the flow-state note calls น้องบีม "MALE" while her portrait is a woman). It reads the FULL clip-log (never
+  flow-state's `last_character_used`, never a filtered grep), drops `characters/male.txt` names (a male only when
+  Fix names him), names without a portrait, every face used today and the newest clip's (only the newest when
+  fewer than 5 remain), then rolls. Name the pick on the board; `new --character` refuses anything else unless
+  `CLIPJOB_CHAR_OK=1` (Fix named the person). A NEW male character goes into `characters/male.txt` the day he is
+  created. A roster name with no portrait on disk: export that tile (`flow-driver` `templates/character-prompt.md`
+  → Export an EXISTING character) rather than creating a character — one fetch beats create → rename → export.
 - **When Fix's order names the character's OUTFIT or work setting that is NOT the product (ชุดช่าง / ชุดทำงาน /
   ฉากไซต์งาน), create a new character whose PORTRAIT wears it** — Flow reproduces the chip's wardrobe, so a
   prompt-line outfit override loses to the chip; reuse a roster character only when he names the person, not the
@@ -210,11 +195,6 @@ male rule below — skip the create: the outfit goes into the prompt's look line
 - **When Chrome is up later anyway and the live read differs from the board's dated figure, send the live number
   as a status line BEFORE the submit** — a stale quota line is what makes the "ยังพอไหม" answer wrong, and the
   board's own number stays as the record of when it was read.
-- **The last-read figure is on disk:** grep `/opt/data/clips/jobs/*.json`, clip-log `notes` **and
-  `/opt/data/clips/work/*/board.txt`** for `balance`/`เครดิตที่เหลือ` before concluding you have none — the
-  💳 line of the NEWEST board.txt is the most recent dated reading on disk (boards quote it every time; job
-  notes often copy an older one forward), so grep the workdirs too or you will re-send a stale figure that a
-  later board already superseded. And going to the browser for that one number costs a Chrome launch you did
-  not need pre-approval for. **The newest NOTE is not the newest FIGURE:** rank candidate readings by the read's own date and wording (`live read`, an explicit date), not by file mtime or file order — a note
-  phrased `read from <other job>` copies an OLDER figure into a newer file, so the newest file on disk can
-  hold the stalest number.
+- **The last-read figure is `clipjob.py credits`** (one file; replaces the grep across jobs / clip-log / boards):
+  quote its `line` verbatim — after a passed reset it says the new balance is unread. Every live read and every
+  figure Fix gives → `clipjob.py credits --set N --src 'live read'|'Fix' [--reset YYYY-MM-DD]` the same turn.

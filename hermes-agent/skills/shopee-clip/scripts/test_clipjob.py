@@ -24,6 +24,8 @@ os.environ["CLIPJOB_NO_TG"] = "1"     # no unpatched send reaches the real bot: 
 cj.DOWNLOADS = []                                               # nor deletes from the real Downloads dirs
 cj.DIR = tempfile.mkdtemp(prefix="clipjob-jobs-")               # main() sweeps DIR: never the real jobs dir
 cj.WORK = tempfile.mkdtemp(prefix="clipjob-work-")
+cj.FLOW_STATE = tempfile.mkdtemp(prefix="clipjob-flowstate-")    # no roster: the character gate is inert
+cj.CREDITS_FILE = os.path.join(tempfile.mkdtemp(prefix="clipjob-credits-"), "flow-credits.json")
 cj.GATEWAY_PID = os.path.join(cj.WORK, "no-gateway.pid")            # never adopt the real gateway env
 cj.has_face = lambda img: True                                  # no test runs OpenCV; face tests override it
 cj.PLATE_TRIAL = False                                          # the plate tests switch it back on
@@ -2138,3 +2140,211 @@ def test_pack_refuses_a_set_prompt_without_the_lock(tmp_path, monkeypatch):
     (tmp_path / "shades.json").write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(cj.Refused, match="02 = deep chocolate"):
         cj.shade_check(j, 1)
+
+
+# ---------------------------------------------------------------- vision gate (Fix 2026-12-05, wallshelf-304)
+def _gate_db(path, rows):
+    """rows: (ts, role, session, payload): user -> content, vision -> (call id, image_url)."""
+    import sqlite3
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, "
+              "tool_calls TEXT, tool_call_id TEXT, timestamp REAL)")
+    for ts, role, sess, payload in rows:
+        if role == "user":
+            c.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES (?,?,?,?)",
+                      (sess, "user", payload, ts))
+        else:
+            cid, url = payload
+            tc = json.dumps([{"id": cid, "function": {"name": "vision_analyze",
+                                                      "arguments": json.dumps({"image_url": url})}}])
+            c.execute("INSERT INTO messages (session_id, role, tool_calls, timestamp) VALUES (?,?,?,?)",
+                      (sess, "assistant", tc, ts))
+            c.execute("INSERT INTO messages (session_id, role, tool_call_id, timestamp) VALUES (?,?,?,?)",
+                      (sess, "tool", cid, ts + 20))
+    c.commit(); c.close()
+    return str(path)
+
+
+@pytest.fixture
+def gate(tmp_path, monkeypatch):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
+    monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
+    t0 = cj._epoch("2026-12-04T20:40:00+07:00")
+    j = {"job": "wallshelf", "mode": "presenter", "status": "open", "created": cj.iso(t0), "updated": cj.iso(t0 + 60),
+         "started": cj.iso(t0), "workdir": str(tmp_path / "work" / "wallshelf"), "shots": [], "events": []}
+    with open(os.path.join(cj.DIR, "wallshelf.json"), "w") as f:
+        json.dump(j, f)
+    db = str(tmp_path / "state.db"); monkeypatch.setattr(cj, "HERMES_DB", db)
+    return {"t0": t0, "db": db, "wd": j["workdir"], "j": j}
+
+
+def test_vision_gate_stays_out_without_an_open_job(tmp_path, monkeypatch):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "none"))
+    assert cj.active_job() is None and cj.vision_gate("s", "c", "/x.jpg") is None
+
+
+def test_vision_gate_hard_stop_at_budget_plus_two(gate):
+    t0, wd = gate["t0"], gate["wd"]
+    rows = [(t0 + 10, "user", "s1", "ทำคลิปนี้")]
+    rows += [(t0 + 100 * i, "vision", "s1", (f"v{i}", f"{wd}/img{i}.jpg")) for i in range(1, 9)]   # 8 = 6 + 2
+    _gate_db(gate["db"], rows)
+    t = t0 + 1000
+    assert cj.vision_gate("s1", "v8", f"{wd}/img8.jpg", t) is None            # the 8th itself: 7 before it
+    rows.append((t0 + 950, "vision", "s1", ("v9", f"{wd}/img9.jpg")))
+    _gate_db(gate["db"] + "2", rows); cj.HERMES_DB = gate["db"] + "2"
+    msg = cj.vision_gate("s1", "v9", f"{wd}/img9.jpg", t)
+    assert msg and "hard stop 8" in msg and "vision-more wallshelf" in msg
+
+
+def test_vision_gate_blocks_the_third_reread_since_fixs_message(gate):
+    """wallshelf-304: Fix's demo screenshot, then reads of it and of scratch crops of it for 1 h 53 min."""
+    t0 = gate["t0"]
+    shot = "/opt/data/cache/documents/native-inputs/abc/img_demo.jpg"
+    rows = [(t0 + 10, "user", "s1", "ต้องปรับ prompt ไหม"),
+            (t0 + 20, "vision", "s1", ("a", shot)),
+            (t0 + 30, "vision", "s1", ("b", shot)),                               # re-read 1
+            (t0 + 40, "vision", "s1", ("c", "/opt/data/cache/scratch/fold_shelf.png")),   # re-read 2
+            (t0 + 50, "vision", "s1", ("d", "/opt/data/cache/scratch/band3.png"))]
+    _gate_db(gate["db"], rows)
+    t = t0 + 60
+    msg = cj.vision_gate("s1", "d", "/opt/data/cache/scratch/band3.png", t)
+    assert msg and "re-reads" in msg and "ของจริงพับลง" in msg
+    assert cj.vision_gate("s1", "d", "/opt/data/cache/documents/other.jpg", t) is None   # a new picture is fine
+    assert cj.vision_gate("s2", "d", shot, t) is None                          # another session's count is its own
+    rows.append((t0 + 55, "user", "s1", "พับลงค่ะ"))                            # Fix answered: count restarts
+    _gate_db(gate["db"] + "2", rows); cj.HERMES_DB = gate["db"] + "2"
+    assert cj.vision_gate("s1", "e", shot, t) is None
+
+
+def test_vision_more_needs_fixs_own_words_and_restarts_the_counts(gate):
+    t0, wd = gate["t0"], gate["wd"]
+    shot = f"{wd}/img1.jpg"
+    rows = [(t0 + 10, "user", "s1", "ช่วยซูมดูขอบชั้นอีกทีได้ไหม")]
+    rows += [(t0 + 20 + i, "vision", "s1", (f"v{i}", shot)) for i in range(8)]
+    _gate_db(gate["db"], rows)
+    j = cj.load("wallshelf")
+    with pytest.raises(cj.Refused, match="Fix's own words"):
+        cj.vision_more(j, "ขอดูเพิ่ม")
+    cj.vision_more(j, "ซูมดูขอบชั้นอีกที", t=t0 + 100); cj.save(j)
+    t = t0 + 120
+    assert cj.vision_gate("s1", "new", shot, t) is None                       # +3 and a fresh re-read count
+    assert "vision-more +3" in cj.load("wallshelf")["events"][-1]["msg"]
+
+
+def test_vision_gate_cli_fails_open(monkeypatch, capsys):
+    def boom(*a, **k):
+        raise RuntimeError("db locked")
+    monkeypatch.setattr(cj, "vision_gate", boom)
+    assert cj.main(["vision-gate", "--session", "s", "--call", "c", "--url", "/x.jpg"]) == 0
+    assert json.loads(capsys.readouterr().out)["allow"] is True
+
+
+def test_plugin_shim_only_asks_for_vision(monkeypatch):
+    path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
+    if not os.path.exists(path):
+        pytest.skip("plugin source lives in the repo, not in the synced skills dir")
+    spec2 = importlib.util.spec_from_file_location("cvg", path)
+    shim = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(shim)
+    calls = []
+
+    class R:
+        stdout = json.dumps({"block": "BLOCKED (clip vision gate): x"}) + "\n"
+    monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
+    assert shim._pre_tool_call("terminal", {"command": "ls"}) is None and not calls
+    res = shim._pre_tool_call("vision_analyze", {"image_url": "/a.jpg"}, session_id="s", tool_call_id="c")
+    assert res == {"action": "block", "message": "BLOCKED (clip vision gate): x"}
+    assert calls[0][-6:] == ["--session", "s", "--call", "c", "--url", "/a.jpg"]
+
+    def hang(cmd, **k):
+        raise shim.subprocess.TimeoutExpired(cmd, 8)
+    monkeypatch.setattr(shim.subprocess, "run", hang)
+    assert shim._pre_tool_call("vision_analyze", {"image_url": "/a.jpg"}) is None          # fail open
+
+
+# ---------------------------------------------------------------- Flow credits (one file, Fix 2026-12-05)
+def test_credits_line_says_a_passed_reset_is_unread(tmp_path, monkeypatch):
+    monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
+    assert "ยังไม่มีตัวเลข" in cj.credits_line()
+    with pytest.raises(cj.Refused, match="--src"):
+        cj.credits_set(144, "2026-11-26", "2026-11-29", "")
+    cj.credits_set(144, "2026-11-26", "2026-11-29", "board 11-26")
+    t = cj._epoch("2026-12-05T09:00:00+07:00")
+    assert cj.credits_line(t=t) == ("เครดิตที่เหลือจากบัญชี Flow: ยอดหลังรีเซ็ต 29 พ.ย. ยังไม่ได้อ่าน "
+                                    "(อ่านล่าสุด 144 เมื่อ 26 พ.ย.)")
+
+
+def test_credits_line_subtracts_what_was_billed_after_the_read(tmp_path, monkeypatch):
+    monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
+    j = {"job": "a", "status": "delivered", "shots": [{"attempts": [
+        {"submitted_at": "2026-12-05T10:00:00+07:00", "credits": 30},
+        {"submitted_at": "2026-12-04T10:00:00+07:00", "credits": 30},                       # before the read
+        {"submitted_at": "2026-12-05T11:00:00+07:00", "credits": 30, "failed": True}]}]}    # refunded card
+    with open(os.path.join(cj.DIR, "a.json"), "w") as f:
+        json.dump(j, f)
+    assert cj.main(["credits", "--set", "260", "--read", "2026-12-05", "--reset", "2026-12-29", "--src", "live read"]) == 0
+    t = cj._epoch("2026-12-05T12:00:00+07:00")
+    assert cj.credits_line(t=t) == ("เครดิตที่เหลือจากบัญชี Flow: 260 (อ่าน 5 ธ.ค. · รีเซ็ต 29 ธ.ค.) "
+                                    "· หลังอ่านใช้ไป ≈30 → เหลือ ≈230")
+    cj.credits_set(200, src="Fix")
+    assert cj.credits_load()["reset"] == "2026-12-29" and cj.credits_load()["history"][-1]["balance"] == 260
+
+
+# ---------------------------------------------------------------- presenter pick (Fix 2026-12-05)
+@pytest.fixture
+def roster(tmp_path, monkeypatch):
+    fs = tmp_path / "fs"; fs.mkdir(); ch = tmp_path / "ch"; ch.mkdir()
+    names = ["น้องมุก", "น้องมิรา", "น้องเนย", "น้องพลอย", "น้องออม", "น้องพีช", "น้องบีม", "น้องคิม", "น้องไร้รูป"]
+    (fs / "p.json").write_text(json.dumps({"character_roster": names}), encoding="utf-8")
+    for n in names[:-1]:
+        (ch / f"{n}.jpg").write_bytes(b"x")
+    (ch / "male.txt").write_text("# pick only when Fix names him\nน้องคิม\n", encoding="utf-8")
+    monkeypatch.setattr(cj, "FLOW_STATE", str(fs)); monkeypatch.setattr(cj, "CHAR_DIR", str(ch))
+    log = tmp_path / "clip-log.jsonl"
+    rows = [{"date": "2026-12-03", "character": "น้องออม"}, {"date": "2026-12-04", "character": "น้องเนย"},
+            {"date": "2026-12-04", "character": "น้องพลอย"}, {"date": "2026-12-04", "character": None},
+            {"date": "2026-12-04", "character": "น้องมิรา"}]
+    log.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
+    monkeypatch.setattr(cj, "CLIP_LOG", str(log))
+    return cj._epoch("2026-12-04T21:00:00+07:00")
+
+
+def test_character_pool_drops_males_today_and_no_portrait(roster, monkeypatch):
+    monkeypatch.setattr(cj, "POOL_MIN", 3)
+    info = cj.character_pool(roster)
+    assert info["pool"] == ["น้องมุก", "น้องออม", "น้องพีช", "น้องบีม"] and not info["fallback"]
+    assert info["newest"] == "น้องมิรา" and info["today"] == ["น้องพลอย", "น้องมิรา", "น้องเนย"]
+    assert "น้องคิม" not in info["pool"] and "น้องไร้รูป" not in info["pool"]
+
+
+def test_character_pool_falls_back_to_the_newest_only_when_small(roster):
+    info = cj.character_pool(roster)            # 4 left after today's faces < POOL_MIN 5
+    assert info["fallback"] and "น้องมิรา" not in info["pool"] and "น้องเนย" in info["pool"]
+
+
+def test_new_refuses_a_male_or_the_newest_face(roster, monkeypatch):
+    monkeypatch.setattr(cj, "now", lambda: roster)
+    with pytest.raises(cj.Refused, match="male.txt"):
+        cj.character_check("น้องคิม", roster)
+    with pytest.raises(cj.Refused, match="newest clip"):
+        cj.character_check("น้องมิรา", roster)
+    cj.character_check("น้องเนย", roster)                 # fallback pool keeps today's older faces
+    cj.character_check("น้องใหม่", roster)                 # created for this job, not in the roster
+    monkeypatch.setenv("CLIPJOB_CHAR_OK", "1")
+    cj.character_check("น้องคิม", roster)
+
+
+def test_pick_character_command(roster, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "now", lambda: roster)
+    assert cj.main(["pick-character", "--seed", "1"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["pick"] in out["pool"] and out["pick"] not in ("น้องมิรา", "น้องคิม")
+
+
+# ---------------------------------------------------------------- pack after a prompt edit (wallshelf-304)
+def test_pack_names_the_shot_when_it_is_already_packed():
+    j = job(1, prod="prompt")
+    j["shots"][0]["state"] = "packed"; j["shots"][0]["pack_msg"] = 17620
+    with pytest.raises(cj.Refused, match=r"already packed \(msg 17620\).*pack t-1 --shot 1"):
+        cj.cmd_pack(j, None, True)
+    assert cj.pack_targets(j, 1) == [1]
