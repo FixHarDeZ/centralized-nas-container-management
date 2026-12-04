@@ -92,6 +92,7 @@ def test_an_old_point_down_ending_copied_into_a_prompt_is_refused():
         cj.reserve(j, k, None, 1000.0)
     assert ctarule.gesture_problem("จังหวะคลิป: ... → ท่าชี้ลง + ยิ้มขยิบตาตอนจบ")
     assert ctarule.gesture_problem("she holds the product up to the camera and smiles, a wink") == ""
+    assert ctarule.gesture_problem("no pointing down. จบด้วยถือสินค้า (ไม่มีท่าชี้ลง)") == ""      # negated = fine
 
 
 def test_deliver_names_link_text_on_screen():

@@ -21,7 +21,8 @@ LINK = re.compile(r"ลิ[้]?ง[กค]์|ใต้คลิป|คำอ�
 CLOSER = re.compile(r"ไปดูรายละเอียด|กดดู|กดเลย|กดสั่ง|จิ้มเลย|ไปตำ|ตามไปดู", re.I)
 # the link GESTURE an old shot file still carries (the 2026-11 style card ended every clip on ท่าชี้ลง + wink, and
 # new prompts are copied from the last delivered shot<K>.txt) — read over the WHOLE prompt, not just the VO
-GESTURE = re.compile(r"ชี้ลง|points? down|pointing down|CTA อยู่เฉพาะ|CTA gesture", re.I)
+GESTURE = re.compile(r"(?<!ไม่มีท่า)(?<!ไม่ต้อง)(?<!ห้าม)ชี้ลง|(?<!no )(?<!never )(?<!not )(?:points? down|pointing down)"
+                     r"|CTA อยู่เฉพาะ|CTA gesture", re.I)       # a negated mention ("no pointing down") is fine
 # a pill / headline / caption that points at the link ("Link below!", "LINK IN BIO", "Tap the cart")
 PILL = re.compile(r"\blink|below|\bcart\b|basket|\bbio\b|ใต้คลิป|ลิงก์|ลิ้ง|ตะกร้า|พิกัด", re.I)
 
