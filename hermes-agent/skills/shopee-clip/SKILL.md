@@ -22,7 +22,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 - File names are unique across the 3 clip skills: one not here lives in flow-driver/gameplay-clips.
 
 ## Hard rules (every mode)
-- No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags.
+- No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags. An order whose brief pushes a
+  price angle ("เน้นว่าไม่ถึง 1000 บาท") is NOT a waiver — ask once with buttons before the board; never silently
+  break the rule, and never silently drop the selling point he asked for.
 - CTA words (ลิงก์ / ใต้คลิป / ตะกร้า) only in the last shot or beat.
 - Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message (`deliver` runs `send_copy_buttons.py`), never fenced code.
 - EN pills ≤2 words. Flow must draw no on-screen text (the block in `references/presenter-post.md`).
@@ -48,8 +50,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode** (`clarify`, one question, buttons):
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
-   Do not guess from the product type. **Vocabulary in the order already names the mode → skip Q1:**
-   `gameplay` / `ฟุตเตจ` / `footage` = 🎬, and `+ graphic` is not a mode — graphics are made in post in every
+   Do not guess from the product type. **Vocabulary in the order already names the mode → skip Q1:** read the
+   mode WORD, not the whole phrase — `gameplay` / `ฟุตเตจ` / `footage` = 🎬, `presenter` (even inside
+   `presenter + graphic`) = 🧑; `+ graphic` names no mode — graphics are made in post in every
    mode. Rigid product (rack, shelf, device): add one line, Flow redrew its parts in 3 of 3 🧑/✋ jobs.
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`, one question): `["10 วิ (แนะนำ)", "20 วิ", "30 วิ", "40 วิ"]`.
    **🎬 skips Q2** (gameplay-clips picks 15–50 s; a length Fix names wins).
@@ -102,7 +105,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
      `--shot K` (one shot waiting = that K, no ask).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at
-     once, no ✅/🔁); a new file replaces an approved shot. Full rules: `references/prompt-pack.md`.
+     once, no ✅/🔁); a new file replaces an approved shot. `--raw` takes the path `ingest` printed
+     (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent: `assemble-check` echoes what `ready` recorded,
+     so a cache path hands back the file BEFORE any repair you do to it. Full rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
      `file` null = character chip + refs only). 📝 gets the same pick from `ingest`/`pack`.

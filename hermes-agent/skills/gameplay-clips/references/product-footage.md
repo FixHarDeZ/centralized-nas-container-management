@@ -91,9 +91,14 @@ and `hook_id: "pft-N"`.
 - **Brand films run 8–18 s, so `windows.py` prints its per-source `STOP: … < 15 s` on nearly every source —
   normal for a product, not a dead end.** Run it on every official source and sum the clean windows; ask Fix
   only when the SUM of the *unique* clean seconds is under 15. Markets re-cut the same film into near-identical
-  edits, so ask the one sheet of candidate tiles whether they are duplicates and count a single copy — free
-  pre-check first: two sources whose `windows.json` in-points match to the frame are the same film uploaded
-  twice, so count its windows once and skip the sheet.
+  edits, so count a single copy of shared windows. Two free pre-checks, in order: (1) two sources whose
+  `windows.json` in-points match to the frame are the same upload → count its windows once, skip the sheet;
+  (2) regional uploads are frequently RE-TIMED, so the in-points differ while the footage is identical — when
+  both sources are the same campaign, correlate frames across their clean windows instead: extract at 0.5 s
+  steps, downscale to 64×64 grayscale, mean-normalise, and take each candidate's max correlation against every
+  frame of the other source (pure-PIL arithmetic; the execute_code sandbox has no numpy): ≈0.9 on matching
+  content = the same film → count its windows once. A sheet read settles only what the correlation leaves
+  ambiguous.
 - **A non-empty `overlays` list in `<stem>_windows.json` means burned text the 1 s OCR cadence did not turn into
   a `text` run** (a small corner title passes unseen while the window reads clean). Confirm every candidate
   window with `ocr_scan.py SRC START END out.json 0.5` before cutting — only frames with no hit are clean.
@@ -103,6 +108,14 @@ and `hook_id: "pft-N"`.
   from the 0.5-step hits (boxes are in source pixels), crop that band out of the source (`crop=W:H:X:0` with H
   just above the bbox) and re-run `windows.py` on the cropped file — dodging the line by trimming the window
   costs more seconds than these 8–43 s films have left.
+- **A music-only film's table can be wrong in BOTH directions — verify before discarding seconds.** A flagged
+  `speech` span is proved with `vad_check.py SRC START DUR` first: no speech there = a false VAD on the music →
+  re-run `windows.py … --song` to drop the speech spans instead of cutting those seconds away. The OCR side is
+  not stable between runs (the same file's `text` runs differ from run to run), so re-scan the surviving window
+  with `ocr_scan.py SRC START END out.json 0.5` and vision-read ONE sheet of crops around every hit: OCR reads
+  product geometry as text (an earbud tip as `O`, a stem recess as `0`, moulded L/R as letters) — a hit that is a
+  product part does not dirty the window, a hit that is real text is an exclusion the 1 s cadence missed. One
+  sheet settles every hit in a single call.
 - **A persistent corner title is cropped out of the source, not refused**: take its box from the OCR hits (a
   centred hit on the end card pins the boxes' pixel scale), `ffmpeg -vf crop=W:H:X:Y` the band plus ~12 px, then
   re-run `windows.py` on the cropped file so the clean table is measured, not hand-edited. Intermittent legal

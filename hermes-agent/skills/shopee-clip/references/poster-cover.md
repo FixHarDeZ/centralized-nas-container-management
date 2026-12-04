@@ -62,7 +62,8 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
    vision read — 390 s, 420 s timeout, 420 s timeout — to choose one letter):
    `uv run --with numpy --with pillow python /opt/data/skills/shopee-clip/scripts/hero_pick.py <raw shot> --times 0.8,1.2,1.6
    --out hero.jpg [--sheet cand.jpg]` — `--times` takes ONE comma-separated argument holding the product-forward
-   moments the frame check named; space-separated values die in argparse with `unrecognized arguments` → sharpest frame wins, a tie (within 85 %) goes to
+   moments the frame check named; a 📝 run has no frame check, so take them from the board's own beats (the hook
+   beat plus the beat where she lifts or shows the product) — 3 moments, ~1 per beat. Space-separated values die in argparse with `unrecognized arguments` → sharpest frame wins, a tie (within 85 %) goes to
    the LOWEST skin share (less face, more product); dark / white-flash frames never win. On 11-23 data it chose
    chihuahua 3.2 s (= the shipped hero) and pepita 5.5 s (the sharp back print, shipped 2.5 s = her face + small
    front print). `hero_pick` takes ONE source: on a multi-shot clip run it once per raw shot with that shot's own

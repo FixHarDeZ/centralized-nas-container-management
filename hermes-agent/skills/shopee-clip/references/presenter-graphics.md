@@ -236,6 +236,11 @@ Elements:
    itself, so do NOT pre-create that directory with symlinks to those same files: the copy then dies with
    `SameFileError`; drop your symlinks and let post_presenter write them): the per-event band count is deterministic, while vision OCR misreads small Thai and will invent a "truncated" subtitle that is not there — never clear a sub defect from a vision read alone. When it reports `bands=1 want=2`, settle it without OCR — `scripts/sub_bandprobe.py <final.mp4> <mid-times…>` (`uv run --with numpy --with pillow …`, pass a PASSING event's mid-time in the same run as the control) does the whole probe below and prints the zero-ink rows that prove two lines; by hand: crop the sub area at the event's mid-time (`-vf crop=720:340:0:580`) and count lit-row clusters of the subtitle FILL colour only (mask R≈255, G≈214, B≈102 with a TIGHT tolerance plus yellow dominance `(g−b)>70 and (r−b)>90`, rows with >4 px lit): two base-glyph clusters split by zero-ink rows = two lines = false fail — count only sustained clusters
 (~≥10 lit rows): a 1–3 row stray between the two tall ones is a tone mark or a descender, not a third line. A loose tolerance (±70 per channel) also matches skin and wall, so every row in the band reads lit, the two lines merge into one continuous cluster, and the check reports exactly the genuine-looking single-line defect it was meant to disprove — tighten the mask and find the zero-ink gap instead of trusting the merged result.
+   **The shipped probe can BE that loose mask:** `sub_bandprobe` joins clusters across a small gap, so a genuine
+   two-line sub with tight line spacing (a 4–5 row zero-ink run) comes back as ONE sustained cluster and reads like a
+   real defect. Before believing a single cluster, re-profile that same frame with a stricter fill predicate
+   (`r>230 and g>170 and (g−b)>85` — rejects skin and wall) and compare the clusters' x-extents against the script:
+   two clusters of clearly different widths that each match one of the script's two lines = two lines = false fail.
    The REVERSE case (`bands=2 want=1`, an EXTRA band) settles the same way and its `x=` runs name it first: one
    full-width run beside a run only a few px wide (a tone mark, a descender, a sticker edge) is a stray, not a
    line — then one sustained fill-colour row cluster = one line = false fail.
@@ -310,7 +315,11 @@ Practical slots:
      size 40, which is exactly why `autogfx`'s 58/52/46 all drop there while a hand edit lands. When two
      headlines both need that band
      stagger their windows in time instead of stacking them at one `y`. A band with no legal y at all still drops
-     the headline — say so in the delivery.
+     the headline — but only AFTER searching the REST of the same final shot: the CTA rule binds the SHOT, not the
+     beat, so a close-up tail with no legal y can still host it in an earlier span of that same shot. Take the span
+     whose avoid face_TOP leaves a pill-band y (y192 with `bottom = y + 1.3·size + 12 ≤ face_top − 1`) and end the
+     window BEFORE the next pill starts, then place it by hand there and `--check` it. Moving it into an earlier
+     SHOT breaks the CTA rule; dropping it does not — say so in the delivery only when no span of the last shot works.
   3. Keep the whole window inside ONE avoid span — a window straddling two spans inherits the taller box.
   4. Still bound by the two rules above: never centred over the identity art she holds, and only one text
      element in a gap. Then `--check`, render, and confirm on the frame sheet as usual.

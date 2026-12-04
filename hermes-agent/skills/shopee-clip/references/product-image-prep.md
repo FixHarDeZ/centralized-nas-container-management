@@ -165,7 +165,7 @@ WITHOUT an `ar_…` transform). Fetch at
    - *A white product under warm light fails a strict white test.* `r>232 and g>232 and b>228` reads a warm-lit white towel or cream panel (242,232,220) as background, so its per-row count drops to zero in the MIDDLE of the object and you conclude the object ends there — every crop cut on that line then comes back "cut off at the bottom". Re-probe the disputed band with a warm predicate (`r>235 and g>222 and b>205`) and with per-row MEAN colour before trusting an edge: a mean that stays inside the product's own colour band across those rows is still object, and only a mean that shifts to the wall's colour is the edge.
    - *Promo-band map*: count pure promo-colour pixels (the ad's banner red: `r>170, g<70, b<70`) in ~25 px bands across the region you are about to keep. Wherever they start, your bottom edge is inside the promo strip — move the bottom ABOVE that band, then re-run the edge-touch test (the product's own last row is found by scanning row-runs: the product is one wide contiguous run per row, promo glyphs are scattered short runs on different rows).
    - *Stray ad text inside the crop*: scan for glyph-like pixel runs in the kept region (non-background density maps — an 8×8 grid of non-background counts, then a fine ASCII map over any hot cell). A single line of small dark glyphs at a corner is ad copy (variant colour labels, wordmarks), not the product.
-   - *The text question is OCR's, not vision's.* Run `uv run --with rapidocr-onnxruntime --with pillow python -c "…"` on the EXACT crop you mean to attach before any verdict sheet: it returns every string with its box in seconds and costs no vision budget, so a clean answer is "only the packaging's own printing" and any other string tells you which edge to move. A verdict read on a downscaled contact tile misses small claim copy running along one edge — OCR does not, which is how a tile called clean still fails the final listing read.
+   - *The text question is OCR's, not vision's.* Run `uv run --with rapidocr-onnxruntime --with pillow python -c "…"` on the EXACT crop you mean to attach before any verdict sheet: it returns every string with its box in seconds and costs no vision budget, so a clean answer is "only the packaging's own printing" and any other string tells you which edge to move. A verdict read on a downscaled contact tile misses small claim copy running along one edge — OCR does not, which is how a tile called clean still fails the final listing read. **OCR is not deterministic on patterned surfaces:** a plaid/check weave can yield a single glyph (often CJK, ~0.7 confidence) that an earlier OCR of the SAME pixels did not return — a hit landing on product PATTERN which the source's own previous read missed is an artifact: re-run OCR on the source once to confirm, never spend a vision check or cut product area for it.
 4. **Removing a stray glyph line without damaging the product or the background:** paint the text's bounding rect (a few px of margin) by vertical interpolation — for each column, blend from a clean row a few px above the rect to a clean row a few px below. Guard the rect first with two tests: (a) NO product-hue pixels inside it, and (b) dark pixels are confined to the text's own y-band — glyph antialias cores ARE dark (`min(rgb) < 90`), so a bare "dark pixels present" must NOT abort the paint, only dark pixels outside the text band must. Keep the rect off background boundaries too: a red/white diagonal edge crossing the rect gets smeared by the interpolation, which is visible damage — start the rect just right of such an edge instead of covering it.
 - **Paint every rect of one image in ONE process.** PIL edits live only in memory: a second script that re-opens
   the source silently discards the first run's paints, so the file ends up carrying only the last run's edits and
@@ -224,7 +224,11 @@ Ads frequently stamp a SECOND shop's watermark over the product artwork itself (
   mark band then swallows those rows so the sanity check trips on a "badge" as wide as the product. Scope the
   scan to the rows ABOVE that top row minus ~10 px of margin: a dark-predicate scan
   over a dark product that is allowed to reach into the corner returns the product's own bbox as the "badge",
-  and the fill then paints background over the product itself. Sanity-check the detected rect BEFORE filling —
+  and the fill then paints background over the product itself. Symmetrically, a probe for the product's edge
+  INSIDE the mark's own columns must skip the mark's rows — the mark's pixels are non-background too, so an
+  unscoped scan there returns the mark's own top row as the "product top"; when the mark sits on plain
+  background the cheap proof is to count non-background rows across the mark's full column band OUTSIDE the
+  mark's own row band: zero rows means the product never enters the band, so the fill cannot touch it. Sanity-check the detected rect BEFORE filling —
   a badge is a small corner box, so a rect spanning a third of the frame, or the SAME rect coming back on two
   different colourways, is the product, not the mark. Then assert the rect clears the measured product edge,
   fill, and require BOTH zero non-background pixels inside the filled rect AND zero changed pixels in the
@@ -325,7 +329,10 @@ The listing Fix pastes and the ad he attaches can name different variants (link 
 ## Intake sheet (misreads and late images)
 - **Take the sheet path from the JSON line `intake_images.py` prints (`sheet` key):** it is
   `<workdir>/intake_sheet.jpg`, not a guessed `sheet.jpg` — a wrong path fails the vision call, and a failed call
-  still burns the job's vision budget.
+  still burns the job's vision budget. **When the terminal truncates that JSON line, capture it instead of
+  re-running:** redirect stdout to a file (`… intake_images.py <anchor> <workdir> > <workdir>/intake.json`) and
+  read `sheet` from there — a re-run is only safe with an identical image set; run after a late image was added
+  and it re-numbers `img1…` over the files already there.
 - **The sheet draws its OWN tile labels in code — `IMAGE <n>` in red at every tile's top-left
   (`scripts/intake_images.py`).** A vision read reporting that label, or any element sitting at a tile's top-left
   corner, is describing the SHEET, not the photo: probe the source `img<n>.jpg` for it first (a red/dark-pixel

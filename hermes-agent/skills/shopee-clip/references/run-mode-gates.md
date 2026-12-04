@@ -74,11 +74,20 @@ A `clip-log.jsonl` row for that product does not say WHICH case this message is.
    material ungated, re-gating the duplicates burns the 2-check budget on pixels that already passed. ONE
    `clarify`, three buttons:
    `ทำคลิปใหม่อีกชุด (หมดเครดิต)` / `ส่งแพ็กเกจเดิมซ้ำ (hashtag + ปักตะกร้า)` / `แก้ไขคลิปเดิม`.
+   **When the ORDER text already settles the case, skip those buttons** — SKILL.md lets the duplicate
+   confirmation ride on the ⚠️ line. A message that spells out new creative (mode, scene, hook direction) can
+   only be ใหม่; re-send phrasing (`ขอคลิป … ปักตะกร้า`, `สรุปอีกรอบ`) is 12c, never ใหม่. For those, write the
+   duplicate onto the board's ⚠️ line (`ซ้ำสินค้า: เคยส่ง <product> เมื่อ <date> — ออเดอร์นี้คือคลิปใหม่
+   กดผ่าน = ยืนยัน`) and let the approval tap confirm it before any spend. Keep the three buttons for a
+   genuinely ambiguous message (bare product link, photos with no verb): asking them when the order already
+   says ทำคลิป spends a round-trip on a question he answered.
 3. **On ใหม่:** `intake <job>-2 …` — a fresh job, never reopen the delivered one — then copy the old workdir's
    clean photos in as the NEXT `imgN.jpg` numbers: they are his own photos of the same product and carry the
    colourways and angles one attached image lacks, and the photo gate already passed them once (re-check only
-   what you crop new). A different link in the new order is not a different product: take the link HE sent this
-   time and say which link you used.
+   what you crop new). Copy **only the old photos whose sha256 did NOT already arrive in this batch** — a
+   matched photo is already in as its `imgN`, and copying it again duplicates the same pixels under two numbers
+   (the intake sheet then shows one product twice and the drop/gate counts drift). A different link in the new order is not a
+   different product: take the link HE sent this time and say which link you used.
 
 ## Re-send of an already-delivered package
 12c. **Re-send of an already-delivered package** (`ขอคลิป hashtag และปักตะกร้า`, `สรุปอีกรอบ`): resolve WHICH

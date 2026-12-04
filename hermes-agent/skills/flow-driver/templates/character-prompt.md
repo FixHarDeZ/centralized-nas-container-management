@@ -21,7 +21,7 @@ Portrait of a young Thai man in his late 20s, K-idol visual style. <hair: short 
 - **No text/logo in the generated image** — keep the trailing `no text, no logo` clause.
 - Same-day siblings in one batch must differ from EACH OTHER too (three characters created together = three distinct hair/outfit/hue combos).
 - Character render shows no cost line; never quote a leftover video-confirm credit figure as its cost.
-- After creation: append the name to the project's `character_roster` in `/opt/data/clips/flow-state/<project-id>.json`, and verify the name appears BOTH on the Characters tiles and in the ingredients picker's Characters category before attaching it to a prompt.
+- After creation: append the name to the project's `character_roster` in `/opt/data/clips/flow-state/<project-id>.json`, and verify the name appears BOTH on the Characters tiles and in the ingredients picker's Characters category before attaching it to a prompt. When Fix asks that new characters join the random presenter rotation, this append IS that step — and for a MALE also append a note naming him MALE to the same file's `notes` array, because that note is what the presenter random-pick reads to keep him out of the pool unless Fix explicitly asks for a man.
 
 ## Running the create flow (beyond `flow-steps.md` step 2)
 - **Confirm the page by URL, not by finding an editor.** The description box only exists on
@@ -32,16 +32,29 @@ Portrait of a young Thai man in his late 20s, K-idol visual style. <hair: short 
   appending, so your description is replaced by its own expansion.
 - **`Start generation` and the top-right `Done` take real pointer events only** — route
   `Input.dispatchMouseEvent` (`mouseMoved` → `mousePressed` → `mouseReleased`) through `browser_cdp` with the
-  page's `target_id`. Their hit-test returns the child `MAT-ICON`, which is fine: click the button's centre.
+  page's `target_id`; `browser_exec`'s own `cdp()` can time out on `Input.*` — that timeout is the signal to move
+  the event to the stateless `browser_cdp` tool, not evidence the page is dead. Their hit-test returns the child
+  `MAT-ICON`, which is fine: click the button's centre.
+  **A click that dispatches but changes nothing = diagnose before re-firing:** read `button.disabled` and
+  `elementFromPoint(centre)` in the SAME call — a leftover overlay (an open picker/menu pane, `flow-loading-page`)
+  disables the button and shifts its rect, so the hit-test answers a container DIV instead of the MAT-ICON and the
+  old coordinates land on nothing. Escape-close the overlay (`rawKeyDown` + `keyUp`), re-read rect + `disabled` +
+  hit-test, then click once; never re-fire the same coordinates twice without that read.
   Sidebar leaves and menu items DO take a JS click — but read the overlay text first, because each click toggles
   and a re-click closes the menu you just opened.
+- **Verify the description box is EMPTY before `insertText`** (stripped length ≤ 1): the clear can silently fail
+  and the insert then concatenates old + new (e.g. 400 + 365 = 765 chars). Recover with
+  `range.selectNodeContents(pm)` + `execCommand('delete')`, re-check empty, then insert — and always compare the
+  read-back length against the expected length, which is what catches a bad clear either way.
 - **The name input is often already visible** on that page holding `Untitled character`: focus + select +
   `Input.insertText`, then the `flow-steps` wait sequence (fill → ~1.2 s → Enter → ~2 s → confirm), instead of
   hunting for an `Edit name` control.
 - **Portrait out of Flow with no base64 round-trip:** in-page
-  `fetch(img.currentSrc, {credentials:'include'})` → blob → an anchor with `download` → the file lands in
-  `/opt/data/home/Downloads/`. Copy it to `/opt/data/clips/characters/<name>.jpg` and run OCR on it (free) to
-  confirm no stray text reached the portrait.
+  `fetch(img.currentSrc, {credentials:'include'})` → blob → an anchor with `download` → the file lands in ONE of
+  the two Downloads dirs (`/opt/data/Downloads` or `/opt/data/home/Downloads` — never predict which; find it with
+  `find … -name 'char_*' -mmin -5` across both). Copy it to `/opt/data/clips/characters/<name>.jpg` and run OCR on
+  it (free) to confirm no stray text reached the portrait — a single low-confidence glyph (a `®` at 0.61) is
+  usually a false positive on hair/detail: settle it with ONE vision read of that portrait before dropping it.
 
 ## Export an EXISTING character's portrait (no create flow)
 `clipjob.py new --character <name>` refuses a roster name with **no portrait file on disk** — even when the shot

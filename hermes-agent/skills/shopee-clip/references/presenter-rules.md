@@ -96,7 +96,7 @@ never a re-gen.
 6. Name the range, seconds removed and the new total against the board total in `deliver --notes`; report the
    shortened clip honestly — never re-cut it back to the planned length and never re-ask.
 
-### A price / promo sign Flow drew into the SET — repair the raw shot, 0 credits
+### A price / promo sign — or ANY stray glyphs Flow drew into the SET — repair the raw shot, 0 credits
 The ON-SCREEN TEXT block bans our text, but Flow still paints set dressing that carries digits (a red sale tag on a
 shop wall, a menu board, a rack card). A number that reads as a price breaks the no-price hard rule on screen, so it
 cannot ship — and it is not a re-gen: everything around it is background, so the repair is free.
@@ -110,6 +110,15 @@ cannot ship — and it is not a re-gen: everything around it is background, so t
 3. **`delogo` cannot touch the frame border** — `Logo area is outside of the frame` writes nothing at all. A sign at
    the very edge needs `x=1`, which leaves a few residual pixels; the verdict is OCR after the repair (no digit
    readable), never a zero-red-pixel count.
+3b. **When the glyphs touch the frame border (`delogo` refuses them) and they sit on a plain wall, paint them out
+   with per-column vertical interpolation — but only after proving the camera is STATIC there.** Decode the shot to a
+   frame sequence, take the bbox from OCR on a full frame (free, exact), and find the scene's cut frame by
+   frame-to-frame mean |Δ| (a static run reads under ~3/255, a cut reads tens): a fixed rect smeared over a moving
+   camera is a worse defect than the glyphs, and painting past the cut paints over the next scene. Require the guard
+   rows just above and below the bbox to be clean background across the whole rect, blend each column between those
+   two rows for every frame up to the cut, re-encode with the original audio, then close with OCR on the repaired
+   frames plus one before/after read. No digits at all means no price — an arbitrary hallucinated word is still a
+   breach of the ON-SCREEN TEXT ban, so the same repair covers it.
 4. Judge the patch from a FULL-SIZE tile: a magnified zoom tile reports "smear / discoloured" on any out-of-focus
    background even when the patch has no seam. Settle it with pixels instead — border gradient against a same-size
    control region, local texture energy against that control, then one before/after comparison read.

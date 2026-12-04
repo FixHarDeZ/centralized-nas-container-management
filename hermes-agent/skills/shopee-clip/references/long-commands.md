@@ -12,5 +12,13 @@
 - **An interrupted turn ran further than its error says — inspect, never re-run blind.** After a cut, refused or
   "orphan" call, read `heavy-log.jsonl` for a `start` with no `end`, list the workdir for that stage's output files and
   check `ps` for the pid before launching anything: the job may have finished (output on disk), or been killed
-  mid-stage (start row, no `end`, no process) — re-run only the stage whose output is missing, and never start a
-  second copy beside a job that is still alive (two `windows.py` at once ≈ 2.4 GB against the 4 GB fence).
+  mid-stage (start row, no `end`, no process) — re-run only the stage whose output is missing, and never start
+  a second copy beside a job that is still alive (two `windows.py` at once ≈ 2.4 GB against the 4 GB fence).
+- **`clipjob.py deliver` runs in the `terminal` foreground with `timeout 560`, never from `execute_code`** —
+  `execute_code` has no working `timeout`, so the run is promoted to background and its stdout (the `REFUSED:`
+  line naming the undecided flag or the bad argument) is lost; you then cannot tell refused from sent without
+  reconstructing state from `delivery-log.jsonl` + the job JSON. The REFUSED line is the whole point of the
+  pre-flight: it lists every mechanical blocker at once, and a refusal sends nothing. A stage promoted to
+  background anyway (`post_presenter`, `graphics_layer` print `Background process started`) still reports
+  through its OUTPUT FILE — `report.json` / `gfx.json` / the printed plan — so read the file before the next
+  stage; never wait on stdout that may only arrive in a later batch notification.

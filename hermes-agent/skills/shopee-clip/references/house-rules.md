@@ -101,7 +101,7 @@
   Usual trigger: a JP/CN title on the board (`templates/storyboard.md` → CJK title).
 
 ## Vision budget
-**Every `vision_analyze` counts, a TIMED-OUT call included** (it burns the check whether or not it answered —
+**Every `vision_analyze` counts — a timed-out call AND a call that errors before reading the image (a JSON/ASS path passed instead of a picture)** (it burns the check whether or not it answered —
 a 420 s timeout is one of the two photo-gate verdicts gone) — the photo-gate locator and page-state screenshot
 reads alike — so settle
 edges/positions with pixel probes and DOM reads: the budget runs out exactly when post needs its frame sheet
