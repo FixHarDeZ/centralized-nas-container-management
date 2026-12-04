@@ -2900,3 +2900,57 @@ moleculogy-lipmask-2 🧑 📝 (161), huawei-freeclip2s-2 🎬 (178), shinchan-d
 - Not built: cut_segs `out` cap at source end − 1 frame (shot8 of freeclip reached the source's last frame).
 - Tree: other sessions' edits left alone (ai-deck Dockerfile/compose, shopee-analyst notes, uv.lock) — not this session's work.
 - **Next order first**: check which of cut_segs / ocr_scan verdicts / shade gate it hit, and false refusals.
+
+## 2026-12-05 🛠🔎 — fallback Gemini → Claude Haiku + review of the 6 jobs 12-04 12:15 → 12-05 00:11
+Fix: "mimo มีปัญหาแล้ว fallback ไป gemini เปลี่ยน… เป็น Claude Subscription DirectSDK ใช้ claude-haiku-5-5[1m]
+แล้วพอจบงานคลิปนั้นให้สลับกลับมาเป็น mimo"
+
+**Fallback (live, volume config + one recreate):**
+- Evidence: every Gemini rescue failed (12-02 13:47 + 16:50 stream errors, 12-04 21:12 wallshelf-304 3.5 = 429 free tier,
+  3.8 = 503; the turn limped to 21:32). mimo refusals = `finish_reason content_filter`, ~1 per session, sometimes 2
+  (11-20 twice in 1 min, 11-28 twice ~2 h apart).
+- `/opt/data/config.yaml` (backup `config.yaml.bak-20261205`): `fallback_providers` =
+  1. `claude-subscription-directsdk-experimental` / `claude-haiku-5-5[1m]`
+  2. `gemini` / `gemini-3.5-flash` — **TEMP** (Fix chose it as a safety net); drop after the first real Haiku rescue.
+- **Container Claude login was dead** (`.credentials.json` tokens empty, `loginEnded`; `claude auth status` loggedIn false).
+  My first `hermes chat --provider claude-subscription… -m claude-haiku…` "pass" was FALSE — agent.log showed
+  `ClaudeCodeLoggedOut` → the old Gemini chain answered. Lesson: check `API call #N: model=` in agent.log, not the reply.
+- Fix: reuse ai-deck's setup-token → `secrets.manifest.yaml` `CLAUDE_CODE_OAUTH_TOKEN: stacks.ai_desk.oauth_token`,
+  `make secrets` (local .venv has no pyyaml: ran with `PY="uv run --system-certs --no-project --with pyyaml python"`),
+  uploaded ONLY `hermes-agent/.env` (deploy.sh would have shipped another session's ai-deck WIP), compose files identical
+  to the NAS copy (md5), `docker compose up -d` 00:32 (no open job; the only activity was wallshelf's background review,
+  ended 00:27). No deploy record / ops-bot window written (compose run by hand).
+- `ln -s /opt/data/.npm-global/bin/claude /opt/data/.local/bin/claude` (volume) — `claude` was on no PATH; the plugin
+  only found it via its `$HOME/.npm-global/bin` probe.
+- Verified after recreate: gateway process env has the token, `claude auth status` = oauth_token loggedIn,
+  `hermes fallback check --live`: Haiku ok 2.3 s (Gemini live_timeout 30 s); `hermes chat` with the gateway PATH read a
+  random token file via the terminal tool and agent.log shows `model=claude-haiku-5-5[1m] provider=claude-subscription…`.
+- **Semantics (told Fix):** core fallback is TURN-scoped (`restore_primary_runtime` at each new turn): the failed turn
+  finishes on Haiku, Fix's next message is back on mimo even mid-job; a repeat refusal falls back again on its own
+  (cost = one refused mimo call). "Stay on Haiku until the job ends" would need a core patch — not built, offered.
+- Watch next: agent.log `Fallback activated: … → claude-haiku-5-5[1m]` with no spawn/auth error; per-call latency at
+  300k+ context (the plugin replays the whole history each call, one ~200 MB `claude` process per call); 5h-window use.
+
+**Review — 6 jobs, all 🧑 📝 one shot** (none hit cut_segs / ocr_scan verdicts / shade gate — still unproven live):
+| job | total | note |
+|---|---|---|
+| revolving-bookcase | 42 | clean |
+| shelf-wall | 95 | 60 min = Fix's board approval (13:24→14:24); `wait_fix_min` says 21 |
+| sonder-shelf | 93 | intake→board 31 min; 40 min = Fix generating in Flow, counted as gen+รีวิว |
+| yuedpao-sleep-2 | 50 | clean |
+| wall-shelf-hooks | 54 | post 24 |
+| wallshelf-304 | 217 | see below; vision 20 calls vs budget 6, reasoning 807k chars (top turns 115k/82k/69k) |
+- **wallshelf-304**: Fix sent a screenshot of the listing's demo video + "ต้องปรับ prompt ไหม" (21:48-21:49). IU spent
+  21:50 → 23:43 (1 h 53 min, on mimo after the restore) on fold direction: ~14 vision calls, crops/OCR of the caption box,
+  turns of 50-115k reasoning chars; Fix "นานมาก" at 23:36. One question ("ของจริงพับลงใช่ไหม") would have ended it.
+- Every job: Flow-credit balance hunt (3-15 greps of job JSONs per job — `storyboard.md` → Quota line TELLS IU to grep for
+  it), character pick by ad-hoc python (4-8 hits/job), photo-gate scratch OCR/pixel probes (wallshelf 20:43-20:59).
+- Gates: no false refusal. Real: `still at intake` ×2 (order of steps), post hook repeating hooks.md (correct),
+  wallshelf 23:46 `pack` → "nothing to pack (every shot is submitted, in review or approved)" while the shot was
+  `packed` — IU read clipjob source to find `--shot 1` (message wrong / re-pack of a packed shot needs `--shot`).
+- Proposals for Fix (not built), by minutes: (1) mid-job ambiguity rule: ≤2 vision reads then ask Fix one line + hard
+  vision budget (wallshelf ~110 min); (2) `clipjob.py credits` (last read balance + date + reset in one file, board reads
+  it; replaces the grep doc) ~5-9 min/job; (3) `clipjob.py pick-character` (clip-log newest excluded, female + portrait,
+  today's faces out) ~2-5 min/job; (4) `pack` refusal names `--shot N` / re-packs a packed shot; (5) timing: board wait +
+  📝 Flow time → wait_fix.
+- Tree: other sessions' edits left alone (ai-deck Dockerfile/compose, shopee-analyst notes, uv.lock).
