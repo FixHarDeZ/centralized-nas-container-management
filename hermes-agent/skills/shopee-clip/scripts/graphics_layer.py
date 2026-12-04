@@ -6,7 +6,8 @@ Runs on a FINISHED clip (post_presenter out.mp4, already has Thai subs + EN pill
   * stickers    - vector ASS stickers (sparkle/heart/arrow/check/ring/burst/star), animated
   * callouts    - ring on a product part + line + EN label (<=2 words)
   * badges      - numbered feature badges (1/2/3)
-  * endcard     - product card image dropping in during the last beat + bouncing arrow
+  * endcard     - product card image dropping in during the last beat (its point-down arrow is off by default
+                  since Fix 2026-12-04 ruled out every link CTA; "arrow": true still draws it)
   * cover       - sticker over Flow's sparkle watermark for the whole clip
   * sfx         - pop / twinkle / whoosh, auto-added at each element's start
 Subtitles and pills are NOT touched; pass --report <post_presenter report.json> so the
@@ -25,7 +26,7 @@ plan.json (all keys optional, times = FINAL clip seconds):
                  "start": 3.0, "end": 5.2, "color": "pink"}],
   "badges":    [{"n": 1, "x": 120, "y": 300, "start": 3.0, "end": 5.2, "color": "mint"}],
   "endcard":   {"image": "product.jpg", "start": 17.0, "end": 19.4, "y": 330, "w": 380, "x": 360,
-                "arrow": true, "arrow_y": 760},   # x = card centre; put it beside the face, not on it
+                "arrow_y": 760},   # x = card centre; put it beside the face, not on it
   "cover":     {"x": 650, "y": 1190, "size": 64, "kind": "sparkle", "color": "yellow"},
   "sfx":       [{"t": 1.0, "kind": "pop"}],   "auto_sfx": true, "sfx_gain": 0.35,
   "avoid":     [{"name": "face", "rect": [250, 300, 470, 560], "start": 0, "end": 20}],
@@ -235,7 +236,7 @@ def build_ass(plan, path):
                               "size": cv.get("size", 64), "color": cv.get("color", "yellow"),
                               "start": 0, "end": cv.get("end", 3600), "anim": "twinkle"}, layer=7))
     ec = plan.get("endcard")
-    if ec and ec.get("arrow", True):
+    if ec and ec.get("arrow", False):          # the point-down arrow read as "link below" (off since 2026-12-04)
         ay = int(ec.get("arrow_y", int(ec.get("y", 330)) + int(ec.get("w", 380)) + 40))
         ev.append(sticker_ev({"kind": "arrow", "x": int(ec.get("x", 360)), "y": min(ay, 800), "size": 64, "color": "pink",
                               "start": float(ec["start"]) + 0.3, "end": ec["end"], "anim": "bounce"}, layer=6))
@@ -290,11 +291,11 @@ def layout_check(plan, report, fonts):
                 if float(c["start"]) < s1 and s0 < float(c["end"]) and overlap(seg, band):
                     yield f"callout '{c['label']}' line crosses the subtitle band while sub '{txt[:12]}' shows"
                     break
-        for h in report.get("headlines", []):    # handed over by post_presenter (no room for the CTA pill)
+        for h in report.get("headlines", []):    # an older post_presenter handed over a pill it could not draw
             if not any(x.get("text") == h["text"] for x in plan.get("headlines", [])):
                 yield (f"post_presenter handed '{h['text']}' {h['start']}-{h['end']} to the graphics layer (her head "
                        f"filled the pill band) and gfx.json has no headline for it - run `autogfx.py gfx` with this "
-                       f"report, or place it by hand; no CTA on screen needs Fix's call (NO_AUTO_CTA=1 re-post)")
+                       f"report, or place it by hand (a link CTA is not placed: Fix 2026-12-04 — drop it from report.json via a re-post)")
         for n, t0, t1, r in items:
             for p0, p1, txt in report.get("pills", []):
                 if t0 < p1 and p0 < t1 and overlap(r, PILL_BAND):

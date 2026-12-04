@@ -81,18 +81,15 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   frame sheet for a cut-out or headline on the product yourself.
 - `--headline TEXT@T0-T1` (repeatable) = a text the board promised, e.g. a pill `post_presenter` dropped off her
   face; size 58→46, y measured clear of faces, the product, live pills/subs (where `report.json` `sub_rects` says
-  each sub is drawn) and the sticker. `report.json` `headlines` (the
-  CTA `post_presenter` could not fit beside her head) are added the same way without a flag; `--check` fails
-  while one is missing from gfx.json.
-  **`graphics_layer` aborts with `PLAN ERROR: headline … overlaps …` on TIME alone, before any layout test**, and
-  it accepts the handed-over CTA headline by TEXT only, never by its window. So when post's auto window spans the
-  whole tail and collides with a headline placed on the same beat, shorten THE CTA's window to start just after
-  yours ends (tie it to the spoken link line) — never shrink the beat headline to fit the CTA.
+  each sub is drawn) and the sticker. An older report's
+  `headlines` (a pill post could not draw) are added the same way. **`graphics_layer` aborts with `PLAN ERROR:
+  headline … overlaps …` on TIME alone, before any layout test.** No link CTA as a headline (Fix 2026-12-04:
+  `deliver` refuses link text anywhere in gfx.json).
 - Anything printed `left out` stays out — tell Fix in the delivery line which promise did not fit. That bar is
   absolute for GEOMETRY (punch centre, sticker rect, hook card): never hand-guess a coordinate. A TEXT headline
   is the one exception, because `graphics_layer --check` itself asks for it ("… gfx.json has no headline for it
-  — run `autogfx.py gfx` with this report, or place it by hand; no CTA on screen needs Fix's call") and it
-  refuses to render a CTA it was handed: place it by hand from the recipe under Practical slots.
+  — run `autogfx.py gfx` with this report, or place it by hand"): place it by hand from the recipe under
+  Practical slots.
 
 **Quote the opencv pin exactly once.** Inline it as `uv run --with 'opencv-python-headless<5' …` — a bare `<5` is parsed as input redirection by the shell, which then reports the swallowed `<` as `5: No such file or directory` for that argument (recognise it as the quoting, not a missing package, and re-quote inline rather than retyping the spec) — while inside the single-quoted `$R` assignment it stays unquoted, because double quotes there are handed to uv verbatim and uv rejects a quoted spec.
 
@@ -171,11 +168,6 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
   The prompted pass skips an opening it "already read" in the prompt, so pilltime re-reads a head before a first
   SEG past 1 s WITHOUT the prompt and prints it first (sweatpant-2 12-02: hook 0.20-2.64 back) — no hand probe.
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
-- **Size every custom pill so it survives the auto-CTA (final scene):** the CTA pill first claims
-  `[link_start − 0.1, …]` and every other pill of that scene ending after `link_start − 0.2` is pulled back to it,
-  then every pill shorter than 0.8 s is dropped SILENTLY — no note, no report entry, it simply never renders.
-  Plan `[word_start − 0.1, link_start − 0.2]` and check `end − start ≥ 0.8` before the run; when the word is spoken
-  too close to the link line, plan it as a gfx `--headline` instead of a pill.
 - **When her face fills the pill band post DROPPED the pill and says so** (`put that word in gfx.json as a
   headline`) — take that path: a headline can use the face_bottom → sub_top gap (Practical slots), a pill never can.
 - **Put `"product": "ref1.jpg"` in plan.json on the FIRST run** (default = `ref1.jpg` next to the plan). Without it
@@ -201,9 +193,9 @@ Elements:
 - `callouts`: ring on a product part + leader line + EN label.
   - The label is ≤2 words, ASCII, nothing money-shaped.
 - `badges`: ①②③ feature numbers.
-- `endcard` (`x` = card centre, `arrow_y`): the product card drops in on the last beat, with a bouncing arrow.
-  - It goes WITH the `Link below!` pill, not instead of it.
-  - Skip it when the presenter already holds the product at the CTA: two bottles on screen read as redundant clutter. Use only a bouncing `arrow` sticker beside her pointing hand.
+- `endcard` (`x` = card centre): the product card drops in on the last beat. No arrow by default (the point-down
+  arrow read as "link below"; Fix 2026-12-04 ruled out every link CTA).
+  - Skip it when the presenter already holds the product at the end: two bottles on screen read as redundant clutter.
 - `cover`: a twinkle sparkle over Flow's lower-right sparkle mark. **Prove the mark exists before placing it:** Flow's overlay is static, so tile the SAME corner crop from 4 frames far apart in one sheet — a real mark sits at identical coordinates in all four while scene content moves. Shifting coordinates across reads, or NONE in all four, mean no mark: drop the `cover` element (`gfx_elements` does not count it, so the plan still passes `deliver`) instead of sparkling a guessed coordinate.
 - `avoid`: the presenter face box.
   - **Probe it on `out.mp4` itself, in final-clip time** (`layout_probe out.mp4 --window S E …`, one window per gfx span): step 0b's boxes are RAW-scene coordinates, and `punch` zoom plus the xfade shift every face rect — carrying a raw box over (even + the scene's global start) lands the headline on her cheek. Fall back to a vision read only when the probe finds no face.
@@ -315,11 +307,11 @@ Practical slots:
      size 40, which is exactly why `autogfx`'s 58/52/46 all drop there while a hand edit lands. When two
      headlines both need that band
      stagger their windows in time instead of stacking them at one `y`. A band with no legal y at all still drops
-     the headline — but only AFTER searching the REST of the same final shot: the CTA rule binds the SHOT, not the
+     the headline — but only AFTER searching the REST of the same final shot: a closing headline belongs to the SHOT, not the
      beat, so a close-up tail with no legal y can still host it in an earlier span of that same shot. Take the span
      whose avoid face_TOP leaves a pill-band y (y192 with `bottom = y + 1.3·size + 12 ≤ face_top − 1`) and end the
      window BEFORE the next pill starts, then place it by hand there and `--check` it. Moving it into an earlier
-     SHOT breaks the CTA rule; dropping it does not — say so in the delivery only when no span of the last shot works.
+     SHOT changes what it closes; dropping it does not — say so in the delivery only when no span of the last shot works.
   3. Keep the whole window inside ONE avoid span — a window straddling two spans inherits the taller box.
   4. Still bound by the two rules above: never centred over the identity art she holds, and only one text
      element in a gap. Then `--check`, render, and confirm on the frame sheet as usual.
@@ -334,7 +326,7 @@ Practical slots:
 ## Hard rules that still apply
 - No price, currency or discount, spoken or on screen.
 - Efficacy or kill-rate claims (e.g. "กินแล้วตายทั้งรัง", "ออกฤทธิ์แบบโดมิโน") stay out of the voiceover, graphics and subs unless Fix supplies a source that backs them.
-- Shopee-safe layout, no shop name or watermark, EN pills/labels ≤2 words, CTA only on the final shot.
+- Shopee-safe layout, no shop name or watermark, EN pills/labels ≤2 words, no link CTA (Fix 2026-12-04).
 
 ## Still not built
 - Explainer scenes (mechanism diagrams, cross-sections) as separate Flow scenes. Each one costs credits and needs the review gate.

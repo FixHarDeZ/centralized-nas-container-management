@@ -19,7 +19,7 @@ gates on its output: `graphics_layer.py --check` and ONE vision look at a frame 
   # --product-sticker: the board's product cut-out as an `image_stickers` entry, in the window of
   #   --sticker-at (default: the last scene) where it fits biggest — on free wall, else beside her face;
   # --headline TEXT@T0-T1: a headline (e.g. a pill post_presenter dropped off her face) at a measured y.
-  # report.json `headlines` (the CTA post_presenter could not fit beside her head) are added the same way.
+  # report.json `headlines` (an old post_presenter report handed over a pill it could not draw) are added the same way.
   # --product REF (default: the --product-sticker image): the product she holds is located in every window by
   #   the ref's hue, and neither the cut-out nor a headline is put on it (decker-cordless-drill 2026-11-27: the
   #   cut-out sat on the drill in her hand and "2 BATTERIES" across its body — the old saturation-110 colour box
@@ -146,7 +146,8 @@ def pad(rect, px):
 def plan_gfx(windows, hook=None, subs=()):
     """windows = [{"scene", "t0", "t1", "face", "busy"}] in final-clip time -> (gfx plan, skipped notes).
     One avoid rect per window with a face (a window without one inherits its scene's last face), a sticker
-    on up to 6 windows spread over the clip, and a bouncing arrow in the last window for the CTA."""
+    on up to 6 windows spread over the clip. The last window gets a sticker like any other: no CTA arrow pointing
+    down at the link (Fix 2026-12-04: no link CTA in a clip)."""
     avoid, stickers, skipped, last_face = [], [], [], {}
     for i, w in enumerate(windows):
         face = w.get("face") or last_face.get(w["scene"])
@@ -169,10 +170,9 @@ def plan_gfx(windows, hook=None, subs=()):
         if hook and w["t0"] < hook["end"]:
             blocked.append(hook["rect"])
         blocked += [r for s0, s1, r in subs if s0 < w["t1"] and w["t0"] < s1]     # a sub moved off the product
-        last = i == len(windows) - 1 and len(windows) > 1
-        zone = (ZONE[0], 480, ZONE[2], ZONE[3]) if last else ZONE
+        zone = ZONE
         if w.get("busy") is None:               # nothing was measured: beside the face
-            spot = side_spot(face, 560 if last else None)
+            spot = side_spot(face, None)
             if any(overlap((spot[0] - 28, spot[1] - 28, spot[0] + 28, spot[1] + 28), b) for b in blocked[1:]):
                 spot = None
         else:                                   # measured: free smooth wall or nothing (never onto the product)
@@ -180,12 +180,12 @@ def plan_gfx(windows, hook=None, subs=()):
         if not spot and i in spare:
             continue
         if not spot:
-            skipped.append(f"{w['t0']}-{w['t1']}s: no free wall for a {'CTA arrow' if last else 'sticker'} "
+            skipped.append(f"{w['t0']}-{w['t1']}s: no free wall for a sticker "
                            "(product or person fills the frame) — left out")
             continue
         start = round(w["t0"] + 0.3, 2)
-        kind, color, anim = ("arrow", "yellow", "bounce") if last else LOOKS[j % len(LOOKS)]
-        stickers.append({"kind": kind, "x": spot[0], "y": spot[1], "size": 64 if last else STICKER, "start": start,
+        kind, color, anim = LOOKS[j % len(LOOKS)]
+        stickers.append({"kind": kind, "x": spot[0], "y": spot[1], "size": STICKER, "start": start,
                          "end": round(min(w["t1"], start + 2.0), 2), "color": color, "anim": anim})
     stickers.sort(key=lambda st: st["start"])
     for w in windows:
@@ -276,7 +276,7 @@ def place_product_sticker(windows, image, aspect, t0, t1, hook=None, subs=()):
             + [r for s0, s1, r in subs if s0 < w["t1"] and w["t0"] < s1]
         # a tall thin product (bottle, tube, pen) gets more height: at 220 px it is a 50 px sliver
         fit = fit_image(w.get("busy"), w.get("face"), aspect, blocked, h_max=TALL_H if aspect < TALL_ASPECT else 220)
-        # free wall beats beside-face, then the bigger cut-out, then the later window (the CTA beat)
+        # free wall beats beside-face, then the bigger cut-out, then the later window
         if fit and (best is None or (fit[3] == "free wall", fit[0], w["t0"]) > (best[1][3] == "free wall", best[1][0], best[0]["t0"])):
             best = (w, fit)
     if not best:
@@ -693,7 +693,7 @@ def cmd_gfx(a):
             plan["stickers"] = [st for st in plan["stickers"] if not (st["start"] < entry["end"] and entry["start"] < st["end"]
                                 and overlap((st["x"] - 40, st["y"] - 40, st["x"] + 40, st["y"] + 40), r))]
     specs = list(a.headline or [])
-    for h in report.get("headlines") or []:      # post_presenter could not draw the CTA pill beside her head
+    for h in report.get("headlines") or []:      # an older post_presenter handed over a pill it could not draw
         if not any(s.rpartition("@")[0] == h["text"] for s in specs):
             specs.append(f"{h['text']}@{h['start']}-{h['end']}")
     if specs:

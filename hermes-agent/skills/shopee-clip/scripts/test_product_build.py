@@ -18,8 +18,9 @@ def test_fit_holds_short_footage_and_flags_long_holds():
 
 
 def test_pill_rules():
-    ok = [{"text": "Soft Tip", "start": 0.4, "end": 2.0}, {"text": "Link below!", "start": 16, "end": 18}]
+    ok = [{"text": "Soft Tip", "start": 0.4, "end": 2.0}, {"text": "Easy Grip", "start": 16, "end": 18}]
     assert pb.check_pills(ok, 18.6) == []
+    assert "points at the link" in " ".join(pb.check_pills([{"text": "Link below!", "start": 16, "end": 18}], 18.6))
     bad = [{"text": "Super Soft Tip", "start": 0, "end": 2}, {"text": "50% off", "start": 1, "end": 3},
            {"text": "ดีมาก", "start": 5, "end": 25}]
     text = " ".join(pb.check_pills(bad, 18.6))
@@ -32,3 +33,9 @@ def test_set_marginv_only_touches_style():
            "Dialogue: 0,0:00:00.10,0:00:01.00,Sub,,0,0,0,,สวัสดี\n")
     out = pb.set_marginv(ass, 465)
     assert ",50,50,465,1" in out and "สวัสดี" in out
+
+
+def test_a_link_line_in_the_vo_is_named():
+    """Fix 2026-12-04: no clip ends on 'ลิงก์อยู่ใต้คลิป'."""
+    assert pb.link_said('{"phrases": [{"text": "ใช้ง่ายมาก"}, {"text": "ลิงก์อยู่ใต้คลิปนะ"}]}') == ["ลิงก์", "ใต้คลิป"]
+    assert pb.link_said('{"vo_link": "x", "phrases": [{"text": "ของมันต้องมี"}]}') == []

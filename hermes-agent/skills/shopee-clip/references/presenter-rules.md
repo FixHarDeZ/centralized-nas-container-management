@@ -33,7 +33,7 @@
 - **Defect classes seen on 2026-10-27 (Zelda run, both scenes rejected) and the prompt fix for each:**
   - **จอยซ้อน / duplicated controllers** — the model spawns a second overlapping Joy-Con pair. Fix: state the controller count explicitly, e.g. *"exactly one pair of Joy-Cons attached to the console — no duplicate, overlapping or floating controllers anywhere in frame"*, and vision-check a frame at the controller beat before you send the scene for review.
   - **State teleport (ของโผล่กลับมาเอง)** — console is pulled out of its dock, then reappears seated in the dock with no action. Fix: forbid the prop's return — *"once the console leaves the dock the dock never appears again; camera stays on the console in hand"* — and prefer making the removal the scene's last beat so there is no later frame where the dock can creep back in.
-  - **Missed actions while look, voiceover and product all pass** — the closing prop never gets placed and/or the CTA pose (wink + point down) never happens, because the model bundles several states into one sentence and executes a subset. Fix: rewrite the regen's `Sequence of actions` as explicit ORDERED numbered actions, one visible action each, with the END STATE as its own line (`ALL FIVE slots are used — 4 lids in slots 1-4 + the cutting board in slot 5; nothing left on the counter`) and the CTA pose as its own final numbered action (`she winks AND points straight down, holding the pose until the clip ends`), prefaced by `do them IN ORDER — every numbered action must actually happen on camera`. Do NOT fix it by adding emphasis to the bundled sentence: the skip comes from the bundling, and a re-gen of the same sentence reproduces the miss at another beat.
+  - **Missed actions while look, voiceover and product all pass** — the closing prop never gets placed and/or the closing pose never happens, because the model bundles several states into one sentence and executes a subset. Fix: rewrite the regen's `Sequence of actions` as explicit ORDERED numbered actions, one visible action each, with the END STATE as its own line (`ALL FIVE slots are used — 4 lids in slots 1-4 + the cutting board in slot 5; nothing left on the counter`) and the CTA pose as its own final numbered action (`she winks AND points straight down, holding the pose until the clip ends`), prefaced by `do them IN ORDER — every numbered action must actually happen on camera`. Do NOT fix it by adding emphasis to the bundled sentence: the skip comes from the bundling, and a re-gen of the same sentence reproduces the miss at another beat.
 - Same gate applies to the pixel checks: a scene that fails your own frame sampling gets re-gen'd BEFORE it reaches Fix, so what he reviews is only ever gen-correct material (he is reviewing continuity/meaning, not policing crashes).
 
 
@@ -60,7 +60,7 @@ same duration, 0 credits. That is the shape every "ตัดเฟรมนี�
    frame ≈ encoder noise (< 2) and the frame mid-freeze ≈ its source (~0); a seam above ~10 means the source is
    not the resume frame.
 5. **`clipjob.py ready` runs on the REPAIRED file**, never the one Fix sent: a 📝 file is his review, so `ready`
-   auto-approves — the approved artifact has to be the file that ships, and its repeat/CTA gates then read the
+   auto-approves — the approved artifact has to be the file that ships, and its repeat/link gates then read the
    repaired timeline.
    **Exception — a revision of a DELIVERED clip:** after `clipjob.py reopen` the shot state stays `approved`, so
    `ready` REFUSES (`not submitted`). Rerun the gates by hand on the repaired file (`detect_repeats.py … --script
@@ -85,7 +85,7 @@ never a re-gen.
    faststart). A two-segment cut = two `-ss`/`-to` segment encodes + the concat demuxer — a one-graph
    `trim`+`concat` needs a `split` filter first, since one output pad cannot feed two trims.
 3. **Never put `afade=t=out` on a concat output unless the fade ends exactly at EOF** — an out-fade silences
-   everything AFTER `st+d`, so a mid-clip seam fade wiped the clip's whole tail (the CTA line with it) and the
+   everything AFTER `st+d`, so a mid-clip seam fade wiped the clip's whole tail (the closing line with it) and the
    damage read as a missing ASR phrase. A seam that sits inside measured silence needs no fade at all.
 4. **A cut seam makes whisper hallucinate script tokens across the gap** (`Flow said '…' not in script` flags).
    Settle them from the energy probe or a +30 dB boost transcription of the region — speech sits near −12 dB,

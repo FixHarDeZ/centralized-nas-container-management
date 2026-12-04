@@ -22,11 +22,10 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 - File names are unique across the 3 clip skills: one not here lives in flow-driver/gameplay-clips.
 
 ## Hard rules (every mode)
-- No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags. An order whose brief pushes a
-  price angle ("เน้นว่าไม่ถึง 1000 บาท") is NOT a waiver — ask once with buttons before the board; never silently
-  break the rule, and never silently drop the selling point he asked for.
-- CTA words (ลิงก์ / ใต้คลิป / ตะกร้า) only in the last shot or beat.
-- Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message (`deliver` runs `send_copy_buttons.py`), never fenced code.
+- No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags. A price-angle brief is no
+  waiver (`references/run-mode-gates.md` → Price-angle brief).
+- No link CTA anywhere (ลิงก์ / ใต้คลิป / `Link below!`, Fix 12-04): house-rules → No link CTA.
+- Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message from `deliver`, never fenced code.
 - EN pills ≤2 words. Flow must draw no on-screen text (the block in `references/presenter-post.md`).
 - One heavy job at a time (whisper, render, ffmpeg; 12 GB NAS, gateway fenced at 4 GB).
 - Details + reasons: `references/house-rules.md` (read once per session before the first order).
@@ -37,7 +36,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
    After a context loss (refusal, reset, bare "ต่อ") continue from the row's `last` + the workdir, never
    `session_search`.
-   Duplicate check: `grep -i "<most specific type noun, not brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none, never `2>/dev/null`; exit 0 = read each hit in context. A duplicate is confirmed with Fix before any spend (it may ride on the
+   Duplicate check: `grep -i "<most specific type noun, not brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none (no `2>/dev/null`); exit 0 = read each hit. A duplicate is confirmed with Fix before any spend (it may ride on the
    ⚠️ line) — proof + buttons: `references/run-mode-gates.md` → Duplicate order.
    Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job, reuse the sources.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
@@ -50,10 +49,8 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode** (`clarify`, one question, buttons):
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
-   Do not guess from the product type. **Vocabulary in the order already names the mode → skip Q1:** read the
-   mode WORD, not the whole phrase — `gameplay` / `ฟุตเตจ` / `footage` = 🎬, `presenter` (even inside
-   `presenter + graphic`) = 🧑; `+ graphic` names no mode — graphics are made in post in every
-   mode. Rigid product (rack, shelf, device): add one line, Flow redrew its parts in 3 of 3 🧑/✋ jobs.
+   Do not guess from the product type. **A mode word in the order → skip Q1:** `gameplay` / `ฟุตเตจ` /
+   `footage` = 🎬, `presenter` (also in `presenter + graphic`) = 🧑; `+ graphic` names no mode (post, every mode). Rigid product (rack, shelf, device): add one line, Flow redrew its parts in 3 of 3 🧑/✋ jobs.
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`, one question): `["10 วิ (แนะนำ)", "20 วิ", "30 วิ", "40 วิ"]`.
    **🎬 skips Q2** (gameplay-clips picks 15–50 s; a length Fix names wins).
    One shot = one Flow generation of 3–10 s, never 11–15 (3 credits/s; `house-rules.md` → Credits). N = ceil(length / 10); size each shot to its speech (`--seconds`); clip = sum of shots.
@@ -71,10 +68,9 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    `note` it and go to the board. Sheet build, the ask, no-clean-photo: `product-image-prep.md` → Photo gate.
    Under ~1000 px = drift risk on the board. References: `<workdir>/ref1.jpg …` (a crop); a photo passing AS IS
    is `--ref <workdir>/img1.jpg`.
-6. **Storyboard** from `templates/storyboard.md`: N shots (seconds each from the speech, ≤10), the hook in shot 1 (`S/perf.py pick-hook --category <cat>`), CTA in the last shot.
+6. **Storyboard** from `templates/storyboard.md`: N shots (seconds each from the speech, ≤10), the hook in shot 1 (`S/perf.py pick-hook --category <cat>`), the last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
-   Send it and wait for approval. This is a standing gate; "don't ask me" does not waive it
-   (`references/run-mode-gates.md`). Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 as TWO questions in ONE `clarify`
+   Send it and wait for approval: a standing gate, "don't ask me" does not waive it. Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 as TWO questions in ONE `clarify`
    (`references/run-mode-gates.md` → Board stamp).
    - 🧑: random pick from the roster, never the same face twice in a row, name the pick
      (`references/house-rules.md`); `new --character <name>` refuses a name with no portrait in
@@ -100,14 +96,11 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>"`
-     (the quote as received — only its `[ช็อต K · job]` tag is read, a cut quote is fine; no tag =
-     `not a reply to a shot prompt`); none → ask which shot (buttons),
-     `--shot K` (one shot waiting = that K, no ask).
+     (the quote as received, even cut); no reply → ask which shot (buttons), `--shot K` (one waiting = no ask).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at
-     once, no ✅/🔁); a new file replaces an approved shot. `--raw` takes the path `ingest` printed
-     (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent: `assemble-check` echoes what `ready` recorded,
-     so a cache path hands back the file BEFORE any repair you do to it. Full rules: `references/prompt-pack.md`.
+     once, no ✅/🔁); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
+     Fix's cache path. Full rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
      `file` null = character chip + refs only). 📝 gets the same pick from `ingest`/`pack`.
@@ -118,7 +111,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
     <job> K --raw <file>` → ONE vision call on its sheet: its `ask_vision` + the frame-check questions (Flow
     text, sub band, scale, planned action). Then `clipjob.py ready <job> K --raw <file> --frame pass|flag:<what>
     --identity match|drift:<part>|count:<2 vs 3 …>|presenter:<face/hair>`. `count:` = a part count differs (post cannot fix it; 🔁 goes first). ready runs ffprobe + (🧑)
-    the repeats/CTA gates and sends ✅/🔁; a failed send → `ready <job> K --resend`.
+    the repeats/link gates and sends ✅/🔁; a failed send → `ready <job> K --resend`.
     `decide --text` = button text only; his typed order → `clipjob.py decide <job> K approve|regen`. Never hand-edit the job JSON. On 🔁 regenerate via flow-driver;
     a regen that repeats the defect = stop: name it, credits spent, zero-credit options, wait for Fix.
     A 🔁 on shot K also asks Fix keep/regen for an already rendered shot K+1 (its start frame is gone); wait

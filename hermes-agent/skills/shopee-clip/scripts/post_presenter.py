@@ -23,7 +23,7 @@ plan.json:
     },
     {"video": "scene2_raw.mp4", "prompt": "prompt_s2.txt",
      "pills": [{"text": "Mineral Rich", "start": 1.0, "end": 3.0},
-               {"text": "Link below!", "start": 7.6, "end": 9.6}]}
+               {"text": "Easy Pump", "start": 7.6, "end": 9.6}]}
   ],
   "keep_words": ["โชกุบุสซึ"],  # Thai brand / product names as spoken: a subtitle line never breaks inside one
   "xfade": 0.25,            # seconds; 0 = hard cut
@@ -45,7 +45,6 @@ FONTS = os.path.join(GP, "fonts")
 MASTER = os.path.join(GP, "scripts", "master.sh")
 
 PILL_COLORS = ["0xFF8FB1", "0xFFD166", "0x8AC926", "0x7A5CFF"]
-CTA = "Link below!"
 SUB_FONT, SUB_SIZE = "Itim", 46
 SUB_MAXW = 480            # px per subtitle line: text area x60-580 (safe-zones.md) - 2*16 box outline - slack
 STYLE_HDR = """[Script Info]
@@ -590,7 +589,6 @@ def main():
     model_pref = plan.get("model", "auto")
     report = {"scenes": [], "flags": []}
     KEEP[:] = [w for w in plan.get("keep_words", []) if w]
-    link = None               # (t0, t1) of the spoken link line in the final scene, clip time
 
     # ---- per scene: trim, ASR, align
     gstart, events, pills = 0.0, [], []
@@ -676,18 +674,14 @@ def main():
         for pl in sc.get("pills", []):
             pills.append({"text": pl["text"], "t0": gstart + pl["start"], "t1": gstart + pl["end"], "scene": k})
 
-        if k == len(scenes) - 1:
-            import ctarule
-            said = [p for p in phr if p["status"] != "SKIPPED"]
-            span = ctarule.link_span([p["text"] for p in said])
-            if span:
-                link = (gstart + said[span[0]]["t0"], gstart + said[span[1]]["t1"])
-                late = ctarule.after_link([p["text"] for p in said])
-                if late:
-                    report["flags"].append(
-                        f"scene{k+1}: the link line is NOT the last thing said - '{' / '.join(late)}' comes after "
-                        f"it. This cut cannot reorder speech: tell Fix (re-gen the shot with the link line last, "
-                        f"or ship as is)")
+        import ctarule
+        said = [p for p in phr if p["status"] != "SKIPPED"]
+        span = ctarule.link_span([p["text"] for p in said])
+        if span and not os.environ.get("CTA_OK"):           # no link line in a clip (Fix 2026-12-04)
+            report["flags"].append(
+                f"scene{k+1}: she says a link line {gstart + said[span[0]]['t0']:.2f}-"
+                f"{gstart + said[span[1]]['t1']:.2f} s ('{' '.join(p['text'] for p in said[span[0]:span[1] + 1])}')"
+                f" - Fix ruled every link line out: cut it (0 credits, plan the scene to end before it) or re-gen")
 
         st = {"video": sc["video"], "freeze_head_s": round(fz, 3), "trim_s": round(T, 3), "dur_s": D,
               "global_start": round(gstart, 3), "asr_model": best["model"], "asr_text": best["text"],
@@ -784,38 +778,17 @@ def main():
             f.write(f"Dialogue: 0,{ts(e['t0'])},{ts(e['t1'])},Sub,,{ml},{mr},{mv},,{'\\N'.join(e['lines'])}\n")
 
     # ---- 3. pills: validate
-    last = len(scenes) - 1
-    # NO_AUTO_CTA=1 skips the auto-added final pill (clips where Fix ruled out the link line)
-    if not os.environ.get("NO_AUTO_CTA") and not any(p["text"] == CTA for p in pills if p["scene"] == last):
-        sc = scenes[last]
-        t1 = total - 0.15
-        pills.append({"text": CTA, "t0": t1 - 2.2, "t1": t1, "scene": last})
-        report["flags"].append(f"no CTA pill in final scene -> auto-added '{CTA}' {t1-2.2:.2f}-{t1:.2f}")
-    # the CTA pill shows WHILE she says the link line (a fixed time put it on a selling point, 2026-11-17)
-    if link:
-        for p in pills:
-            if p["text"] == CTA and p["scene"] == last:
-                t0 = max(link[0] - 0.1, report["scenes"][last]["global_start"] + (xf if last else 0.0) + 0.1)
-                t1 = min(total - 0.15, max(link[1] + 0.4, t0 + 2.0))
-                if t1 - t0 >= 1.0 and (abs(t0 - p["t0"]) > 0.3 or abs(t1 - p["t1"]) > 0.3):
-                    report.setdefault("notes", []).append(
-                        f"pill '{CTA}' {p['t0']:.2f}-{p['t1']:.2f} -> {t0:.2f}-{t1:.2f}: tied to the spoken link line")
-                    p["t0"], p["t1"] = t0, t1
-                for q in pills:                      # another pill of the scene gives way to it
-                    if q is not p and q["scene"] == last and q["t0"] < p["t0"] < q["t1"] + 0.1:
-                        q["t1"] = p["t0"] - 0.1
-        for q in pills:                              # said out loud: a dropped pill was silent until 2026-11-30
-            if q["t1"] - q["t0"] < 0.8:
-                report.setdefault("notes", []).append(
-                    f"pill '{q['text']}' dropped: {q['t1'] - q['t0']:.2f} s left after the link-line pill took "
-                    f"{CTA!r}'s window (< 0.8 s) - plan it to end before the link line, or as a gfx --headline")
-        pills = [q for q in pills if q["t1"] - q["t0"] >= 0.8]
+    # no link CTA on screen (Fix 2026-12-04): the auto `Link below!` pill is gone, a planned one is refused
+    import ctarule
+    for p in pills:
+        if (why := ctarule.pill_problem(p["text"])) and not os.environ.get("CTA_OK"):
+            raise SystemExit(f"pill {why}")
     # ---- 3b. a pill never sits on her face or hair: slide it beside her head inside the pill band, else move it
-    # in time inside its scene, else drop it; the CTA keeps its time and goes to autogfx as a headline (pillclear.py)
+    # in time inside its scene, else drop it (pillclear.py)
     if not os.environ.get("NO_PILL_CLEAR"):
         wfn = pillclear.width_fn(os.path.join(wd, "fonts", "Fredoka-SemiBold.ttf"))
         kept = []
-        for p in sorted(pills, key=lambda p: (p["text"] != CTA, p["t0"])):     # the CTA is placed first: it cannot move
+        for p in sorted(pills, key=lambda p: p["t0"]):
             k, g = p["scene"], starts[p["scene"]]
             sc = scenes[k]
             if k not in heads:
@@ -837,31 +810,20 @@ def main():
                     return None
                 return spot
 
-            if p["text"] == CTA:
-                spot = fit(p["t0"] - g, p["t1"] - g)
-                if spot is None:
-                    report.setdefault("headlines", []).append({"text": CTA, "start": round(p["t0"], 2),
-                                                               "end": round(p["t1"], 2)})
-                    report.setdefault("notes", []).append(
-                        f"pill '{CTA}' {p['t0']:.2f}-{p['t1']:.2f} NOT drawn: her head fills the pill band (close-up "
-                        f"at the end) - `autogfx.py gfx` places it as a headline from report.json `headlines`")
-                    continue
-                p["x"], p["font"] = spot
-            else:
-                taken = [(q["t0"] - g, q["t1"] - g) for q in kept if q["scene"] == k]
-                hi = sc["_D"] - (xf if k < len(scenes) - 1 else 0.0) - 0.15
-                got = pillclear.relocate(fit, p["t0"] - g, p["t1"] - g, 0.1 + (xf if k else 0.0), hi, taken)
-                if got is None:
-                    report.setdefault("notes", []).append(
-                        f"pill '{p['text']}' DROPPED: her face fills the pill band of scene {k+1} wherever no other "
-                        f"pill shows (close-up) - put that word in gfx.json as a headline or callout instead")
-                    continue
-                if abs(got[0] - (p["t0"] - g)) > 0.01 or abs(got[1] - (p["t1"] - g)) > 0.01:
-                    report.setdefault("notes", []).append(
-                        f"pill '{p['text']}' moved {p['t0']:.2f}-{p['t1']:.2f} -> {g+got[0]:.2f}-{g+got[1]:.2f}: "
-                        f"it was on her face (close-up)")
-                    p["t0"], p["t1"] = g + got[0], g + got[1]
-                p["x"], p["font"] = got[2]
+            taken = [(q["t0"] - g, q["t1"] - g) for q in kept if q["scene"] == k]
+            hi = sc["_D"] - (xf if k < len(scenes) - 1 else 0.0) - 0.15
+            got = pillclear.relocate(fit, p["t0"] - g, p["t1"] - g, 0.1 + (xf if k else 0.0), hi, taken)
+            if got is None:
+                report.setdefault("notes", []).append(
+                    f"pill '{p['text']}' DROPPED: her face fills the pill band of scene {k+1} wherever no other "
+                    f"pill shows (close-up) - put that word in gfx.json as a headline or callout instead")
+                continue
+            if abs(got[0] - (p["t0"] - g)) > 0.01 or abs(got[1] - (p["t1"] - g)) > 0.01:
+                report.setdefault("notes", []).append(
+                    f"pill '{p['text']}' moved {p['t0']:.2f}-{p['t1']:.2f} -> {g+got[0]:.2f}-{g+got[1]:.2f}: "
+                    f"it was on her face (close-up)")
+                p["t0"], p["t1"] = g + got[0], g + got[1]
+            p["x"], p["font"] = got[2]
             if p["x"] is not None:
                 report.setdefault("notes", []).append(
                     f"pill '{p['text']}' {p['t0']:.2f}-{p['t1']:.2f} beside her head: x {p['x']}, {p['font']} pt")
@@ -873,8 +835,6 @@ def main():
             raise SystemExit(f"pill '{p['text']}' has >2 words")
         if re.search(r"[\u0E00-\u0E7F]", p["text"]):
             raise SystemExit(f"pill '{p['text']}' contains Thai glyphs (banned on pills)")
-        if p["text"] == CTA and p["scene"] != last:
-            raise SystemExit(f"CTA pill in scene {p['scene']+1}; only the final scene may carry it")
         p["t1"] = min(p["t1"], total)
     for x, y in zip(pills, pills[1:]):
         if y["t0"] < x["t1"]:

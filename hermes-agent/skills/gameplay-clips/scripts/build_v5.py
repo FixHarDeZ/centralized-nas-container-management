@@ -34,7 +34,6 @@ plan.json schema (paths relative to the plan file's directory unless absolute)
   "release_date": "2026-09-18", "today": null,       # null = system date
   "release_pill": {"start": 0.0, "end": 2.3, "color": "0xFF8FB1"},  # text = D-N | OUT NOW
   "caps": [{"text": "OPEN WORLD", "start": 2.6, "end": 5.0, "color": "0xFFD166"}],
-  "cta": {"text": "Link below!", "color": "0xFFD166", "lead": 0.15},   # last seg only
   "logo": {"png": "logo_v5.png", "start": 0.0, "end": 1.5, "w": 300, "y": 36},
   "flash": [0.5, 0.3, 0.12],         # white alpha on the first frames after each seam
   "sfx": {"dir": "<skill>/assets/sfx", "whoosh": 0.30, "impact": 0.45},
@@ -63,7 +62,8 @@ seg keys: src master|trailer|path; in; dur; mode window|hero; optional audio_src
   `endcard_crop.py` measures it; the end card plays without zoom unless the seg sets "zoom"),
   blank_ok true (accept a washed-out / white flash frame inside this seg).
 Hard failures: seg audio outside a no-speech gap, overlapping pills, pill > 2 words / non-ASCII /
-price-like text, CTA anywhere but the last seg, vo_shift not inside a VO pause, an endcard seg with
+price-like text, any link CTA (plan.cta, a link-like pill, a sub/VO line saying ลิงก์ / ใต้คลิป: Fix
+2026-12-04 ruled them out of every clip), vo_shift not inside a VO pause, an endcard seg with
 neither wide nor crop, `wide` on a file narrower than 1280 px (a pre-cropped card) or not 16:9 (it
 would be stretched: oblivion 2026-11-22 put a 1920x600 cut into the 720x405 band), a bad crop, a
 white flash frame inside a seg (switch2-oblivion-rd 2026-11-22: the trailer's white cut at 78.29 s
@@ -227,6 +227,9 @@ def snap_seg(s, beats, cuts, gaps, win, guard, fps, last):
 
 
 # ---------------------------------------------------------------- pills
+# Fix 2026-12-04: no link CTA in any clip — not as a pill, not in the VO (its subs carry the spoken words)
+LINK_PILL = re.compile(r"link|below|cart|basket|bio", re.I)
+LINK_SAID = re.compile(r"ลิ[้]?ง[กค]์|ลิ้ง|ใต้คลิป|คำอธิบาย|พิกัด|ตะกร้า|ไปดูรายละเอียด|กดดู", re.I)
 PRICE = re.compile(r"[$฿€£¥%]|\b(baht|thb|usd|sale|off|free|discount|price)\b|\d+\s*(k|บาท)", re.I)
 
 
@@ -290,6 +293,9 @@ def write_subs(src, dst, plan, shifts):
             parts[1], parts[2] = ass_time(a + add), ass_time(b + add)
             if k in over:
                 parts[9] = over[k]
+            if LINK_SAID.search(parts[9]) and not os.environ.get("CTA_OK"):
+                die(f"sub event {k} '{parts[9]}' says a link line — Fix 2026-12-04: no link CTA in any clip; "
+                    "cut it from the VO script and regenerate the VO")
             ev.append((a + add, b + add, parts[9]))
             ln = ",".join(parts); k += 1
         out.append(ln)
@@ -627,13 +633,11 @@ def main():
         pills.append({"text": release_text(plan), "start": rp["start"], "end": rp["end"],
                       "color": rp.get("color", "0xFF8FB1")})
     for c in plan.get("caps", []):
-        if re.search(r"link|below|cart|basket|bio", c["text"], re.I):
-            die(f"CTA-like pill '{c['text']}' outside the last seg — use plan.cta")
+        if LINK_PILL.search(c["text"]):
+            die(f"CTA-like pill '{c['text']}' — Fix 2026-12-04: no link CTA in any clip")
         pills.append(dict(c))
     if plan.get("cta"):
-        c = plan["cta"]; ls = segs[-1]
-        pills.append({"text": c["text"], "start": round(ls["t0"] + c.get("lead", 0.15), 3),
-                      "end": round(DUR - plan.get("loop_tail", 0.3), 3), "color": c.get("color", "0xFFD166")})
+        die("plan.cta is retired (Fix 2026-12-04: no 'Link below!' in any clip) — delete the key")
     pills.sort(key=lambda p: p["start"])
     for p in pills:
         check_pill(p["text"])

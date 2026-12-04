@@ -14,7 +14,6 @@ SRC = "source.mp4"          # footage (any resolution; output is 720x1280)
 T0, DUR = 178.0, 12.0       # window start (s) and clip length (s)
 VOICE = "th-TH-PremwadeeNeural"
 PILL = [(0.3, 4.0, "PRE-ORDER"), (4.2, 8.0, "18 MAR")]   # EN pills, <=2 words each
-CTA = (10.3, "Link below!")                                 # last seg only
 PHRASES = [                                                 # (planned start s, Thai line)
     (0.4, "ประโยคแรกของคลิปนะ"),
     (4.2, "ประโยคที่สองเลย"),
@@ -71,15 +70,12 @@ Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text
 lines = [f"Dialogue: 0,{ts(s)},{ts(s + d)},Default,,0,0,0,,{t}" for (s, t), d in zip(PHRASES, durs)]
 open("subs.ass", "w", encoding="utf-8").write(hdr + "\n".join(lines) + "\n")
 
-# 3) picture: blurred fill + window at y=280, EN pills at y=210, CTA last
+# 3) picture: blurred fill + window at y=280, EN pills at y=210 (no link CTA: Fix 2026-12-04)
 pill_chain = ""
 for a, b, txt in PILL:
     pill_chain += (f"drawtext=fontfile=fonts/Fredoka-SemiBold.ttf:text='{txt}':fontsize=40:"
                    f"fontcolor=0xFFD166:box=1:boxcolor=0x5A2A4A@0.8:boxborderw=14:"
                    f"x=(w-text_w)/2:y=210:enable='between(t,{a},{b})',")
-pill_chain += (f"drawtext=fontfile=fonts/Fredoka-SemiBold.ttf:text='{CTA[1]}':fontsize=40:"
-               f"fontcolor=0xFFD166:box=1:boxcolor=0x5A2A4A@0.8:boxborderw=14:"
-               f"x=(w-text_w)/2:y=210:enable='gte(t,{CTA[0]})',")
 vf = ("[0:v]split=2[a][b];"
       "[a]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=20:5,"
       "eq=brightness=-0.12:saturation=0.9[bg];"

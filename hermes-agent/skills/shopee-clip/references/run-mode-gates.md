@@ -15,6 +15,11 @@ images are ads, review screenshots or crops.
 
 - **Two jobs at once: a 📝 approval for job B while job A is mid-run = `new` + `pack B` NOW (two calls), then back to A.** Fix renders B's shots in Flow while A's post runs. ps2-hdd-175-pres 11-24: approved 11:50, packed 13:09 after the ✋ job delivered — 78 min with Fix holding an approved board and nothing to render.
 
+## Price-angle brief (moved from the router, 2026-12-04)
+An order whose brief pushes a price angle ("เน้นว่าไม่ถึง 1000 บาท") is NOT a waiver of the no-price rule — ask
+once with buttons before the board; never silently break the rule, and never silently drop the selling point he
+asked for.
+
 ## Board stamp
 - Run `clipjob.py board <job> --hook-id <id>` right after the board message goes out and BEFORE the approval
   clarify — every board sent, a revised board too (the newest stamp counts). `<id>` = the hook on THAT board

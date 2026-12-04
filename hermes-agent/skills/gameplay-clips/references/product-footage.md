@@ -130,7 +130,7 @@ and `hook_id: "pft-N"`.
 - Brand films carry supers: prices, "% OFF", promo dates, Chinese or Japanese copy, and spec numbers
   that may not match the Thai model. Run the frame check on every seg (price, %, CJK, any number that
   is not in the brand-page facts). Crop or move the in/out to avoid them.
-- The end card (logo + model name) can be borrowed as the CTA card like a game's, but only when it
+- The end card (logo + model name) can be borrowed as the closing card like a game's, but only when it
   shows **no price and no promo**.
 - Hero shot = the product doing its job (glasses on a face with the virtual screen, washer drum
   turning, TV picture), not a lifestyle shot with no product in it.
@@ -183,14 +183,14 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
     - **Build a crossfade loop from two explicit `-i` inputs of the same file** (`[0:a]atrim…` + `[1:a]atrim…` +
       `acrossfade`); the `asplit`-on-one-input form emits only the head, which surfaces as that same short shot
       audio instead of as an error.
-- **Lay the VO around the last shot before writing it** — `product_build` sets `total = vo_end + tail`, the CTA
+- **Lay the VO around the last shot before writing it** — `product_build` sets `total = vo_end + tail`, the closer
   may only start inside the last shot, and `hold = total − footage` must stay ≤ 2 s (it flags otherwise). With
-  `L = footage − d_last` (the last shot's start) the constraints are `cta_start ≥ L`,
-  `d_last ≥ cta_dur + tail − 2`, and the pre-CTA phrases must fill `0 → L`: size the script to that window
+  `L = footage − d_last` (the last shot's start) the constraints are `closer_start ≥ L`,
+  `d_last ≥ closer_dur + tail − 2`, and the pre-closer phrases must fill `0 → L`: size the script to that window
   first, tune gaps second.
 - **Pick the LAST shot's window before cutting any other seg — it is the binding constraint.** With `tail` 1.6
-  and a CTA line of ~1.6 s, `d_last ≥ cta_dur + tail − 2` puts the floor at ≈3.2 s: a 1.5 s clean window cannot be
-  the last shot, because the CTA then has nowhere to start inside it and the clip ends on a frozen frame.
+  and a closer line of ~1.6 s, `d_last ≥ closer_dur + tail − 2` puts the floor at ≈3.2 s: a 1.5 s clean window cannot be
+  the last shot, because the closer then has nowhere to start inside it and the clip ends on a frozen frame.
   Order of operations: last window ≥ ~3.2 s → the other segs, sized so `footage` lands where you want →
   `vo_end ≈ footage − tail` (the `fit()` flags accept `vo_end ∈ [footage − 5.6, footage + 0.4]`, i.e. `hold ≤ 2 s`
   and `footage − total ≤ 4 s`) → write the script to fill `0 → L`, then tune gaps with `--from-take`.
@@ -198,7 +198,7 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
   already sitting in the workdir make `product_build` copy a file onto itself and abort with `SameFileError`
   before any render.
 - **Widen a tight footage window by lowering `tail` (1.6 → ~1.2), not by re-generating the VO**: `total =
-  vo_end + tail`, so a shorter tail lowers the `hold ≤ 2 s` floor while the CTA-must-start-inside-the-last-shot
+  vo_end + tail`, so a shorter tail lowers the `hold ≤ 2 s` floor while the closer-must-start-inside-the-last-shot
   ceiling stays put.
 
 ## Steps 9–10 — gates, log, delivery
@@ -210,6 +210,6 @@ source URL + channel and the source_check verdict.
   below it on the same frame; a band several times the background is the designed layout → say so in `notes`
   and move on.
 
-- **The CTA shows the product (2026-11-30).** A brand film has no title card to end on: keep the product sticker on
+- **The ending shows the product (2026-11-30).** A brand film has no title card to end on: keep the product sticker on
   through the last 2 s (`gfx.json` `image_stickers` `end` = the clip length) or end on a product shot. honor-600-gp ran
-  "LINK BELOW" over a water bottle and a sea creature from the ad; `deliver --style footage` now refuses that.
+  old "LINK BELOW" pill (retired 2026-12-04) over a water bottle and a sea creature from the ad; `deliver --style footage` now refuses that.

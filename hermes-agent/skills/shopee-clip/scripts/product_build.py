@@ -44,6 +44,15 @@ SUB_MARGINV = 465        # full-frame 9:16 layout: subs band y~700-835 (post_pre
 WARM_EQ = ("highpass=f=120,equalizer=f=220:g=-7:w=1.2,equalizer=f=2400:g=5:w=1.2,"
            "equalizer=f=4500:g=-4:w=1.3,equalizer=f=7500:g=2.5:w=1.0,"
            "acompressor=threshold=0.2:ratio=2:attack=12:release=200:makeup=1")
+LINK_SAID = re.compile(r"ลิ[้]?ง[กค]์|ลิ้ง|ใต้คลิป|คำอธิบาย|พิกัด|ตะกร้า|ไปดูรายละเอียด|กดดู")
+
+
+def link_said(text):
+    """Thai link-line words in a VO script / subs (the Latin key names of a plan never match)."""
+    return sorted(set(LINK_SAID.findall(text or "")))
+
+
+LINK_PILL = re.compile(r"\blink|below|\bcart\b|basket|\bbio\b", re.I)
 MONEY = re.compile(r"฿|\$|%|\d+\s*(บาท|baht)|\b(price|sale|off|discount|promo|cheap)\b", re.I)
 
 
@@ -83,6 +92,8 @@ def check_pills(pills, total):
             probs.append(f"pill '{p['text']}': EN only, <=2 words")
         if MONEY.search(p["text"]):
             probs.append(f"pill '{p['text']}': money-shaped")
+        if LINK_PILL.search(p["text"]):
+            probs.append(f"pill '{p['text']}': points at the link (Fix 2026-12-04: no link CTA in any clip)")
         if not 0 <= p["start"] < p["end"] <= total + 0.01:
             probs.append(f"pill '{p['text']}' {p['start']}-{p['end']} outside 0-{total:.2f}")
     for x, y in itertools.pairwise(ps):
@@ -148,6 +159,10 @@ def main():
     # ---- 1. voiceover (gameplay recipe)
     vo_mp3, vo_ass = os.path.join(wd, "vo.mp3"), os.path.join(wd, "subs.ass")
     engine = "prebuilt"
+    if plan.get("vo") and not os.environ.get("CTA_OK"):      # before any TTS request is spent
+        said = link_said(open(P(plan["vo"]), encoding="utf-8").read())
+        if said:
+            sys.exit(f"{plan['vo']} says a link line ({', '.join(said)}) - Fix 2026-12-04: no link CTA in any clip")
     if plan.get("vo"):
         cmd = ["uv", "run", "--with", "edge-tts", "--with", "faster-whisper", "--with", "numpy", "python", GEN_VO,
                P(plan["vo"]), "--out-mp3", vo_mp3, "--out-ass", vo_ass, "--take-out", os.path.join(wd, "gemini_take.wav")]
@@ -172,6 +187,8 @@ def main():
         ass_text = f.read()
     if "Dialogue:" not in ass_text:
         sys.exit(f"{vo_ass} has no Dialogue lines")
+    if (said := link_said(ass_text)) and not os.environ.get("CTA_OK"):
+        sys.exit(f"{vo_ass} says a link line ({', '.join(said)}) - Fix 2026-12-04: no link CTA in any clip")
     with open(vo_ass, "w", encoding="utf-8") as f:
         f.write(set_marginv(ass_text, SUB_MARGINV))
     if engine == "edge":    # voice A fallback: warm EQ, level-matched (gameplay pitfall "เสียงเหมือน AI")

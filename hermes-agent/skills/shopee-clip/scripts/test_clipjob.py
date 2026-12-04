@@ -1663,7 +1663,7 @@ def vo_job(tmp_path, seconds, lines):
 def test_a_line_too_long_for_its_shot_is_refused_before_credits(tmp_path):
     """genme-fly-duck-tee 2026-11-23 shot 2: 49 chars in 4 s = 12.2/s, the link line was not spoken."""
     j = vo_job(tmp_path, [6, 4], ["เสื้อยืดสีขาวตัวนี้ พิมพ์เล็กที่อก ชิ้นเดียวแมตช์ได้หลายลุค ลองดูสิ",
-                                  "ดูด้านหลังนะ เป็ดตัวใหญ่เต็มหลัง ลิงก์อยู่ใต้คลิปนะ"])
+                                  "ดูด้านหลังนะ เป็ดตัวใหญ่เต็มหลัง ใส่ได้ทุกวันเลยจ้า"])
     assert cj.vo_rate(j, 2) == (49, 4, 12.2)
     cj.vo_rate_check(j, 1)                                     # 64 chars / 6 s = 10.7: fine
     with pytest.raises(cj.Refused, match=r"12.2/s > 11.5/s.*make the shot 5 s"):

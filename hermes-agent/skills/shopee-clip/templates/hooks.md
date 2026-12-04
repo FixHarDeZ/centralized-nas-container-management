@@ -168,10 +168,9 @@ Pick with the script instead of by hand:
 - `orders` is not used for ranking (clicks-per-view is the hook's job; orders depend on the product).
 - Record stats only with `perf.py add` when Fix supplies numbers; never edit old clip-log rows.
 
-## Soft CTA (ใช้แทนกันได้ ห้ามมีราคา)
-- `cta-1` — "ลิงก์อยู่ใต้คลิปนะจ๊ะ ไปดูรายละเอียดกันได้เลย"
-- `cta-2` — "พิกัดอยู่ใต้คลิปจ้า"
-- `cta-3` — "สนใจกดดูรายละเอียดที่ลิงก์ใต้คลิปได้เลยนะ"
+## Soft CTA — RETIRED 2026-12-04
+Fix: no clip ends on "ลิงก์อยู่ใต้คลิป" any more (`cta-1..3` deleted). End on a selling point or a short closer
+("ของมันต้องมี!"); `clipjob.py` refuses a link line (house-rules → No link CTA).
 
 ## Post hook — the 🪝 copy button (Fix 2026-11-26)
 Fix: "อยากได้ปุ่ม copy คำ hook ของคลิปเพิ่มอีกปุ่ม เป็นคำ hook ใหม่ที่ไม่ใช้คำซ้ำเดิมๆ". `clipjob.py deliver --post-hook

@@ -36,6 +36,8 @@ reference photos along with the other shots, so a first pack run with `--shot 1`
 nothing to attach in Ingredients. `--shot` is a resend of prompts only — the refs must already be in his chat.
 
 ## Taking the files back
+- **`ready --raw` takes the path `ingest` printed** (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent:
+  `assemble-check` echoes what `ready` recorded, so a cache path hands back the file BEFORE any repair you do to it.
 - **Confirm the bytes before you ingest.** A reply that names a video but saved no file is not a submission:
   check the disk (`find /opt/data -name '*.mp4' -newermt '-15 minutes'`), and when nothing is there ask Fix to
   resend it as a file replying to that prompt — the shot stays `packed`, never `submitted`, and never answer a
@@ -61,7 +63,7 @@ nothing to attach in Ingredients. `--shot` is a resend of prompts only — the r
 - **Fix's file IS his review (Fix 2026-11-22: "gen prompt แล้วผม reply กลับ ถือว่ารีวิวแล้ว ตีผ่านหมด ไม่ต้องให้ผม
   confirm").** Right after `ingest`: `clipjob.py ready <job> K --raw <file>` — no `--frame`/`--identity`, no
   `idcheck`, no `scan`, no vision call. It runs only the file gates (ffprobe; 🧑 the repeated-line cut and the
-  early-CTA check) plus the pixel check (`prodcheck.py`, 0 vision: a product band that changes colour inside
+  link-line check) plus the pixel check (`prodcheck.py`, 0 vision: a product band that changes colour inside
   the shot), approves the shot and sends NO ✅/🔁 keyboard; a message goes to Fix only when one of them found
   something (ℹ️, no buttons — kiiz/cal-d 2026-11-25 shipped box drift with no product read at all). When every shot is approved, go straight to post.
 - A new file for an already-approved shot (Fix re-gens on his own) replaces it: `ingest` it the same way.
@@ -127,7 +129,7 @@ Fix's own submits spend his Flow credits like 🤖. `ingest` records the publish
 `deliver` refuses while the report has a flag Fix has not decided. Tell him each flag with its frame time; he
 picks "ส่งแบบนี้" or regen. As-is = `--ack "<flag text>=<his call>"` (logged), ONE `--ack` per flag: they append
 and each splits on its first `=`, so `|`-joining two flags in one `--ack` leaves the second undecided and the
-refusal repeats. Flags matching `auto-added` (post's own CTA pill) are informational — `deliver` skips them, so
+refusal repeats. Flags matching `auto-added` (an old report's auto pill) are informational — `deliver` skips them, so
 never spend a question on one. Each ack's KEY is matched as a SUBSTRING of the flag text, not as a paraphrase: a
 key naming the phrase two flags share acks both in one `--ack`, while a key that appears in no flag changes
 nothing and the refusal repeats.

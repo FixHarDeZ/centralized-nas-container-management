@@ -62,7 +62,6 @@ The plan.json schema is in the build_v5.py docstring. A working plan has these p
 - **timing:** `dur` 20.0.
 - **release pill:** `release_date` gives `OUT NOW` (0–2.4 s).
 - **caps:** one cap per VO phrase, starting at that phrase's start time.
-- **cta:** `{"text": "Link below!", "lead": 0.15}`.
 - **logo:** `{"png": "logo.png", "start": 0, "end": 1.5, "w": 300, "y": 40}`.
 - **tail:** `loop_tail` 0.3, `grade` [1.18, 1.15, 1.04].
 - **audio:** `music_gain` 0.75, `vo_gain` 1.25.
@@ -72,7 +71,7 @@ Minimal plan that passed `--check` (no beats, no release pill, no logo, header-o
 - seg audio outside a no-speech gap
 - overlapping pills
 - a pill longer than 2 words, non-ASCII, or price-like
-- a CTA outside the last seg
+- any link CTA: `plan.cta`, a link-like pill, a sub saying ลิงก์ / ใต้คลิป (Fix 2026-12-04)
 
 ## Gates measured (demo, Gemini VO)
 - **ffprobe:** 20.000 s, 600 frames, 30/1, High/yuv420p/L4.0, a_dur == v_dur, faststart.
@@ -105,7 +104,7 @@ Minimal plan that passed `--check` (no beats, no release pill, no logo, header-o
     `vo_gain` from plan.json over the unchanged raw stems, so a gain-only change can be re-measured WITHOUT a
     rebuild (seconds) — the build must still be re-run before shipping, because build_v5 bakes the gains in.
     Levers: lower `music_gain`, raise `vo_gain`. The window that fails is normally the FIRST phrase, since the
-    cold open carries the loudest music — or the LAST (CTA) window when the end card's audio is cut from the
+    cold open carries the loudest music — or the LAST window when the end card's audio is cut from the
     trailer's climax music. Either way size the nudge from THAT window's number, not from the average.
     **Sweep the two knobs instead of sizing one nudge:** the gate re-renders from the raw stems in ~1 s, so loop
     `music_gain`/`vo_gain` pairs in plan.json, re-run the gate, and take the MILDEST pair whose MIN delta clears 6

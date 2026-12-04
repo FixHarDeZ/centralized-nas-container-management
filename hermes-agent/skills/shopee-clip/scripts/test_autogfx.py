@@ -58,7 +58,7 @@ def test_sticker_goes_on_free_wall_and_never_on_the_face():
     assert x > 320 and ag.ZONE[1] <= y <= ag.ZONE[3]
 
 
-def test_plan_has_an_avoid_per_window_and_a_cta_arrow_at_the_end():
+def test_plan_has_an_avoid_per_window_and_no_cta_arrow_at_the_end():
     wins = [{"scene": 0, "t0": 0.1, "t1": 2.5, "face": FACE, "busy": wall([480, 280, 720, 680])},
             {"scene": 0, "t0": 2.5, "t1": 5.0, "face": None, "busy": wall([480, 280, 720, 680])},
             {"scene": 1, "t0": 8.1, "t1": 10.5, "face": FACE, "busy": wall([0, 0, 0, 0])},      # product fills it
@@ -67,7 +67,7 @@ def test_plan_has_an_avoid_per_window_and_a_cta_arrow_at_the_end():
     assert any("8.1-10.5s: no free wall" in s for s in skipped) and len(plan["stickers"]) == 3
     assert len(plan["avoid"]) == 4 and plan["avoid"][1]["rect"] == plan["avoid"][0]["rect"]   # inherited box
     assert any("no face" in s for s in skipped)
-    assert plan["stickers"][-1]["kind"] == "arrow" and plan["stickers"][-1]["y"] >= 480
+    assert all(st["kind"] != "arrow" for st in plan["stickers"])          # Fix 2026-12-04: no link CTA
     for st in plan["stickers"]:
         r = (st["x"] - 28, st["y"] - 28, st["x"] + 28, st["y"] + 28)
         for av in plan["avoid"]:

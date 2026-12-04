@@ -22,7 +22,7 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
 6. **Encode once** with the output flags from SKILL.md (`-profile:v high -level 4.0 -pix_fmt yuv420p
    -movflags +faststart`, AAC 48k stereo, `-r 30`).
 7. **Verify:** `ffprobe` (duration equal for v and a, 30/1), `volumedetect` on the OUTPUT
-   (mean > -40 dB), and frames at each phrase start and at the CTA second, read by vision for stray
+   (mean > -40 dB), and frames at each phrase start and at the last second, read by vision for stray
    text, price, watermark, or subtitle clipping.
 
 ## Pitfalls (each one cost a run)

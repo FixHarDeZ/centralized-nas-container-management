@@ -7,20 +7,20 @@ Fix: *"แนวคิดของช่องผมยังเป็นแน�
 
 > **SUPERSEDED 2026-11-10:** the router asks Q1 mode (🎬/🧑/📦), Q2 length, Q3 📝/🤖; this style menu is not offered any more. The presets below are prompt-writing material only.
 
-Originally every clip order asked TWO things in one clarify call: **กี่วิ?** and **แนวไหน?**. Each preset below is a drop-in variant of `templates/clip-prompt.md`: same house rules (no price, EN-only on-screen captions, soft CTA last, 9:16, Thai voiceover), different sequence + whether the character chip is attached.
+Originally every clip order asked TWO things in one clarify call: **กี่วิ?** and **แนวไหน?**. Each preset below is a drop-in variant of `templates/clip-prompt.md`: same house rules (no price, EN-only on-screen captions, no link CTA (Fix 2026-12-04), 9:16, Thai voiceover), different sequence + whether the character chip is attached.
 
 ## `presenter` — พรีเซนเตอร์พูดอธิบาย (DEFAULT, ปัจจุบัน)
-- Attach the random character chip; 4-beat sequence (hook → โชว์ปก → ชี้จุดเด่น → ชี้ลง CTA).
+- Attach the random character chip; 4-beat sequence (hook → โชว์ปก → ชี้จุดเด่น → ถือสินค้าโชว์เข้ากล้องตอนจบ).
 - **เสียงพากย์ไทย + ป้าย EN สั้นต่อ beat ที่ใส่ใน post เท่านั้น (prompt ที่ส่ง Flow ไม่มีคำว่า caption/ป้าย)** — ห้ามใส่คำอธิบาย/สไตล์บรรยาย "น่ารักๆ" ในพรอมป์ (Fix สั่ง 2026-11-05: *"ปรับใหม่ กรณี gen แบบ presenter ไม่ต้องมีคำอธิบายน่ารักๆในคลิปแล้ว เพราะ Flow ชอบแหกกฏใส่มาให้ แล้วภาษาไทยเพี้ยนตลอด เอาออกไปเลยดีกว่า"*) = ตัด `Audio (Cute and cheerful female voice in Thai)` / `เสียงพากย์ไทยหญิงน่ารักน้ำเสียงสดใส` / `ผู้บรรยาย: พรีเซนเตอร์หญิงน่ารัก ยิ้มเก่ง` ออกหมด เหลือแค่ `Audio (Thai voiceover)` + ประโยคพูดจริง + ป้าย EN สั้นตาม beat (ดู `templates/clip-prompt.md` และ `templates/style-card.md`) — นี่คือ baseline ของทุก prompt ในคลังนี้
 
 ## `hands` — มือล้วน ไม่มีหน้าคน (close-up แกะกล่อง)
 - **ไม่แนบ character chip** — เฟรมมีแค่มือ + สินค้า + พื้นหลังสตูดิโอเดิม.
-- Sequence: มือหยิบกล่องเข้าเฟรม → หมุนให้เห็นสัน/หลัง → นิ้วชี้จุดเด่นบนกล่อง → วางกล่องแล้วชี้ลง CTA.
+- Sequence: มือหยิบกล่องเข้าเฟรม → หมุนให้เห็นสัน/หลัง → นิ้วชี้จุดเด่นบนกล่อง → ยกกล่องโชว์หน้าปกเข้ากล้องตอนจบ.
 - เสียงพากย์ไทย + music เดิม; ป้าย EN ใน post น้อยกว่าเดิม (2-3 จุด) เพราะจอเต็มด้วยสินค้า.
 
 ## `broll` — สินค้าล้วน หมุนช้า (no presenter, no hands)
 - **ไม่แนบ character chip**; สินค้าลอย/วางบนแท่นหมุนช้า พื้นหลังพาสเทล.
-- Sequence: wide shot → push-in ที่ปก/จุดเด่น → มุมเอียงตัดแสง → จบด้วยสินค้าเต็มเฟรม + CTA caption.
+- Sequence: wide shot → push-in ที่ปก/จุดเด่น → มุมเอียงตัดแสง → จบด้วยสินค้าเต็มเฟรม.
 - เสียงพากย์ไทยเล่าต่อเนื่อง 10 วิ; ป้าย EN ต่อ beat ใส่ใน post. เหมาะคลิปที่ปกสินค้าสวยอยู่แล้ว.
 - **ตั้งแต่ 2026-10-31 preset นี้ = จัดเต็มอลังการเป็นค่าเริ่มต้น** (Fix: *"ถ้าคลิปสินค้าแนวโชว์ตัวสินค้า อยากให้ทำแบบโชว์สินค้าแบบจัดเต็ม อลังการ เสียงสีแสงอลังการที่สุด"*) → **แปะบล็อก `SHOWCASE MODE` ด้านล่างเข้าไปในทุก scene prompt**
 
@@ -33,8 +33,8 @@ SHOWCASE MODE (จัดเต็มอลังการที่สุด — 
 - กล้อง: เริ่มกว้างแล้ว push-in เข้าหาสินค้า → orbit รอบสินค้า ~45 องศา → macro close-up ที่จุดเด่นบนตัวสินค้า → จบมุมกึ่งเอียงตัดแสงให้สินค้าเด่นเต็มเฟรม
 - แสง: rim light สีตัดกันสองข้าง + lens flare ตอนสินค้าโผล่/หมุนมา facing กล้อง ให้ดูเหม่างานโฆษณาระดับแบรนด์
 - เสียง (สำคัญ — Flow สร้างเสียงตาม prompt เท่านั้น ต้องเขียนเป็นคำสั่งเสียง): music อลังการแนว cinematic มี riser ไต่ขึ้นแล้ว impact/stinger ตอนสินค้าโชว์เต็มตา, sound effect whoosh ตอนกล้องเข้า + sparkle chime ทุกครั้งที่แสงวาบ ระดับเสียงจัดเต็มแต่ยังได้ยินเสียงพากย์ไทยชัด
-- caption: ใหญ่ เด้ง มี glow/ขอบสีตัดกับพื้นหลัง ไม่เกิน 2 คำต่อ beat เป็นอังกฤษ/คำยืมเท่านั้น (เช่น Mega Bundle / DHA 27mg / 72 Packs / Link below!)
-- คงกติกาทุกข้อ: ห้ามราคา/สกุลเงิน/ส่วนลด ทั้งพูดและบนจอ, ห้ามชื่อร้าน/watermark, CTA นุ่มนวลเฉพาะฉากสุดท้าย
+- caption: ใหญ่ เด้ง มี glow/ขอบสีตัดกับพื้นหลัง ไม่เกิน 2 คำต่อ beat เป็นอังกฤษ/คำยืมเท่านั้น (เช่น Mega Bundle / DHA 27mg / 72 Packs)
+- คงกติกาทุกข้อ: ห้ามราคา/สกุลเงิน/ส่วนลด ทั้งพูดและบนจอ, ห้ามชื่อร้าน/watermark, ไม่มีประโยค/ป้ายลิงก์ใต้คลิป
 ```
 (frame check เหมือนเดิมทุกเฟรม — อลังการไม่ได้ยกเว้นกติกาอะไรเลย)
 
@@ -48,7 +48,7 @@ SHOWCASE MODE (จัดเต็มอลังการที่สุด — 
 - **เลือกช็อตโดย "เผา timestamp ลงเฟรม" ก่อนถาม vision:** ดึง 1 เฟรมทุก ~3 วิ แล้ว `drawtext=fontfile=/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf:text='<n>s':x=6:y=6:fontsize=22:fontcolor=yellow:box=1:boxcolor=black@0.7` ทับแต่ละเฟรม แล้ว `tile=4x3` เป็น contact sheet → ถาม vision ครั้งเดียว; คำสั่ง "output one line per panel" ไม่ค่อยถูกฎ แต่พอเผาเวลาลงภาพ คำอ่านผูกกับเวลาได้แม่นพอให้เลือก segment (เช็คจุดตัดหยาบ ๆ ด้วย `select='gt(scene,0.25)',showinfo` คู่กัน)
 - **การ์ดไตเติล: ยืมจาก trailer ห้ามวาดใหม่ถ้ามีของจริง** — card สุดท้ายของ trailer (โลโก้ + วันวางจำหน่าย) เอามาเปิดคลิป (~2 วิ) และเอากลับมาปิดท้ายอีกรอบ (~3 วิ) ได้เลย ได้ art ทางการเป๊ะ ๆ ส่วน caption อื่น ๆ ใช้ `drawtext` EN บนแถบดำ (escape `:` เป็น `\:`, escape `'` เป็น `\'`) — ห้ามขึ้นไทยบนจอ (กติกาเดิม)
 - **frame check ของ preset นี้:** ข้อความในเกม (ตัวเลขนับ, จับเวลา, subtitle อย่าง "Good pup/") เป็นของเกมเอง = ไม่ใช่ defect; ที่ต้องตรวจคือ caption ที่เราใส่เอง (ต้อง EN ≤2 คำ), ไม่มีราคา/สกุลเงิน/QR/ชื่อร้านในพิกเซลเรา, ไม่มีไทยบนจอ
-- **กติกาที่ไม่ขยับ:** ห้ามราคา/สกุลเงิน/ส่วนลด/คูปอง ในพิกเซลของเรา (การ์ดราคาที่ Shopee แสดงเป็นคนละชั้นกัน ไม่นับ), ไม่มีชื่อร้าน/watermark, วันที่pre-orderพูดได้, CTA นุ่มนวลเป็น caption EN (`Link below!`) เฉพาะช็อตสุดท้าย, hashtags+ลิงก์ปักตะกร้าส่งใน delivery ตามเดิม
+- **กติกาที่ไม่ขยับ:** ห้ามราคา/สกุลเงิน/ส่วนลด/คูปอง ในพิกเซลของเรา (การ์ดราคาที่ Shopee แสดงเป็นคนละชั้นกัน ไม่นับ), ไม่มีชื่อร้าน/watermark, วันที่pre-orderพูดได้, ไม่มี CTA ลิงก์ทั้งพูดและบนจอ (ฟิก 2026-12-04), hashtags+ลิงก์ปักตะกร้าส่งใน delivery ตามเดิม
 - **ขั้นตอน:** (1) `web_search` ชื่อเกม+platform/publisher 1 ครั้ง เอาแนวเกม+จุดขาย+วันวางจำหน่าย (2) ได้ฟุตเตจ → ffprobe เช็ค (3) `ffmpeg select='gt(scene,0.12)' showinfo` หาจุดตัด เลือก 4-8 ช็อตเด่น (4) ตัด+pad+concat (5) `scripts/verify-clip.py` (620x1280/h264/aac/duration>1s; ไฟล์ต้องถูก cp เข้า `/opt/data/home/Downloads/` ก่อน เพราะ script สแกนแค่ 2 โฟลเดอร์นั้น) + frame check (ราคา? ไทยบนจอ? โลโก้ร้าน?) (7) log+deliver — **multi-scene review gate ไม่บังคับกับ preset นี้** (ไม่มี scene ไหนถูก gen ใน Flow จึงไม่มี raw scene ให้ส่ง review; ส่งครั้งเดียวพร้อม frame-check verdict ใน delivery เดียว)
 
 - **เสียงพากย์ไทยใน preset นี้ = edge-tts (0 เครดิต, ไม่ผ่าน Flow) — Fix สั่งเวอร์ชันมี VO 2026-11-01 ("พากไทย เสียง ญ")** ที่ใช้จริง: `uv run --with edge-tts python <script.py>` (module ไม่ได้ติดตั้งถาวร ต้อง `uv run --with` — ใช้ `uv tool run edge-tts --text "..."` กับข้อความไทยยาวๆ จะพังเงียบด้วย `NoAudioReceived` เพราะ quoting ใน shell) → `edge_tts.Communicate(TEXT, "th-TH-PremwadeeNeural", rate="+0%").save(vo.mp3)` (เสียงหญิงสดใส = ธีมช่อง; ชาย = `th-TH-NiwatNeural`); บท ~55 คำ/20 วิ → ได้ ~15 วิ พอดีคลิป แล้วซ้อนใต้เสียง trailer: `[ga]volume=0.5[pre]; [8:a]aresample=48000,volume=1.25,apad=whole_dur=20.05,asplit=2[voa][vok]; [vok]pan=mono|c0=0.5*c0+0.5*c1[key]; [pre][key]sidechaincompress=threshold=0.02:ratio=8:attack=15:release=700[gduck]; [gduck][voa]amix=inputs=2:duration=longest:normalize=0[aout]` — **ดนตรีต้อง duck ตอนพูด** (v2 ที่แค่ volume=0.30 คงที่ ฟิกฟังไม่รู้เรื่อง: "ดนตรีกับเสียงตีกัน") โดยเกณฑ์วัดด้วย `volumedetect` สองช่วง: ช่วงพากย์ mean ต้องดังกว่าช่วงดนตรีล้วน ≥ 6 dB (วัดจริง −18.7 dB ช่วงพากย์ vs −23.3 dB หัวคลิป / −27.1 dB ท้ายคลิป) และ max ไม่แตะ −3 dB (−5.5 dB = ไม่ clip)
@@ -62,13 +62,13 @@ SHOWCASE MODE (จัดเต็มอลังการที่สุด — 
 - **caption pill สีพาสเทลเปลี่ยนสีตาม beat** (Fredoka 40pt, `box=1:boxcolor=0xFF8FB1@0.92 / 0xFFD166@0.92 / 0x8AC926@0.92 / 0x7A5CFF@0.92`, `boxborderw=14`, `borderw=3:bordercolor=0x5A2A4A`, `y=52`, `enable='between(t,...)'` นับจาก cumulative duration ของ segment) และ **ซับไทย = Itim 48 เหลืองพาสเทลขอบน้ำตาล ไม่มีกล่อง (`BorderStyle=1`, Outline 5, Shadow 2.5; ฟิกเลือก 2026-11-06) render ด้วย `ass=…:shaping=complex`** — ตำแหน่ง/margin ตาม `gameplay-clips/references/safe-zones.md` (MarginV 465)
 
 ## `skit` — สั้นๆ มีสถานการณ์ (ปัญหา → สินค้าแก้)
-- แนบ character chip; 2 beat ใน 10 วิ: (1) 3 วิ ฉากเหนื่อย/ยุ่งกับปัญหา, (2) เอามือแตะสินค้าแล้วเปลี่ยนเป็นยิ้ม + ชี้ลง CTA.
+- แนบ character chip; 2 beat ใน 10 วิ: (1) 3 วิ ฉากเหนื่อย/ยุ่งกับปัญหา, (2) เอามือแตะสินค้าแล้วเปลี่ยนเป็นยิ้ม + ถือสินค้าโชว์เข้ากล้อง.
 - บทพูดไทยสั้นกว่าเดิม (ประโยคเดียว), ป้าย EN 2 จุดใส่ใน post.
 
 ## Rules that do NOT move between presets
 - ห้ามราคา/สกุลเงิน/% ส่วนลด/คูปอง/ชื่อร้าน/watermark — เหมือนเดิมทุกแนว.
 - caption จอ = อังกฤษ/คำยืม เท่านั้น, ≤2 คำต่อ beat; เสียงพากย์ไทยคงเดิม.
-- CTA นุ่มนวลท้ายคลิปเท่านั้น (`Link below!` / ลิงก์อยู่ใต้คลิปในเสียง).
+- ไม่มี CTA ลิงก์ (`Link below!` / ลิงก์อยู่ใต้คลิป) ทั้งพูดและบนจอ — ฟิกสั่ง 2026-12-04.
 - cover-fidelity block ใส่ทุกแนวที่เห็นหน้ากล่อง; stray-prop line ใส่ทุกแนว.
 - Style card (`templates/style-card.md`) คงเดิมทุกแนว — มันคือชั้น "คลิปดูเป็นช่องเดียวกัน" แนวที่เปลี่ยนคือ sequence + ใคร/อะไรอยู่ในเฟรมเท่านั้น.
 

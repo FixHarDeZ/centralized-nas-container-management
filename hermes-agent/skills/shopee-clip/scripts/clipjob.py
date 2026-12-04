@@ -134,7 +134,7 @@ TAKEOVER_RE = re.compile(r"^🤖 ไอยูกด Flow แทน · ([a-z0-9][
 DOWNLOADS = [d for d in os.environ.get("CLIPJOB_DOWNLOADS", "/opt/data/Downloads:/opt/data/home/Downloads").split(":") if d]
 # regenerable leftovers of a delivered job: frame/contact sheets, vision preps, start frames, logs, html dumps
 JUNK_RE = re.compile(r"(sheet[^/]*\.(jpe?g|png|webp)|\.v\.jpe?g|_last(frame)?\.jpe?g|\.(log|html))$", re.I)
-INFO_FLAGS = [re.compile(r"auto-added")]   # report flags that only inform (post_presenter adds the CTA pill itself)
+INFO_FLAGS = [re.compile(r"auto-added")]   # report flags that only inform (an old report's auto CTA pill)
 FLOW_MODES = ("presenter", "product", "hands")   # hands = product pipeline, hands in frame, no face
 MODES = FLOW_MODES + ("gameplay",)
 JOB_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
@@ -417,7 +417,7 @@ def board_gate(old, mode):
 
 # Thai chars per second Flow can speak in a shot (codepoints ก-๙ + Latin/digits, the measure of 2026-11-23):
 # CTA cut at 12.2 (genme-fly-duck-tee shot 2, 4 s: 'ลิงก์อยู่ใต้คลิปนะ' SKIPPED) and 12.7 (plaid shot 3, 6 s: 50% heard);
-# 9-11.4 c/s shipped clean on 30+ presenter shots. The last shot carries the link line and gets the tighter cap.
+# 9-11.4 c/s shipped clean on 30+ presenter shots. The last shot's tail is the clip's ending: the tighter cap.
 VO_RATE_MAX = 12.0
 VO_RATE_MAX_LAST = 11.5
 VO_RE = re.compile(r'Audio \(Thai voiceover\)[^"“]*["“](.+?)["”]', re.S)
@@ -437,7 +437,7 @@ def vo_rate(j, k):
 
 
 def vo_rate_check(j, k):
-    """Before credits / Fix's time: a line too long for its shot loses its tail (the CTA) in Flow."""
+    """Before credits / Fix's time: a line too long for its shot loses its tail in Flow."""
     r = vo_rate(j, k)
     if not r or os.environ.get("VO_DENSE_OK"):
         return
@@ -446,7 +446,7 @@ def vo_rate_check(j, k):
     if rate > cap:
         need = min(10, math.ceil(n / cap))
         raise Refused(f"shot {k}: {n} Thai chars in {sec} s = {rate}/s > {cap}/s — Flow drops the end of the line "
-                      f"(genme shot 2 12.2/s and plaid shot 3 12.7/s lost 'ลิงก์อยู่ใต้คลิปนะ'). Cut the line to "
+                      f"(genme shot 2 12.2/s and plaid shot 3 12.7/s lost their last line). Cut the line to "
                       f"≤{int(cap * sec)} chars" + (f" or make the shot {need} s (clipjob.py reshape)" if need > sec else "")
                       + " (VO_DENSE_OK=1 only when Fix ordered this exact script)")
 
@@ -1278,8 +1278,8 @@ def probe_verdict(info):
 
 
 def cta_order_check(j, k):
-    """Final presenter shot: the link line closes the script (ctarule.py). Before credits / Fix's time are spent."""
-    if j.get("mode") != "presenter" or k != len(j["shots"]) or os.environ.get("CTA_ORDER_OK"):
+    """No link line in any shot (ctarule.py, Fix 2026-12-04). Before credits / Fix's time are spent."""
+    if j.get("mode") not in FLOW_MODES or os.environ.get("CTA_OK"):
         return
     path = os.path.join(j["workdir"], f"shot{k}.txt")
     if not os.path.exists(path):
@@ -1287,8 +1287,8 @@ def cta_order_check(j, k):
     import ctarule
     why = ctarule.problem(ctarule.voiceover(open(path, encoding="utf-8").read()))
     if why:
-        raise Refused(f"shot {k} ({path}): {why}. แก้ลำดับใน Audio (Thai voiceover) แล้วสั่งใหม่ "
-                      "(ฟิกสั่งให้เรียงแบบนี้เองเท่านั้นถึงใช้ CTA_ORDER_OK=1)")
+        raise Refused(f"shot {k} ({path}): {why}. แก้ Audio (Thai voiceover) แล้วสั่งใหม่ "
+                      "(ฟิกสั่งให้มีประโยคลิงก์ในคลิปนี้เองเท่านั้นถึงใช้ CTA_OK=1)")
 
 
 HANDS_MODES = ("presenter", "hands")
@@ -2293,7 +2293,7 @@ def text_gate(raw):
 
 def auto_gates(j, k, raw):
     """The file checks that need no vision: probe, pinned on-screen text (Flow modes), and for a presenter the
-    repeated-line cut + early CTA."""
+    repeated-line cut + a spoken link line."""
     info = ffprobe(raw)
     gates = {"probe": probe_verdict(info)}
     if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw)):
@@ -2304,9 +2304,8 @@ def auto_gates(j, k, raw):
         if not os.path.exists(script):
             raise Refused(f"missing {script} (the shot prompt; detect_repeats needs its voiceover line)")
         gates["repeats"], file, asr = repeats_gate(raw, script)
-        if k < len(j["shots"]):
-            hits = cta_hits(asr)
-            gates["cta"] = {"ok": not hits, "note": ("คำ CTA ในช็อตที่ไม่ใช่ช็อตสุดท้าย: " + ", ".join(hits)) if hits else ""}
+        hits = cta_hits(asr)                  # no link line in any shot, the last one included (Fix 2026-12-04)
+        gates["cta"] = {"ok": not hits, "note": ("พูดประโยคลิงก์/ใต้คลิป (ห้ามแล้วทุกช็อต): " + ", ".join(hits)) if hits else ""}
         if info and not info["has_audio"]:
             gates["probe"] = {"ok": False, "note": "ไม่มีเสียง — presenter ต้องมีเสียงพากย์จาก Flow"}
     return gates, file
@@ -2429,7 +2428,7 @@ CTA_SHOW_S = 2.0      # the last seconds a product film must show the product in
 
 def cta_product_problems(gfx, dur):
     """honor-600-gp 2026-11-30: a brand film with no end card; the product sticker ended at 16.0 s of 20.3 and the
-    'LINK BELOW' CTA ran over a water bottle and a sea creature from the ad. A game clip ends on its title card; a
+    old 'LINK BELOW' CTA ran over a water bottle and a sea creature from the ad. A game clip ends on its title card; a
     product film ends on the product: one image sticker covers the last CTA_SHOW_S."""
     if not dur:
         return []
@@ -2440,9 +2439,30 @@ def cta_product_problems(gfx, dur):
         except (KeyError, TypeError, ValueError):
             continue
     ends = ", ".join(f"{float(x.get('end', 0)):.1f}" for x in gfx.get("image_stickers") or []) or "none"
-    return [f"the CTA ends without the product: a footage clip with no end card needs the product sticker on until "
+    return [f"the clip ends without the product: a footage clip with no end card needs the product sticker on until "
             f"the end (dur {dur:.1f} s, sticker ends: {ends}) — extend its \"end\" to {dur:.2f} in gfx.json and "
             "re-render graphics, or end on a product shot"]
+
+
+def link_text_problems(report, gfx):
+    """No link CTA on screen (Fix 2026-12-04): every pill post drew (report.json) and every text in gfx.json."""
+    import ctarule
+    texts = [p.get("text") if isinstance(p, dict) else p[-1] if isinstance(p, (list, tuple)) and p else None
+             for p in (report.get("pills") or []) + (report.get("headlines") or [])]   # pills = [t0, t1, text]
+
+    def walk(o):
+        if isinstance(o, dict):
+            for key, v in o.items():
+                if key == "text" and isinstance(v, str):
+                    texts.append(v)
+                else:
+                    walk(v)
+        elif isinstance(o, list):
+            for v in o:
+                walk(v)
+    walk(gfx)
+    return [why + " — remove it (gfx.json / plan pills) and re-render" for t in dict.fromkeys(texts)
+            if t and (why := ctarule.pill_problem(t))]
 
 
 def endcard_rect(j, final):
@@ -2517,6 +2537,8 @@ def cmd_deliver(j, a):
         probs += endcard_problems(a.final, endcard_rect(j, a.final))
     if a.style == "footage" and gfx and os.path.exists(a.final) and not endcard_rect(j, a.final):
         probs += cta_product_problems(gfx, av_durations(a.final)[0])
+    if not os.environ.get("CTA_OK"):
+        probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))

@@ -114,7 +114,7 @@ Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame r
 - Female presenter, cute tone, no hard sell; modern Thai teen slang (ปัง, เริ่ด, ของมันต้องมี, ดี๊ดี, คุ้มเว่อร์), not cringe.
   Prompt wording for the presenter: `references/presenter-rules.md` → Presenter prompt style.
 - Caption pills are ours (post-production, EN/คำยืม ≤2 words); **Flow renders no on-screen text at all**.
-- Short but interesting (Fix: "คลิปไม่ต้องยาวแต่น่าสนใจ"). Structure: short hook → 1–2 selling points → soft CTA.
+- Short but interesting (Fix: "คลิปไม่ต้องยาวแต่น่าสนใจ"). Structure: short hook → 1–2 selling points → a short closer (no link line).
 - Vertical 9:16, Thai voiceover, sound on. No shop name or wordmark on screen, and never ask Fix for one (2026-10-26).
 - **Speak a brand name in the voiceover only when its Thai reading is certain**; otherwise name the product type
   (the wordmark is on the product in frame anyway). When two vision reads of the same printed wordmark name
@@ -151,16 +151,15 @@ Rules (clip-log not flow-state, female + portrait only, look not name): `templat
   `cd /opt/data/centralized-nas-container-management && bash hermes-agent/skills/sync.sh` (tests run first), or
   ask Fix for `make hermes-skills`.
 
-## CTA
-- CTA words (ลิงก์ / ใต้คลิป / คำอธิบาย / พิกัด / ตะกร้า) only in the last shot, spoken or on screen. Write the prohibition
-  into every non-final shot prompt as its own line; clipjob's CTA gate checks the ASR, and the frame check samples the
-  last ~1 s of every non-final shot (the HUAWEI GT 7 run rendered `ลิงก์อยู่ในคำอธิบาย` at 9.65 s anyway).
-- Heavy-content clips (many feature lines, dense spec or use-case shots) skip the CTA entirely and leave the link to the
-  caption/basket. Decide per clip and state the call in the delivery.
+## No link CTA (Fix 2026-12-04)
+- No clip says or shows where the link is: no ลิงก์ / ใต้คลิป / คำอธิบาย / พิกัด / ตะกร้า / "ไปดูรายละเอียด" line, no
+  `Link below!` pill, no point-down CTA pose or arrow. End on the product + a short closer (a selling point, "ของมันต้องมี").
+  The basket link goes out only as the 🛒 copy button. Code-gated: `pack`/`reserve` (prompt VO), `ready` (ASR, every
+  shot), post_presenter/build_v5/product_build (pills, VO subs), `deliver` (pills + gfx text). `CTA_OK=1` = Fix asked for one.
 
 ## HARD RULE — never mention price
 - **ห้ามพูดถึงราคา/ตัวเลขเงินเด็ดขาด** (no "2,390", no "ราคาดี๊ดี", no Baht figures, spoken OR on screen). Fix:
-  "ไม่อยากให้พูดถึงราคาเลย" (2026-09-27). Soft CTA only ("ลิงก์อยู่ใต้คลิปนะ" / "ไปดูรายละเอียดกันได้เลย").
+  "ไม่อยากให้พูดถึงราคาเลย" (2026-09-27).
 - **Input images too:** never attach a photo that carries its own price/promo text; say which ones you dropped.
 - **Shipping is not a price:** "ส่งฟรี" may appear on screen only when Fix's brief supplies it; Baht figures, discount %,
   cashback amounts and crossed-out prices stay out.

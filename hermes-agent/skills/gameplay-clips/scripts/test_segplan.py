@@ -86,10 +86,10 @@ def test_null_crop_card_needs_wide(tmp_path, capsys):
 
 def test_write_merges_only_segs_and_dur(tmp_path, capsys):
     plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({"dur": 20, "fps": 30, "cta": {"text": "Link below!"}, "segs": []}))
+    plan.write_text(json.dumps({"dur": 20, "fps": 30, "caps": [{"text": "OPEN WORLD"}], "segs": []}))
     rc, _ = run(tmp_path, capsys, "--dur", "15.5", "--picks", "W4@31.9:hero,W1,W2,W3,W4,W5", "--write", str(plan))
     p = json.loads(plan.read_text())
-    assert rc == 0 and p["dur"] == 15.5 and len(p["segs"]) == 6 and p["cta"] == {"text": "Link below!"}
+    assert rc == 0 and p["dur"] == 15.5 and len(p["segs"]) == 6 and p["caps"] == [{"text": "OPEN WORLD"}]
 
 
 def two_tables(tmp_path):

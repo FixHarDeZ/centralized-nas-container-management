@@ -40,8 +40,8 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 
 ## Storyboard = a demo, not an unboxing
 - Beats show the product being USED: pick it up, switch it on, press/pour/wipe/attach, show the result.
-  Shot 1 opens on the action already happening (the hook), the last beat puts the product down and the
-  hand points down for the CTA.
+  Shot 1 opens on the action already happening (the hook), the last beat lifts the product to camera (no
+  point-down CTA since 2026-12-04).
 - **One simple action per beat, slow, with the product kept whole in frame.** Flow redraws a rigid product
   when it is rotated, opened or partly covered. Prefer the hand touching or pointing beside the product
   over gripping across it; never cover the logo or the part the beat is about.

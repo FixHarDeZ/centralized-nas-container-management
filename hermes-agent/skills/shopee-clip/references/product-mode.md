@@ -9,9 +9,8 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   lighting up), and a lifestyle set dressing.
 - Every prompt carries **"no speech, no voiceover, no music — natural ambient sound only"**. The VO is added in
   post, and Flow speech would fight it. Add the no-on-screen-text block from `presenter-post.md`.
-- A 📦 prompt has NO `Audio (Thai voiceover):` line, and `ctarule.py` then falls back to scanning the WHOLE file
-  for link words — keep every CTA word (ลิงก์ / ใต้คลิป / พิกัด / ตะกร้า / link) out of the entire prompt, not
-  just out of a voiceover line, or `pack` refuses the shot before anything is spent.
+- A 📦 prompt has NO `Audio (Thai voiceover):` line, so `ctarule.py` has nothing to check there (since 2026-12-04
+  it reads only that block); the VO script itself carries no link line (`product_build` refuses one in its subs).
 - Use the reference photo as the Ingredient on every shot, the same as 🧑. The product must not drift
   between shots. Check it in each shot's frame verdict.
 - Shots are 3–10 s (one Omni 1.2 Flash generation, `--seconds`; 3 credits/s, so no spare seconds beyond the VO need). Plan ~1–2 s more footage than the VO needs (`fit()` holds the last frame when the
@@ -51,7 +50,7 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   file juggling), or copy the verified files to distinct names and point the plan at the prebuilt keys
   (`vo_mp3`/`vo_ass` + the `.timeline.json` beside the ass — never at the workdir's own paths: that branch
   copies source→workdir and raises `SameFileError`).
-- The CTA phrase goes last. No price, as always.
+- No link line (Fix 2026-12-04): the VO ends on a selling point or a short closer. No price, as always.
 
 ## Build
 ```

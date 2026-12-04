@@ -10,8 +10,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   TEXT block) from the last delivered clip of the same category, then change only the product-specific parts.
 - **Hand plan on every 🧑 / ✋ shot line (Fix 2026-12-01):** `— มือ: ซ้าย <ถือ…/ว่าง> / ขวา <…> · สินค้า <อยู่ไหนตอนจบ>`,
   with `→` between beats when a hand changes job. Walk it before the board goes out: two hands only, a hand that
-  holds never also points or strokes, and in the closing point-down the product is in the other hand, worn or set
-  on a named surface — never in no hand. yuedpao-cardigan-2026's board had one cardigan per hand, then "ชี้แล้วลูบ
+  holds never also points or strokes, and at the close the product is held up to camera, worn or set on a named
+  surface — never in no hand (no point-down ending since 2026-12-04). yuedpao-cardigan-2026's board had one cardigan per hand, then "ชี้แล้วลูบ
   กระดุม" (a third arm) and a point-down ending with the garments in no hand (they float); Fix caught it, the beats
   were rebuilt (both hangers in the left hand from beat 2, right hand free). **Order: write `board.txt` →
   `clipjob.py board <job> --check --mode <mode>` (validates only, stamps nothing; `--mode` is required while the
@@ -69,9 +69,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   idcheck verifies both. Split 2×5 s only if Fix insists both be worn, and read that duration's credit line from
   Settings before putting the number on a board.
   **More than two colours ("ใส่สีเบจแล้วอีก 2 สีถือไว้"): the same one-shot shape — wear the hero colour, then
-  count the FREE hands, not the colours.** The style card's closing point-down takes one hand, so with two
-  colours left to show BOTH go in the remaining hand (stacked, or draped one over that forearm) and the
-  point-down hand stays empty; give every held colour a fixed place and KEEP it there for every beat — a hand
+  count the FREE hands, not the colours.** Keep one hand free for the closing lift, so with two
+  colours left to show BOTH go in the other hand (stacked, or draped one over that forearm); give every held colour a fixed place and KEEP it there for every beat — a hand
   that changes which garment it holds mid-clip is how two loose items merge or drop. **When Fix names colours
   you hold no photo of (a board revision swapping the colourways), fetch the brand's official renders instead of
   shipping prompt-only colours** (`references/product-image-prep.md` → official brand renders): a recolour in the
@@ -80,7 +79,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   ONE conditional sentence OUTSIDE the beat rows (`if the pair cannot stay side by side, she drapes one over her
   LEFT forearm`), because `handsrule.py` parses only the `Beat N hands:` rows and conditional prose can never
   break the ledger.
-- CTA: only on the final shot, and only if the clip is light (heavy-content clips skip it).
+- No link line or link gesture in any shot (Fix 2026-12-04): the last shot ends on the product and a short closer.
 - No price, no unverified claims (%, seconds, certifications) in any line.
 - **CJK title (JP/CN import):** the product's OWN title is the usual CJK-gate trigger — habit puts it in the
   board's พากย์ line and the 🔎 cover line. It enters neither: Thai TTS garbles a non-Thai title (the brand-name
@@ -93,7 +92,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 - Chips per shot type: `H` = product crops only. `P`/`R` = product crops plus the character. Re-attach before each submit, because the box clears its chips on submit.
 - A 4 s 720p shot rendered in about 40-120 s. Overlap the work: submit shot N+1, then QC shot N and send it for review. Do not chain past a shot that carries a defect you found yourself.
 - Pace the submits. Firing the next one the moment each render lands tripped `unusual activity` by the fifth shot (`references/flow-browser-env.md`), so leave a gap between submits rather than a back-to-back burst.
-- **Plan the CTA shot as the expendable one.** It is last in the queue, so it is the shot most likely to hit a rate-limited `Failed` card. If it fails after the one retry, offer two choices. (1) Wait 30 min or more, relaunch Chrome and retry once (credit cost in the text). (2) Ship the shots you have and put the CTA in the caption and basket (0 credits). Fix chose (2). Build option (2) with `NO_AUTO_CTA=1` so post does not add a `Link below!` pill.
+- **Plan the last shot as the expendable one.** It is last in the queue, so it is the shot most likely to hit a rate-limited `Failed` card. If it fails after the one retry, offer two choices. (1) Wait 30 min or more, relaunch Chrome and retry once (credit cost in the text). (2) Ship the shots you have (0 credits). Fix chose (2).
 - In the post plan, mark every speechless `H` shot `"silent": true` (`references/presenter-post.md`). Otherwise the script tries to align an empty voiceover and crashes.
 - An `H` shot that lands on skin (blush on a cheek, cream on a hand) renders a stranger's face part because it has no character chip. "Cheek and jaw only, eyes out of frame" was ignored and the eye and brow showed. When the shot must stay faceless, frame it on the product plus fingertip. When it needs skin, make it a `P`/`R` shot with the character chip, so the face at least matches the presenter.
 - For a R/result shot the voiceover lists, write each on-screen touch or prop state into the prompt as its own numbered action (open the compact, touch the cheek, then the eyelid, then the lips). A single sentence that bundles them lets the model skip some of them.
@@ -115,7 +114,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 🎬 Storyboard: <product> · <N> วิ · presenter <character>
 แหล่งไอเดีย: รูป 2 (ก่อน-หลัง), รูป 7 (วิธีใช้ 4 ขั้น)
 
-1. [P 4 วิ] <action> — พากย์: "..." — มือ: ซ้าย ถือ<…> / ขวา ว่าง→ชี้ลง · สินค้า มือซ้ายจนจบ — กราฟิก: pill "..."
+1. [P 4 วิ] <action> — พากย์: "..." — มือ: ซ้าย ถือ<…> / ขวา ว่าง→ชี้จุดเด่น · สินค้า มือซ้ายจนจบ — กราฟิก: pill "..."
 2. [H 4 วิ] <action> — (ไม่มีเสียงพูด) — มือ: ซ้าย <…> / ขวา <…> · สินค้า <…> — กราฟิก: zoom ...
 3. ...
 
