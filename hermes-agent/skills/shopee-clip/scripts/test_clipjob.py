@@ -25,6 +25,7 @@ cj.DOWNLOADS = []                                               # nor deletes fr
 cj.DIR = tempfile.mkdtemp(prefix="clipjob-jobs-")               # main() sweeps DIR: never the real jobs dir
 cj.WORK = tempfile.mkdtemp(prefix="clipjob-work-")
 cj.FLOW_STATE = tempfile.mkdtemp(prefix="clipjob-flowstate-")    # no roster: the character gate is inert
+cj.CHAR_DIR = tempfile.mkdtemp(prefix="clipjob-chars-")    # never the live portraits / male.txt (container run)
 cj.CREDITS_FILE = os.path.join(tempfile.mkdtemp(prefix="clipjob-credits-"), "flow-credits.json")
 cj.GATEWAY_PID = os.path.join(cj.WORK, "no-gateway.pid")            # never adopt the real gateway env
 cj.has_face = lambda img: True                                  # no test runs OpenCV; face tests override it
