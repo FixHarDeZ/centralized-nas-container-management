@@ -2994,3 +2994,21 @@ Fix: "mimo มีปัญหาแล้ว fallback ไป gemini เปลี
   `make hermes-skills` → restart hermes-gateway → agent.log should list the plugin; test = a vision call past the budget.
 - Watch: first real block (IU asks Fix instead of probing?), false blocks on a legit post frame sheet late in a long job
   (vision-more is the way out), first Haiku rescue → drop the Gemini TEMP fallback entry.
+
+## 2026-12-05 (3) — push + sync + restart (Fix: "push แล้ว sync + restart เลย")
+- Fix's push had not landed (origin still `4e5166d`); gh active = FixHarDeZ by then → pushed from here (`75b638e`).
+- Waited for torriden-cellmazing (🧑, open at 01:00) — delivered + auto-closed 01:22. No open job at sync/restart.
+- NAS clone was dirty with the earlier `--pull` copies = byte-identical to `548992e` → `git checkout --`. Live had 2 new
+  IU edits (02:04-02:05, during torriden): SKILL sibling-SKU line, product-image-prep "copy official render to refN.jpg"
+  → ported (`3f774d5`, router trimmed to 15360 B). Live SKILL then still ≠ repo (my rewording) → synced with
+  `DRIFT_OK=1` (copy in `/opt/data/clips/skill-drift/20261205-094355/`).
+- Container test run of the sync failed once: a test used น้องภูมิ and the container has the real `characters/male.txt`
+  → test module now isolates `CHAR_DIR` (`dff95a8`), as FLOW_STATE / CREDITS_FILE.
+- Synced `dff95a8` (shopee-clip 5 files, flow-driver 2). `docker restart hermes-gateway` 09:44:13 → Telegram connected
+  09:44:51, restarts 0. agent.log: `capability_check plugin=clip-vision-gate` (the `tools.override deny` line is the same
+  for every plugin; hooks are not capability-gated — `track_hook`). `hermes plugins list`: enabled 0.1.0.
+- E2E in the container: real `hermes_cli.plugins` discovery + `_dispatch_pre_tool_call_hooks` with a stub gate script →
+  `vision_analyze` blocked with the stub's message, `terminal` passed. Live gate on no open job → `{"allow": true}`.
+- Expect a Kuma DOWN/UP pair for hermes ~09:44 (no ops-bot window) — not an incident.
+- Watch: first real block in a job; whether IU asks Fix one line; the `_gate_blocked` exclusion assumes the block message
+  lands in the tool row's `content` — confirm on the first block; first Haiku rescue → drop Gemini TEMP.
