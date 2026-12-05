@@ -3012,3 +3012,12 @@ Fix: "mimo มีปัญหาแล้ว fallback ไป gemini เปลี
 - Expect a Kuma DOWN/UP pair for hermes ~09:44 (no ops-bot window) — not an incident.
 - Watch: first real block in a job; whether IU asks Fix one line; the `_gate_blocked` exclusion assumes the block message
   lands in the tool row's `content` — confirm on the first block; first Haiku rescue → drop Gemini TEMP.
+
+## 2026-12-05 (closed)
+- Fix: น้องบีม is a woman → flow-state `b618e7a8-….json` note "Both MALE" corrected to คิม MALE / บีม FEMALE (pointer to
+  `characters/male.txt`; backup `.bak-20261205`). `pick-character` keeps บีม in the pool (verified live).
+- State: all commits pushed (origin = this log's commit), live skills `dff95a8`, plugin `clip-vision-gate` loaded since
+  the 09:44 restart, no open job, no deploy record (skills sync + restart only; no compose change).
+- Open / watch: first real vision-gate block (IU asks Fix? `_gate_blocked` sees the block text in the tool row?); first
+  Haiku fallback rescue → remove the Gemini TEMP entry from `fallback_providers`; proposal 5 (timing accounting) not
+  asked. Other sessions' WIP left alone: ai-deck Dockerfile/compose, shopee-analyst notes, uv.lock.
