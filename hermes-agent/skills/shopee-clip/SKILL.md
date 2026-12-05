@@ -38,7 +38,8 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
    `session_search`.
    Duplicate check: `grep -i "<most specific type noun, not brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none (no `2>/dev/null`); exit 0 = read each hit. A duplicate is confirmed with Fix before any spend (it may ride on the
    ⚠️ line) — proof + buttons: `references/run-mode-gates.md` → Duplicate order.
-   Same game, other platform/edition/mode (🎬 vs 🧑) = no dup: new job, reuse the sources.
+   No dup: same game on another platform/edition/mode (reuse sources); same-brand sibling SKU (📌 board line
+   names the same-day sibling).
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
    `clipjob.py note <job> "<done; next>"` after Q1, the photo gate and the board (🎬: `new` here instead).
 1. **Intake** (before any question that costs time). Run
@@ -50,7 +51,7 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 2. **Q1 — mode** (`clarify`, one question, buttons):
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
    Do not guess from the product type. **A mode word in the order → skip Q1:** `gameplay` / `ฟุตเตจ` /
-   `footage` = 🎬, `presenter` (also in `presenter + graphic`) = 🧑; `+ graphic` names no mode (post, every mode). Rigid product (rack, shelf, device): add one line, Flow redrew its parts in 3 of 3 🧑/✋ jobs.
+   `footage` = 🎬, `presenter` (also in `presenter + graphic`) = 🧑; `+ graphic` names no mode (post, every mode). Rigid product (rack, shelf, device): add one line (Flow redrew its parts 3 of 3).
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`, one question): `["10 วิ (แนะนำ)", "20 วิ", "30 วิ", "40 วิ"]`.
    **🎬 skips Q2** (gameplay-clips picks 15–50 s; a length Fix names wins).
    One shot = one Flow generation of 3–10 s, never 11–15 (3 credits/s; `house-rules.md` → Credits). N = ceil(length / 10); size each shot to its speech (`--seconds`); clip = sum of shots.
@@ -143,11 +144,11 @@ Fix orders every clip in Telegram. This skill asks the questions, runs intake, a
 Fix's message → ask Fix one line, end the turn (house-rules).
 
 ## Talking to Fix
-- One status line when something blocks, sent then, not at the end. Credit cost goes inside any question
-  that spends credits. Short "ok/ได้" to your own go/no-go question = yes.
+- One status line when something blocks, sent then. Credit cost goes inside any question that spends
+  credits. "ok/ได้" to your own go/no-go question = yes.
 - **A long silent stretch needs a line** at each stage transition (post, 🤖 drive, frame review):
   `references/house-rules.md` → Status lines.
-- He reads on a phone: buttons over typing, no walls of text, never ask him to check a UI.
+- Phone reader: buttons over typing, no walls of text, never ask him to check a UI.
 - **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).
 - Senders parse no flags: `S/send_status.py` posts its FIRST argument as is (never `--help`).
