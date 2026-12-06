@@ -3021,3 +3021,58 @@ Fix: "mimo มีปัญหาแล้ว fallback ไป gemini เปลี
 - Open / watch: first real vision-gate block (IU asks Fix? `_gate_blocked` sees the block text in the tool row?); first
   Haiku fallback rescue → remove the Gemini TEMP entry from `fallback_providers`; proposal 5 (timing accounting) not
   asked. Other sessions' WIP left alone: ai-deck Dockerfile/compose, shopee-analyst notes, uv.lock.
+
+## 2026-12-06 🔎 — review of the 14 jobs 12-05 01:30 → 12-06 20:02 (Fix: "ตรวจงานของเมื่อวานกับวันนี้ … enhance อะไรได้อีกไหม")
+Read job records, state.db traces (Fix's messages, tool calls, reasoning size), every `subs.ass`, and a 1.5-fps contact
+sheet of every final (`/opt/data/cache/scratch/review1206/`). 13 delivered + `anitech-smf7200` OPEN (🧑 📝, packed 20:02,
+waiting on Fix's Flow gen) → **no sync / no restart this session.**
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| torriden-spot-cream | 🧑📝 | 42 | ✅ |
+| immziv-xbox-pad | 🎬 product footage | 401 | ⚠ 317 min "footage" = 4.5 h of planning, 40 mimo turns of 130-380k reasoning chars; hook `REAL LOOK / หน้าตาของจริงเป็นแบบนี้` over OFFICIAL Xbox colourways while the listing sells custom-shell pads (sticker); XBOX/Microsoft logo end card |
+| torriden-toner | 🧑📝 | 42 | ✅ |
+| dishrack-k10 | ✋📝 | 66 | ✅ (end sticker = tiny photo tile) |
+| teak-shelf | 🧑📝 | 48 | ✅ |
+| bwb-mist | 🧑📝 | 85 | ✅ post 60: IU caught `ห้ามลืม` burned as `5 มลืม` (thainum) and fixed it live with a test before delivery |
+| torriden-nad-30ml | 🧑📝 | 138 | ✅ (86 min = Fix's own Flow time) |
+| oppo-watch-5 | 🎬 product footage | 538 | ❌→✅ shipped 03:38 with the Gemini take speaking the hook TWICE (all boundaries shifted); Fix by ear 08:01; revision 140 min (cut take, re-gap, rebuild). Pills `AMOLED` / `iOS Android` sit on the model's eyes (both versions) |
+| inverter-76000 | 🧑📝 2 shots | 76 | ✅ male by order (CHAR_OK), dark set, spec conflict 76000 vs photos handled (no mAh) |
+| door-latch-304 | 🧑📝 6 s | 40 | ✅ |
+| ratchet38-led | 🧑📝 | 94 | ⚠ male clarify timed out (prep ~30 min); hand ASR-flag probe (two WhisperModels = OOM); `320 N.m` headline too small to read; sub `แรงบิด 320 ไฟ LED` has no unit |
+| deli-cs36 | 🧑📝 | 46 | ❌ the pen screwdriver turns into a pistol-grip DRILL from ~3 s to ~7 s and back (Flow drift; 📝 = Fix's file is his review, no idcheck) — same class as airnub 11-27 |
+| knockdown-house | 🧑📝 | 42 | ✅ |
+
+Watch items from 12-05:
+- vision gate: never fired (max 9 calls vs budget 8 on oppo; block is at budget+2) — still unproven live.
+- Haiku fallback: 0 activations, 0 mimo refusals since the 12-05 restart (agent.log + agent.log.1).
+- `credits`: used on boards, but `flow-credits.json` is still the 11-26 seed (every job was 📝 → IU spends nothing).
+- `pick-character` used ✓; `new` refused น้องเอิร์ธ on inverter → IU used `CHAR_OK=1` (order named a man) ✓. But
+  CHAR_OK also skips the rotation: เอิร์ธ ran twice on 12-06 (inverter 11:28, deli 17:41).
+- 🎬 time box: the ⏰ heartbeat line went to Fix on immziv (`heartbeat.json` gameplay_cap) — he was away, no answer.
+  The `timebox` key only rides note/stage output; IU called neither 10:57 → 16:01, and at 16:01 its own
+  `print(out[:800])` cut the JSON before the key (it sits after `events`). The box never reached IU in time.
+
+immziv detail: endcard_crop `--at` on a logo-only card crashed (`min() iterable argument is empty`: XBOX/Microsoft are
+in DROP_RE → kept=[]) and the tail scan picked the pad's A/B/X/Y letters as the "title"; ocr_scan gave TEXT verdicts on
+the product's own button letters (static shot = persistent); segplan put two picks of one window on the same `in`
+(duplicate seg; IU wrote it into the docstring instead of fixing it). Sticker cut by a hand green-key BFS.
+
+IU pushed `ff70dfb` to origin itself from the container (natural-vo duplicate-phrase rule, oppo revision 10:39).
+
+**Port:** 16 live edits pulled from `/opt/data/skills` (thainum fix + test, segplan docstring, 13 docs). Router +1288 B,
+house-rules +974 B, gameplay SKILL +528 B over DOC_BUDGETS → condensed (detail to long-commands / prompt-pack /
+gameplay-pitfalls; `test_X.py` reference fixed). Full gate 488 passed / 26 skipped (with pythainlp). Commit `3e35909`
+pushed. **Live is NOT synced** — live docs ≠ repo (condensed) → the next sync needs `DRIFT_OK=1` and must wait until
+anitech-smf7200 delivers.
+
+Proposals for Fix (not built), by cost:
+1. 🎬 wrap-up that reaches IU: `timebox` printed FIRST (own line) on every clipjob call, + the vision-gate plugin refuses
+   new `/opt/data/cache/scratch/*.py` writes on a 🎬 job past the box (narrow, fail-open) — immziv ~250 min over.
+2. Product-footage tools: endcard_crop logo-card mode (no crash, button glyphs never a title), ocr_scan treats 1-2-char
+   glyphs on a STATIC product shot as product print, segplan refuses/fixes two picks with the same `in`.
+3. VO take gate: `gen_vo_natural` refuses a take where ASR hears any phrase twice (oppo; deli-trash-can 11-30 earlier).
+4. 📝 product drift: add an identity question vs the ref to the post sheet read; a drift goes to Fix as a delivery
+   note (deli-cs36 drill, airnub 11-27).
+5. 🎬 pills off faces: build_v5 moves a pill out of a detected face box (oppo).
+6. `pick-character --male` (by recorded look, keeps the today/newest rotation) — ratchet clarify timeout, เอิร์ธ ×2.
