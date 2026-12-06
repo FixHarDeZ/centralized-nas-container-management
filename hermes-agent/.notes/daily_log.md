@@ -3029,18 +3029,18 @@ waiting on Fix's Flow gen) → **no sync / no restart this session.**
 
 | job | mode | min | verdict |
 |---|---|---|---|
-| torriden-spot-cream | 🧑📝 | 42 | ✅ |
+| torriden-spot-cream | 🧑📝 | 42 | ✅ (sheet checked) |
 | immziv-xbox-pad | 🎬 product footage | 401 | ⚠ 317 min "footage" = 4.5 h of planning, 40 mimo turns of 130-380k reasoning chars; hook `REAL LOOK / หน้าตาของจริงเป็นแบบนี้` over OFFICIAL Xbox colourways while the listing sells custom-shell pads (sticker); XBOX/Microsoft logo end card |
 | torriden-toner | 🧑📝 | 42 | ✅ |
 | dishrack-k10 | ✋📝 | 66 | ✅ (end sticker = tiny photo tile) |
 | teak-shelf | 🧑📝 | 48 | ✅ |
 | bwb-mist | 🧑📝 | 85 | ✅ post 60: IU caught `ห้ามลืม` burned as `5 มลืม` (thainum) and fixed it live with a test before delivery |
 | torriden-nad-30ml | 🧑📝 | 138 | ✅ (86 min = Fix's own Flow time) |
-| oppo-watch-5 | 🎬 product footage | 538 | ❌→✅ shipped 03:38 with the Gemini take speaking the hook TWICE (all boundaries shifted); Fix by ear 08:01; revision 140 min (cut take, re-gap, rebuild). Pills `AMOLED` / `iOS Android` sit on the model's eyes (both versions) |
+| oppo-watch-5 | 🎬 product footage | ~100 + 140 rev (538 wall incl. ~4.5 h Fix asleep) | ❌→✅ shipped 03:38 with the Gemini take speaking the hook TWICE (all boundaries shifted); Fix by ear 08:01; revision 140 min (cut take, re-gap, rebuild). Pills `AMOLED` / `iOS Android` sit on the model's eyes (both versions) |
 | inverter-76000 | 🧑📝 2 shots | 76 | ✅ male by order (CHAR_OK), dark set, spec conflict 76000 vs photos handled (no mAh) |
 | door-latch-304 | 🧑📝 6 s | 40 | ✅ |
 | ratchet38-led | 🧑📝 | 94 | ⚠ male clarify timed out (prep ~30 min); hand ASR-flag probe (two WhisperModels = OOM); `320 N.m` headline too small to read; sub `แรงบิด 320 ไฟ LED` has no unit |
-| deli-cs36 | 🧑📝 | 46 | ❌ the pen screwdriver turns into a pistol-grip DRILL from ~3 s to ~7 s and back (Flow drift; 📝 = Fix's file is his review, no idcheck) — same class as airnub 11-27 |
+| deli-cs36 | 🧑📝 | 46 | ❌ the pen screwdriver turns into a pistol-grip DRILL twice (~2-4 s, ~6-7 s), pen in between (Flow drift; 📝 = Fix's file is his review, no idcheck) — same class as airnub 11-27 |
 | knockdown-house | 🧑📝 | 42 | ✅ |
 
 Watch items from 12-05:
@@ -3063,8 +3063,9 @@ IU pushed `ff70dfb` to origin itself from the container (natural-vo duplicate-ph
 **Port:** 16 live edits pulled from `/opt/data/skills` (thainum fix + test, segplan docstring, 13 docs). Router +1288 B,
 house-rules +974 B, gameplay SKILL +528 B over DOC_BUDGETS → condensed (detail to long-commands / prompt-pack /
 gameplay-pitfalls; `test_X.py` reference fixed). Full gate 488 passed / 26 skipped (with pythainlp). Commit `3e35909`
-pushed. **Live is NOT synced** — live docs ≠ repo (condensed) → the next sync needs `DRIFT_OK=1` and must wait until
-anitech-smf7200 delivers.
+pushed. **Live is NOT synced.** Next sync only after anitech-smf7200 delivers: re-run `make hermes-skills ARGS=-n`,
+diff every DRIFT file against `3e35909`, port anything IU edited after 21:13 (live SKILL.md was edited 20:10 during
+anitech; more likely), and only then sync with `DRIFT_OK=1`.
 
 Proposals for Fix (not built), by cost:
 1. 🎬 wrap-up that reaches IU: `timebox` printed FIRST (own line) on every clipjob call, + the vision-gate plugin refuses
