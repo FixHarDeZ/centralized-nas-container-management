@@ -9,7 +9,9 @@ Gemini pauses at every newline of the script, and those pauses are the longest s
 So the cuts are chosen from real pauses: an ordered set of N-1 pauses that maximises
 sum(pause length) - SLOPE * sum(|pause middle - estimate|). Cut = middle of the pause.
 """
+import difflib
 import os
+import re
 import sys
 
 import numpy as np
@@ -112,3 +114,52 @@ def estimate_bounds(words, says):
                 break
         est.append(float(t))
     return est
+
+
+# oppo-watch-5 2026-12-06 (and deli-trash-can 11-30): Gemini read the hook line TWICE in one whole-script take; every
+# boundary after it slid, the clip shipped, Fix heard it. The ch/s warn and a word-by-word ASR compare both pass a
+# doubled line ("every word is there"). Count instead: a run of REPEAT_N letters the ASR hears more often than the
+# script says it is a phrase spoken twice.
+REPEAT_N = 12       # spoken letters (tone marks and spaces dropped)
+ECHO_RATIO = 0.75   # an ASR run this close to a run the script repeats is that echo
+_KEEP = re.compile(r"[ก-ฮะ-ฺเ-ๆa-z]")
+_MARKS = re.compile("[็-๎]")
+
+
+def _letters(text):
+    """[(letter, source index)] of a line: numbers spelled in Thai, lower case, no tone marks / spaces / punctuation."""
+    text = _MARKS.sub("", thainum.digits_to_thai(text).lower())
+    return [(c, i) for i, c in enumerate(text) if _KEEP.match(c)]
+
+
+def repeats(words, says, n=REPEAT_N):
+    """-> [{"text", "at": [t0, ...]}] for every n-letter run the take says more times than the script does.
+    words: [(text, t0, t1)] from Whisper; says: the plan's `say` lines."""
+    letters, times = [], []
+    for text, t0, _ in thainum.merge_digit_tokens(words):
+        for c, _ in _letters(text):
+            letters.append(c)
+            times.append(float(t0))
+    asr = "".join(letters)
+    script = "".join(c for c, _ in _letters(" ".join(says)))
+    # runs the script itself repeats (a deliberate echo); ASR spells them its own way (ชอด / ช็อต), so match fuzzily
+    twice = {script[i:i + n] for i in range(len(script) - n + 1) if script.count(script[i:i + n]) >= 2}
+    out, covered = [], [False] * len(asr)
+    for i in range(len(asr) - n + 1):
+        if covered[i]:
+            continue
+        chunk = asr[i:i + n]
+        hits, j = [], asr.find(chunk)
+        while j >= 0:
+            hits.append(j)
+            j = asr.find(chunk, j + n)
+        if len(hits) < 2 or len(hits) <= script.count(chunk):
+            continue
+        k = n                                    # grow the run while every occurrence still matches
+        while all(h + k < len(asr) and asr[h + k] == asr[hits[0] + k] for h in hits) and hits[0] + k < hits[1]:
+            k += 1
+        if not any(difflib.SequenceMatcher(None, chunk, t).ratio() >= ECHO_RATIO for t in twice):
+            out.append({"text": asr[hits[0]:hits[0] + k], "at": [round(times[h], 2) for h in hits]})
+        for h in hits:                           # the whole run is settled, echo or not
+            covered[h:h + k] = [True] * len(covered[h:h + k])
+    return out

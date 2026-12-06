@@ -249,6 +249,10 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
 - **Pill windows measured from adjacent phrases OVERLAP by construction** (`word − 0.1 … word + 0.3` on each
   side of a 0.2–0.5 s gap), and `check_pills` refuses `pills overlap` before any render: trim the earlier pill's
   `end` (or push the later `start`) until there is a real gap, keeping both windows inside the phrase they label.
+- **Pills avoid faces by themselves** (oppo-watch-5 2026-12-06: AMOLED / iOS Android on the models' eyes):
+  `product_build` reads 3 source frames per pill, moves a pill over a face below it (note `moved to y N`) or FLAGs
+  `no band is free` (drop it, move it in time, or give the pill a `"y"` — a set `y` is never moved). Haar misses a
+  face hidden behind a prop or blur, so the post sheet still looks at every pill.
 
 ## Steps 9–10 — gates, log, delivery
 Gates unchanged. Log row (written by `deliver --style footage`): `style:"footage"`, `category:<cat>`, `hook_id:"pft-N"`. In `notes`, record the

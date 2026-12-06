@@ -2,6 +2,8 @@
 import importlib.util
 import os
 
+import pytest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("product_build", os.path.join(HERE, "product_build.py"))
 pb = importlib.util.module_from_spec(spec)
@@ -47,3 +49,22 @@ def test_build_xfade_must_match_the_one_cut_segs_sliced_the_bed_for():
     assert "xfade 0.4" in pb.segs_problem(["/w/shot1.mp4", "/w/shot2.mp4"], 0.4, segs)
     assert pb.segs_problem(["a.mp4"], 0.4, segs) == ""          # not the shots cut_segs made
     assert pb.segs_problem(["shot1.mp4"], 0.4, None) == ""
+
+
+def test_pill_time_maps_to_its_source_shot_frame():
+    durs, xf = [2.0, 3.0, 2.5], 0.25
+    assert pb.shot_at(durs, xf, 0.5) == (0, 0.5)
+    assert pb.shot_at(durs, xf, 1.9) == (1, pytest.approx(0.15))         # inside the fade = the incoming shot
+    assert pb.shot_at(durs, xf, 5.0) == (2, pytest.approx(0.5))
+    assert pb.shot_at(durs, xf, 9.0) == (2, pytest.approx(2.45))         # past the footage: the held last frame
+
+
+def test_a_pill_over_a_face_moves_below_it_or_flags():
+    """oppo-watch-5 2026-12-06: AMOLED / iOS Android drawn over the models' eyes at y 210."""
+    assert pb.place_pill("AMOLED", []) == (pb.PILL_Y, None)
+    assert pb.place_pill("AMOLED", [[0, 600, 200, 900]]) == (pb.PILL_Y, None)          # face elsewhere
+    y, why = pb.place_pill("AMOLED", [[260, 150, 460, 380]])
+    assert y == 380 + pb.PILL_UP + 8 and "moved" in why
+    assert not pb._hits(pb.pill_rect("AMOLED", y), [260, 150, 460, 380])
+    y, why = pb.place_pill("iOS Android", [[0, 0, 611, 1053]])
+    assert y is None and "no band is free" in why

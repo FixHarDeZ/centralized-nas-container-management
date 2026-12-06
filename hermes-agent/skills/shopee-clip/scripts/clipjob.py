@@ -2192,6 +2192,28 @@ def deliver_problems(j, report, gfx, tags, acks=()):
     return probs
 
 
+# deli-cs36 2026-12-06: the pen screwdriver became a pistol-grip drill at 2-4 s and 6-7 s of a 📝 clip. Fix's file is
+# his review (no idcheck on 📝), and the post sheet - pill and sub moments - never compared it with the photo. One
+# answer from the post sheet read (postsheet.py --ref --every) is required; a drift goes to Fix as a note, his call.
+IDENTITY_RE = re.compile(r"^(match|drift:\S.*)$")
+
+
+def identity_problems(j, identity):
+    if not (j["mode"] in FLOW_MODES and j.get("refs") and j.get("production") == "prompt"):
+        return []
+    if not identity:
+        return ["--identity match | drift:<what>@<s>: 📝 shots skip idcheck, so the post sheet read answers it — "
+                "postsheet.py <final> --ref <refN.jpg> --every 1.5 (frame-check.md → Product identity)"]
+    if not IDENTITY_RE.match(identity.strip()):
+        return [f"--identity {identity!r}: match, or drift:<what>@<s> (e.g. 'drift:pen driver turns into a drill@2-4s')"]
+    return []
+
+
+def drift_text(j, identity):
+    return (f"ℹ️ {j['product']}: ในคลิปที่ส่ง สินค้าไม่ตรงรูป — {identity[6:].strip()[:300]}\n"
+            "post แก้ไม่ได้ ถ้าจะ gen ช็อตนั้นใหม่บอกไอยูได้ (เครดิตบัญชีฟิก) · ปล่อยไว้ก็ได้")
+
+
 # ---------------------------------------------------------------- I/O
 def path_of(job):
     return os.path.join(DIR, f"{job}.json")
@@ -2989,6 +3011,7 @@ def cmd_deliver(j, a):
     if not os.environ.get("CTA_OK"):
         probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
+    probs += identity_problems(j, a.identity)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
     rc, out, err = run(["python3", os.path.join(HERE, "verify-clip.py"), a.final])
@@ -3016,6 +3039,8 @@ def cmd_deliver(j, a):
         if acks:
             notes += " | flags accepted by Fix: " + "; ".join(f"{k} -> {v}" for k, v in acks)
         notes += "".join(f" | {n}" for n in report.get("notes") or [])
+        if a.identity:
+            notes += f" | identity {a.identity}"
         row = {"date": dt.date.today().isoformat(), "product": j["product"], "category": a.category,
                "style": a.style or j["mode"], "character": j.get("character"), "edit_id": edit_ids[-1] if edit_ids else None,
                "sha256": digest, "hook_id": a.hook_id, "post_hook": a.post_hook.strip(),
@@ -3051,6 +3076,8 @@ def cmd_deliver(j, a):
         done[name] = "ok"
         j["delivery"]["partial"] = done
         save(j)
+    if (a.identity or "").startswith("drift:") and not os.environ.get("CLIPJOB_NO_TG"):
+        notify(drift_text(j, a.identity))
     j["status"] = "delivered"
     j.pop("revision", None)
     j["delivery"] = {"at": iso(), "sha256": digest, "file": final, "sent": done, "logged": True}
@@ -3180,6 +3207,7 @@ def main(argv=None):
     s.add_argument("--post-hook", default=""); s.add_argument("--comment", default="")
     s.add_argument("--report"); s.add_argument("--style"); s.add_argument("--gfx"); s.add_argument("--hook-id"); s.add_argument("--category")
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
+    s.add_argument("--identity", help="📝 Flow job with refs: match | drift:<what>@<s> from the post sheet read")
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)
     s = sub.add_parser("note"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question

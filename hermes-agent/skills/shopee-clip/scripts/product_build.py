@@ -115,6 +115,82 @@ def check_pills(pills, total):
     return probs
 
 
+# oppo-watch-5 2026-12-06: "AMOLED" / "iOS Android" sat on the models' eyes in both versions - pills were drawn at
+# PILL_Y whatever the footage held. Before the render each pill's time is mapped back to its source shot frame (the
+# pill is not on it yet), faces are found there (facecheck.py --min, smaller than a presenter's), and a pill over a
+# face moves below it, or is FLAGged when no band is left above the subtitles. A pill with its own "y" is left alone.
+FACECHECK = os.path.join(HERE, "facecheck.py")
+FACE_MIN_PX = 70
+PILL_UP, PILL_DOWN = 24, 52      # drawtext box around y: 40 px Fredoka + boxborderw 14
+PILL_LOW_MAX = 628               # pill box bottom stays above the subtitle band (~690 with SUB_MARGINV 465)
+
+
+def shot_at(durs, xf, t):
+    """Final-timeline t -> (shot index, seconds into that shot); past the footage = the held last frame."""
+    off = 0.0
+    for k, d in enumerate(durs):
+        nxt = off + d - xf
+        if t < nxt or k == len(durs) - 1:
+            return k, max(0.0, min(t - off, d - 0.05))
+        off = nxt
+    return len(durs) - 1, max(0.0, durs[-1] - 0.05)
+
+
+def pill_rect(text, y):
+    w = 24 * len(text) + 28
+    x0 = (720 - w) / 2
+    return (x0, y - PILL_UP, x0 + w, y + PILL_DOWN)
+
+
+def _hits(r, f, pad=6):
+    return r[0] < f[2] + pad and f[0] - pad < r[2] and r[1] < f[3] + pad and f[1] - pad < r[3]
+
+
+def place_pill(text, faces, y=None):
+    """faces = boxes seen during the pill -> (y, note or None); y None = no free band (FLAG)."""
+    y = PILL_Y if y is None else y
+    moved = False
+    for _ in range(len(faces) + 1):
+        over = [f for f in faces if _hits(pill_rect(text, y), f)]
+        if not over:
+            break
+        y, moved = max(f[3] for f in over) + PILL_UP + 8, True
+    else:
+        return None, f"pill '{text}' covers a face at every height"
+    if y + PILL_DOWN > PILL_LOW_MAX:
+        return None, (f"pill '{text}' sits on a face and no band is free above the subtitles (face down to "
+                      f"y {max(f[3] for f in faces)}) - drop it, move it in time, or set its \"y\" by hand")
+    return y, (f"pill '{text}' moved to y {y}, below a face" if moved else None)
+
+
+def pill_faces(pills, shots, durs, xf, wd):
+    """{pill index: [face boxes]} from 3 source frames per pill, or None when the face check could not run."""
+    frames, owner = [], []
+    for i, p in enumerate(pills):
+        for j, t in enumerate((p["start"] + 0.15, (p["start"] + p["end"]) / 2, p["end"] - 0.15)):
+            k, local = shot_at(durs, xf, t)
+            f = os.path.join(wd, f"_pillface_{i}_{j}.jpg")
+            subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{local:.3f}", "-i", shots[k], "-frames:v", "1",
+                            "-vf", "scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280", f],
+                           capture_output=True)
+            if os.path.exists(f):
+                frames.append(f); owner.append(i)
+    if not frames:
+        return None
+    r = subprocess.run(["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+                        FACECHECK, "--min", str(FACE_MIN_PX), *frames], capture_output=True, text=True, timeout=300)
+    for f in frames:
+        os.remove(f)
+    try:
+        found = json.loads(r.stdout.strip().splitlines()[-1])["frames"]
+    except (ValueError, IndexError, KeyError):
+        return None
+    out = {}
+    for i, fs in zip(owner, found):
+        out.setdefault(i, []).extend(fs or [])
+    return out
+
+
 def fit(footage_s, vo_end, tail):
     """-> (total, hold_s, flags). Footage shorter than the VO is held on its last frame;
     longer footage is trimmed to the VO."""
@@ -227,8 +303,21 @@ def main():
     footage = sum(durs) - xf * (len(shots) - 1)
     total, hold, fit_flags = fit(footage, vo_end, float(plan.get("tail", 1.6)))
     flags += fit_flags
-    pills = plan.get("pills", [])
+    pills = sorted(plan.get("pills", []), key=lambda p: p["start"])
     flags += check_pills(pills, total)
+    auto = [i for i, p in enumerate(pills) if "y" not in p]
+    seen = pill_faces([pills[i] for i in auto], shots, durs, xf, wd) if auto else {}
+    if seen is None:
+        notes.append("pill face check could not run - read the pills on the post sheet")
+        seen = {}
+    for n, i in enumerate(auto):
+        y, why = place_pill(pills[i]["text"], seen.get(n, []))
+        if y is None:
+            flags.append(why)
+        else:
+            pills[i]["y"] = y
+            if why:
+                notes.append(why)
 
     # ---- 3. graph
     ins, fv, fa = [], [], []
@@ -248,12 +337,12 @@ def main():
         fa.append(f"[{al}][a{k}]acrossfade=d={xf}[ax{k}]")
         vl, al = f"vx{k}", f"ax{k}"
     chain = [f"tpad=stop_mode=clone:stop_duration={hold + 0.5:.3f}", f"trim=0:{total:.3f}", "setpts=PTS-STARTPTS"]
-    for i, p in enumerate(sorted(pills, key=lambda p: p["start"])):
+    for i, p in enumerate(pills):
         tf = os.path.join(wd, f"pill_{i}.txt")
         open(tf, "w", encoding="utf-8").write(p["text"])
         chain.append(f"drawtext=fontfile={fdir}/Fredoka-SemiBold.ttf:textfile={tf}:fontcolor=white:fontsize=40:"
                      f"borderw=3:bordercolor=0x5A2A4A:box=1:boxcolor={PILL_COLORS[i % 4]}@0.92:boxborderw=14:"
-                     f"x=(w-text_w)/2:y={PILL_Y}:enable='between(t,{p['start']:.3f},{p['end']:.3f})'")
+                     f"x=(w-text_w)/2:y={int(p.get('y', PILL_Y))}:enable='between(t,{p['start']:.3f},{p['end']:.3f})'")
     chain.append(f"ass={vo_ass}:fontsdir={fdir}:shaping=complex,format=yuv420p,"
                  "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv")
     fv.append(f"[{vl}]" + ",".join(chain) + "[vout]")

@@ -2482,3 +2482,17 @@ def test_a_blocked_call_costs_no_slot(gate):
     j = cj.load("wallshelf")
     assert cj.job_vision(j, t0 + 1000)["calls"] == 7
     assert cj.vision_gate("s1", "v9", f"{wd}/img9.jpg", t0 + 1000) is None
+
+
+def test_deliver_of_a_prompt_job_with_refs_needs_the_identity_answer():
+    """deli-cs36 2026-12-06: a drill replaced the pen screwdriver mid-clip; 📝 runs no idcheck, the post sheet never
+    compared the product with its photo."""
+    j = job(2, prod="prompt"); j["refs"] = ["/w/ref1.jpg"]
+    assert "postsheet.py" in cj.identity_problems(j, None)[0]
+    assert "drift:<what>@<s>" in cj.identity_problems(j, "pen ok")[0]
+    assert cj.identity_problems(j, "match") == [] and cj.identity_problems(j, "drift:drill@2-4s") == []
+    assert cj.identity_problems(dict(j, production="auto"), None) == []          # 🤖 shots had idcheck
+    assert cj.identity_problems(dict(j, refs=[]), None) == []
+    assert cj.identity_problems(dict(j, mode="gameplay"), None) == []
+    t = cj.drift_text(j, "drift: pen driver turns into a drill@2-4s")
+    assert "pen driver turns into a drill@2-4s" in t and "ปล่อยไว้ก็ได้" in t

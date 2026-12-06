@@ -179,6 +179,14 @@ def align_bounds(fr):
     segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(
         mono16, language="th", word_timestamps=True)
     words = [(w.word, w.start, w.end) for sg in segs for w in sg.words]
+    rep = vo_split.repeats(words, [ph["say"] for ph in P["phrases"]])
+    if rep and not os.environ.get("VO_REPEAT_OK"):     # oppo-watch-5 2026-12-06: the hook spoken twice shipped
+        for r in rep:
+            print(f"GATE FAIL: the take says '{r['text']}' {len(r['at'])}x (at {r['at']} s), the script fewer times")
+        sys.exit("GATE FAIL: a phrase is spoken twice in this take — every boundary after it slides. The raw take is "
+                 "kept (--take-out / --from-take file): cut the extra utterance into take_clean.wav, rerun with "
+                 "--from-take take_clean.wav (natural-vo.md → duplicate utterance), or request a new take. "
+                 "VO_REPEAT_OK=1 only after LISTENING and hearing it once (an ASR echo).")
     est = vo_split.estimate_bounds(words, [ph["say"] for ph in P["phrases"]])
     runs = vo_split.pauses(st, SR)
     chosen = vo_split.pick(runs, est)

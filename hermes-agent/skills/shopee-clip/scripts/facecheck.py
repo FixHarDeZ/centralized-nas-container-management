@@ -37,13 +37,13 @@ def skin_share(img, x, y, w, h):
     return float(skin.mean())
 
 
-def detect(img):
+def detect(img, min_px=MIN_PX):
     """-> (box or None, hits). img = BGR at any size; scaled to 720x1280 like every clip frame."""
     img = cv2.resize(img, (W, H))
     casc = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
     g = cv2.equalizeHist(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
     hits = [[int(x), int(y), int(w), int(h), round(skin_share(img, x, y, w, h), 3)]
-            for x, y, w, h in casc.detectMultiScale(g, 1.1, 5, minSize=(MIN_PX, MIN_PX))]
+            for x, y, w, h in casc.detectMultiScale(g, 1.1, 5, minSize=(min_px, min_px))]
     real = [h for h in hits if h[4] >= SKIN_MIN]
     if not real:
         return None, hits
@@ -51,8 +51,25 @@ def detect(img):
     return [x, y, x + w, y + h], hits
 
 
-def main():
-    img = cv2.imread(sys.argv[1]) if len(sys.argv) == 2 else None
+def faces(img, min_px):
+    """Every skin-checked face box [x0, y0, x1, y1] (pill placement needs all of them, not the biggest)."""
+    _, hits = detect(img, min_px)
+    return [[x, y, x + w, y + h] for x, y, w, h, sk in hits if sk >= SKIN_MIN]
+
+
+def main(argv=None):
+    """facecheck.py IMG -> the start-frame verdict; facecheck.py --min PX IMG [IMG ...] -> {"frames": [faces]}
+    (product_build's pill placement: models in product footage are smaller than a presenter)."""
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] == "--min":
+        px, files = int(argv[1]), argv[2:]
+        out = []
+        for f in files:
+            img = cv2.imread(f)
+            out.append(None if img is None else faces(img, px))
+        print(json.dumps({"frames": out}))
+        return 0
+    img = cv2.imread(argv[0]) if len(argv) == 1 else None
     if img is None:
         print(json.dumps({"error": "unreadable image"}))
         return 2

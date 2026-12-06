@@ -93,3 +93,16 @@ def test_estimates_digit_say_lines_too():
     words = vs.estimate_bounds(PS2_TAKE, PS2_SAY)
     digits = vs.estimate_bounds(PS2_TAKE, [*PS2_SAY[:2], "เลือกได้ 175 225 275 เกม", PS2_SAY[3]])
     assert digits == words
+
+
+def test_a_phrase_spoken_twice_is_found_and_a_clean_take_is_not():
+    """oppo-watch-5 2026-12-06: Gemini read the hook twice (whisper heard it at 0.0 and 3.56 s); the clip shipped and
+    Fix heard it. Calibrated on 15 real takes: only that one trips, at 10, 12 and 14 letters."""
+    says = ["ดูช็อตนี้ก่อน แล้วจะรู้ว่าทำไมคนพูดถึงสมาร์ทวอทช์", "จอ AMOLED แบตอยู่ได้ สิบ วัน"]
+    hook = [(" ดูชอดนี้ก่อน", 0.0, 0.8), (" แล้วจะรู้ว่าทำไม", 0.8, 1.9), ("คนพูดถึง", 1.9, 2.5), (" Smartwatch", 2.5, 3.2)]
+    again = [(w, a + 3.56, b + 3.56) for w, a, b in hook]
+    tail = [(" จอ AMOLED", 7.2, 8.0), (" แบตอยู่ได้", 8.0, 8.8), (" 10", 8.8, 9.1), (" วัน", 9.1, 9.4)]
+    rep = vs.repeats(hook + again + tail, says)
+    assert len(rep) == 1 and rep[0]["at"] == [0.0, 3.56] and rep[0]["text"].startswith("ดูชอดนีกอน")
+    assert vs.repeats(hook + tail, says) == []
+    assert vs.repeats(hook + again + tail, [says[0], says[0], says[1]]) == []        # the script says it twice too
