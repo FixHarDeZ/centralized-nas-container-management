@@ -47,9 +47,17 @@ def test_moving_scene_without_a_caption_is_not_text():
     assert p < oc.PERSIST_SCENE and oc.verdict(p) == "MOVING"
 
 
-def test_a_still_shot_reads_text_the_sheet_must_clear_it():
-    frames = [scene(1)] * 9                     # nothing moves: conservative, never auto-cleared
-    assert oc.verdict(oc.persistence(frames, BOX)) == "TEXT"
+def test_a_still_shot_reads_still_and_goes_to_the_sheet():
+    """immziv-xbox-pad 2026-12-06: a static pad shot's buttons read TEXT and never reached the sheet read."""
+    frames = [scene(1)] * 9                     # nothing moves: TEXT by persistence, but the whole frame is still
+    p, still = oc.persistence(frames, BOX), oc.frame_still(frames)
+    assert oc.verdict(p) == "TEXT" and still >= oc.STILL_FRAME and oc.verdict_in_shot(p, still) == "STILL"
+
+
+def test_a_burned_line_over_a_moving_shot_stays_text_in_shot():
+    frames = [with_caption(scene(s)) for s in range(9)]
+    still = oc.frame_still(frames)
+    assert still < oc.STILL_FRAME and oc.verdict_in_shot(oc.persistence(frames, BOX), still) == "TEXT"
 
 
 def test_an_empty_box_cannot_be_judged_the_sheet_decides():

@@ -846,19 +846,40 @@ def male_names():
         return set()
 
 
-def character_pool(t=None):
-    """Female roster names with a portrait, minus every face used today and the newest clip's face (only the
-    newest when that leaves fewer than POOL_MIN)."""
+MALE_POOL_MIN = 2          # 4 men on file: POOL_MIN would always fall back and keep today's face (เอิร์ธ ×2 12-06)
+MALE_PICK_H = 6            # a `pick-character --male` pool lets `new` take one of its men for this long
+MALE_PICK = os.environ.get("CLIPJOB_MALE_PICK", os.path.join(CHAR_DIR, "male-pick.json"))
+
+
+def character_pool(t=None, male=False):
+    """Roster names with a portrait (female, or `male` = characters/male.txt), minus every face used today and the
+    newest clip's face (only the newest when that leaves fewer than POOL_MIN / MALE_POOL_MIN)."""
     today = dt.date.fromtimestamp(now() if t is None else t).isoformat()
     rows = [r for r in read_jsonl(CLIP_LOG) if r.get("character")]
     newest = rows[-1]["character"] if rows else None
     used = {r["character"] for r in rows if r.get("date") == today}
     males = male_names()
-    names = [n for n in roster_names() if n not in males and character_image(n)]
+    if male:
+        names = [n for n in roster_names() + sorted(males) if n in males and character_image(n)]
+        names = list(dict.fromkeys(names))
+    else:
+        names = [n for n in roster_names() if n not in males and character_image(n)]
     pool, fallback = [n for n in names if n not in used and n != newest], False
-    if len(pool) < POOL_MIN:
+    if len(pool) < (MALE_POOL_MIN if male else POOL_MIN):
         pool, fallback = [n for n in names if n != newest], True
     return {"pool": pool, "newest": newest, "today": sorted(used), "males": sorted(males), "fallback": fallback}
+
+
+def male_pick_pool(t=None):
+    """Men offered by the last `pick-character --male` within MALE_PICK_H, else []."""
+    try:
+        with open(MALE_PICK, encoding="utf-8") as f:
+            m = json.load(f)
+        if (now() if t is None else t) - _epoch(m["at"]) < MALE_PICK_H * 3600:
+            return list(m.get("pool") or [])
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    return []
 
 
 def character_check(name, t=None):
@@ -867,8 +888,11 @@ def character_check(name, t=None):
     if os.environ.get("CLIPJOB_CHAR_OK"):
         return
     if name in male_names():
-        raise Refused(f"{name} is in characters/male.txt — a male presenter only when Fix names him "
-                      "(then CLIPJOB_CHAR_OK=1); otherwise `clipjob.py pick-character`")
+        if name in male_pick_pool(t):
+            return
+        raise Refused(f"{name} is in characters/male.txt — an order for a man (ตัวละครผู้ชาย): `clipjob.py "
+                      "pick-character --male` and use a man from its pool; Fix named him: CLIPJOB_CHAR_OK=1; "
+                      "otherwise `clipjob.py pick-character`")
     info = character_pool(t)
     if name in roster_names() and name not in info["pool"]:
         why = "the newest clip's face" if name == info["newest"] else "already used today"
@@ -880,18 +904,63 @@ TIMEBOX_MIN = 150     # 🎬 work minutes (waits on Fix excluded): 41 delivered 
                       # ones 175-545 (rs3 351, ittw 349, gta6 498) all in footage exploration
 
 
-def timebox(j):
-    """🎬 past TIMEBOX_MIN of work -> the wrap-up order for note/stage output, else None."""
+def timebox_work(j, t=None):
+    """🎬 work minutes when past TIMEBOX_MIN, else None (other modes, revisions)."""
     if j.get("mode") != "gameplay" or j.get("revision"):
         return None
-    t = now()
+    t = now() if t is None else t
     tl = timeline(j, t, job_asks(j, t), queue_gate(j, t))
     work = tl["total_min"] - tl["wait_fix_min"]
-    if work < TIMEBOX_MIN:
+    return work if work >= TIMEBOX_MIN else None
+
+
+def timebox(j, t=None):
+    """🎬 past TIMEBOX_MIN of work -> the wrap-up order (first key of every clipjob output), else None."""
+    work = timebox_work(j, t)
+    if work is None:
         return None
     return (f"🎬 {work} min of work, past the {TIMEBOX_MIN}-min time box: no new sources, downloads or experiments. "
             "Build from the best footage already counted (DUR down to that count, 15 s floor), name what was cut "
             "in deliver --notes, and send Fix one status line now (he can answer ส่งเท่าที่มี / ทำต่อ).")
+
+
+# immziv-xbox-pad 2026-12-06: 401 min, ~250 past the box. The box rode only note/stage output; the agent called
+# neither for 5 h of execute_code probes, and its own print(out[:800]) cut the JSON before the key. The plugin
+# (hermes-agent/plugins/clip-vision-gate) now asks `clipjob.py tool-gate` before a working tool call: past the box
+# it blocks ONE call with the wrap-up order, again every TIMEBOX_AGAIN_MIN work minutes. Fail open.
+TIMEBOX_TOLD = os.environ.get("CLIPJOB_TIMEBOX_TOLD", "/opt/data/clips/timebox-told.json")   # outside DIR
+TIMEBOX_AGAIN_MIN = 60
+TIMEBOX_TOOLS = ("terminal", "execute_code", "write_file", "patch")
+
+
+def timebox_gate(tool, t=None):
+    """-> a one-time block message for this tool call, or None."""
+    if tool not in TIMEBOX_TOOLS:
+        return None
+    t = now() if t is None else t
+    j = active_job(t)
+    if not j:
+        return None
+    work = timebox_work(j, t)
+    if work is None:
+        return None
+    try:
+        with open(TIMEBOX_TOLD, encoding="utf-8") as f:
+            told = json.load(f)
+    except (OSError, ValueError):
+        told = {}
+    last = told.get(j["job"])
+    if isinstance(last, (int, float)) and work < last + TIMEBOX_AGAIN_MIN:
+        return None
+    told[j["job"]] = work
+    os.makedirs(os.path.dirname(TIMEBOX_TOLD) or ".", exist_ok=True)
+    tmp = TIMEBOX_TOLD + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(told, f)
+    os.replace(tmp, TIMEBOX_TOLD)
+    return (f"BLOCKED ONCE (clip time box, job {j['job']}): {timebox(j, t)} This {tool} call did not run. Run it "
+            f"again only if it builds from footage already counted; the next reminder comes after "
+            f"{TIMEBOX_AGAIN_MIN} more work minutes.")
 
 
 def job_asks(j, end):
@@ -3115,6 +3184,7 @@ def main(argv=None):
     s = sub.add_parser("note"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
+    s = sub.add_parser("tool-gate", help=argparse.SUPPRESS); s.add_argument("--tool", default="")   # the plugin's
     s = sub.add_parser("vision-more"); s.add_argument("job")
     s.add_argument("--fix", required=True, help="Fix's own words asking for another look")
     s = sub.add_parser("credits")
@@ -3123,6 +3193,7 @@ def main(argv=None):
     s.add_argument("--reset", help="YYYY-MM-DD of the next credit reset, when Flow shows it")
     s.add_argument("--src", default="", help="'live read' or 'Fix'")
     s = sub.add_parser("pick-character"); s.add_argument("--seed", type=int)
+    s.add_argument("--male", action="store_true", help="the order asks for a man (characters/male.txt)")
     s = sub.add_parser("wait"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("stage"); s.add_argument("job"); s.add_argument("text", metavar="name")
     s = sub.add_parser("plate"); s.add_argument("job"); s.add_argument("state", choices=PLATE_STATES)
@@ -3135,6 +3206,14 @@ def main(argv=None):
     s.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)       # the deliver timer
     s.add_argument("--token", help=argparse.SUPPRESS); s.add_argument("--after", type=float, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    if a.cmd == "tool-gate":         # the plugin, before a working tool call on a 🎬 job: never an error
+        try:
+            msg = timebox_gate(a.tool)
+        except Exception as e:      # fail open
+            print(json.dumps({"allow": True, "error": str(e)[:200]}))
+            return 0
+        print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
+        return 0
     if a.cmd == "vision-gate":       # every vision_analyze: no env adoption, no close sweep, never an error
         try:
             msg = vision_gate(a.session, a.call or None, a.url)
@@ -3148,6 +3227,13 @@ def main(argv=None):
         sweep_closes()
 
     def out(obj):
+        if isinstance(obj, dict) and isinstance(obj.get("job"), str):   # the time box rides EVERY job command,
+            try:                                                         # first, so a cut print still shows it
+                tb = timebox(load(obj["job"]))
+            except Exception:
+                tb = None
+            if tb:
+                obj = {"timebox": tb, **{k: v for k, v in obj.items() if k != "timebox"}}
         print(json.dumps(obj, ensure_ascii=False, indent=1)[:6000])
         return 0
 
@@ -3272,13 +3358,19 @@ def main(argv=None):
                                 "credits --set N --src 'live read'|'Fix' [--reset YYYY-MM-DD]"})
         if a.cmd == "pick-character":
             import random
-            info = character_pool()
+            info = character_pool(male=a.male)
             if not info["pool"]:
-                raise Refused("no female roster name with a portrait is left — create a character "
-                              "(flow-driver templates/character-prompt.md) or ask Fix")
+                raise Refused(f"no {'male' if a.male else 'female'} roster name with a portrait is left — create a "
+                              "character (flow-driver templates/character-prompt.md) or ask Fix")
             pick = random.Random(a.seed).choice(info["pool"])
-            return out({"pick": pick, **info,
-                        "next": f"name {pick} on the board; new ... --character {pick}"})
+            nxt = f"name {pick} on the board; new ... --character {pick}"
+            if a.male:          # the order said "a man": `new` takes any man of this pool (no clarify, no CHAR_OK)
+                os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
+                with open(MALE_PICK, "w", encoding="utf-8") as f:
+                    json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
+                nxt += (" — or another man of `pool` whose recorded look fits the product better "
+                        f"(`new` accepts any of them for {MALE_PICK_H} h)")
+            return out({"pick": pick, **info, "next": nxt})
         if a.cmd == "cost":
             if a.job:
                 return out(cost([shot_seconds(s) for s in load(a.job)["shots"]], a.res))

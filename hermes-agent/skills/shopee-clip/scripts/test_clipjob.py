@@ -2088,6 +2088,49 @@ def test_gameplay_note_past_the_time_box_tells_iu_to_wrap_up(tmp_path, monkeypat
     assert "155" in tb and "no new sources" in tb
 
 
+
+def _gameplay_at(tmp_path, monkeypatch, minutes):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
+    monkeypatch.setattr(cj, "clarify_spans", lambda a, b: [])
+    monkeypatch.setattr(cj, "TIMEBOX_TOLD", str(tmp_path / "told" / "timebox-told.json"))
+    assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
+                    "--workdir", str(tmp_path / "w")]) == 0
+    t0 = cj._epoch(cj.load("g-1")["created"])
+    monkeypatch.setattr(cj, "now", lambda: t0 + minutes * 60)
+    return t0
+
+
+def test_the_time_box_is_the_first_key_of_any_job_command(tmp_path, monkeypatch, capsys):
+    """immziv-xbox-pad 2026-12-06: IU printed out[:800] of a stage call and the box (after `events`) was cut."""
+    _gameplay_at(tmp_path, monkeypatch, 160)
+    capsys.readouterr()
+    assert cj.main(["status", "g-1"]) == 0
+    raw = capsys.readouterr().out
+    assert raw.lstrip("{ \n").startswith('"timebox"') and "160 min" in raw[:300]
+
+
+def test_tool_gate_blocks_one_working_call_past_the_box_then_again_an_hour_later(tmp_path, monkeypatch):
+    t0 = _gameplay_at(tmp_path, monkeypatch, 100)
+    assert cj.timebox_gate("execute_code") is None                       # inside the box
+    monkeypatch.setattr(cj, "now", lambda: t0 + 151 * 60)
+    assert cj.timebox_gate("read_file") is None                          # reading is not working
+    msg = cj.timebox_gate("execute_code")
+    assert msg.startswith("BLOCKED ONCE") and "g-1" in msg and "no new sources" in msg
+    assert cj.timebox_gate("terminal") is None                           # told once
+    monkeypatch.setattr(cj, "now", lambda: t0 + 205 * 60)
+    assert cj.timebox_gate("terminal") is None
+    monkeypatch.setattr(cj, "now", lambda: t0 + 212 * 60)
+    assert "212 min" in cj.timebox_gate("terminal")                      # +60 work minutes: again
+
+
+def test_tool_gate_stays_out_of_flow_jobs_and_fails_open(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "none"))
+    assert cj.timebox_gate("terminal") is None
+    monkeypatch.setattr(cj, "timebox_gate", lambda tool: 1 / 0)
+    assert cj.main(["tool-gate", "--tool", "terminal"]) == 0
+    assert json.loads(capsys.readouterr().out)["allow"] is True
+
+
 # ---------------------------------------------------------------- shade sets (shades.py)
 def shade_job(tmp_path, product="Lip Mask"):
     return cj.intake_job("s-1", product, mode="presenter", workdir=str(tmp_path))
@@ -2284,6 +2327,30 @@ def test_plugin_shim_only_asks_for_vision(monkeypatch, capsys):
     assert "gate broken rc=2" in capsys.readouterr().err
 
 
+def test_plugin_shim_asks_the_time_box_only_while_a_gameplay_job_is_open(tmp_path, monkeypatch):
+    path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
+    if not os.path.exists(path):
+        pytest.skip("plugin source lives in the repo, not in the synced skills dir")
+    spec2 = importlib.util.spec_from_file_location("cvg2", path)
+    shim = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(shim)
+    jobs = tmp_path / "jobs"; jobs.mkdir()
+    monkeypatch.setattr(shim, "JOBS", str(jobs))
+    calls = []
+
+    class R:
+        stdout = json.dumps({"block": "BLOCKED ONCE (clip time box, job g): x"}) + "\n"
+        returncode, stderr = 0, ""
+    monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
+    (jobs / "p.json").write_text(json.dumps({"status": "open", "mode": "presenter"}))
+    assert shim._pre_tool_call("execute_code", {"code": "1"}) is None and not calls
+    (jobs / "g.tmp").write_text("x"); os.replace(jobs / "g.tmp", jobs / "g.json")      # a save moves the dir mtime
+    (jobs / "g.json").write_text(json.dumps({"status": "open", "mode": "gameplay"}))
+    os.utime(jobs, (1, 1))                                                             # force a fresh scan
+    res = shim._pre_tool_call("execute_code", {"code": "1"})
+    assert res["action"] == "block" and calls[-1][-3:] == ["tool-gate", "--tool", "execute_code"]
+    assert shim._pre_tool_call("read_file", {"path": "/x"}) is None and len(calls) == 1
+
+
 # ---------------------------------------------------------------- Flow credits (one file, Fix 2026-12-05)
 def test_credits_line_says_a_passed_reset_is_unread(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
@@ -2362,6 +2429,34 @@ def test_pick_character_command(roster, monkeypatch, capsys):
     assert cj.main(["pick-character", "--seed", "1"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["pick"] in out["pool"] and out["pick"] not in ("น้องมิรา", "น้องคิม")
+
+
+def test_male_order_picks_by_rotation_and_new_takes_that_pool(roster, monkeypatch, capsys):
+    """12-06: ratchet38's 'which man?' clarify timed out (~30 min) and inverter + deli both ran น้องเอิร์ธ under
+    CLIPJOB_CHAR_OK, which skips the rotation."""
+    ch = os.path.dirname(cj.character_image("น้องคิม"))
+    with open(os.path.join(ch, "male.txt"), "w", encoding="utf-8") as f:
+        f.write("# men\nน้องคิม\nน้องเอิร์ธ\nน้องภูมิ\nน้องวิน\n")
+    for n in ("น้องเอิร์ธ", "น้องภูมิ", "น้องวิน"):
+        open(os.path.join(ch, f"{n}.jpg"), "wb").write(b"x")
+    monkeypatch.setattr(cj, "MALE_PICK", os.path.join(ch, "male-pick.json"))
+    with open(cj.CLIP_LOG, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"date": "2026-12-04", "character": "น้องเอิร์ธ"}, ensure_ascii=False) + "\n")
+        f.write(json.dumps({"date": "2026-12-04", "character": "น้องมุก"}, ensure_ascii=False) + "\n")
+    monkeypatch.setattr(cj, "now", lambda: roster)
+    info = cj.character_pool(roster, male=True)
+    assert set(info["pool"]) == {"น้องคิม", "น้องภูมิ", "น้องวิน"} and not info["fallback"]   # เอิร์ธ ran today
+    with pytest.raises(cj.Refused, match="pick-character --male"):
+        cj.character_check("น้องภูมิ", roster)
+    capsys.readouterr()
+    assert cj.main(["pick-character", "--male", "--seed", "3"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["pick"] in info["pool"] and "น้องมุก" not in out["pool"]
+    cj.character_check("น้องวิน", roster)                       # any man of that pool, no CHAR_OK
+    with pytest.raises(cj.Refused, match="male.txt"):
+        cj.character_check("น้องเอิร์ธ", roster)                # today's man stays out
+    with pytest.raises(cj.Refused, match="male.txt"):
+        cj.character_check("น้องวิน", roster + 7 * 3600)        # the pick expires
 
 
 # ---------------------------------------------------------------- pack after a prompt edit (wallshelf-304)

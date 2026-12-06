@@ -29,11 +29,11 @@ audio stream is refused (exit 4: silent music, the "bed ran out" failure) — po
 
 Pick syntax: [A:]W<n>[@<t>][:hero|:window][+wide][+win_x=N][+hero_x=N][+max=S]
   W<n>   window number from the table; @t = start there (source s, inside the window), default start
-         of the window — a pick WITHOUT @t always gets the window's `lo`, so when one window yields
-         two picks pin BOTH with increasing @t (each > lo): a pin at/before lo leaves both picks on
-         the same `in`, neither counts as "later", and each takes the full window (duplicate footage).
-         A pick ends at the window end or at the next pick that starts later in the same window,
-         whichever comes first.
+         of the window. Two picks of one window need different starts: pin all but one with @t (the
+         unpinned one starts at the window start). A pick ends at the window end or at the next pick
+         that starts later in the same window, whichever comes first. Two picks starting within one
+         frame of each other are refused (immziv-xbox-pad 2026-12-06: a pin at the window start left
+         both on the same `in` = the same footage twice).
   :hero  9:16 full-screen shot (default the first pick is NOT assumed hero — say it).
 --endcard F  endcard_crop.json: its "seg" becomes the LAST seg at its own fixed length. crop null =
              refused unless --endcard-wide (whole 16:9 frame; build_v5 needs crop or wide).
@@ -109,6 +109,11 @@ def place(picks, wins, fps):
             raise SystemExit(f"{n[0]}:W{n[1]} is picked {len(free)} times without a start: pin all but one with @t")
         for p in free:
             p["in"] = p["lo"]
+        ins = sorted(group, key=lambda q: q["in"])
+        for x, y in zip(ins, ins[1:]):
+            if y["in"] - x["in"] < 1.0 / fps:
+                raise SystemExit(f"{x['raw']} and {y['raw']} both start at {x['in']:.2f} s in {n[0]}:W{n[1]} = the "
+                                 f"same footage twice: pin the later one with @t past {x['in']:.2f}")
         for p in group:
             later = [q["in"] for q in group if q is not p and q["in"] > p["in"]]
             end = min([p["hi"], *later])

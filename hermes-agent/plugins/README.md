@@ -8,5 +8,7 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
 # once: add the name to plugins.enabled in /opt/data/config.yaml, then restart hermes-gateway (plugins load at boot)
 ```
 
-- `clip-vision-gate` — `pre_tool_call` on `vision_analyze` only; asks `skills/shopee-clip/scripts/clipjob.py vision-gate`
-  (rules live there and ship with the skills sync). Fails open.
+- `clip-vision-gate` — `pre_tool_call` on `vision_analyze` (asks `clipjob.py vision-gate`) and, while an open job is 🎬,
+  on `terminal`/`execute_code`/`write_file`/`patch` (asks `clipjob.py tool-gate`: one blocked call with the time-box
+  order past `TIMEBOX_MIN`, again every 60 work minutes). Rules live in `skills/shopee-clip/scripts/clipjob.py` and
+  ship with the skills sync; the shim itself needs a reinstall + restart. Fails open.

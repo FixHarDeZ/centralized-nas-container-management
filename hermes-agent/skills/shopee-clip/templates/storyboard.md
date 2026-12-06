@@ -207,9 +207,10 @@ male rule below — skip the create: the outfit goes into the prompt's look line
   in every shot so chained scenes keep one face. **When the roster holds more than one man, pick by whether that
   character's RECORDED LOOK fits this clip's setting** — the prompt's look line is written from it, so a
   work-uniform character would dress a lifestyle clip; a male pick is never a random roll, and the board names the
-  one chosen. An order that names only the GENDER (ตัวละครผู้ชาย) counts as the ask: pick the fitting man by
-  look as above and run `new` with `CLIPJOB_CHAR_OK=1` — the refusal fires even though the order requested a
-  male, because the guard reads the NAME, not the order.
+  one chosen. An order that names only the GENDER (ตัวละครผู้ชาย) counts as the ask, never a clarify: run
+  `clipjob.py pick-character --male` (men minus today's faces and the newest; 12-06 ran เอิร์ธ twice under
+  `CLIPJOB_CHAR_OK`), pick the man of its `pool` whose recorded look fits, and run `new` WITHOUT `CLIPJOB_CHAR_OK`
+  (it accepts any man of that pool for 6 h). `CLIPJOB_CHAR_OK=1` stays for a person Fix NAMED.
 - **Write the prompt's presenter line from that character's recorded look, never her NAME and never a generic
   "young Thai woman"** (`references/house-rules-history.md`). Looks of all twelve: `flow-driver` `references/flow-steps.md`
   step 2; flow-state `roster_note` = only the last three added. `pack`/`reserve` refuse a name in the prompt

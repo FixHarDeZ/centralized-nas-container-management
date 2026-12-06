@@ -192,3 +192,13 @@ def test_a_split_screen_window_picked_without_an_offset_is_named(tmp_path, capsy
     rc, out = run(tmp_path, capsys, "--dur", "15.5", "--picks", "W4@31.9:hero+hero_x=480,W1,W2+win_x=-420,W3,W4+wide,W5",
                   split=(2, 4))
     assert rc == 0 and "SPLIT-SCREEN" not in out
+
+
+def test_two_picks_of_one_window_on_the_same_start_are_refused(tmp_path, capsys):
+    """immziv-xbox-pad 2026-12-06: a pin at the window start + an unpinned pick of the same window both got the
+    window's `in` -> the same footage twice in the clip."""
+    import pytest
+    with pytest.raises(SystemExit, match="same footage twice"):
+        run(tmp_path, capsys, "--dur", "15.5", "--picks", "W4@28.11:hero,W1,W2,W4,W5")
+    rc, out = run(tmp_path, capsys, "--dur", "15.5", "--picks", "W4@31.9:hero,W1,W2,W3,W4,W5")
+    assert rc == 0

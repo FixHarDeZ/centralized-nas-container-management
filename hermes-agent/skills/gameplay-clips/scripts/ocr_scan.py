@@ -22,11 +22,14 @@ picture moves; scene content moves with it. Measured on that job's three sources
 shots 0.67 / 0.82 / 0.88, the HUAWEI title + edition 0.92 / 0.93 -> TEXT; the same line over a still white
 shot 0.45 -> BORDER (the sheet read); scene reads ('96' x2, '中', 'J') 0.0 -> MOVING.
   TEXT    persist >= PERSIST_TEXT: burned text -> dirty. Crop its band out or move the in/out
-          (product-footage.md). Final: no further probing. A still product shot can also read TEXT;
-          only the sheet read below may clear it as print ON the product.
+          (product-footage.md). Final: no further probing.
+  STILL   would be TEXT, but the WHOLE shot holds still (frame persistence >= STILL_FRAME), so persistence
+          cannot tell print ON the product from a burned line (immziv-xbox-pad 2026-12-06: a static pad shot's
+          A/B/X buttons read TEXT 0.91-1.0, frame 0.88-1.0; the freeclip Thai line over moving shots sat at
+          frame 0.02). It goes on the hit sheet like MOVING / BORDER.
   MOVING  persist < PERSIST_SCENE: moves with the picture (product geometry, texture).
   BORDER  in between.
-MOVING / BORDER hits: ONE vision read of the sheet this script writes (<OUT stem>_hits.jpg, a crop
+MOVING / BORDER / STILL hits: ONE vision read of the sheet this script writes (<OUT stem>_hits.jpg, a crop
 around every such hit) settles them all. Never write your own pixel / OCR probes for a hit.
 """
 import json
@@ -36,6 +39,8 @@ import sys
 
 PERSIST_TEXT = 0.5      # >= : burned text (calibrated, see the docstring)
 PERSIST_SCENE = 0.4     # <  : moves with the picture
+STILL_FRAME = 0.7       # >= : the whole frame holds still (static 0.88-1.0, logo card 0.47-0.52, moving 0.0-0.18)
+FRAME_W = 320           # frame persistence is measured on a downscaled frame
 SPAN = 0.5              # s each side of the hit
 PERSIST_N = 9           # frames over 2*SPAN
 EDGE = 40               # FIND_EDGES level that counts as an edge pixel
@@ -78,6 +83,17 @@ def verdict(persist):
     if persist >= PERSIST_TEXT:
         return "TEXT"
     return "MOVING" if persist < PERSIST_SCENE else "BORDER"
+
+
+def frame_still(frames):
+    """Whole-frame edge persistence of the probe frames (downscaled), or None."""
+    small = [im.resize((FRAME_W, max(1, round(FRAME_W * im.height / im.width)))) for im in frames]
+    return persistence(small, (0, 0, small[0].width, small[0].height)) if small else None
+
+
+def verdict_in_shot(persist, still):
+    v = verdict(persist)
+    return "STILL" if v == "TEXT" and still is not None and still >= STILL_FRAME else v
 
 
 def probe_times(t, t0, t1, dur=None, span=SPAN, n=PERSIST_N):
@@ -169,9 +185,11 @@ def main(argv):
             grab(src, x, f)
             frames.append(Image.open(f).convert("L"))
             os.remove(f)
+        still = frame_still(frames)
         for i in items:
             i["persist"] = persistence(frames, box_of(i["box"]))
-            i["verdict"] = verdict(i["persist"])
+            i["frame"] = still
+            i["verdict"] = verdict_in_shot(i["persist"], still)
         result[str(t)] = items
 
     with open(out, "w") as f:
@@ -186,8 +204,12 @@ def main(argv):
     if text:
         print(f"TEXT at {', '.join(f'{x:g}' for x in text)} s = burned text, dirty (a score under 0.6 is often a Thai "
               f"line, not noise) -> crop its band out or move the in/out (product-footage.md). Final, no more probes")
+    still = sorted({float(t) for t, v in result.items() if any(i["verdict"] == "STILL" for i in v)})
+    if still:
+        print(f"STILL at {', '.join(f'{x:g}' for x in still)} s = the whole shot holds still, persistence cannot tell "
+              "print on the product from a burned line -> on the sheet below")
     if sheet:
-        print(f"MOVING/BORDER hits -> ONE vision read of {sheet} settles them all (product print / texture = clean, "
+        print(f"MOVING/BORDER/STILL hits -> ONE vision read of {sheet} settles them all (product print / texture = clean, "
               f"a caption = dirty). Do not write pixel or OCR probes for a hit")
     if not result:
         print("CLEAN: no hit")

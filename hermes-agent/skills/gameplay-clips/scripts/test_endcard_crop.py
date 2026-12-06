@@ -70,3 +70,24 @@ def test_top_corner_logos_are_dropped():
     assert {d["text"]: d["why"] for d in dropped}["SQUARE ENIX"] == "corner"
     crop, problem = ec.plan_crop(kept, dropped, 1920, 1080, 720)
     assert crop is not None and problem is None, problem
+
+
+def test_controller_button_glyphs_are_never_the_title():
+    """immziv-xbox-pad 2026-12-06: the tail scan kept '·B' (an Xbox pad's B button) as the title, crop 210x158."""
+    pad = [(box(1060, 402, 1100, 440), "·B", 0.8), (box(1200, 300, 1240, 340), "CB", 0.7),
+           (box(500, 300, 900, 380), "ELITE", 0.9)]
+    kept, dropped = ec.classify(pad, 1920, 1080)
+    assert [k["text"] for k in kept] == ["ELITE"]
+    assert {d["text"]: d["why"] for d in dropped} == {"·B": "glyph", "CB": "glyph"}
+
+
+def test_a_logo_only_card_is_a_problem_not_a_crash():
+    """--at on immziv's XBOX / Microsoft card crashed: min() of an empty title list."""
+    logo = [(box(656, 252, 1268, 784), "XBOX", 0.95)]
+    ms = [(box(768, 520, 1152, 600), "Microsoft", 0.9)]
+    samples = [(36.5, *ec.classify(logo, 1920, 1080)), (38.6, *ec.classify(ms, 1920, 1080))]
+    assert all(not k for _, k, _ in samples)
+    p = ec.logo_only(samples)
+    assert "logo-only card (Microsoft, XBOX)" in p and "PRODUCT" in p
+    assert ec.logo_only([(1.0, *ec.classify(CARD, 1920, 1080))]) is not None      # NINTENDO SWITCH dropped there too
+    assert ec.logo_only([(1.0, [], [])]) is None

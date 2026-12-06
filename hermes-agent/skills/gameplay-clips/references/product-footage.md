@@ -109,7 +109,7 @@ and `hook_id: "pft-N"`.
   a `text` run** (a small corner title passes unseen while the window reads clean). Confirm every candidate
   window with `ocr_scan.py SRC START END out.json 0.5` before cutting. Every hit carries a verdict: **TEXT = burned
   text, dirty, final** (crop its band out or move the in/out — never re-prove it with your own pixel/OCR scripts);
-  **MOVING / BORDER = one vision read of the `<out>_hits.jpg` sheet it writes**, which settles them all. A score
+  **MOVING / BORDER / STILL (a static shot) = one vision read of the `<out>_hits.jpg` sheet it writes**, which settles them all. A score
   under 0.6 is NOT noise: RapidOCR has no Thai model, so a Thai legal line ("สื่อเพื่อการโฆษณา | สี รูปร่าง…")
   reads as Latin gibberish at 0.5-0.6 (huawei-freeclip2s-2 2026-12-04: 44 min of probes called it scene content
   and the clip shipped with it). `windows.py` lists such reads per window as `WEAK=` — scan those windows.
@@ -130,7 +130,7 @@ and `hook_id: "pft-N"`.
   `speech` span is proved with `vad_check.py SRC START DUR` first: no speech there = a false VAD on the music →
   re-run `windows.py … --song` to drop the speech spans instead of cutting those seconds away. The OCR side is
   not stable between runs (the same file's `text` runs differ from run to run), so re-scan the surviving window
-  with `ocr_scan.py SRC START END out.json 0.5`: its TEXT hits are exclusions, its MOVING / BORDER hits go on the
+  with `ocr_scan.py SRC START END out.json 0.5`: its TEXT hits are exclusions, its MOVING / BORDER / STILL hits go on the
   `<out>_hits.jpg` sheet for ONE vision read — OCR reads product geometry as text (an earbud tip as `O`, a stem
   recess as `0`, moulded L/R as letters), and a hit that is a product part does not dirty the window.
 - **A persistent corner title is cropped out of the source, not refused**: take its box from the OCR hits (a

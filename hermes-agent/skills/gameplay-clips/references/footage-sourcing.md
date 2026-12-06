@@ -165,8 +165,8 @@ Measured on a 2:50 PS5 gameplay trailer: vision tiles gave roughly 5–8 s of ga
   # STEP defaults to 1.0 s; pass 0.5 when a short caption is suspected (a sub-second check the 1 fps map can miss)
   ```
   `rapidocr-onnxruntime` lands in an ephemeral uv env (nothing installed on the host), about 1 s per frame.
-- Each hit carries `verdict` (edge persistence over ±0.5 s): TEXT = a burned super, final; MOVING / BORDER = one
-  vision read of the `<OUT>_hits.jpg` sheet. Never drop a hit for a low score (Thai reads as gibberish at 0.5-0.6).
+- Each hit carries `verdict` (edge persistence over ±0.5 s): TEXT = a burned super, final; MOVING / BORDER / STILL (a static shot: print
+  or super, persistence cannot tell) = one vision read of the `<OUT>_hits.jpg` sheet. Never drop a hit for a low score (Thai reads as gibberish at 0.5-0.6).
 - Read the map, not the pictures: contamination falls out as a time range (legal micro-caption, date/availability card), while text printed ON the product (device logos, cartridge-slot labels, HUD) appears the same way — keep those, drop only supers. Place every seg in/out outside the supers, then re-run OCR at the planned in points as the final check.
 - **Cross-tabulate instead of eyeballing:** join the OCR map with the ASR gap list and print each gap as `clean=[…] dirty=[…]` seconds — the clean seconds inside a gap are the only seg candidates, and every text range drops out without opening a single frame.
 - OCR still misses low-contrast or heavily stylised titles, so keep the contact-sheet pass for cards and logos; OCR is the gate for small body text and for anything whose presence you would otherwise be guessing.

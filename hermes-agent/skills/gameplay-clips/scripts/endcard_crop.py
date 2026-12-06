@@ -63,10 +63,27 @@ def classify(result, w, h):
         corner = (cx < 0.15 * w or cx > 0.85 * w) and (cy > 0.6 * h or cy < 0.15 * h)
         alnum = re.sub(r"[^0-9A-Za-z]", "", text)
         badge = len(alnum) <= 3 and any(c.isdigit() for c in alnum)   # oblivion: the Switch 2 badge read "B2"/"92"
-        why = ("words" if DROP_RE.search(text) else "badge" if badge else "bottom" if cy > 0.9 * h
-               else "corner" if corner else None)
+        # immziv-xbox-pad 2026-12-06: a controller's A/B/X/Y buttons read "·B" / "CB" / "KB" and the tail scan took
+        # them for the title (crop 210x158 on the pad). Two letters or fewer is a glyph, never a title.
+        glyph = len(alnum) <= 2 and not any(c.isdigit() for c in alnum)
+        why = ("words" if DROP_RE.search(text) else "badge" if badge else "glyph" if glyph
+               else "bottom" if cy > 0.9 * h else "corner" if corner else None)
         (dropped if why else kept).append({"text": text, "rect": [round(v) for v in r], **({"why": why} if why else {})})
     return kept, dropped
+
+
+LOGO_WORDS = re.compile(r"xbox|microsoft|playstation|sony|nintendo|switch|steam|epic games", re.I)
+
+
+def logo_only(samples):
+    """-> the problem line when the scanned frames show only platform / maker logos (a product film's end card,
+    immziv-xbox-pad: XBOX then Microsoft; --at on it crashed with an empty title list), else None."""
+    logos = sorted({d["text"] for _, _, ds in samples for d in ds if d.get("why") == "words"
+                    and LOGO_WORDS.search(d["text"])})
+    if not logos:
+        return None
+    return (f"logo-only card ({', '.join(logos)}): no title to crop. A product clip ends on the PRODUCT (sticker / "
+            "hero shot), not on a platform or maker logo; for a game trailer use \"wide\" on the full frame")
 
 
 def union(rects):
@@ -189,11 +206,12 @@ def main(argv=None):
         if run and core and not (run[0] <= core[0] <= run[1]):
             core = run                          # the fullest frames are a different run: stay in the long one
         res = {"src": os.path.abspath(a.src)}
-        if not run:
-            res["problem"] = f"no title text in {times[0]:.1f}-{times[-1]:.1f} s — widen --tail or give --at"
+        sel = [s for s in samples if core[0] <= s[0] <= core[1]] if run else []
+        kept = [k for _, ks, _ in sel for k in ks]
+        if not kept:
+            res["problem"] = logo_only(samples) or (f"no title text in {times[0]:.1f}-{times[-1]:.1f} s — widen "
+                                                   "--tail or give --at")
         else:
-            sel = [s for s in samples if core[0] <= s[0] <= core[1]]
-            kept = [k for _, ks, _ in sel for k in ks]
             dropped = [d for _, _, ds in sel for d in ds]
             crop, problem = plan_crop(kept, dropped, size[0], size[1], a.window_h)
             card_in = round(max(run[0], core[0] - LEAD) if not a.at else times[0], 2)

@@ -126,7 +126,7 @@ Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame r
 - Style reference: Shopee Video `sv.shopee.co.th/share-video/KUNZuOMsCgCKQAICAAAAAA==`.
 
 ## Character pick (🧑)
-`clipjob.py pick-character` (females with a portrait; males = `characters/male.txt`; minus today's faces + the
+`clipjob.py pick-character` (women with a portrait; `--male` = an order for a man; minus today's faces + the
 newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person). Looks: `templates/storyboard.md`.
 
 ## Storyboard gate (Flow modes)
