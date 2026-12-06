@@ -3077,3 +3077,50 @@ Proposals for Fix (not built), by cost:
    note (deli-cs36 drill, airnub 11-27).
 5. 🎬 pills off faces: build_v5 moves a pill out of a detected face box (oppo).
 6. `pick-character --male` (by recorded look, keeps the today/newest rotation) — ratchet clarify timeout, เอิร์ธ ×2.
+
+## 2026-12-06 (2) 🛠 — Fix: "ที่แนะนำมาทั้งหมดทำได้เลย" → all 6 proposals built, live synced, plugin 0.2.0
+Commits `fd19e8d` (1, 2, 6) + `9a9d19a` (3, 4, 5), pushed; full local gate 503 passed / 26 skipped.
+1. **🎬 time box reaches IU.** `timebox` is now the FIRST key of every clipjob job output (immziv's `print(out[:800])`
+   cut it after `events`). New hidden `clipjob.py tool-gate --tool T`: past TIMEBOX_MIN it blocks ONE
+   terminal/execute_code/write_file/patch call with the wrap-up order, again every 60 work-min; stamp
+   `/opt/data/clips/timebox-told.json` (outside the jobs dir). Plugin `clip-vision-gate` 0.2.0 asks it only while an
+   open job is 🎬 (in-process check cached on the jobs-dir mtime; saves are tmp+replace so mtime moves). Replay on
+   immziv (tools used 10:00-16:30: execute_code 157, terminal 19): box crossed 13:11 → block at 13:11 (+14:11, 15:11…);
+   the old path reached IU at 16:01. E2E on the installed plugin (temp CLIPJOB_DIR copy of immziv, open): read_file
+   free, execute_code BLOCKED ONCE 0.6 s, terminal next = allowed 0.4 s, vision unaffected.
+2. **Product-footage tools.** endcard_crop: ≤2-letter glyphs never a title (`glyph`), logo-only card = `problem:
+   logo-only card (…)` instead of the min() crash (repro on immziv trailer: tail scan had picked `·B` 33.52 s);
+   segplan refuses two picks of one window starting within a frame (`same footage twice`); ocr_scan `STILL` verdict
+   = TEXT on a shot whose whole frame holds still (frame persistence ≥0.7, 320 px) → goes on the hit sheet.
+   Calibrated: immziv button shots frame 0.88-1.0, XBOX logo card 0.47-0.52, freeclip Thai line over moving shots 0.02.
+3. **VO repeat gate.** `vo_split.repeats()` (12 spoken letters, tone marks/spaces dropped, numbers via thainum; a run
+   the script itself repeats is matched fuzzily, ratio 0.75) → gen_vo_natural `GATE FAIL … 2x` exit before alignment
+   (raw take kept; `VO_REPEAT_OK=1` after listening). Whisper-small calibration on 15 real takes: only oppo's original
+   take trips (hook at 0.0 / 3.56 s); oppo take_v2 + take_clean, immziv ×2, 11 other takes clean at n=10/12/14.
+4. **📝 identity.** `postsheet.py --ref refN.jpg --every S` (REF tile first + identity question in the ASK line,
+   whole-clip sampling); `deliver --identity match|drift:<what>@<s>` REQUIRED on presenter/product/hands jobs with
+   refs and production=prompt — **the next 📝 delivery gets one refusal**; a drift → clip-log notes + one ℹ️ to Fix.
+   Doc: frame-check.md → Product identity.
+5. **Pills off faces (product_build).** Each pill's time maps to its source shot frame (`shot_at`, xfade-aware, held
+   last frame), 3 frames per pill through `facecheck.py --min 70 IMG…` (new multi-frame mode), pill over a face moves
+   below it (`place_pill`, note `moved to y N`) or FLAGs `no band is free`; a pill with its own `"y"` is kept. On
+   oppo's shots: AMOLED 210 → 497. **Haar misses a face behind a prop/blur** (oppo iOS Android: star prop) — post
+   sheet still checks. graphics_layer still assumes the fixed pill band (report pills are 3-tuples).
+6. **`pick-character --male`**: men (male.txt + portrait) minus today's faces + newest, own minimum 2 (POOL_MIN 5
+   would always fall back with 4 men); writes `characters/male-pick.json`, `new` accepts any man of that pool 6 h
+   without CHAR_OK. storyboard.md Character pick rewritten (no clarify, no CHAR_OK for a gender-only order).
+**Live:** anitech-smf7200 delivered 21:54 + auto-closed 21:59 → re-checked no live edit after 20:11 → `DRIFT_OK=1`
+sync **live = `9a9d19a`** (520 container tests; the 9 drift files = the already-ported edits, saved under
+`skill-drift/20261206-220018`) → plugin 0.2.0 tar into /opt/data/plugins → **gateway restart 22:01** (capability_check
+line same as 12-05; "default plugins ensure failed" also at the previous boot = old).
+**Repairs:** oppo-watch-5 re-delivered 22:04 as `oppo-watch-5-rev` (sha 099f18b1…, 0 credits): outputs backed up to
+`work/oppo-watch-5/bak_1206/` → product_build re-ran on take_clean (repeat gate passed) → `subs.timeline.json` + report
+subs byte-identical to the backup → graphics_layer check+render `layout OK` → frames 4.8-8.9 s read: AMOLED on the chest
+(was on the eyes), iOS Android on hair above the star prop → reopen (seconds) + deliver with IU's own 10:38 args + new
+notes; auto-close 22:09. **deli-cs36 + immziv NOT touched — Fix decides:** deli = regen shot 1 in Flow (~30 credits, his
+gen; a reopened 📝 job waiting on Flow gates every new order → reopen + pack in one go only after his OK; his deliver
+then needs `--identity`). immziv = the claim is the hook itself (`pft-8` "หน้าตาของจริง…" / REAL LOOK on a brand film
+that is not the real product) → swap needs a hooks.md pick + new whole-script take (repeat gate) + vo_end/gap re-fit +
+build_v5 + new `--hook-id`; offered `pft-3` (WATCH FIRST) / `pft-4` (ONE FEATURE: ปุ่มแชร์) — pft-1 is in the last 5 rows.
+**Watch next:** first live tool-gate block on a 🎬 job (stderr `gate broken` = shim/clipjob mismatch), first repeat-gate
+trip, first pill move on a real build, first `pick-character --male`, the one `--identity` refusal on the next 📝 deliver.
