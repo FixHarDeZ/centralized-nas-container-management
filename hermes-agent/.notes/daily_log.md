@@ -3124,3 +3124,5 @@ that is not the real product) → swap needs a hooks.md pick + new whole-script 
 build_v5 + new `--hook-id`; offered `pft-3` (WATCH FIRST) / `pft-4` (ONE FEATURE: ปุ่มแชร์) — pft-1 is in the last 5 rows.
 **Watch next:** first live tool-gate block on a 🎬 job (stderr `gate broken` = shim/clipjob mismatch), first repeat-gate
 trip, first pill move on a real build, first `pick-character --male`, the one `--identity` refusal on the next 📝 deliver.
+**จบงาน 22:1x:** oppo-watch-5 `-rev` auto-closed (status delivered/closed), no open job. Repo pushed through `5e7d8ba`
+(notes); live skills `9a9d19a`, plugin 0.2.0 running. Pending on Fix only: deli-cs36 regen yes/no, immziv hook pft-3/pft-4.
