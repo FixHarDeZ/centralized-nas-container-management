@@ -29,8 +29,11 @@ audio stream is refused (exit 4: silent music, the "bed ran out" failure) — po
 
 Pick syntax: [A:]W<n>[@<t>][:hero|:window][+wide][+win_x=N][+hero_x=N][+max=S]
   W<n>   window number from the table; @t = start there (source s, inside the window), default start
-         of the window (or right after the previous pick of the same window). A pick ends at the
-         window end or at the next pick that starts later in the same window, whichever comes first.
+         of the window — a pick WITHOUT @t always gets the window's `lo`, so when one window yields
+         two picks pin BOTH with increasing @t (each > lo): a pin at/before lo leaves both picks on
+         the same `in`, neither counts as "later", and each takes the full window (duplicate footage).
+         A pick ends at the window end or at the next pick that starts later in the same window,
+         whichever comes first.
   :hero  9:16 full-screen shot (default the first pick is NOT assumed hero — say it).
 --endcard F  endcard_crop.json: its "seg" becomes the LAST seg at its own fixed length. crop null =
              refused unless --endcard-wide (whole 16:9 frame; build_v5 needs crop or wide).

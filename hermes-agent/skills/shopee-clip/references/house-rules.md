@@ -37,10 +37,8 @@
 - **After the order, run end to end without per-step confirmation** (Fix: "หลังผมสั่งครั้งแรกทำตั้งแต่ต้นจนจบได้เลยนะ").
   The standing gates still hold: storyboard approval, per-shot review, cost in any spending question
   (`references/run-mode-gates.md`).
-- **The job row exists from intake** (`clipjob.py intake`, router step 0, since 2026-11-19): before it a 🧑 job had
-  no row until the board was approved, and after a mimo `content_filter` refusal wiped the history (nual-loop-240w
-  2026-11-18: every such refusal so far left the next turn with `history=0`) Hermes spent 46 min rebuilding the job
-  from `session_search`. `note` each stage; save the board you sent as `<workdir>/board.txt`. A resumed session
+- **The job row exists from intake** (`clipjob.py intake`, router step 0): a mimo refusal wipes the history
+  (nual-loop-240w 2026-11-18 spent 46 min rebuilding from `session_search`). `note` each stage; save the board you sent as `<workdir>/board.txt`. A resumed session
   reads `status` (`stage`, `last`) and the workdir, never re-runs intake or re-asks Q1/Q2.
 - **A shot Fix sends back with a defect range named on it is repaired, not re-asked and not re-genned:**
   freeze-cover the range (same audio, same length, 0 credits), then `ready` the repaired file — recipe in
@@ -91,7 +89,8 @@
   them, never a scratch sender (they also stamp the time `clip_heartbeat` reads); a `clarify` is typed
   straight into the tool call: run `send_status.py --check "<string>"` on EVERY string you type — each
   `question`, each choice, and `deliver`'s `--caption` / `--post-hook` / `--comment` / `--notes` — then type that
-  exact string (a check covers only what it was pointed at).
+  exact string (a check covers only what it was pointed at). It catches CJK/full-width only: proofread for Latin
+  spliced inside a Thai word (`graฟิก`) and correct a garbled line in the very next message.
   **A multi-line board goes out from its file:** `<workdir>/board.txt` → `send_status.py --check "$(cat <file>)"`,
   then send the SAME `"$(cat <file>)"`. Never send a flagged line, never quote the characters when correcting —
   describe the word ("พิมพ์ผิด 1 คำเป็นอักขระแปลก ๆ ที่บรรทัดนั้น"); never leave the corrupted line as the last word.
@@ -115,10 +114,8 @@ Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame r
 - Caption pills are ours (post-production, EN/คำยืม ≤2 words); **Flow renders no on-screen text at all**.
 - Short but interesting (Fix: "คลิปไม่ต้องยาวแต่น่าสนใจ"). Structure: short hook → 1–2 selling points → a short closer (no link line).
 - Vertical 9:16, Thai voiceover, sound on. No shop name or wordmark on screen, and never ask Fix for one (2026-10-26).
-- **Speak a brand name in the voiceover only when its Thai reading is certain**; otherwise name the product type
-  (the wordmark is on the product in frame anyway). When two vision reads of the same printed wordmark name
-  different brands, the mark is illegible at that resolution — keep it out of VO and pills, and judge product
-  identity by shape, colour and counts instead.
+- **Speak a brand name in the VO only when its Thai reading is certain** (else the product type). Two reads naming
+  different brands = illegible mark: keep it out of VO and pills; judge identity by shape, colour and counts.
 - Per-run artifacts: `templates/style-card.md` block in every prompt; hook by category, least recently used
   (`perf.py pick-hook`, never the same `hook_id` for a category within 5 rows); hashtags from the category pool in
   `templates/hashtags.md` (4 product + 3 vibe + 1 platform).
@@ -138,18 +135,19 @@ newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person).
 - Shots chain (shot K+1 starts from shot K's last frame) and are submitted ≥5 min apart (Fix: "นานหน่อยแต่คุณภาพดี").
   🧑: a last frame without her face (a hands-only close-up) is never a start frame — `clipjob.py startframe` /
   `ingest` / `pack` take the newest earlier shot whose last frame shows her (facecheck.py, Haar), or none (character
-  chip + refs only). uneed-pb-1 2026-11-18: shot 3 started on hands-only shot 2 → a new woman three gens running.
+  chip + refs only; uneed-pb-1 2026-11-18 got a new woman three gens running).
 - The frame check asks of every shot: did the planned action happen? did the product keep its shape and size? No = defect.
   The product half is code-gated: `ready` refuses a Flow shot with refs until `clipjob.py idcheck` made the
   refs + 6-frame sheet of THAT file and `--identity match|drift:<what>` records the verdict (aukey-pby92
   2026-11-18: the powerbank morphed between 2 s and 5 s; a 3-frame check with no reference passed it to Fix).
 
 ## Skill sync
-- Source of truth is the repo: `centralized-nas-container-management/hermes-agent/skills/`. Every sync overwrites
-  the three skills (shopee-clip, flow-driver, gameplay-clips) and refuses while an in-place edit is not pulled
-  (`sync.sh --pull`). To keep a change: edit the clone, commit, push, then
-  `cd /opt/data/centralized-nas-container-management && bash hermes-agent/skills/sync.sh` (tests run first), or
-  ask Fix for `make hermes-skills`.
+- Source of truth = the repo (`hermes-agent/skills/`); every sync overwrites the three skills and refuses while an
+  in-place edit is not pulled. Keep a change: edit the clone, commit, push, then `bash hermes-agent/skills/sync.sh`
+  in `/opt/data/centralized-nas-container-management` (tests first), or ask Fix for `make hermes-skills`. A
+  RUNTIME-only fix dies at the next sync: port it, or say so in the delivery.
+- Tests are pytest-only (`python3 test_<x>.py` tests nothing): `uv run --with pytest --with pillow [--with
+  pythainlp] python -m pytest <skill>/scripts/test_<x>.py -q`, then read the `N passed` line.
 
 ## No link CTA (Fix 2026-12-04)
 - No ลิงก์ / ใต้คลิป / คำอธิบาย / พิกัด / ตะกร้า / "ไปดูรายละเอียด" line, no `Link below!` pill, no point-down pose

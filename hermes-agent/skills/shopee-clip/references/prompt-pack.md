@@ -18,7 +18,16 @@ not proof that 🤖 cannot work.
    list is complete; do not re-run it (that re-spams the chat) just because the output names no photos.
 4. Last, the 🤖 offer (Fix 2026-11-23): start shot + ≈credits of the shots left, with the reply-keyboard button
    `🤖 ไอยูกด Flow แทน · <job>`. ingest's start-frame message and ready's gate note carry the same button while a
-   shot is left; none after a `fallback` (auto stays locked once Flow failed).
+   a shot is left; none after a `fallback` (auto stays locked once Flow failed).
+
+## `pack` dies mid-send (network reset, timeout)
+`pack` calls `save(j)` only after EVERY send returns — header, reference photos, each prompt, then the 🤖 offer.
+A send that raises therefore leaves the job looking untouched (`status` still `pending`, no `pack_msg`) while Fix
+ALREADY has the header, the refs and the prompt in his chat. Recover with `clipjob.py pack <job> --no-send`: it
+records `state: packed` and the log line while sending nothing, and re-validates the shot files on the way.
+Never re-run a bare `pack` after a mid-run failure — every message goes out a second time and the chat is spammed.
+Only the message that actually failed is missing (usually the 🤖 offer): cover it with one status line instead,
+and put the failure in the job's `note` so the next session knows why no offer button is in the chat.
 
 ## Fix changes his mind: 🤖 takeover
 - His tap arrives as text → `clipjob.py decide --text "<text>"` only. It switches the job to auto (packed shots
@@ -95,6 +104,7 @@ does not say — the ≥5 min gap between submits, the per-shot credit estimate,
 Fix's own submits spend his Flow credits like 🤖. `ingest` records the published rate for the shot's length
 (3 credits/s at 720p) with `credits_est`, so the clip-log row has a number (it was `null` on six 📝 jobs of
 11-19..22). A different real figure from Fix goes into `--notes`.
+Credits short after his Q3 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
 - **Read the error dialog yourself with a vision call before telling Fix anything about credits.** The gateway's

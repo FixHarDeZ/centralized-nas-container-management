@@ -67,11 +67,27 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   against each ref's own garment mean — matching the OTHER garment is a product punch, matching NEITHER is a
   background lock the frame-edge rule cannot catch. Only then stop after one retry and go straight to
   `:auto`/`:face`, and spend the time on the rest of the chain.
+  **When the product shares its hue with the surface it stands on (warm wood on a warm floor), neither probe can
+  tell a product lock from a background lock** — both surfaces read the same colour and the same smoothness, so
+  the patch-mean comparison has no power and an edge-density comparison is equally inconclusive. Plan `:auto` for
+  that beat instead of iterating windows on a colour that has two possible owners; if `:product` is kept anyway,
+  ONE vision read of a frame AT a time inside the window is what settles where the centre landed. Never hand-edit
+  the centre to "fix" it either way — the frame-edge rejection still applies.
+  **A ref that holds MORE than one product part (a bottle beside its box, a device with its case) can lock onto the
+  part that is NOT the beat's subject:** the other part is often the biggest patch of the ref's hue and sits still,
+  so the centre lands on a static prop while the beat is about the item in her hand — check the centre against what
+  the beat shows before accepting it. A lock on the wrong piece of the same set is as unusable as a background
+  lock: take `:auto`/`:face` for that beat and name the swap in the delivery.
   Judge candidates from the WRITTEN PLAN FILE, not stdout — stdout wraps the run as
   `{wrote, plan, skipped}` while `--out` holds the plan itself (`{"punch": […]}`), so a loop reading stdout's
   `plan` key sees `null` on every working candidate. And reject a punch whose centre lands on a frame edge (a
   corner cx/cy = the colour lock caught the background or her leggings, not the product): a usable centre sits
-  inside the frame with margin, and the fix is the next window, never a hand-edited coordinate. A black / white /
+  inside the frame with margin, and the fix is the next window, never a hand-edited coordinate.
+  **An interior centre that disagrees with its own label still needs one frame check:** a `:face` lock landing
+  far outside every face box `layout_probe` measures for the scene is not her face — draw a crosshair at (cx,cy)
+  on ONE frame inside the window and spend a read on what sits there. If it lands on the beat's subject (the
+  product being worked on), the punch is good: keep it and note the label swap in the delivery; if it lands on
+  nothing the beat is about, drop the punch. Judge a lock by what its centre sits on, never by the `on:` tag. A black / white /
   grey ref has no hue, so `:product` / `:auto` REPORT SUCCESS with exactly such a corner centre (x≈717, y≈1273
   on 720×1280) instead of failing — reject that lock like any edge hit, then either move the punch to the nearest
   steady-face window ≥1 s inside or adjacent to the promised beat (name the moved punch in the delivery) or leave
@@ -80,6 +96,10 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 (it keeps the hanger and drops the wall), while a room scene with bedding and props does not — that one is `rect`
 on a tight crop of ONE unit, because a whole-photo `rect` sticker carries the neighbouring unit and contradicts
 the prompt's exactly-ONE lock. Judge from the background itself, not from "lifestyle vs packshot".
+  **Test the cut before committing to it (free, seconds):** run `cut_layers(src, h, cut)` on the ref and count the
+  alpha coverage of the result — 1.00 means the background never flooded (glitter, star confetti, a busy pale-pink
+  flat-lay), so `flood` ships a full photo tile: take `rect` on a tight crop of ONE product instead, or report the
+  sticker left out.
 - `--product-sticker` = the board's cut-out as `image_stickers`, in the `--sticker-at` window (default: the last
   scene) where it fits biggest: on free wall, else beside a plausible face box, never on the face, the body under
   it, the product she holds, the pill/sub bands or the right rail.
@@ -121,7 +141,12 @@ the prompt's exactly-ONE lock. Judge from the background itself, not from "lifes
   `skipped` also lists the fallback placement it DID take (`product sticker T0-T1s h N (beside face)`) and prints
   `NO sticker placed` before that entry, so the banner reads as an empty plan while gfx.json holds the sticker —
   hand-adding an element there duplicates it. Only a genuinely empty `gfx.json` needs you: add ONE element by hand
-  with step 0b's probe, because `deliver` refuses an empty plan. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill band (y186–262) and sub band (y700–835) while those show, and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed) — a black/white/grey ref has NO hue, so then the anchor is the product sticker's OWN rect already in gfx.json: keep the vector sticker ≥20 px outside it.
+  with step 0b's probe, because `deliver` refuses an empty plan. **`gfx` REWRITES gfx.json on every run, so an
+  element you placed by hand is gone after the next `gfx`** — re-add it (and re-run `--check`) after every gfx
+  re-run, not only after a post re-run. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill window and every sub — take those times and rects from `report.json` (`pills`, `sub_rects`), never the nominal y186–262 / y700–835 bands: post MOVES a sub off the product (a raised sub can sit near y590, above the nominal band), `--check` gates only IMAGE stickers against `sub_rects`, so a VECTOR sticker over a sub passes the check while covering it — and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed) — a black/white/grey ref has NO hue, so then the anchor is the product sticker's OWN rect already in gfx.json: keep the vector sticker ≥20 px outside it. An
+  `image_stickers` entry also SLIDES UP 40 px at its `start` (the hook-overlay rule above), so a sticker placed just
+  below an avoid box must clear the SLID union too — reserve that 40 px of headroom between the box's bottom and the
+  sticker's top, or the start of its window lands on her.
 - Add what the product needs on top (a callout on a close-up, a headline): keep the numbers already in the file.
 - The gates after it are unchanged: `graphics_layer.py --check`, then ONE vision look at a frame sheet of the
   render (each sticker's start + 0.3 s). The check that the hook card is clear at both ends of its window is
@@ -157,6 +182,11 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
   - **Verify head clearance by measurement, not by a side-by-side read.** The decisive check counts a WIDE dark span (luminance < 90 over >60 % of the head columns) in rows 0–30 of a frame cropped straight from the OUTPUT at a punched time: zero dark rows = background above the head = CLEAR, a wide span = clipped — but scope the columns to the face
   box: a dark tree, doorway or jacket at the frame edge satisfies the same test over ITS columns and reports a
   clipped head that does not exist (0 hits inside the face's own x-range = CLEAR; a span outside it is background). A bare "topmost dark row" comparison false-OKs whenever the detector latches onto brows or a raised hand instead of the hair, and a vision read of a sheet reports `hair cut flat by the top edge` off the sheet's own black label bar — either way a false verdict costs a re-render of the scene, so pixels on the output frame decide it. **Run `facecheck.py` on that punched frame FIRST when the punch window is a product close-up:** with no head in frame the dark rows are the product or background filling the top of the frame, and the wide-dark-span test would otherwise report a clipped head that does not exist.
+  - **Confirm the punch RENDERED by measurement, never from the frame sheet.** A ≤1.15 snap zoom is invisible at
+    thumbnail scale, so the ONE vision read of the sheet reports `missing zoom` on a punch that shipped, and the
+    false verdict costs a re-render of a correct scene. Compare the Haar face box from `layout_probe` at one time
+    INSIDE the window against one just before it and one just after: ~6–12 % taller inside = it rendered; equal
+    heights = it did not. That delta is the whole check.
 - `inserts` (`"mode": "overlay"`, 1.2–1.5 s): put one on a word that names the product or its label art.
   - Without `mode` you get the old full-screen card. Use that only to hide a seam or a looped phrase, because it hides the presenter.
 - Source images must be CLEAN crops (no price/QR/claims, see `product-image-prep.md`), on a plain light background so the flood-fill cutout works. A game case / box cover crop takes `"cut": "rect"` instead (the whole crop is kept).
@@ -184,9 +214,22 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
   read the SEG lines and add the heard spelling as `|alt` (ASR romanises loanwords: `โอเวอร์ไซส์` → `Oversize`).
   The prompted pass skips an opening it "already read" in the prompt, so pilltime re-reads a head before a first
   SEG past 1 s WITHOUT the prompt and prints it first (sweatpant-2 12-02: hook 0.20-2.64 back) — no hand probe.
+  **The collapse can also land INSIDE a segment that still starts at 0** — one SEG spanning the whole scene that
+  carries only the script's TAIL makes every key MISS and `with_head` never fires (its trigger is a first SEG
+  past 1 s). Sanity-check before trusting: the SEGs' text must roughly cover the script — when it does not,
+  re-run the same command with `--script " "` (neutral prompt) and take that read's windows; post's own ASR
+  already falls back to unprompted timing on its own (it prints `timing from unprompted` when prompted CER is
+  high), so only the pill windows are at stake.
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
 - **When her face fills the pill band post DROPPED the pill and says so** (`put that word in gfx.json as a
   headline`) — take that path: a headline can use the face_bottom → sub_top gap (Practical slots), a pill never can.
+  **When EVERY pill on the shot was dropped, no pill ever shows, so the pill band y186–262 is free for the whole
+  clip: put the dropped words THERE first** (y192, sized so `bottom ≤ face_top − 1`), not in the face_bottom →
+  sub_top strip, which is centred at x360 and usually lands on the product she holds. Reuse `pilltime`'s measured
+  `start`/`end` as the headline windows — those are the seconds the word is really on screen — and give two
+  dropped words NON-OVERLAPPING windows at the same y, or `--check` refuses the time+rect collision.
+  `autogfx gfx` may still print `no y clear of her face and the pill/sub bands` there: place it by hand from the
+  `avoid` boxes and `--check` it — the check gates only face + pill/sub bands, not the product.
 - **Put `"product": "<a ref that exists>"` in plan.json on the FIRST run** (default = `ref1.jpg` next to the
   plan; when the workdir holds only the intake copies, name one of those — `img1.jpg`). Without it
   post prints `NOTE: subtitles not checked against the product`, never moves a sub off the product she holds, and
@@ -274,8 +317,9 @@ Elements:
    **A read that reports price/currency/discount — or ANY stray word — inside or beside the burned Thai subs is
    unproven, not a defect:** at sub size vision invents plausible Thai (it has read an approved script line as
    `ราคาเพียง … บาท`, and a two-word sub as a different phrase entirely), so settle CONTENT free before any
-   re-render or panic — the `subs.ass` event text IS the approved script verbatim (the authority for Thai), and
-   rapidocr on a FULL frame at that time covers Latin/digits (its Thai misses stylised glyphs, but an absent price
+   re-render or panic — the `subs.ass` event text is the authority for what SHIPS, but it is DERIVED from the
+   script through `thainum.display_numbers`, so diff it against the plan's script first (`presenter-post.md` →
+   Run gate) before calling a read wrong; rapidocr on a FULL frame at that time covers Latin/digits (its Thai misses stylised glyphs, but an absent price
    there is a real absence). Proof that a reported word IS the sub: its OCR box lands on that event's `report.json`
    `sub_rect`. Only those two can produce a hit; the sheet remains the check for presence and position.
 4. Send.
@@ -325,7 +369,10 @@ Practical slots:
      compares against the measured rect, where a two-line sub sits at 687 or 745). One line needs
      `h = size*1.3 + 12`, so 46 needs 72 px of gap, 40 needs 64, 30 needs 51. Take the largest size that fits
      with `y = face_bottom + 2` — the `+ 2` counts against the gap, so size 46 needs 74 px of measured gap — and
-     require     `bottom ≤ sub_top`. A gap under ~51 px has no legal size: fall back to the
+     require     `bottom ≤ sub_top`. A gap under ~51 px fits only a SMALLER size — the ladder does not stop at 30:
+     `h = 1.3·size + 12` still holds below it, so a 47 px gap takes size 25 at `y = face_bottom + 2`
+     (44.5 + 2 ≤ sub_top). Step the size down towards 25 before giving up; only a gap that cannot hold size 25
+     falls back to the
      pill band (y192–262) **only while no pill shows in that window** — and size it against that span's face_TOP
      with the same formula, `bottom = y + 1.3·size + 12 ≤ face_top − 1`: y192 against a face top near 257 leaves
      size 40, which is exactly why `autogfx`'s 58/52/46 all drop there while a hand edit lands. When two

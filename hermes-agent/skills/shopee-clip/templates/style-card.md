@@ -7,7 +7,11 @@
 > added in post by `scripts/post_presenter.py`; their look is in `references/presenter-graphics.md`.
 
 Purpose: keep the feed visually consistent across products so clips read as one channel. Copy the block below
-into step 7's prompt, AFTER the beat list and BEFORE the voiceover line, unchanged. Before `pack` or a submit,
+into step 7's prompt, AFTER the beat list and BEFORE the voiceover line, unchanged. One exception — a dark/night
+set approved on the board: reword ONLY the first line's lighting clause to name the scene's real light source
+(e.g. `โทนภาพกลางคืน — ห้องมืดสนิท แสงหลักมาจากแผง LED ของสินค้าเอง`), because `โทนภาพสว่างสดใส แสงนุ่ม` makes
+the model light a blackout scene and kills the premise; the other four lines and the block's position stay
+verbatim. Before `pack` or a submit,
 check the finished `shot<K>.txt`: apart from the "ON-SCREEN TEXT: NONE" block it must not contain the words
 caption, label, pill, ป้าย, font, ฟอนต์, subtitle or `Link below`.
 

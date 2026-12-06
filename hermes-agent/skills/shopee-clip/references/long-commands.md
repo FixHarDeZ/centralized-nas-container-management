@@ -22,3 +22,5 @@
   background anyway (`post_presenter`, `graphics_layer` print `Background process started`) still reports
   through its OUTPUT FILE — `report.json` / `gfx.json` / the printed plan — so read the file before the next
   stage; never wait on stdout that may only arrive in a later batch notification.
+- **A delivery-log `ok:false` row is one ATTEMPT** (`deliver` retries a send internally): read the job JSON's
+  `delivery.sent` before reporting a failed send; a real failure = re-run the same `deliver`.

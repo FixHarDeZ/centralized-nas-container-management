@@ -74,6 +74,18 @@ def test_display_numbers_leaves_words_that_only_contain_a_digit_word():
         assert tn.display_numbers(s) == s, s
 
 
+def test_a_number_glued_inside_a_word_is_not_a_digit():
+    """bwb-mist 2026-12-05: the burned sub read "5 มลืมฉีดมิสต์ตัวนี้" — ห้า matched with the มล unit
+    lookahead sitting inside the word ห้าม. Only a reading that is its own word (or a run of whole
+    words) converts; the pipeline that burns subtitles refuses to run without pythainlp, so skip there."""
+    import pytest
+    pytest.importorskip("pythainlp")
+    for s in ["ก่อนออกจากบ้านห้ามลืมฉีดมิสต์ตัวนี้", "ห้ามลืมฉีดมิสต์ตัวนี้", "โปรตีนห้ามพลาด", "วิธีใช้ห้ามกลืน"]:
+        assert tn.display_numbers(s) == s, s
+    assert tn.display_numbers("หนึ่งปีขึ้นไป") == "1 ปีขึ้นไป"
+    assert tn.display_numbers("วางขายสิบธันวาคม") == "วางขาย 10 ธันวาคม"
+
+
 def test_a_number_phrase_glues_to_the_next_phrase():
     """cal-d-protein-1mo 2026-11-25: "…8 ปีขึ้นไป 20" then "กรัมโปรตีน" in the next sub event."""
     phr = [{"text": "โปรตีนเชค", "status": "matched", "t0": 3.0, "t1": 3.6},

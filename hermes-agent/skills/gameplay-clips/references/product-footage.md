@@ -38,6 +38,12 @@ and `hook_id: "pft-N"`.
   read on them** (a `/product-series/…` or `<model>series` path is the whole range and can be the higher variant).
   The vision budget is 8 per job and the frame sheet plus the cover still need theirs; identity reads burned on
   sources that cannot be the wrong model are what run it out.
+- **PDP feature loops are often VIDEO-ONLY: `windows.py` dies mid-run on a file with no audio stream**
+  (`CalledProcessError`, ffmpeg exit 234 from the VAD decode) — a crash that costs the whole batch of scans.
+  Check first (`ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 <file>`, empty =
+  silent) and mux silence before scanning: `ffmpeg -i in.mp4 -f lavfi -i anullsrc=r=48000:cl=stereo -shortest
+  -c:v copy -c:a aac -movflags +faststart in_a.mp4`. A silent source is then a decision (music-only, run
+  `windows.py … --song`), not a traceback.
 - **Search the brand's own channel first.** A plain `ytsearch` is dominated by reviewers: on 2026-11-10 the top
   10 for "VITURE Pro 2 XR official" were all third-party. The channel search lists the brand films directly:
   ```
@@ -113,6 +119,13 @@ and `hook_id: "pft-N"`.
   from the 0.5-step hits (boxes are in source pixels), crop that band out of the source (`crop=W:H:X:0` with H
   just above the bbox) and re-run `windows.py` on the cropped file — dodging the line by trimming the window
   costs more seconds than these 8–43 s films have left.
+- **Text printed on the PRODUCT's own display is product content, not a burned overlay.** `windows.py`'s
+  `date reveal … = text` line keys on the GLYPHS, not on where they sit, so a device UI showing a date or a
+  watch face showing `Fri03 Nov` marks whole stretches "not clean" while the frame is perfectly usable. Settle it
+  with ONE frame read asking whether the text floats over the picture or sits on the product's screen before
+  discarding those seconds — only floating supers (brand names, feature words, outline type) are dirty, and they
+  usually leave clean runs between them. The same rule the cover OCR uses applies: a screen's time/date is not a
+  price and not a claim.
 - **A music-only film's table can be wrong in BOTH directions — verify before discarding seconds.** A flagged
   `speech` span is proved with `vad_check.py SRC START DUR` first: no speech there = a false VAD on the music →
   re-run `windows.py … --song` to drop the speech spans instead of cutting those seconds away. The OCR side is
@@ -145,8 +158,18 @@ and `hook_id: "pft-N"`.
   background removed (`/opt/data/skills/shopee-clip/references/product-image-prep.md` covers the cutout).
   Use the same `image_stickers` plan and placement rules as the game cover, with `"cut": "flood"` (product on white). The thumbnail is the poster cover
   (`/opt/data/skills/shopee-clip/references/poster-cover.md`); the cutout can be one of its circles.
-- **Brand-DAM renders are usually RGBA cutouts already** — check `im.mode == "RGBA"` and
-  `getchannel("A").getextrema() == (0, 255)` with transparent corners; when that passes, the sticker keeps that alpha (graphics_layer uses a source's own transparency, no flood fill).
+- **Brand-DAM renders are USUALLY transparent cutouts — but extrema prove nothing: measure alpha COVERAGE.**
+  `mode == "RGBA"` + `getchannel("A").getextrema() == (0, 255)` + transparent corners all pass on a palette PNG
+  whose background is ~78 % opaque (two transparent corner pixels satisfy every one of them), so also print
+  `(alpha < 10).mean()`: near 0 = a real cutout, keep the source's own alpha (graphics_layer uses it, no fill).
+  Near 1 = the background is opaque and its COLOUR decides the cut:
+  - **Solid NON-white background (a brand's dark-green / brand-colour studio field): `cut_layers(src, h, "flood")`
+    returns the WHOLE RECTANGLE** — the corner flood seeds for near-white and never leaves the corners, and
+    coverage ≈ 0.8–1.0 is that failure, not a success. Cut by COLOUR DISTANCE instead, one PIL pass: take the
+    background as the median of the border pixels, `alpha = 255 where |px − bg|.sum() > 60 else 0`, clean with
+    `MinFilter(3)` then `MaxFilter(3)`, `getbbox()` crop, 2× LANCZOS; vision-check that cutout once for missing
+    chunks and a colour fringe before it reaches `gfx.json`.
+  - Background is white or a uniform pale wall → the flood recipe below.
   No single render shows the whole product (case-only and buds-only colourway renders are the normal split),
   so composite same-colourway renders into ONE sticker: buds above case on a transparent canvas, `getbbox()`
   crop, 2x LANCZOS. Placement math (`w_est = h x w0/h0`) uses the composite's aspect, never a source's.
@@ -166,6 +189,20 @@ and `hook_id: "pft-N"`.
 ## Step 7 — VO
 - Same voice and recipe (Gemini Leda, edge fallback). Write the script as a friend explaining what it
   does, not ad copy: "ใส่แล้วเหมือนมีจอยักษ์ลอยอยู่ตรงหน้าเลยอะ". Specs are spoken as words.
+- **The clip's length is DERIVED from the VO, so the segs come first and the script is sized to their window.**
+  `product_build` sets `total = vo_end + tail` and trims longer footage to the VO (or holds the last frame), so a
+  script that ends early silently ships a clip under the 🎬 floor (15 s) — run `segplan.py … --write` BEFORE the
+  first TTS request: it prints `last seg t0` and the `vo_end <= DUR − 1.6` ceiling, and those two numbers bound
+  `vo_end` on both sides (`15 − tail` below, the ceiling above), with the closer starting at/after `last seg t0`.
+  Aim the first draft at the middle of that window, not at either edge.
+- **Never size the script from a chars-per-second estimate: Gemini's Thai rate is not predictable.** Within ONE
+  take phrases have run 4.7 to 15 chars/s (a phrase spelling a Latin model name letter by letter is the slow
+  end), so a script sized from an average lands outside the window either way. Fix the placement by RE-GAPPING
+  first — `gen_vo_natural.py vo_plan.json --from-take <take>` re-times the same take at 0 requests and moves
+  `vo_end` / `closer_start` by whatever the gaps need; a new request is the last resort, not the first
+  adjustment. Confirm the take's words with `asr_th.py vo.mp3` before trusting a slow phrase (whisper small
+  garbles Thai and Latin-in-Thai alike — presence of every word is the verdict, not the spelling), and clear a
+  resulting `GATE WARN` with that ASR evidence in `deliver --ack`, never as Fix's call.
 - Hook from `/opt/data/skills/shopee-clip/templates/hooks.md` → `pft-N`:
   `python3 /opt/data/skills/shopee-clip/scripts/perf.py pick-hook --category <cat> --prefix pft-`.
 
@@ -209,10 +246,20 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
 - **Widen a tight footage window by lowering `tail` (1.6 → ~1.2), not by re-generating the VO**: `total =
   vo_end + tail`, so a shorter tail lowers the `hold ≤ 2 s` floor while the closer-must-start-inside-the-last-shot
   ceiling stays put.
+- **Pill windows measured from adjacent phrases OVERLAP by construction** (`word − 0.1 … word + 0.3` on each
+  side of a 0.2–0.5 s gap), and `check_pills` refuses `pills overlap` before any render: trim the earlier pill's
+  `end` (or push the later `start`) until there is a real gap, keeping both windows inside the phrase they label.
 
 ## Steps 9–10 — gates, log, delivery
 Gates unchanged. Log row (written by `deliver --style footage`): `style:"footage"`, `category:<cat>`, `hook_id:"pft-N"`. In `notes`, record the
 source URL + channel and the source_check verdict.
+- **That `deliver` must carry `--report <report.json>` and `--gfx <gfx.json>`** — the sticker gate
+  (`cta_product_problems`: a footage clip with no end card must show the product through its last 2 s,
+  `start ≤ dur − 2.0`, `end ≥ dur − 0.4`) and the gfx half of the on-screen-link check run only on a non-empty
+  gfx, so omitting `--gfx` lets a sticker that ends before the clip ship silently. gfx timings are absolute
+  against the FINAL duration: after any rebuild re-check `image_stickers[].end` against it, and a refusal is
+  fixed by extending `end` to that duration in gfx.json + re-rendering graphics_layer (`--check` first) —
+  never by dropping `--gfx` to dodge the gate.
 - **The frame check will report the 16:9 blur-stretch background as "distorted / stretched"** — that background
   is the step-8 recipe, not a render defect, and no filter in the chain rescales an axis. Settle it with pixels
   instead of a second read: mean FIND_EDGES of the picture band (y 280–636) against the background above and

@@ -33,10 +33,14 @@ A vision call takes 20–150 s here. One job spent 55 min on ~14 crop → check 
 - **Size every sheet for the call: ≤ ~1100 px on its long side.** A sheet that outlives the call's timeout costs
   the check anyway and buys nothing — downscale the SAME sheet and re-ask the same `question=` once, rather than
   splitting it into two reads that each spend a check.
-- **When the intake sheet shows EVERY image is a composed ad graphic, run the brand lookup BEFORE building
-  the first crop sheet** (one `web_search` for the brand's official store + the root `products.json` curl in
-  "official brand renders" below): a clean official packshot makes the whole salvage unnecessary, and two
-  failed crop sheets are exactly the point at which the brand site gets tried anyway — spend the search first.
+- **When NO tile of the intake sheet is clean as-is, run the brand lookup BEFORE building the first crop sheet**
+  (one `web_search` for the brand's official store + the root `products.json` curl in "official brand renders"
+  below). The trigger is the sheet's verdict — every tile carries text / promo / hands / UI — NOT the phrase
+  "composed ad graphic": a sheet whose prose merely says "not clean" for each tile is the same signal, and
+  reading it narrowly is what sends you cutting blind candidates first. A clean official packshot makes the whole
+  salvage unnecessary, and two failed crop sheets are exactly the point at which the brand site gets tried anyway
+  — spend the search first. The one check a pre-lookup crop sheet buys is the proof that cropping is hopeless,
+  and the sheet already gave you that.
   **Key the `products.json` title grep on the model code in the ORDER** (`T27`, `K30`), not on the product
   noun — the brand's own title carries the code, so one root curl returns that model's whole gallery. Then ONE
   sheet read (per-tile identity match + text + people, and it names the clean picks) plus free OCR on the exact
@@ -319,7 +323,9 @@ Salvage has a ceiling: an ad whose product surface is covered in character/human
   CHART (prints chest/length numbers → a speccheck conflict plus on-screen digits), and a model/lifestyle shot (a
   real neck, chin or hand → prominent-person refusal). One pass of OCR + a skin-predicate fraction + a non-white
   fraction over every download sorts them in seconds at no budget cost, and only the survivors go on the ONE
-  verdict sheet. Screen by CONTENT, never by file size: the largest file in the gallery was the size chart while
+  verdict sheet. **On a warm-hued product gallery (amber/orange bottles, oils, serums) the skin predicate matches
+  the PRODUCT itself and reads ~0.7+ on every tile, so it separates nothing — screen those by OCR + non-white
+  fraction alone and let the ONE verdict read settle people.** Screen by CONTENT, never by file size: the largest file in the gallery was the size chart while
   the clean packshot sat at another key entirely.
 - Official renders are usually clean of price / discount / QR / shop wordmark, but they are NOT pre-cleared: a themed-edition render carries the same character livery that trips the prominent-person refusal (SKILL.md → Pitfalls). Download several, tile them into ONE contact sheet, take a single humanoid/text read over the sheet, then the four-question listing read (step 5) on each crop you actually attach.
 - Pick shots by what the CLIP is about: a "new colourway" clip needs the colour plus the theme lettering, and a rear/side render is often the clean one because character art lives on the FRONT face. 1–2 renders beat a pile — every attach is a picker round-trip.

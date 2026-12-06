@@ -31,6 +31,15 @@ Outputs: `subs.ass`, `pills.txt`, `out.mp4` (mastered, FB-safe High/yuv420p, fas
   - **Set `w_est` to the cutout's REAL width, `round(src_aspect × h)` — the figure `cutout_png` actually renders — never leave the default `h*0.8`.** The gate box and the rendered sticker are computed from different numbers, so for any product wider than 0.8× its height the box you check is narrower than the sticker you draw: `--check` passes and the sticker still lands on her. Take the aspect from the reference file before writing the plan.
 
 ## Run gate (read before any send)
+- **Diff `subs.ass` against the plan's script FIRST (free, one grep) — the burned line is DERIVED, not copied.**
+  Phrase text runs through `glue_numbers` → `thainum.display_numbers`, which rewrites Thai number words into
+  digits, so a reading glued inside a longer word (the `ห้า` of `ห้าม` with the `มล` unit lookahead behind it)
+  burns a digit where a word belongs while `report.json` still shows `flags: []` and the run prints no FLAG.
+  `subs.ass` is what ships, so a mismatch is a render defect: fix the number rule in `thainum.py` (a reading
+  converts only when its span is whole tokens — pythainlp spans, plus a regression test; a wrong word on screen is
+  a general defect, not a one-job patch, so it does NOT go in a workdir copy), re-run `post_presenter`, rebuild the
+  tail chain. Never patch `out.mp4` — the subs are burned into it — and never settle the question from a frame-sheet
+  read: vision invents Thai at sub size.
 - A run prints `FLAG:` lines and writes `report.json`. Read both before sending. `FLAG: ... not in script` means Flow's voiceover spoke words the script does not contain: the burned subs still follow the script, so the audio can be wrong while the subs look right. Report it to Fix with the frame time, and let him choose between delivering as-is and regenerating that scene — UNLESS the flagged fragments are the script's OWN words out of order (signature: CER far above the ~0.2 norm, `match=0/N`, and a mid-script phrase timestamped at the scene's start): that is Flow speaking the script REORDERED to fit the visual beat order, not ad-libbing. Confirm with an unprompted probe of the raw scene; when every script phrase appears exactly once, reorder `plan.json`'s script to the spoken order and re-run — 0 credits, and the alignment then passes so the subs follow the real audio. Only words genuinely absent from the script go to Fix as deliver-as-is/regenerate.
 - **`report.json` already carries a second, UNPROMPTED ASR pass over each scene — read it before paying for any probe.** Every scene has `phrases_matched_unprompted`, and every phrase row has `free` (`matched` = heard with no script hint). A `timing interpolated` flag on a row whose `free` reads `matched`, or under a scene whose unprompted count equals `phrases_total`, is already settled: Flow spoke that phrase, the sub is fine, and running the matrix buys nothing. What that pass cannot see is an EXTRA token the script never contains — only that earns the probe below.
 - **Probe a `not in script` flag across configs before calling it genuine:** cut the span out (`ffmpeg -ss <t0-0.3> -t <len+0.6> -i scene.mp4 -ac 1 -ar 16000 -f f32le -` → `np.frombuffer(raw, np.float32)`) and hand **that array** — never a decoded file path: see *uv-env pitfall for the probe* below, a path dies with `TypeError: … metadata_errors` and reads as a broken model — to `transcribe()` small AND medium, `language="th"` AND `"en"`, unprompted AND with an `initial_prompt`/`hotwords` naming the script's word. Configs that DISAGREE = an ASR ghost over Flow's music bed, so the fragment is the script's own word and not a defect; every config landing on the SAME non-script token — even with hotwords forcing the script's word — means Flow really vocalised it, and that is the flag that goes to Fix.
@@ -119,7 +128,9 @@ only the post chain has to be rebuilt; nothing is re-timed.
   gates. `gfx` REGENERATES gfx.json, so any headline placed by hand (dropped-pill fallback) must be re-added
   before `--check`. Then `clipjob.py reopen --reason …` and the same `deliver` command — it logs a REVISED row.
 
-**uv-env pitfall for the probe:** in an ephemeral `uv run --with faster-whisper --with numpy` env, `WhisperModel.transcribe(<path>)` dies with `TypeError: open() got an unexpected keyword argument 'metadata_errors'` (PyAV/faster-whisper mismatch) — which reads as a broken model. Decode the wav yourself and pass the array (a freshly cut `.wav` is still a path — EVERY path argument to `transcribe` hits this same TypeError): `ffmpeg -i scene.mp4 -ac 1 -ar 16000 s.wav`, then stdlib `wave` → `np.frombuffer(raw, np.int16).astype(np.float32)/32768.0` → `m.transcribe(audio, language='th', vad_filter=False)`. Skip the file and the header entirely with `-f f32le -` → `np.frombuffer(raw, np.float32)`. Run one ASR job at a time (RAM).
+**uv-env pitfall for the probe:** in an ephemeral `uv run --with faster-whisper --with numpy` env, `WhisperModel.transcribe(<path>)` dies with `TypeError: open() got an unexpected keyword argument 'metadata_errors'` (PyAV/faster-whisper mismatch) — which reads as a broken model. Decode the wav yourself and pass the array (a freshly cut `.wav` is still a path — EVERY path argument to `transcribe` hits this same TypeError): `ffmpeg -i scene.mp4 -ac 1 -ar 16000 s.wav`, then stdlib `wave` → `np.frombuffer(raw, np.int16).astype(np.float32)/32768.0` → `m.transcribe(audio, language='th', vad_filter=False)`. Skip the file and the header entirely with `-f f32le -` → `np.frombuffer(raw, np.float32)`.  Run one ASR job at a time (RAM), and never instantiate TWO `WhisperModel`s in one process for the config
+  matrix (small + medium together = exit 137 OOM): run each size in its own `uv run` subprocess, or `del` the
+  first and gc before loading the second — the probe script's loop is the usual place this bites.
 
 ## Two-scene recipe (the delivered build)
 1. Raw scenes copied into one workdir as `scene1_raw.mp4`, `scene2_raw.mp4`, with the matching `prompt_s1.txt` / `prompt_s2.txt` next to them (the Audio line is the script).
@@ -161,7 +172,13 @@ only the post chain has to be rebuilt; nothing is re-timed.
   one band. When it still reports 1 band for a 2-line event the usual cause is its row-grouping: `bands()`
   merges lit rows whose gap is ≤4 px, so two clean lines a few pixels apart read as one band. Confirm with a
   crop zoom — or deterministically with the fill-colour row-cluster count in `presenter-graphics.md` → step 4 —
-  before "fixing" anything.
+  before "fixing" anything. `sub_bandprobe.py` makes that reading easy to get WRONG: its `clusters=` rows are
+  relative to the crop it sampled, while only the `zero-ink rows abs-y:` line is absolute — map the offsets onto
+  the crop's y-origin before comparing them with `report.json` `sub_rects`, or the two-line event reads as four
+  clusters. When it is still ambiguous, decode one frame and run the strict mask yourself
+  (`r>230 and g>170 and (g−b)>85 and (r−b)>90`, rows >4 px lit, cluster runs ≥8 rows, print each cluster's
+  x-extent): two sustained clusters whose widths match the script's two lines = false fail, a lone ≤3 px run
+  beside them = a tone mark, not a third line.
 
 ## Changing the subtitle look (when Fix complains about it)
 1. Find a clean frame (no burned subs) from the last delivered clip, with the product visible:

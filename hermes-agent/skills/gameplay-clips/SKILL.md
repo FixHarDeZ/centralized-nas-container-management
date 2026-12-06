@@ -104,14 +104,14 @@ metadata:
     (`--report` is optional for gameplay: deliver checks audio == video duration itself). It runs verify-clip, appends
     the clip-log row (`style: gameplay`, `credits: 0`), sends the clip, the copy-button message (hashtags + basket
     link) and the cover, then check_delivery. A failed send = rerun the same command. Send no MEDIA line and no
-    hashtag text in the reply. **`--hook-id` = บรรทัดที่ VO ใช้จริง** (จับคู่ `templates/hooks.md` ก่อนส่ง — `pick-hook` คืน LRU อาจไม่ใช่บรรทัดที่เขียน). Then end the turn with NO cleanup of your own: deliver's 🏁 จบงาน button (or 5 min) runs `clipjob.py close`, which keeps the step-11 set; a 🏁 tap → only `clipjob.py decide --text "<text>"`
+    hashtag text in the reply. **`--hook-id` = บรรทัดที่ VO ใช้จริง** (จับคู่ `templates/hooks.md` ก่อนส่ง; LRU ของ `pick-hook` อาจไม่ใช่). Then end the turn with NO cleanup of your own: deliver's 🏁 จบงาน button (or 5 min) runs `clipjob.py close`, which keeps the step-11 set; a 🏁 tap → only `clipjob.py decide --text "<text>"`
 11. **Revision pass (ฟิกทักแก้จุดเดียว)** — `clipjob.py reopen <job> --reason "<what Fix asked>"`, then reuse the
-    passed seg/bg/trailer/master: fix the part he named → new `vo.mp3` + `subs.ass` (`--from-take` if only timing)
+    passed seg/bg/trailer/master: fix the part he named → new `vo.mp3` + `subs.ass` (`--from-take`; a length change re-fits `vo_end`/`gap_after`/`tail` first: `references/natural-vo.md`)
     → **regenerate every pill from the new timeline** → build → master → remux → the full gate set → the same
-    `deliver` command with the new final (it logs a new row starting `REVISED: <reason>`; never rewrite the first row).
+    `deliver` command with the new final (it logs a new row starting `REVISED: <reason>`; never rewrite the first row). Lost the command: `references/gameplay-pitfalls.md` → Hook and delivery.
 
 ## Stacked orders — คลิปหลายอัน
-- ฟิกสั่งคลิปต่อกัน 2+ อัน: งานเบา (search, โหลด trailer, เขียนบท, plan) ทำคู่ขนานได้ แต่ **งานหนัก (whisper/ASR, build_v5 render, gates) รันทีละคลิปเท่านั้น** — RAM NAS ไม่พอให้ลูกหลายตัว render พร้อมกัน (OOM ฆ่า gateway). ถ้าใช้ `delegate_task` ให้ส่งทีละ 1 ลูกที่ทำงานหนัก หรือสั่งลูกให้ทำแค่ส่วนเบาแล้วแม่ render เองตามลำดับ
+- ฟิกสั่งคลิปต่อกัน 2+ อัน: งานเบา (search, โหลด trailer, เขียนบท, plan) ทำคู่ขนานได้ แต่ **งานหนัก (whisper/ASR, build_v5 render, gates) รันทีละคลิปเท่านั้น** (RAM: OOM ฆ่า gateway); `delegate_task` = ลูกทำงานหนักทีละ 1 หรือทำแค่ส่วนเบา
 - brief ของลูกต้องยืนด้วยตัวเอง: copy กติกาที่จำเป็นทั้งหมด (ห้ามราคา, caption EN ≤2 คำ, ส่งผ่าน `clipjob.py deliver` เท่านั้น, hashtag gate, verify + send) เข้า context ตรงๆ ห้ามสั่งให้ไป load `shopee-clip` ทั้งไฟล์
 - จัด `hook_id` คนละอันให้ลูก; append `clip-log.jsonl` ครั้งละ 1 บรรทัด ห้าม rewrite
 - อย่าเดารหัสสินค้า/URL asset ใส่ brief — ให้ลูก resolve เอง

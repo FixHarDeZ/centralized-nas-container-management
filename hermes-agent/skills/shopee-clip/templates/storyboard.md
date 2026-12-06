@@ -17,9 +17,11 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   and never a bare hands-at-her-sides ending. yuedpao-cardigan-2026's board had one cardigan per hand, then "ชี้แล้วลูบ
   กระดุม" (a third arm) and a point-down ending with the garments in no hand (they float); Fix caught it, the beats
   were rebuilt (both hangers in the left hand from beat 2, right hand free). **Order: write `board.txt` →
-  `clipjob.py board <job> --check --mode <mode>` (validates only, stamps nothing; `--mode` is required while the
-  job has none — intake runs without it) → send the board → `clipjob.py board <job> --hook-id <id>`.** A 🧑/✋
-  shot line without `มือ:` is refused there, before Fix sees the board; the shot prompt then carries the same plan
+  `clipjob.py board <job> --check --mode <mode>` (validates only, stamps nothing; `--mode` matters only while the
+  job has none — `intake --mode …` sets it there) → send the board → `clipjob.py board <job> --hook-id <id>`.** A 🧑/✋
+  shot line without `มือ:` is refused there, before Fix sees the board — and `มือ:` must sit ON the shot line
+  itself (the same physical line as `1. [P …]`, the only one `BOARD_SHOT_RE` matches): a hand plan written as
+  its own line underneath is invisible to the check and the row still refuses. The shot prompt then carries the same plan
   as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
@@ -64,6 +66,15 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 - **The พากย์ lines printed on the board ARE the approved script** — the scene's `Audio` line (🧑) and the post TTS plan (📦) take them verbatim, with length-fit edits only: expanding the content contradicts the approved board and burns a TTS take just to learn it overshoots the shot.
 - Plan the graphics v2 layer per shot: punch-in at the money moment, EN pill (<=2 words), product cutout, before/after card. **Count the pill's whitespace tokens while writing the board**: `&` is its own token, so `Tie & Go` = 3 and `post_presenter.py` refuses it — that gate fires only after the approved board is already running, so word pills ≤2 tokens from the start. **📦/✋ have no punch-in** — `graphics_layer.py` has no zoom effect — so for those modes the board plans a sticker (arrow/sparkle, `anim: pop`) at the money moment instead; never promise in an approved board what post cannot render.
 - Flag risky actions (zips, valves, fine finger work, text on product) and name a fallback shot.
+- **A board whose shot rows name DIFFERENT locations settles the set fork while the board is pending:** shots
+  chain from the previous shot's last frame and Flow cannot repair a set seam across that chain — a second
+  location renders as a morph at the cut. Put it on the board's ⚠️ line and raise it as one more question in the
+  SAME approval `clarify` (same slot the count question uses): choices = the single sets the shots imply plus
+  `2 ฉากตามบอร์ด (เสี่ยงภาพเบี้ยวตอนต่อเฟรม)`, defaulting to the single set the VO leans on — one tap then
+  approves AND picks. Discovering the seam AFTER approval costs a second round trip for the same decision; if it
+  was missed anyway, settle it in ONE clarify before any prompt is written — never silently rewrite the
+  approved board. Whichever set wins, every shot prompt names that same set, and shot K's beat 1 starts exactly
+  where shot K−1's END STATE left the product and the hands (that last frame IS shot K's start frame).
 - Rigid product (rack, shelf, cabinet, device) in 🧑/✋ and Fix named the mode in the order (router Q1 skipped): put the Q1 warning on the board's ⚠️ line — Flow redrew its parts/size in 3 of 3 such jobs (2026-11-10/11/14); the risk does not disappear with the question.
 - **The order asks to SHOW two variants in one 10 วิ ("โชว์ทั้งแบบ A และ B ใน 10 วิ"): one shot, not two.** Two
   gens double the submit risk and need a second on-screen price read; instead WEAR one variant and HOLD the other
@@ -104,12 +115,24 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   Take those numbers from ONE vision read of the ref BEFORE the board goes out — the 🔎 line is what Fix signs
   off and what `count:` tests, so a count guessed from the gateway's one-line description lands on an APPROVED
   board and can then be fixed only by a revision round (`templates/clip-prompt.md` → Physical counts).
+  **Fold into that SAME call everything else the photo can settle** — the element locator (boxes as FRACTIONS of
+  the frame), free-standing vs wall-mounted vs leaning, and the cleanliness verdict. Going back for a second read
+  of the same photo to collect what the first did not ask is how the job's vision budget runs out before post
+  starts, and the later reads then disagree with the ones already paid for — which is what turns a countable
+  part into a number you must ask Fix about.
   Every shot prompt carries those counts as exact numbers, and every per-shot frame verdict answers each item;
   one miss = `--frame flag:<item>`. Rigid products drifted on both 🧑 jobs that had none (2026-11-10/11).
   **When the source photos disagree on a count** (a size-dependent button count that differs between colourways),
   lock no number: the prompt says the count follows each reference for that colourway and the board's 🔎 line
   states that it is not locked. A count the photos contradict is a conflicting spec — omit it until Fix picks —
   and a number locked anyway gets flagged by the very frame check meant to confirm it.
+  **Ask him for it on the approval `clarify`, not as its own question:** while a board is pending the count is the
+  THIRD question in that one call (approval + Q3 already occupy two), its choices are the values the reads actually
+  returned plus `ยึดรูปอ้างอิง (ไม่ล็อก)`, and the no-answer default is the lock-no-number rule above — so one tap
+  approves AND settles the count, and silence costs nothing. A separate clarify raised before the board goes out is
+  the same round-trip the button-cap rules below already refuse for colour, photo-gate and small-source forks.
+  Whichever value he picks is what goes in the prompt's identity lock and what `count:` tests; the 🔎 line still
+  states which read it came from, so a wrong pick is his to correct on the board rather than a silent invention.
 - **Lock the product's structure in every P/R prompt.** Flow fills a "shelf in a wardrobe" scene from its own prior and drifts the attached product (a single black unit came back as a wood wardrobe with two black tiers, one empty). Name the tier count and say "ONE single unit, no other shelving, no extra tiers, no wooden shelves in frame". The product must stay fully visible and un-occluded by clothes or the presenter in the frame check, or the shot is a defect and goes back for re-gen.
 
 ## Format sent to Fix (Telegram text, then STOP and wait)
@@ -184,7 +207,9 @@ male rule below — skip the create: the outfit goes into the prompt's look line
   in every shot so chained scenes keep one face. **When the roster holds more than one man, pick by whether that
   character's RECORDED LOOK fits this clip's setting** — the prompt's look line is written from it, so a
   work-uniform character would dress a lifestyle clip; a male pick is never a random roll, and the board names the
-  one chosen.
+  one chosen. An order that names only the GENDER (ตัวละครผู้ชาย) counts as the ask: pick the fitting man by
+  look as above and run `new` with `CLIPJOB_CHAR_OK=1` — the refusal fires even though the order requested a
+  male, because the guard reads the NAME, not the order.
 - **Write the prompt's presenter line from that character's recorded look, never her NAME and never a generic
   "young Thai woman"** (`references/house-rules-history.md`). Looks of all twelve: `flow-driver` `references/flow-steps.md`
   step 2; flow-state `roster_note` = only the last three added. `pack`/`reserve` refuse a name in the prompt

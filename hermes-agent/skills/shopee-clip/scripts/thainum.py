@@ -106,21 +106,50 @@ def word_to_int(words):
     return _WORD_INT.get(words)
 
 
+def token_spans(text):
+    """Character spans of `text`'s Thai word tokens (newmm), or None when pythainlp is unavailable.
+    Rebuilt by scanning, because a tokenizer may return tokens the raw string does not hold verbatim."""
+    try:
+        from pythainlp.tokenize import word_tokenize
+    except Exception:
+        return None
+    spans, i = [], 0
+    for w in word_tokenize(text, engine="newmm"):
+        j = text.find(w, i)
+        if j < 0:
+            continue
+        spans.append((j, j + len(w)))
+        i = j + len(w)
+    return spans
+
+
+def _is_own_word(spans, text, s, e):
+    """True when [s, e) IS a whole token (or a run of whole tokens) — never the middle of one.
+    bwb-mist 2026-12-05: ห้ามลืม burned as "5 มลืม" because ห้า matched with the มล unit lookahead sitting
+    inside the word ห้าม. Without pythainlp every reading converts, as before the fix — the sub pipeline
+    refuses to run without pythainlp, so that path can never burn a subtitle."""
+    if spans is None:
+        return True                      # no tokenizer: keep the pre-fix behaviour (nothing here burns subs)
+    return any(a == s for a, b in spans) and any(b == e for a, b in spans)
+
+
 def display_numbers(text):
     """A spelled count before a unit shows as digits on screen: หนึ่งปีขึ้นไป -> 1 ปีขึ้นไป, สามพันมิลลิกรัม ->
     3,000 มิลลิกรัม (promom-cal-d-kiiz 2026-11-25: the sub read หนึ่งปีขึ้นไป under a 1 ปีขึ้นไป label). Only an
     exact Thai reading followed by a unit word changes, or a day 1-31 before a month name (สิบธันวาคม -> 10 ธันวาคม);
-    the VO line itself is not touched."""
+    the VO line itself is not touched. A reading glued INSIDE a word never changes (ห้ามลืม stays ห้ามลืม)."""
+    spans = token_spans(text)
+
     def sub(m):
         n = word_to_int(m.group(1))
-        if n is None:
+        if n is None or not _is_own_word(spans, text, m.start(), m.end()):
             return m.group(0)
         lead = " " if m.start() and unicodedata.category(text[m.start() - 1])[0] in "LM" else ""
         return f"{lead}{n:,} "
 
     def day(m):
         n = word_to_int(m.group(1))
-        if n is None or not 1 <= n <= 31:
+        if n is None or not 1 <= n <= 31 or not _is_own_word(spans, text, m.start(), m.end()):
             return m.group(0)
         lead = " " if m.start() and unicodedata.category(text[m.start() - 1])[0] in "LM" else ""
         return f"{lead}{n} "
