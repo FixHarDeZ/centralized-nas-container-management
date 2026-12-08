@@ -3280,3 +3280,49 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
 - Review fix `c4db553` (live synced, 539 container tests): `--kid` must be English (Thai outside the quoted VO is
   painted by Flow, presenter-rules 11-05; `ขวบ/เดือน` no longer count as an age); one test runs the kids-mode.md
   prompt block through name/cast/vo_rate/hands gates together.
+
+## 2026-12-08 (6) 🔎 Why hyundai-keem-pump took 306 min (read-only review, nothing changed)
+- Latest order of the day: 🧑 📝, 2 shots (6+4 s), delivered 15:41 (intake 10:35). Stages: prep → board 12:24
+  (109 min), prompts/pack 12:48, Fix's two files in by 12:58 (auto-approved 13:00), post 13:00 → 15:41.
+- **285 of 306 min = model time** (session `20261208_101443`, mimo-v2.6-flash, 119 calls, 589k output tokens,
+  ~34 tok/s flat at every context size 56k→720k; cache hit 98.7 %). Time tracks output tokens, not context.
+  Heaviest calls 20-32k tokens each (10-17 min): ref crop script, VO lines + hand-written rate math (11:57, 12:06,
+  a copy of clipjob `vo_rate`), shot1/2.txt copied from two older jobs (12:47, 32k tokens, 15 min).
+- **Post was done at 13:54** (final, frame sheet passed, cover, texts). 13:54 → 15:41 = 107 min on a check no doc
+  asks for: "does the punch cut his head?" — ~10 hand-written pixel scripts with conflicting results, one vision
+  read. The frames at 3.6-4.4 s are Flow's hands-only close-up of the pliers (no head by design), then a wide shot
+  with his full head: nothing to fix, and the delivery notes never mention it.
+- Proposals (not built): (1) post time box for 🧑/📦/✋ on the existing `tool-gate` (block once past ~45 work-min
+  after the last approval: deliver, doubts → `--notes` / one line to Fix); (2) `autogfx fx` prints the punch
+  window's face state (`face`/`hands insert`/`cut by top`) so the question is answered by the tool; (3) a shot
+  prompt builder from board.txt + templates + look line; (4) a `vofit` helper (line + seconds → fill/rate verdict).
+  Already fixed live before this job's sync: the male pick swap (คิม → ภูมิ, `bc497e8`).
+
+## 2026-12-08 (7) ⏱ Built the 4 proposals (Fix: "ทำทั้ง 4 ข้อเลย") — `d0c95c6` + `545bcfb`, live synced
+- Pull first: `make hermes-skills ARGS=--pull` = 0 live edits; `open_jobs: []` before sync + restart.
+- (1) **Post box** `POST_BOX_MIN = 60` work-min from the last `decide shot` of a 🧑/📦/✋ job with every shot approved,
+  minus Fix waits (`clarify_spans`) — from 107 delivered Flow jobs: post median 23, p75 40, p90 59 min. Past it
+  `timebox` key in note/stage output + clip-vision-gate blocks ONE tool call ("no new probes … finish report,
+  sheet, cover, deliver; doubt → `deliver --notes` or one line to Fix"). Plugin 0.3.0: `_job_open` (any open job
+  with a mode, was gameplay only), reinstalled to `/opt/data/plugins`, gateway restarted, plugin capability_check
+  logged 16:55, `tool-gate` with no job = `{"allow": true}`.
+- (2) **Punch head verdict** in `presenter_fx.py`: measures faces just before each punch, prints
+  `PUNCH OK|INFO|CUT: …` (no face = insert OK; head top already above the raw frame = INFO; zoom slices the head =
+  CUT, exit 3, `PUNCH_OK=1` to keep). presenter-graphics.md: quote the line, no own probes. No script calls
+  presenter_fx as a subprocess, so exit 3 breaks no caller.
+- (3) **Shot builder** `scripts/shotbuild.py` + `clipjob.py shots <job> --spec <workdir>/shots.json`: spec holds only
+  pitch / presenter line / set / product lines / per-shot actions + hands + vo (+ extra); style card, ON-SCREEN
+  block + anti-repeat suffix, Visual style + Rules lines are read from their owner files (missing = ValueError).
+  Family cast lines + HANDS family header come from the job. Writes only pending/packed/regen_approved shots
+  (a rendered shot keeps its prompt), runs cta/name/cast/spec/shade/vo_rate/hands gates + style words per shot.
+  Advisor catch fixed in `545bcfb`: the template's "Never name a LOCATION" paragraph is writer advice — builder
+  writes its own one-line rule; template's "~10 s single scene" dropped; sections blank-line separated like the
+  delivered hyundai prompt. SKILL.md step 7, clip-prompt.md header (Builder), storyboard.md (never copy shot files).
+- (4) **`clipjob.py vofit "<line>"… --seconds 6,4`**: chars (ก-๙/Latin/digits), rate, `fits` window
+  (≥7/s floor = 70 % fill, ≤12/s, last shot ≤11.5/s), verdict ok / short (Flow pads) / too long (Flow drops).
+- Verified: 519 local + 547 container tests; live CLI `shots` on a scratch job in `/tmp` (removed) — hands gate
+  caught a lazy spec row, as it should; live `vofit` ok. SKILL.md 15,264/15,360 B.
+- Seen, not mine: every gateway start logs `default plugins ensure failed: the installer exited (1)` (2/2 starts in
+  72 h, also before this restart); gateway runs fine.
+- Not proven yet: the builder on a real order — first 🧑 job after this: check its `shots` output against the
+  board before `pack`.
