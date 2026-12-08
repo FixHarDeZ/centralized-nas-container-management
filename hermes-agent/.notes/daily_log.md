@@ -3277,3 +3277,6 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
 - **Unproven:** Flow may refuse or drift a child (never tried); Haar on a toddler face not measured; the sub-on-child
   FLAG and heads_all only synthetic-tested. First family order = trial (board ⚠️ line, one try then ask Fix; next
   lever = a mother-holding-child character chip, Fix's OK).
+- Review fix `c4db553` (live synced, 539 container tests): `--kid` must be English (Thai outside the quoted VO is
+  painted by Flow, presenter-rules 11-05; `ขวบ/เดือน` no longer count as an age); one test runs the kids-mode.md
+  prompt block through name/cast/vo_rate/hands gates together.
