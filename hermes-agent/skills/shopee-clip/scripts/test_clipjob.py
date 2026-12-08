@@ -2678,6 +2678,9 @@ def test_shotbuild_writes_every_shot_from_the_owner_files_in_order(tmp_path):
     assert two.startswith("ต่อจากฉากก่อนหน้า — ") and "start-frame image" in two and "start-frame image" not in one
     fam = shotbuild.build(SPEC, 1, 2, "presenter", "family", KID, b)
     assert f"The child: {KID}." in fam and "The child does not speak" in fam and "the child exactly two arms" in fam
+    assert "Never name a LOCATION" not in one and shotbuild.LOCATION in one             # advice, not prompt text
+    assert "single scene is enough" not in one and "matches them exactly" in one
+    assert "\n\nSET (" in one and "\n\nSequence of actions" in one                     # sections like the delivered prompts
     silent = shotbuild.build({**SPEC, "shots": [{"actions": ["(0-6 วิ) the pump on a tyre"]}]}, 1, 1, "product",
                              blocks=b)
     assert shotbuild.NO_SPEECH in silent and "Beat 1" not in silent
@@ -2715,6 +2718,15 @@ def test_cli_shots_writes_the_files_and_runs_every_prompt_gate(tmp_path, monkeyp
         cj.cmd_shots(j, str(spec))
     with pytest.raises(cj.Refused, match="Flow job"):
         cj.cmd_shots(cj.new_job("g", "gameplay", "x"), str(spec))
+    spec.write_text(json.dumps(SPEC, ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "shot1.txt").write_text("the prompt Flow rendered", encoding="utf-8")
+    j["shots"][0]["state"] = "approved"
+    r = cj.cmd_shots(j, str(spec))
+    assert r["kept"] == [1] and list(r["gates"]) == [2]
+    assert (tmp_path / "shot1.txt").read_text(encoding="utf-8") == "the prompt Flow rendered"
+    j["shots"][1]["state"] = "in_review"
+    with pytest.raises(cj.Refused, match="no shot takes a new prompt"):
+        cj.cmd_shots(j, str(spec))
 
 
 def test_vofit_gives_the_char_window_per_shot():

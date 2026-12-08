@@ -2708,9 +2708,14 @@ def cmd_shots(j, spec_path):
     probs = shotbuild.spec_problems(spec, j["mode"], n)
     if probs:
         raise Refused(f"{spec_path}: " + "; ".join(probs))
-    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"))
+    # a submitted / approved shot keeps its file: the approved artifact is the prompt that rendered it
+    ks = [k for k in range(1, n + 1) if shot(j, k)["state"] in ("pending", "packed", "regen_approved")]
+    if not ks:
+        raise Refused("no shot takes a new prompt: each one is submitted, in review or approved, and its shot<K>.txt "
+                      "is the prompt Flow rendered (a regen Fix approves reopens that shot)")
+    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks)
     gates = {}
-    for k in range(1, n + 1):
+    for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
         for chk in (cta_order_check, name_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check):
             try:
@@ -2722,8 +2727,8 @@ def cmd_shots(j, spec_path):
         + ("" if all(v == "ok" for v in gates.values()) else " (gates failed)"))
     save(j)
     ok = all(v == "ok" for v in gates.values())
-    return {"job": j["job"], "wrote": [os.path.join(j["workdir"], f"shot{k}.txt") for k in range(1, n + 1)],
-            "gates": gates, "next": ("clipjob.py pack (📝) / reserve (🤖)" if ok else
+    return {"job": j["job"], "wrote": [os.path.join(j["workdir"], f"shot{k}.txt") for k in ks],
+            **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": ("clipjob.py pack (📝) / reserve (🤖)" if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
 
 

@@ -38,6 +38,9 @@ HANDS_HEADER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame,
 HANDS_HEADER_FAMILY = ("HANDS AND LIMBS: the mother has exactly TWO arms and TWO hands, the child exactly two arms and "
                        "two hands, never a third arm or an extra hand; nothing floats in mid-air — every product is "
                        "worn, held in a hand or resting on a surface.")
+LOCATION = ("Never move to another location in any beat: every action happens in the SET above, same backdrop and "
+            "lighting.")     # the clip-prompt.md paragraph of that name is advice to the writer, not prompt text
+ATTACHED = "use the attached product images so the product matches them exactly"
 NO_SPEECH = "Audio: no speech, no voiceover, no music — natural ambient sound only."
 # words Flow turns into drawn graphics: allowed only inside the ON-SCREEN TEXT block (style-card.md → scan)
 STYLE_WORDS = re.compile(r"caption|label|pill|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
@@ -54,13 +57,14 @@ def fixed_blocks():
     post = re.search(r"```\n(ON-SCREEN TEXT: NONE.*?)\n(Audio \(Thai voiceover\): \"<exact Thai lines>\"(.*?))\n```",
                      _read(PRESENTER_POST), re.S)
     cp = _read(CLIP_PROMPT)
-    lines = {k: re.search(rf"^({re.escape(k)}.*)$", cp, re.M) for k in ("Visual style:", "Never name a LOCATION",
-                                                                         "Rules baked in:")}
+    lines = {k: re.search(rf"^({re.escape(k)}.*)$", cp, re.M) for k in ("Visual style:", "Rules baked in:")}
     missing = [n for n, m in (("style card", card), ("ON-SCREEN block", post), *lines.items()) if not m]
     if missing:
         raise ValueError(f"fixed block(s) not found in the templates: {', '.join(missing)}")
     return {"card": card.group(1), "onscreen": post.group(1), "vo_suffix": post.group(3),
-            "tail": [lines[k].group(1) for k in ("Visual style:", "Never name a LOCATION", "Rules baked in:")]}
+            # the template's "~10 s single scene is enough" is one job's length, not a rule: the job sets its seconds
+            "tail": [lines["Visual style:"].group(1),
+                     re.sub(r";?\s*~\d+\s*s single scene is enough\.?$", ".", lines["Rules baked in:"].group(1))]}
 
 
 def spec_problems(spec, mode, n_shots):
@@ -91,29 +95,28 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
     b = blocks or fixed_blocks()
     s = spec["shots"][k - 1]
     later = k > 1
-    out = [("ต่อจากฉากก่อนหน้า — " if later else "") + spec["pitch"].strip() + " 9:16 vertical, short product review video."]
+    head = [("ต่อจากฉากก่อนหน้า — " if later else "") + spec["pitch"].strip() + " 9:16 vertical, short product review video."]
     if spec.get("presenter"):
-        out.append(spec["presenter"].strip())
+        head.append(spec["presenter"].strip())
     if cast == "family":
-        out += [f"The mother is the attached character chip. The child: {kid}.",
-                "The child does not speak; only the mother speaks the Thai voiceover."]
-    out.append(f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}")
-    out.append("Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
-               + ("; start from the attached start-frame image, the previous shot's last frame" if later else "") + "):")
-    out += [f"{i}. {a.strip()}" for i, a in enumerate(s["actions"], 1)]
+        head += [f"The mother is the attached character chip. The child: {kid}.",
+                 "The child does not speak; only the mother speaks the Thai voiceover."]
+    product = [str(x).strip() for x in spec.get("product") or []]
+    if ATTACHED.lower() not in " ".join(head + product).lower():
+        head.append(ATTACHED[0].upper() + ATTACHED[1:] + ".")
+    seq = ["Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
+           + ("; start from the attached start-frame image, the previous shot's last frame" if later else "") + "):"]
+    seq += [f"{i}. {a.strip()}" for i, a in enumerate(s["actions"], 1)]
+    hands = []
     if mode in ("presenter", "hands"):
-        out.append(HANDS_HEADER_FAMILY if cast == "family" else HANDS_HEADER)
-        out += [f"Beat {i} hands: {h.strip()}" for i, h in enumerate(s["hands"], 1)]
-    out += [str(x).strip() for x in spec.get("product") or []]
-    out += [str(x).strip() for x in s.get("extra") or []]
-    out.append(b["card"])
-    out.append(b["onscreen"])
-    if mode == "presenter":
-        out.append(f'Audio (Thai voiceover): "{s["vo"].strip()}"{b["vo_suffix"]}')
-    else:
-        out.append(NO_SPEECH)
-    out += b["tail"]
-    return "\n".join(out) + "\n"
+        hands = [HANDS_HEADER_FAMILY if cast == "family" else HANDS_HEADER]
+        hands += [f"Beat {i} hands: {h.strip()}" for i, h in enumerate(s["hands"], 1)]
+    audio = (f'Audio (Thai voiceover): "{s["vo"].strip()}"{b["vo_suffix"]}' if mode == "presenter" else NO_SPEECH)
+    sections = [head,
+                [f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}"],
+                seq, hands, product, [str(x).strip() for x in s.get("extra") or []], [b["card"]],
+                [b["onscreen"], audio], [b["tail"][0], LOCATION, b["tail"][1]]]
+    return "\n\n".join("\n".join(x) for x in sections if x) + "\n"
 
 
 def style_word_hits(text, blocks=None):
@@ -125,11 +128,11 @@ def style_word_hits(text, blocks=None):
     return sorted({m.group(0).lower() for m in STYLE_WORDS.finditer(rest)})
 
 
-def write_all(spec, workdir, mode, n, cast=None, kid=None):
-    """Write shot1..n.txt; -> {k: [style-word hits]} (empty = clean)."""
+def write_all(spec, workdir, mode, n, cast=None, kid=None, only=None):
+    """Write shot<K>.txt for each K in `only` (default 1..n); -> {k: [style-word hits]} (empty = clean)."""
     blocks = fixed_blocks()
     hits = {}
-    for k in range(1, n + 1):
+    for k in only or range(1, n + 1):
         txt = build(spec, k, n, mode, cast, kid, blocks)
         with open(os.path.join(workdir, f"shot{k}.txt"), "w", encoding="utf-8") as f:
             f.write(txt)

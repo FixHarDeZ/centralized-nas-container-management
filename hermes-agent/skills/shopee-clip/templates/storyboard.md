@@ -5,9 +5,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ## Rules
 - Arc: problem -> product doing its job (step by step) -> result. Every shot = ONE visible action where the product performs its function. "Holds it up to camera" alone is not a shot.
 - **Draft from the closest prior job of the same mode, not from the template alone:** closed workdirs keep their
-  `board.txt` and `shot1.txt` (`ls /opt/data/clips/work/`, newest rows of `clip-log.jsonl`) — copy the structure
-  and the already-settled lines (risk + fallback, quota figure with its read date, identity line, the ON-SCREEN
-  TEXT block) from the last delivered clip of the same category, then change only the product-specific parts.
+  `board.txt` (`ls /opt/data/clips/work/`, newest rows of `clip-log.jsonl`) — copy the structure and the
+  already-settled lines (risk + fallback, quota figure with its read date, identity line) from the last delivered
+  clip of the same category, then change only the product-specific parts. Shot files are never copied: they come
+  from `clipjob.py shots` (`templates/clip-prompt.md` → Builder), which lays in the ON-SCREEN TEXT block itself.
 - **Hand plan on every 🧑 / ✋ shot line (Fix 2026-12-01):** `— มือ: ซ้าย <ถือ…/ว่าง> / ขวา <…> · สินค้า <อยู่ไหนตอนจบ>`,
   with `→` between beats when a hand changes job. Walk it before the board goes out: two hands only, a hand that
   holds never also points or strokes, and at the close the product is held up to camera, worn or set on a named
