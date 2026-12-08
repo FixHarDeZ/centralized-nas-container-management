@@ -7,8 +7,8 @@ services:
     build:
       context: .
       args:
-        CLAUDE_VERSION: "2.1.336"
-        SKILLS_REF: "6e83444ffacecd38b93d1be8381967de84a427f6"
+        CLAUDE_VERSION: "2.1.337"
+        SKILLS_REF: "c82f95bc9d46711013adb11f692bcd915f559ce0"
     # Explicit names: Compose defaults to <project>-<service>, which is
     # ai-deck-ai-deck (image) and ai-deck-ai-deck-code-1 (container) here.
     image: ai-deck:latest
@@ -70,8 +70,8 @@ services:
       context: .
       target: coding
       args:
-        CLAUDE_VERSION: "2.1.336"
-        SKILLS_REF: "6e83444ffacecd38b93d1be8381967de84a427f6"
+        CLAUDE_VERSION: "2.1.337"
+        SKILLS_REF: "c82f95bc9d46711013adb11f692bcd915f559ce0"
     # Same string as the service name, so nginx's ai-deck-code:<port> resolves either way.
     image: ai-deck-code:latest
     container_name: ai-deck-code

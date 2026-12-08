@@ -27,8 +27,8 @@ ARG RTK_SHA256=7278231dfd7e6a730a4ab7f847b195bcf02289c2d57622b0dab75a6411100c8f
 # Antigravity CLI (`agy`): <version>-<build id> as it appears in the release
 # URL, plus the sha512 Google's own installer checks. `make desk-latest`
 # bumps both from the installer's manifest.
-ARG AGY_RELEASE=1.5.25-4542227695927296
-ARG AGY_SHA512=b14aeb6be86ba4111ed327e18c6b7b624bb17d34dbf9d72b9e3abb77af7caf1108a45fe6f480764f1e95adeb684bc4112642bc0ce4d5a7637a6eef74edf85e0a
+ARG AGY_RELEASE=1.5.26-5842117080252416
+ARG AGY_SHA512=329e6075826b130477140cc53d19c51dc92336d417283902d33414a0bef4e3fbc9c504c93d8c3174ed5e2449d9378edffefbaeaca0c0a1c40a4b2fb74fb7fe81
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
