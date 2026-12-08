@@ -2396,6 +2396,7 @@ def roster(tmp_path, monkeypatch):
             {"date": "2026-12-04", "character": "น้องมิรา"}]
     log.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8")
     monkeypatch.setattr(cj, "CLIP_LOG", str(log))
+    monkeypatch.setattr(cj, "MALE_PICK", str(ch / "male-pick.json"))     # never the live file (12-08 sync refusal)
     return cj._epoch("2026-12-04T21:00:00+07:00")
 
 
@@ -2452,11 +2453,44 @@ def test_male_order_picks_by_rotation_and_new_takes_that_pool(roster, monkeypatc
     assert cj.main(["pick-character", "--male", "--seed", "3"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["pick"] in info["pool"] and "น้องมุก" not in out["pool"]
-    cj.character_check("น้องวิน", roster)                       # any man of that pool, no CHAR_OK
+    cj.character_check(out["pick"], roster)                    # the picked man, no CHAR_OK
+    other = next(n for n in info["pool"] if n != out["pick"])
+    with pytest.raises(cj.Refused, match=f"use the man it picks \\({out['pick']}\\)"):
+        cj.character_check(other, roster)                      # 12-07: pick คิม, shipped ภูมิ
     with pytest.raises(cj.Refused, match="male.txt"):
         cj.character_check("น้องเอิร์ธ", roster)                # today's man stays out
     with pytest.raises(cj.Refused, match="male.txt"):
-        cj.character_check("น้องวิน", roster + 7 * 3600)        # the pick expires
+        cj.character_check(out["pick"], roster + 7 * 3600)     # the pick expires
+    with pytest.raises(cj.Refused, match="male.txt"):
+        cj.character_check(out["pick"], roster - 3600)         # a pick stamped after the clock is no pick
+
+
+def test_male_pick_rotates_to_the_man_unused_longest_and_flags_a_same_day_repeat(roster, monkeypatch, capsys,
+                                                                                 tmp_path):
+    """12-07: six male tool clips = เอิร์ธ/วิน/ภูมิ twice each (same outfit, same set), น้องคิม never — he had no
+    recorded look and `new` took any man of the pool."""
+    ch = os.path.dirname(cj.character_image("น้องคิม"))
+    with open(os.path.join(ch, "male.txt"), "w", encoding="utf-8") as f:
+        f.write("# men\nน้องคิม\nน้องเอิร์ธ | short neat black hair, light stubble\nน้องภูมิ\n")
+    for n in ("น้องเอิร์ธ", "น้องภูมิ"):
+        open(os.path.join(ch, f"{n}.jpg"), "wb").write(b"x")
+    jobs = tmp_path / "jobs"; jobs.mkdir()
+    monkeypatch.setattr(cj, "DIR", str(jobs))
+    rows = [{"date": "2026-12-04", "character": c} for c in ("น้องคิม", "น้องภูมิ", "น้องเอิร์ธ", "น้องภูมิ")]
+    with open(cj.CLIP_LOG, "a", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+    (jobs / "sprayer.json").write_text(json.dumps({"job": "sprayer", "character": "น้องคิม",
+                                                   "created": "2026-12-04T00:18:13+07:00"}), encoding="utf-8")
+    monkeypatch.setattr(cj, "now", lambda: roster)
+    capsys.readouterr()
+    assert cj.main(["pick-character", "--male", "--seed", "1"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["fallback"] and out["pick"] == "น้องคิม"          # all three ran today -> oldest last use
+    assert out["repeat_of"] == ["sprayer"] and "DIFFERENT outfit" in out["next"]
+    assert out["look"] is None and "no recorded look" in out["next"]
+    assert cj.male_lines()["น้องเอิร์ธ"] == "short neat black hair, light stubble"
+    assert "น้องเอิร์ธ" in cj.male_names()
 
 
 # ---------------------------------------------------------------- pack after a prompt edit (wallshelf-304)

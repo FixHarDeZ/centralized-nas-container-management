@@ -705,6 +705,8 @@ def cmd_gfx(a):
             if not text:
                 sys.exit(f"--headline needs TEXT@T0-T1, got {spec!r}")
             t0, t1, _ = parse_span(span)
+            for why in gl.echo_problems({"headlines": [{"text": text, "start": t0, "end": t1}]}, report):
+                sys.exit(f"--headline {why}")
             entry, note = place_headline(text, t0, t1, faces, report.get("pills") or [], report.get("subs") or [],
                                          rect_fn, placed, held, report.get("sub_rects"))
             skipped.append(note)

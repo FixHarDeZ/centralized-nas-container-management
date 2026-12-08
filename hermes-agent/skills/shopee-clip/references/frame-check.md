@@ -58,15 +58,26 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   parts (a second hand appearing on the grip, a second tool entering frame) that a shape question on 150 px tiles
   answers NONE. His window is an estimate of where he paused, not a frame number: extend it a few seconds each way
   until two consecutive clean frames bookend the defect before cutting anything.
-- **Build every sheet with `scripts/postsheet.py`** (`--at T=label`, `--zoom T=x0,y0,x1,y1`; labels in a gutter, vision-sized JPEG, prints the ASK line below) — never a scratch sheet script.
+- **Build every sheet with `scripts/postsheet.py`** (`--out <sheet.jpg>` is REQUIRED — the script dies on `the following arguments are required: --out`; plus `--at T=label`, `--zoom T=x0,y0,x1,y1`; labels in a gutter, vision-sized JPEG, prints the ASK line below) — never a scratch sheet script.
 
 ## Product identity (📝 post sheet, deli-cs36 2026-12-06)
 - 📝 shots skip idcheck (Fix's file is his review), so the ONE post-sheet read also compares the product with its photo:
-  `postsheet.py <final> --ref <workdir>/ref1.jpg --every 1.5 [--at …]` puts REF first and samples the whole clip (the
+  `postsheet.py <final> --ref <workdir>/ref1.jpg --every 1.5 --out <sheet.jpg> [--at …]` puts REF first and samples the whole clip (the
   deli drill showed at 2-4 s and 6-7 s, between the pill and sub moments). Its ASK line carries the identity question.
+  **Put every burned element on that SAME sheet with `--at <start+0.3>=<label>`** (headline, product sticker,
+  sparkle — times from `report.json` / `gfx.json`): the `--every` cadence falls between the windows of a ~1 s
+  element, so a separate element sheet costs a second read the budget rarely has — one read then settles
+  identity, element presence, stacked subs and no-price together (name our overlays in the question per the
+  rule above). Build it with `postsheet.py`, never a scratch sheet.
 - `deliver --identity match` or `--identity "drift:<what>@<s>"` is required on a 📝 job with refs; a drift is not a
   refusal — it goes into the log and to Fix as one ℹ️ note (post cannot fix it; a regen is his call and his credits).
 - **A contact sheet's own filename/timestamp labels are annotations, not on-screen text — say so in the question.** Otherwise the reader reports `f1.jpg @ 0.5s` as a caption the video drew, which reads as a text defect that does not exist. Name the labels as sheet furniture in the prompt ("the text above each frame is my label, not part of the video"), and treat any text answer that quotes a filename as the annotation, not the clip.
+- **Name every element WE burn before asking what else is on screen — or the read reports ours as Flow-drawn text.**
+  The sub band is the usual false positive (a pastel-yellow Thai line read as "extra orange Thai text at the
+  bottom"), then our own headline and product sticker: enumerate them with their positions ("the Thai subtitle at
+  the bottom, the EN pill, the Thai headline near the top and the product cut-out are mine and expected") in the
+  same question, so the Flow-text answer is only what is OUTSIDE that list. Naming three overlays and forgetting
+  the subs buys a text-defect report about our own subtitles.
 - **A geometry verdict read off a SHEET is not a verdict — confirm it on the pixels of the actual frame.** The sheet's own black label bar sits directly above each tile, so a reader reports `hair cut flat by the top edge` on a frame whose top rows hold zero dark pixels, and the same furniture reads as a dark border or a shadow. Before any "cut / touching the edge / clipped" claim enters a review, crop that edge straight from the video (`-vf crop=720:220:0:0`) and count dark pixels (luminance < 90) across the subject's columns in the top ~30 rows: zero = background there = CLEAR, a wide span = genuinely cut. Pixel counts decide geometry; vision reads decide presence, wording and identity.
 - **Brand text printed on the object is not Flow-drawn on-screen text — settle it with a TIME SWEEP, not a read.** OCR the same band (top ~240 px) at 4–6 timestamps with RapidOCR: a string whose bbox MOVES between frames and vanishes once the object leaves frame is print on the product the presenter holds (the ON-SCREEN TEXT: NONE clause binds overlays, not the object), while a string pinned at fixed coordinates is a Flow overlay and a real text defect. A single frame cannot tell them apart — both read as floating text — so a one-frame "stray text" verdict is never reportable, and calling product print a defect costs a paid regen of a shot that was correct.
 - **A tile-scale sheet read reporting text or a logo the model drew on a background PROP (a monitor screen, a sign) is a SCREENING — one full-res frame of that region decides, in either direction.** Tile scale invents glyphs from glows and lighting (a blank monitor came back as `blue B + additional text` on a ~300 px post sheet and BLANK on the full-res frame at the same time), so a prop-text presence claim needs a full-res read that QUOTES the string before it enters a report in either direction; a full frame that quotes nothing = clear. Same family as the geometry rule above: sheets screen, the frame decides.
@@ -162,3 +173,14 @@ question is a coordinate.
   element presence = region pixel count at a time inside its window vs outside it (0 vision) — read the ASS colours
   from `graphics_layer.py` `COL` as `&HBBGGRR` (mint `&H26C98A` is RGB(138,201,38) GREEN), or a probe written from
   the name alone ("mint/teal") returns 0 on an element that is drawn and confirmed.
+
+## 🤖 per-shot review (router step 10; moved here 2026-12-08)
+The frame checks above first. `clipjob.py idcheck
+<job> K --raw <file>` → ONE vision call on its sheet: its `ask_vision` + the frame-check questions (Flow
+text, sub band, scale, planned action). Then `clipjob.py ready <job> K --raw <file> --frame pass|flag:<what>
+--identity match|drift:<part>|count:<2 vs 3 …>|presenter:<face/hair>`. `count:` = a part count differs (post cannot fix it; 🔁 goes first). ready runs ffprobe + (🧑)
+the repeats/link gates and sends ✅/🔁; a failed send → `ready <job> K --resend`.
+`decide --text` = button text only; his typed order → `clipjob.py decide <job> K approve|regen`. Never hand-edit the job JSON. On 🔁 regenerate via flow-driver;
+a regen that repeats the defect = stop: name it, credits spent, zero-credit options, wait for Fix.
+A 🔁 on shot K also asks Fix keep/regen for an already rendered shot K+1 (its start frame is gone); wait
+for that tap too. Shot 2 may render while shot 1 is reviewed only when shot 1 passed every gate.

@@ -68,3 +68,47 @@ def test_a_pill_over_a_face_moves_below_it_or_flags():
     assert not pb._hits(pb.pill_rect("AMOLED", y), [260, 150, 460, 380])
     y, why = pb.place_pill("iOS Android", [[0, 0, 611, 1053]])
     assert y is None and "no band is free" in why
+
+
+AMAZFIT_SEGS = {"xfade": 0.25, "shots": [f"shot{i}.mp4" for i in range(1, 9)],
+                "segs": [{"file": f"shot{i}.mp4", "shows": m} for i, m in enumerate(
+                    ["product", "product", "product", "context", "context", "context", "product", "context"], 1)]}
+AMAZFIT_DURS = [1.7333, 1.2667, 3.0, 3.0, 3.0, 2.1333, 3.4333, 3.3667]
+
+
+def test_a_product_film_seg_must_say_whether_it_shows_the_product():
+    segs = {**AMAZFIT_SEGS, "segs": [dict(s) for s in AMAZFIT_SEGS["segs"]]}
+    del segs["segs"][3]["shows"]
+    shots = [f"/w/shot{i}.mp4" for i in range(1, 9)]
+    marks, why = pb.film_marks(segs, shots)
+    assert marks is None and "shot4.mp4" in why and '"shows"' in why
+    assert pb.film_marks(None, shots) == (None, "")                     # 📦 Flow shots: no segs.json
+    assert pb.film_marks({"shots": ["a.mp4"]}, shots) == (None, "")     # segs.json of other shots
+    marks, why = pb.film_marks(AMAZFIT_SEGS, shots)
+    assert why == "" and marks[3] == "context"
+
+
+def test_amazfit_ring_film_is_flagged_share_last_shot_and_claim_over_context():
+    shots = [f"/w/shot{i}.mp4" for i in range(1, 9)]
+    marks, _ = pb.film_marks(AMAZFIT_SEGS, shots)
+    timeline = [{"start": 0.1, "end": 2.2, "say": "แหวนอัจฉริยะทำแบบนี้ได้ด้วยเหรอ", "sub": "แหวนอัจฉริยะ"},
+                {"start": 2.65, "end": 5.0, "say": "หนักไม่ถึงสี่กรัม", "sub": "หนักไม่ถึง 4 กรัม"},
+                {"start": 8.2, "end": 10.4, "say": "กันน้ำสิบเอทีเอ็ม", "sub": "กันน้ำ 10 ATM"},
+                {"start": 16.2, "end": 17.4, "say": "ใส่แล้วลืมไปเลย", "sub": "ใส่แล้วลืมไปเลย"}]
+    flags = " | ".join(pb.film_problems(marks, shots, AMAZFIT_DURS, 0.25, timeline))
+    assert "product on screen" in flags and "need 60%" in flags
+    assert "last shot (shot8.mp4)" in flags
+    assert "กันน้ำ 10 ATM" in flags and "shot5.mp4" in flags
+    assert "หนักไม่ถึง" not in flags and "ใส่แล้ว" not in flags   # on a product shot / no claim
+
+
+def test_a_film_that_shows_its_product_passes():
+    segs = {"shots": ["a.mp4", "b.mp4", "c.mp4"],
+            "segs": [{"file": "a.mp4", "shows": "product"}, {"file": "b.mp4", "shows": "context"},
+                     {"file": "c.mp4", "shows": "product"}]}
+    shots = ["a.mp4", "b.mp4", "c.mp4"]
+    marks, _ = pb.film_marks(segs, shots)
+    tl = [{"start": 3.2, "end": 4.5, "say": "ใช้ได้ทุกวัน", "sub": "ใช้ได้ทุกวัน"},
+          {"start": 7.0, "end": 9.0, "say": "แบตอยู่ได้เจ็ดวัน", "sub": "แบตอยู่ได้ 7 วัน"}]
+    assert pb.film_problems(marks, shots, [3.0, 2.0, 4.0], 0.25, tl) == []
+    assert pb.film_problems(None, shots, [3.0], 0.25, tl) == []

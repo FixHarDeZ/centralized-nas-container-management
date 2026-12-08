@@ -58,7 +58,13 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
    re-order. His explicit skip waives the pipeline, not the honesty gates — do not re-ask for the videos.
 
 ## Talking to Fix: detail
-- **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait.** An unanswered clarify blocks the run for its whole timeout, so re-asking the same question stalls it twice — report the flag with its frame time and wait for his reply instead of passing `--ack` as if he had chosen.
+- **A real `FLAG` needs his call: one `clarify` carrying the flag with its frame time and the probe verdict, then
+  end the turn and wait** — never pass `--ack` while that clarify is live. When it times out, re-ask ONCE as ONE
+  merged question (every pending flag plus any other open decision, ≤4 buttons; `house-rules.md` → Talking to
+  Fix). If that re-ask also times out, run `deliver` with one `--ack "<flag>=zero-spend default (clarify timed
+  out)"` per flag, the ack stating it is the timeout default and never that he chose — then ship: the
+  zero-spend default is the rule, and he can still order a 0-credit correction afterwards. Stalling past the
+  second timeout is the failure, not the ack.
 - **Pre-flight with `deliver` before asking anything.** It validates the whole package in one output — flags, hashtags, gfx, cover file, shot approval, verify — and a refusal sends NOTHING: clear the mechanical refusals yourself, then put only the remaining flags into ONE clarify. A clean pass ships the clip, so pre-flight only when that is the intent; asking before it buys a second stall for the next blocker.
 - The senders parse no flags — `S/send_status.py "<line>"` posts its FIRST argument verbatim as the message body, so probing one with `--help` or any flag posts that literal text to the chat. Read the script's docstring instead of running it to ask what it does.
 
@@ -91,7 +97,14 @@ A `clip-log.jsonl` row for that product does not say WHICH case this message is.
    colourways and angles one attached image lacks, and the photo gate already passed them once (re-check only
    what you crop new). Copy **only the old photos whose sha256 did NOT already arrive in this batch** — a
    matched photo is already in as its `imgN`, and copying it again duplicates the same pixels under two numbers
-   (the intake sheet then shows one product twice and the drop/gate counts drift). A different link in the new order is not a
+   (the intake sheet then shows one product twice and the drop/gate counts drift).
+   **Order: run `intake_images.py` FIRST, then copy the old photos as the next `imgN`, then REBUILD
+   `intake_sheet.jpg` before the one vision call.** That script names and tiles only the files it scanned under
+   `native-inputs`, so photos copied in afterwards never reach its sheet and the photo gate would judge only the
+   new half of the batch. Rebuild with PIL over the workdir's `img*.jpg` (sorted by number, 480×520 tiles,
+   `IMAGE <n>` label) back into the SAME `intake_sheet.jpg` filename the intake printed — the vision call must
+   still read the printed key — so ONE read judges every candidate, old and new together.
+   A different link in the new order is not a
    different product: take the link HE sent this time and say which link you used.
 
 ## Re-send of an already-delivered package

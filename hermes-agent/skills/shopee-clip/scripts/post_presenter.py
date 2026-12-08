@@ -787,7 +787,7 @@ def main():
     # in time inside its scene, else drop it (pillclear.py)
     if not os.environ.get("NO_PILL_CLEAR"):
         wfn = pillclear.width_fn(os.path.join(wd, "fonts", "Fredoka-SemiBold.ttf"))
-        kept = []
+        kept, aboves = [], {}
         for p in sorted(pills, key=lambda p: p["t0"]):
             k, g = p["scene"], starts[p["scene"]]
             sc = scenes[k]
@@ -803,11 +803,19 @@ def main():
                 kept.append(p)
                 continue
 
+            if k not in aboves:
+                try:
+                    aboves[k] = pillclear.skin_above(P(sc["video"]), sc["_T"], sc["_D"])
+                except Exception:
+                    aboves[k] = []
+
             def fit(a, b, p=p, k=k, series=series):
-                head = pillclear.head_box(pillclear.window(heads[k], a, b)) if heads[k] else None
-                spot = pillclear.slot(head, lambda f: wfn(p["text"], f))
-                if spot is None or (head is None and pillclear.on_face(series, a, b)):
+                hs = pillclear.head_boxes(pillclear.window(heads[k], a, b)) if heads[k] else []
+                spot = pillclear.slot_all(hs, lambda f: wfn(p["text"], f))
+                if spot is None or (not hs and pillclear.on_face(series, a, b)):
                     return None
+                if not hs and heads[k] and pillclear.cut_face(aboves[k], heads[k], a, b):
+                    return None             # a face cut by the frame top (lean-in) sits under the band
                 return spot
 
             taken = [(q["t0"] - g, q["t1"] - g) for q in kept if q["scene"] == k]

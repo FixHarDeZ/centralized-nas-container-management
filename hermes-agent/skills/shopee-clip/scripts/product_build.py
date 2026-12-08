@@ -97,6 +97,58 @@ def segs_problem(shots, xfade, segs):
     return ""
 
 
+SHOWS = ("product", "context")
+FILM_SHARE = 0.6      # product on screen in >= this share of a 🎬 product film's footage
+SPEC = re.compile(r"\d|ATM|IP\d|mAh|กันน้ำ|แบต|ชั่วโมง|ชม\.|กรัม|มม\.|มิล|เซน|ลิตร|วัตต์|องศา|เปอร์เซ็นต์")
+# amazfit-helio-ring 2026-12-07 (🎬 product film): the ring showed in ~40 % of the runtime - 5.3-12 s was a swimmer,
+# an empty sports field, a phone and a man in bed with no ring, `กันน้ำ 10 ATM` played over the bed shot and the
+# last 3.6 s was a blurry nightstand. Segments were chosen "clean + any source"; nothing asked whether the product
+# is in them. The location sheet already answers it per window — segs.json now carries that answer per seg.
+
+
+def film_marks(segs, shots):
+    """🎬 product film (shots cut by cut_segs.py) -> (marks, refusal). Every seg says what it `shows`
+    (`product` = the product is on screen, `context` = a lifestyle / people shot without it), read off the
+    product-location sheet. marks None = not a cut_segs build (📦 Flow shots all show the product)."""
+    if not segs or not segs.get("shots") or not set(segs["shots"]) & {os.path.basename(x) for x in shots}:
+        return None, ""
+    by_file = {sg.get("file"): sg for sg in segs.get("segs", [])}
+    marks = [by_file.get(os.path.basename(x), {}).get("shows") for x in shots]
+    bad = [os.path.basename(x) for x, m in zip(shots, marks) if m not in SHOWS]
+    if bad:
+        return None, (f"segs.json: {', '.join(bad)} need \"shows\": \"product\" (the product is on screen) or "
+                      f"\"context\" (no product in the shot) - read it off the product-location sheet and add it to "
+                      f"each seg (references/product-footage.md -> Product on screen)")
+    return marks, ""
+
+
+def film_problems(marks, shots, durs, xf, timeline):
+    """Flags for a 🎬 product film: product under FILM_SHARE of the footage, a last shot without the product,
+    a spec claim (number, unit, waterproof, battery) spoken over a context shot."""
+    if not marks:
+        return []
+    starts, t = [], 0.0
+    for d in durs:
+        starts.append(t)
+        t += d - xf
+    footage = t + xf
+    on = sum(d for d, m in zip(durs, marks) if m == "product") - xf * max(0, marks.count("product") - 1)
+    flags = []
+    if on < FILM_SHARE * footage:
+        flags.append(f"product on screen {on:.1f}s of {footage:.1f}s ({on / footage:.0%}, need {FILM_SHARE:.0%}) - "
+                     f"swap context segs for windows that show it, or shorten the clip")
+    if marks[-1] != "product":
+        flags.append(f"the last shot ({os.path.basename(shots[-1])}) does not show the product - end on it")
+    for ph in timeline:
+        text = f"{ph.get('say', '')} {ph.get('sub', '')}"
+        mid = (float(ph["start"]) + float(ph["end"])) / 2
+        k = max(i for i, s0 in enumerate(starts) if s0 <= mid + 1e-6)
+        if marks[k] == "context" and SPEC.search(text):
+            flags.append(f"claim '{ph.get('sub', ph.get('say', ''))[:24].strip()}' plays over "
+                         f"{os.path.basename(shots[k])} (context, no product) - put the claim on a shot that shows it")
+    return flags
+
+
 def check_pills(pills, total):
     probs = []
     ps = sorted(pills, key=lambda p: p["start"])
@@ -241,9 +293,13 @@ def main():
     segs_json = os.path.join(base, "segs.json")
     if os.path.exists(segs_json):
         with open(segs_json, encoding="utf-8") as f:
-            why = segs_problem(plan["shots"], plan.get("xfade", 0.25), json.load(f))
+            segs = json.load(f)
+        why = segs_problem(plan["shots"], plan.get("xfade", 0.25), segs) or film_marks(segs, shots)[1]
         if why:
             sys.exit(why)
+        marks = film_marks(segs, shots)[0]
+    else:
+        marks = None
     flags, notes = [], []
     fdir = os.path.join(wd, "fonts")
     os.makedirs(fdir, exist_ok=True)
@@ -303,6 +359,7 @@ def main():
     footage = sum(durs) - xf * (len(shots) - 1)
     total, hold, fit_flags = fit(footage, vo_end, float(plan.get("tail", 1.6)))
     flags += fit_flags
+    flags += film_problems(marks, shots, durs, xf, timeline)
     pills = sorted(plan.get("pills", []), key=lambda p: p["start"])
     flags += check_pills(pills, total)
     auto = [i for i, p in enumerate(pills) if "y" not in p]

@@ -90,7 +90,8 @@
   straight into the tool call: run `send_status.py --check "<string>"` on EVERY string you type — each
   `question`, each choice, and `deliver`'s `--caption` / `--post-hook` / `--comment` / `--notes` — then type that
   exact string (a check covers only what it was pointed at). It catches CJK/full-width only: proofread for Latin
-  spliced inside a Thai word (`graฟิก`) and correct a garbled line in the very next message.
+  spliced inside a Thai word (`graฟิก`) and any stray alphabet (Cyrillic/Greek pass the CJK scan: grep for
+  non-Thai/Latin/digit/emoji in the message AND the finished `shot<K>.txt`), then correct a garbled line in the very next message.
   **A multi-line board goes out from its file:** `<workdir>/board.txt` → `send_status.py --check "$(cat <file>)"`,
   then send the SAME `"$(cat <file>)"`. Never send a flagged line, never quote the characters when correcting —
   describe the word ("พิมพ์ผิด 1 คำเป็นอักขระแปลก ๆ ที่บรรทัดนั้น"); never leave the corrupted line as the last word.
@@ -100,6 +101,8 @@
 **Every `vision_analyze` counts** (timed out or errored too); `post_presenter`'s own locator read on a hue-less
 ref (`product located by vision`) costs one more in post. Settle edges/positions with pixel probes, OCR and DOM
 reads; reserve reads for idcheck, plate gate, post frame sheet, cover. Per job (other workdirs, queue wait excluded).
+**Photo-gate cap = 3 reads before the board** (intake sheet + ONE candidate sheet + ≤1 locator); one identity
+read may follow the approval: `product-image-prep.md` → Photo-gate cap.
 **A plugin BLOCKS the call at budget + 2 and at the 3rd RE-read since Fix's last message** (same picture again,
 or a `cache/scratch/` crop; wallshelf-304: 1 h 53 min, 14 reads on which way the shelf folds, Fix "นานมาก").
 Blocked = decide, or send Fix ONE line asking the exact fact and end the turn (his reply resets the count).
@@ -175,9 +178,8 @@ newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person).
 - **Claims come from the product's own label or a source Fix confirms, never from ad copy.** Efficacy, medical
   ("99.9%", a hospital seal), child-safety, durability, load-bearing and award claims stay out of voiceover, pills and
   subs. Crop claim text out of attached art; when label and ad disagree, follow the label and keep the number out.
-- **คำที่ฟิกเขียนเองก็ต้องผ่านเกต label เหมือนกัน:** ถ้า hook/บรรยายของเขาบอก attribute ที่ label สินค้าขัด
-  (เช่น "แผ่นล็อตใหม่" ทั้งที่สินค้าเป็นโค้ดในกล่อง) → คงเจตนาไว้ เปลี่ยนแค่คำที่ขัด แล้วบอกสิ่งที่เปลี่ยนใน
-  delivery — ห้ามพูดซ้ำคำที่ label ปฏิเสธ และห้ามเปลี่ยนเงียบ ๆ โดยไม่บอก.
+- **คำของฟิกก็ผ่านเกต label:** attribute ที่ label ขัด ("แผ่นล็อตใหม่" แต่เป็นโค้ดในกล่อง) → เปลี่ยนแค่คำนั้น
+  คงเจตนา แล้วบอกใน delivery — ห้ามพูดคำที่ label ปฏิเสธ ห้ามเปลี่ยนเงียบ.
 - **Shopee listing links usually hit a login wall.** Build the brief from Fix's text and images; never take price, stock
   or spec from an unreadable listing.
 - **Ad screenshots are storyboard input, not attachable references.** Vision-check every image for price, QR,

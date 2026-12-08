@@ -151,6 +151,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 💳 เครดิตรวม ≈ <sum> (ถ้าต้อง gen ช็อตเสี่ยงใหม่ 1 ครั้ง +<c>) · <`clipjob.py credits` → line, verbatim> · <พอ / ไม่พอต้องรอรอบรีเซ็ต>
 🔁 กด gen ทั้งหมด <N> ครั้ง (≥5 ครั้ง = ต้องเว้นระยะ ใช้เวลานานขึ้น)
 ⚠️ ช็อตเสี่ยง: <n> (<why>) สำรอง: <alt>
+📌 แบรนด์เดียวกันวันนี้: <สินค้าพี่น้องจาก clip-log> (คนละ SKU — ไม่ใช่ของซ้ำ)   ← เฉพาะเมื่อมี (router step 0 brand grep)
 🔎 เช็คสินค้า: <ชั้น/ลิ้นชัก/ล้อ N> · <สี> · <สูงประมาณ เอว/อก/หัว>
 🎨 เฉดสี (เทียบรูป shades.jpg): 01=<name> · 02=<name> · …   ← เฉพาะสินค้าเซตหลายเฉด (`shades.py board`)
 ```
@@ -204,13 +205,18 @@ male rule below — skip the create: the outfit goes into the prompt's look line
   wearing <outfit>` and NO character chip is attached (a male chip image was ordered out after gens failed on both
   Omni versions; the runs since shipped prompt-only and kept one man off the chained last frames). `--character`
   still names the recorded face for the job record and the portrait grid, and the same look line repeats verbatim
-  in every shot so chained scenes keep one face. **When the roster holds more than one man, pick by whether that
-  character's RECORDED LOOK fits this clip's setting** — the prompt's look line is written from it, so a
-  work-uniform character would dress a lifestyle clip; a male pick is never a random roll, and the board names the
-  one chosen. An order that names only the GENDER (ตัวละครผู้ชาย) counts as the ask, never a clarify: run
-  `clipjob.py pick-character --male` (men minus today's faces and the newest; 12-06 ran เอิร์ธ twice under
-  `CLIPJOB_CHAR_OK`), pick the man of its `pool` whose recorded look fits, and run `new` WITHOUT `CLIPJOB_CHAR_OK`
-  (it accepts any man of that pool for 6 h). `CLIPJOB_CHAR_OK=1` stays for a person Fix NAMED.
+  in every shot so chained scenes keep one face. **An order that names only the GENDER (ตัวละครผู้ชาย) counts as
+  the ask, never a clarify: `clipjob.py pick-character --male` picks the man, by rotation (the one whose last
+  clip is oldest; never shipped = first) — not by look fit — and `new` accepts THAT man only (6 h, no
+  `CLIPJOB_CHAR_OK`; 12-07: pick น้องคิม, shipped ภูมิ, so คิม never ran while three men ran twice).**
+  `CLIPJOB_CHAR_OK=1` stays for a person Fix NAMED. **His recorded look is the pick's `look`** (`characters/male.txt`
+  = `name | face, hair, build`): copy it word-for-word into every shot; the OUTFIT and setting are written per clip
+  from the product (the same man shipped an olive work shirt on tools and a cream tee on a lifestyle clip), and an
+  inherited style parenthetical (`(a farm-work look)`) is a setting cue to rewrite, not a constant. `look` null =
+  no line on file yet: describe his portrait's face / hair / build in one line (`characters/<name>.jpg`), use it,
+  and append it to `male.txt` as `name | look` — never switch men for it. **`repeat_of` = he already ran today**
+  (4 men, 6 tool orders on 12-07: วิน shipped the same navy mechanic shirt in the same workshop twice): a DIFFERENT
+  outfit colour/type and a DIFFERENT setting than those jobs' `shot*.txt`, named on the board.
 - **Write the prompt's presenter line from that character's recorded look, never her NAME and never a generic
   "young Thai woman"** (`references/house-rules-history.md`). Looks of all twelve: `flow-driver` `references/flow-steps.md`
   step 2; flow-state `roster_note` = only the last three added. `pack`/`reserve` refuse a name in the prompt

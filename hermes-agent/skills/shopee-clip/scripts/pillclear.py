@@ -107,6 +107,74 @@ def head_box(boxes):
             int(max(b[2] for b in ok) + HAIR_X * w), int(max(b[3] for b in ok))]
 
 
+CUT_PX = 120            # a head centre that jumps this far between samples = a cut (wide -> close-up)
+CUT_ABOVE = 0.45        # skin share above the pill band with no face found = a face cut by the frame top
+# yuedpao-sleep-3 2026-12-07: `Sleep Mode` window 1.10-3.96 spans Flow's cut wide -> close-up at 2.0 s; the verified
+# samples split 3 wide (x0 390-402) / 3 close-up (x0 67-70), head_box's median landed on the wide shot and the pill
+# slid "beside her head" onto the close-up face. One box cannot summarise a window that spans a cut.
+# clip-coppexton-disc 2026-12-07: `Clean Cut` moved in time into a lean-in shot whose head is cut by the frame top
+# (Haar: no face, 3.6-5.2 s) and sat on his chin. Skin above the band there read 0.64-0.77; every other shot of 9
+# presenter clips without a found face read 0.00-0.12 (a warm bedroom wall reads 1.00, but there Haar finds her).
+
+
+def head_boxes(boxes):
+    """Samples of one window -> one head rect per run of consistent samples (a cut starts a new run). A run of one
+    unverified sample is a stray (shirt, hand) unless it is all there is."""
+    runs, cur, last = [], [], None
+    for b in boxes:
+        if not b:
+            continue
+        if last is not None:
+            w0, w1 = last[2] - last[0], b[2] - b[0]
+            if (abs((last[0] + last[2]) - (b[0] + b[2])) / 2 > CUT_PX
+                    or abs((last[1] + last[3]) - (b[1] + b[3])) / 2 > CUT_PX
+                    or max(w0, w1) > 1.6 * max(1, min(w0, w1))):
+                runs.append(cur)
+                cur = []
+        cur.append(b)
+        last = b
+    if cur:
+        runs.append(cur)
+    keep = [r for r in runs if len(r) >= 2 or (len(r[0]) > 4 and r[0][4])] or runs
+    return [head_box(r) for r in keep]
+
+
+def slot_all(heads, width):
+    """slot() against every head of the window: centred when it misses all, else the widest free stretch of the
+    band beside them at the biggest font that fits, else None."""
+    heads = [h for h in heads if h]
+    w = width(40)
+    if not any(_hits(h, (W - w) // 2 - SLOT_GAP, (W + w) // 2 + SLOT_GAP) for h in heads):
+        return (None, 40)
+    blocks = sorted((h[0] - SLOT_GAP, h[2] + SLOT_GAP) for h in heads if h[1] < PILL_Y + PILL_H and h[3] > PILL_Y)
+    free, x = [], X_MIN
+    for b0, b1 in blocks:
+        if b0 > x:
+            free.append((x, min(b0, X_MAX)))
+        x = max(x, b1)
+    if x < X_MAX:
+        free.append((x, X_MAX))
+    for f in FONTS:
+        w = width(f)
+        rooms = [r for r in free if r[1] - r[0] >= w]
+        if rooms:
+            lo, hi = max(rooms, key=lambda r: r[1] - r[0])
+            return ((lo + hi - w) // 2, f)
+    return None
+
+
+def cut_face(above, boxes, a, b, step=STEP):
+    """True when [a, b] finds no face while the scene has one elsewhere, and the centre column above the pill band
+    is mostly skin: a face cut by the frame top (lean-in) that Haar cannot see."""
+    if not any(boxes):
+        return False
+    win = window(boxes, a, b, step)
+    if any(win):
+        return False
+    s = window(above, a, b, step)
+    return bool(s) and sum(s) / len(s) >= CUT_ABOVE
+
+
 def _hits(head, x0, x1):
     return head[1] < PILL_Y + PILL_H and head[3] > PILL_Y and head[0] < x1 and head[2] > x0
 
@@ -224,6 +292,42 @@ def skin_series(video, text, ss=0.0, dur=None, step=STEP):
     a = np.frombuffer(raw[:n * w * PILL_H * 3], np.uint8).reshape(n, PILL_H, w, 3).astype(np.float32)
     skin = _skin(a[..., 0], a[..., 1], a[..., 2])
     return [round(float(v), 3) for v in skin.reshape(n, -1).mean(axis=1)]
+
+
+def skin_above(video, ss=0.0, dur=None, step=STEP):
+    """Skin share of the centre column above the pill band (x 240-480, y 40-190), one value every `step` s."""
+    import numpy as np
+    x0, w, y0, h = 240, 240, 40, 150
+    cmd = ["ffmpeg", "-v", "error", "-ss", f"{ss:.3f}", "-i", video]
+    if dur:
+        cmd += ["-t", f"{dur:.3f}"]
+    cmd += ["-vf", f"fps={1 / step},scale={W}:{H},crop={w}:{h}:{x0}:{y0}", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    raw = subprocess.run(cmd, capture_output=True, check=True).stdout
+    n = len(raw) // (w * h * 3)
+    if not n:
+        return []
+    arr = np.frombuffer(raw[:n * w * h * 3], np.uint8).reshape(n, h, w, 3).astype(np.float32)
+    return [round(float(v), 3) for v in _skin(arr[..., 0], arr[..., 1], arr[..., 2]).reshape(n, -1).mean(axis=1)]
+
+
+def overlay_hits(boxes, items, step=STEP, min_share=0.15):
+    """items = [(name, t0, t1, (x0, y0, x1, y1))] in clip seconds, boxes = face_boxes of the same clip from 0 ->
+    [(name, t, face box)] for each item whose rect covers >= min_share of a face in >= 2 samples (1 when the item
+    spans fewer than 3). The graphics layer runs it on post's out.mp4 (pills and subs drawn, headlines not yet)."""
+    out = []
+    for name, t0, t1, r in items:
+        idx = range(int(t0 / step + 0.999), min(len(boxes), int(t1 / step) + 1))
+        hit = []
+        for i in idx:
+            f = boxes[i]
+            if not f:
+                continue
+            ix = max(0, min(r[2], f[2]) - max(r[0], f[0])) * max(0, min(r[3], f[3]) - max(r[1], f[1]))
+            if ix >= min_share * (f[2] - f[0]) * (f[3] - f[1]):
+                hit.append((round(i * step, 2), f[:4]))
+        if len(hit) >= (2 if len(idx) >= 3 else 1):
+            out.append((name, hit[0][0], hit[0][1]))
+    return out
 
 
 def _arg(name, default=None):

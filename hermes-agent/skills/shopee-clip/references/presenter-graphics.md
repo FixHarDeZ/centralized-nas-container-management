@@ -53,15 +53,35 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   `:product` reports the same `moves N px` in EVERY window there (the lock follows a patch that never stays
   still), so iterating windows buys nothing, and `:auto` on that beat falls back to face anyway — which is the
   punch you wanted. Reserve `:product` for a patch that holds still across the beat (a screen, a label, an item
+  at rest). In fashion clips the garment she WEARS is that moving patch by construction — every worn-product
+  beat (stroking the fabric, showing the piping) goes `:face` up front and earns NO window-iteration round;
+  `:product` is for the same garment held STILL (flat, on a hanger, laid down) or a held item's own detail.
+  When the promised beat locks on neither lever, move the punch to the nearest ≥1 s slice that does (rule below)
+  and name the moved beat in the delivery.
   at rest).
   **But the magnitude is the stop signal:** a beat where the tool and the presenter are in continuous MOTION
   (drilling, hammering, sanding) reports the same ~300+ px move in EVERY window and `:face` answers
   `no steady face` — several windows × both levers × a second ref all failing means the beat cannot be locked,
   not that the window was wrong. `presenter_fx` runs fine on an empty `fx.json`: leave the punch out and name it
   in the delivery line; never hand-place a centre on a beat that will not lock.
+  **But `no steady face` on ONE wide window is not yet that verdict — slice the beat first:** a 2 s window is
+  usually Haar unioning a face that moves (he bends, swings, looks down), so run `layout_probe --window` on ≥1 s
+  slices of the beat and take the slice that returns a COMPACT box — that slice is the punch; when no slice
+  inside the beat holds, the nearest adjacent ≥1 s slice that does is the punch instead (name the moved beat in
+  the delivery). Only slices × both levers × a second ref all failing means the beat cannot be locked.
+  **And run the hue probe whenever `:product`/`:auto` reports `moves N px` in EVERY window: hits covering the
+  WHOLE frame (mask bbox spanning the full 720×1280, ~10⁵ px per frame) mean the background IS the product's hue
+  (a green handle in a green garden) — `:product` can never lock there and `:auto` prints the same colour message
+  instead of falling back, so drop straight to `:face`. The SPARSE/ZERO outcomes below are for a product the
+  background does not share.
   `the ref's colour was found in 0/N frames`, in EVERY window tried, is a colour-model failure rather than a
   timing one: Flow redrew the product (or the ref is not colourful enough to model), so the next window reads 0
-  as well — with TWO product refs on the shot, first retry the OTHER ref (the board's named garment can be the
+  as well — **but run your own hue probe on the frames FIRST (one PIL pass, free): it splits the two causes
+  with different consequences.** Count the ref's hue predicate over 3–4 frames: hits present but SPARSE (a disc
+  edge or small part at ~1 % of pixels) = the product IS in frame and only the colour model is too strict —
+  no identity problem, stop iterating windows at once and take `:auto`/`:face` for that beat; ZERO hits = Flow
+  really redrew or dropped the product, which is an identity concern to note for the delivery, and only then is
+  a second ref worth trying (the board's named garment can be the
   one that will not model: a dark green dress read 0–2/7 frames under mall light while the second ref locked at
   once), and verify where the lock landed by pixels before accepting it: mean RGB of a patch around the centre
   against each ref's own garment mean — matching the OTHER garment is a product punch, matching NEITHER is a
@@ -96,10 +116,15 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
 (it keeps the hanger and drops the wall), while a room scene with bedding and props does not — that one is `rect`
 on a tight crop of ONE unit, because a whole-photo `rect` sticker carries the neighbouring unit and contradicts
 the prompt's exactly-ONE lock. Judge from the background itself, not from "lifestyle vs packshot".
-  **Test the cut before committing to it (free, seconds):** run `cut_layers(src, h, cut)` on the ref and count the
-  alpha coverage of the result — 1.00 means the background never flooded (glitter, star confetti, a busy pale-pink
+  **Test the cut before committing to it (free, seconds):** the helper lives in `presenter_fx.py`, NOT
+  `autogfx.py` — `from presenter_fx import cut_layers`, then `rgb, alpha = cut_layers("<ref path>", 300, cut)`: the
+  first argument is a FILE PATH (not a PIL image) and it returns an `(RGB, L alpha)` tuple. Count the alpha
+  coverage of the result — the alpha band is 0–255, so divide by 255 before comparing to the thresholds below (a
+  raw `np.array(a).mean()` of ~119 = 0.47 = flood WORKED). Only ~255 (= 1.00) means the background never flooded
+  (glitter, star confetti, a busy pale-pink
   flat-lay), so `flood` ships a full photo tile: take `rect` on a tight crop of ONE product instead, or report the
-  sticker left out.
+  sticker left out. A white-background flat-lay whose tools leave gaps floods to ~0.5 — that low number is the
+  flood WORKING (background gone, product kept), not a failure; only ~1.0 means no flood happened.
 - `--product-sticker` = the board's cut-out as `image_stickers`, in the `--sticker-at` window (default: the last
   scene) where it fits biggest: on free wall, else beside a plausible face box, never on the face, the body under
   it, the product she holds, the pill/sub bands or the right rail.
@@ -143,7 +168,7 @@ the prompt's exactly-ONE lock. Judge from the background itself, not from "lifes
   hand-adding an element there duplicates it. Only a genuinely empty `gfx.json` needs you: add ONE element by hand
   with step 0b's probe, because `deliver` refuses an empty plan. **`gfx` REWRITES gfx.json on every run, so an
   element you placed by hand is gone after the next `gfx`** — re-add it (and re-run `--check`) after every gfx
-  re-run, not only after a post re-run. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates only TEXT elements, so a sticker outside every face rect passes by construction; keep it out of the pill window and every sub — take those times and rects from `report.json` (`pills`, `sub_rects`), never the nominal y186–262 / y700–835 bands: post MOVES a sub off the product (a raised sub can sit near y590, above the nominal band), `--check` gates only IMAGE stickers against `sub_rects`, so a VECTOR sticker over a sub passes the check while covering it — and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed) — a black/white/grey ref has NO hue, so then the anchor is the product sticker's OWN rect already in gfx.json: keep the vector sticker ≥20 px outside it. An
+  re-run, not only after a post re-run. **When the free-rect map comes back all-busy (interiors — cars, dashboards: no wall to measure against) step 0b and `freerect` cannot place it either:** take coordinates from `report.json`'s avoid boxes — `graphics_layer --check` gates stickers only against faces it MEASURES and the `avoid` boxes, so a sticker outside every face rect passes; keep it out of the pill window and every sub — take those times and rects from `report.json` (`pills`, `sub_rects`), never the nominal y186–262 / y700–835 bands: post MOVES a sub off the product (a raised sub can sit near y590, above the nominal band), `--check` gates only IMAGE stickers against `sub_rects`, so a VECTOR sticker over a sub passes the check while covering it — and derive "near the product" from a strict-hue mask's densest-cluster centroid (measured, not guessed) — a black/white/grey ref has NO hue, so then the anchor is the product sticker's OWN rect already in gfx.json: keep the vector sticker ≥20 px outside it. An
   `image_stickers` entry also SLIDES UP 40 px at its `start` (the hook-overlay rule above), so a sticker placed just
   below an avoid box must clear the SLID union too — reserve that 40 px of headroom between the box's bottom and the
   sticker's top, or the start of its window lands on her.
@@ -187,6 +212,14 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
     false verdict costs a re-render of a correct scene. Compare the Haar face box from `layout_probe` at one time
     INSIDE the window against one just before it and one just after: ~6–12 % taller inside = it rendered; equal
     heights = it did not. That delta is the whole check.
+  - **That comparison needs the SAME subject in all three windows — check the boxes before reading them.** When
+    the punch sits on a hands close-up (the usual shape for a money-moment punch on a tool clip) there is no face
+    there: the before window returns `null`, the inside window returns Haar unioning skin/action, and the after
+    window returns a real face elsewhere in the frame, so the three heights describe different content and the
+    delta proves nothing either way. Probe all three windows first; when they are not the same subject, take
+    `presenter_fx`'s own `punch=N` line as the render confirmation, run head clearance only where a head is in
+    frame (facecheck first, per the bullet above), and say in the delivery that the punch came from the FX plan
+    rather than from a box comparison — never quote a `null`-vs-union-vs-face delta as evidence.
 - `inserts` (`"mode": "overlay"`, 1.2–1.5 s): put one on a word that names the product or its label art.
   - Without `mode` you get the old full-screen card. Use that only to hide a seam or a looped phrase, because it hides the presenter.
 - Source images must be CLEAN crops (no price/QR/claims, see `product-image-prep.md`), on a plain light background so the flood-fill cutout works. A game case / box cover crop takes `"cut": "rect"` instead (the whole crop is kept).
@@ -332,6 +365,15 @@ Text-bearing elements are the headline, callout labels and badges.
   - they stay out of the pill band y186–262 while a pill shows;
   - they stay out of the sub band y700–835 while a sub shows.
 - They stay off `avoid` zones.
+- **Off her face, measured on the clip (2026-12-08):** `--check` with a post_presenter `--report` runs pillclear's face boxes
+  on the input video (every 0.25 s) and refuses any headline, callout, badge, image sticker or endcard whose rect covers
+  ≥15 % of a found face in ≥2 samples (`LAYOUT: … covers the presenter's face at T s`). `avoid` zones stay — they
+  catch what Haar misses. No uv/cv2 = it prints `face check not run` and the frame-sheet look is the only face
+  check. `FACE_OK=1` only for a frame Fix okayed.
+- **A headline never repeats the sub showing with it (2026-12-08, clip-coppexton-disc `ตัดเนียนไม่แตก`):**
+  headline text contained in the concurrent sub (or the sub in it, spaces/`\N` ignored) is refused by
+  `--check` and by `autogfx.py --headline`. A headline adds a point the voice does not say, or one keyword
+  the sub does not show.
 - **Compute a headline's rect before running `--check`.** `text_rect()` takes `y` as the box TOP and returns `h = lines*size*1.3 + 12`, width = longest line + 12, centred at x360 — so a face-avoid hit is nearly always the second line or those 12 px of padding, not a bad placement: drop to one line, shrink `size`, or lift `y` until `bottom < face_top`. A headline may sit inside the pill band (y186–262) **only while no pill shows at that time**, so timing it to end before the first pill is the cheapest way to buy the space above her head.
 - A callout's leader LINE may not cross the sub band while a sub shows. Product parts below y≈700 (label art at the bottle base) cannot take a callout, so point at the pump or cap instead.
 

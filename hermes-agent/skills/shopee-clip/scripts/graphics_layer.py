@@ -306,6 +306,70 @@ def layout_check(plan, report, fonts):
                     break
 
 
+def face_items(plan, fonts):
+    """Every element that may not sit on a face, as (name, t0, t1, rect) in final-clip seconds. The cover
+    sticker (Flow's watermark corner) and small stickers are left out."""
+    out = []
+    for h in plan.get("headlines", []):
+        out.append((f"headline '{h['text'][:14]}'", float(h["start"]), float(h["end"]),
+                    text_rect(h["text"], int(h.get("size", 58)), 360, int(h.get("y", 300)), fonts=fonts)))
+    for c in plan.get("callouts", []):
+        x0, y0, x1, y1 = text_rect(c["label"], 36, int(c["lx"]), int(c["ly"]) - 26, font="FredokaSB-Static.ttf",
+                                   fonts=fonts)
+        out.append((f"callout '{c['label']}'", float(c["start"]), float(c["end"]), (x0 - 10, y0 - 10, x1 + 10, y1 + 10)))
+    for b in plan.get("badges", []):
+        x, y = int(b["x"]), int(b["y"])
+        out.append((f"badge {b['n']}", float(b["start"]), float(b["end"]), (x - 32, y - 32, x + 32, y + 32)))
+    for im in plan.get("image_stickers", []):
+        h_ = int(im.get("h", 200)); w_ = int(im.get("w_est", h_ * 0.8)) + 42
+        out.append((f"image sticker '{os.path.basename(im['image'])}'", float(im.get("start", 0)),
+                    float(im.get("end", 3600)), (int(im["x"]) - w_ / 2, int(im["y"]) - (h_ + 42) / 2,
+                                                 int(im["x"]) + w_ / 2, int(im["y"]) + (h_ + 42) / 2)))
+    ec = plan.get("endcard")
+    if ec:
+        w = int(ec.get("w", 380)); x = int(ec.get("x", 360)); y = int(ec.get("y", 330))
+        out.append(("endcard", float(ec["start"]), float(ec["end"]), (x - w / 2, y, x + w / 2, y + w)))
+    return out
+
+
+def face_problems(src, plan, fonts):
+    """Graphics on her face, measured on the clip itself (pillclear face boxes every 0.25 s). coppexton-sprayer
+    2026-12-07: a headline handed over by post_presenter landed on his face and no check looked at the picture
+    (`avoid` zones are only what someone read off a frame). None = not measured (no uv/cv2): the vision look
+    at the frame sheet is then the only face check."""
+    sys.path.insert(0, HERE)
+    import pillclear
+    items = face_items(plan, fonts)
+    if not items:
+        return []
+    boxes = pillclear.measure_faces(src)
+    if boxes is None:
+        return None
+    return [f"{n} covers the presenter's face at {t:.2f}s (face {tuple(f)}) - move it beside the head or to "
+            f"another beat" for n, t, f in pillclear.overlay_hits(boxes, items)]
+
+
+def _norm(t):
+    return re.sub(r"[\s\\N.,!?'\"“”‘’…~\-]+", "", t.replace("\\N", "")).lower()
+
+
+def echo_problems(plan, report):
+    """A headline that repeats the sub showing at the same time says the line twice on screen (Fix review
+    2026-12-08: clip-coppexton-disc headline `ตัดเนียนไม่แตก` over the same sub). Contained either way."""
+    if not report:
+        return
+    for h in plan.get("headlines", []):
+        ht = _norm(h["text"])
+        if len(ht) < 3:
+            continue
+        for s0, s1, txt, band in sub_spans(report):
+            st = _norm(txt)
+            if float(h["start"]) < s1 and s0 < float(h["end"]) and len(st) >= 3 and (ht in st or st in ht):
+                yield (f"headline '{h['text'][:14]}' repeats the sub '{txt[:16]}' showing with it ({s0}-{s1}) - "
+                       f"a headline adds a point the voice does not say, or a keyword the sub does not show")
+                break
+
+
 def cut_errors(plan):
     """Every image sticker names how it is cut out: the flood-fill that suits a product on white eats the
     white header / regulation band of a game case (sth-ps5 2026-12-01), and pixels cannot tell them apart."""
@@ -376,7 +440,12 @@ def main():
             sys.exit(f"PLAN ERROR: headline '{y['text']}' overlaps '{x['text']}'")
     for err in cut_errors(plan):
         sys.exit(f"PLAN ERROR: {err}")
-    probs = list(layout_check(plan, report, a.fonts))
+    probs = list(layout_check(plan, report, a.fonts)) + list(echo_problems(plan, report))
+    if report and "scenes" in report and not os.environ.get("FACE_OK"):   # presenter clips (post_presenter report)
+        faces = face_problems(a.src, plan, a.fonts)
+        if faces is None:
+            print("face check not run (uv/cv2 unavailable) - the frame-sheet look is the only face check")
+        probs += faces or []
     for p in probs:
         print("LAYOUT:", p)
     if probs:

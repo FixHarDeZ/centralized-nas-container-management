@@ -309,3 +309,28 @@ def test_a_tall_thin_product_sticker_gets_more_height():
     assert thin["h"] > 220 >= square["h"] and thin["w_est"] == round(0.21 * thin["h"])
     r = ag.image_rect(thin["x"], thin["y"], thin["h"], 0.21)
     assert r[1] >= ag.PILL_BOTTOM and r[3] <= ag.SUB_TOP and not ag.overlap(r, ag.pad(FACE, 20))
+
+
+def test_a_headline_that_repeats_the_sub_under_it_is_named():
+    # clip-coppexton-disc 2026-12-07: headline `ตัดเนียนไม่แตก` over the sub saying the same words
+    gl = _gl()
+    report = {"pills": [], "subs": [[5.26, 8.13, "ตัดเนียนไม่แตก\nกินเนื้อเหล็กได้"]]}
+    echo = {"headlines": [{"text": "ตัดเนียน\\Nไม่แตก", "start": 5.4, "end": 7.0, "y": 400}]}
+    assert any("repeats the sub" in p for p in gl.echo_problems(echo, report))
+    later = {"headlines": [{"text": "ตัดเนียนไม่แตก", "start": 8.5, "end": 9.5, "y": 400}]}
+    other = {"headlines": [{"text": "ใบไม่บิ่น", "start": 5.4, "end": 7.0, "y": 400}]}
+    assert list(gl.echo_problems(later, report)) == [] and list(gl.echo_problems(other, report)) == []
+    assert list(gl.echo_problems(echo, None)) == []
+
+
+def test_face_items_cover_every_element_but_the_watermark_cover():
+    gl = _gl()
+    plan = {"headlines": [{"text": "ใช้ได้หลายงาน", "start": 7.15, "end": 7.9, "y": 431, "size": 58}],
+            "callouts": [{"label": "Soft Tip", "tx": 420, "ty": 520, "lx": 200, "ly": 380, "start": 3, "end": 5}],
+            "badges": [{"n": 1, "x": 120, "y": 300, "start": 3, "end": 5}],
+            "image_stickers": [{"image": "a/ref1.jpg", "cut": "flood", "x": 642, "y": 458, "h": 150, "w_est": 94,
+                                "start": 4.96, "end": 7.09}],
+            "endcard": {"image": "p.jpg", "start": 17, "end": 19, "y": 330, "w": 380, "x": 360},
+            "cover": {"x": 650, "y": 1190}}
+    names = [n for n, *_ in gl.face_items(plan, gl.FONTS)]
+    assert names == ["headline 'ใช้ได้หลายงาน'", "callout 'Soft Tip'", "badge 1", "image sticker 'ref1.jpg'", "endcard"]

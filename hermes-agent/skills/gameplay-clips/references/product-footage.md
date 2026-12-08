@@ -37,7 +37,11 @@ and `hook_id: "pft-N"`.
   (`/products/<exact-model>/…`) is the right variant BY CONSTRUCTION — prefer those assets and spend no identity
   read on them** (a `/product-series/…` or `<model>series` path is the whole range and can be the higher variant).
   The vision budget is 8 per job and the frame sheet plus the cover still need theirs; identity reads burned on
-  sources that cannot be the wrong model are what run it out.
+  sources that cannot be the wrong model are what run it out. Plan the 8 up front: intake sheet · OCR-hits
+  sheet · windows sheet · ONE combined product-location + identity sheet (a REF tile plus dense samples of
+  every candidate window — both questions in one call) · frame check · cover = 6, two in reserve. A sparse
+  location map followed by a denser re-map of the same windows is the overrun — make the first map dense
+  enough to settle location AND identity together.
 - **PDP feature loops are often VIDEO-ONLY: `windows.py` dies mid-run on a file with no audio stream**
   (`CalledProcessError`, ffmpeg exit 234 from the VAD decode) — a crash that costs the whole batch of scans.
   Check first (`ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 <file>`, empty =
@@ -181,7 +185,11 @@ and `hook_id: "pft-N"`.
   - **Crop the marketing text away BEFORE the flood fill**: corner fill only removes background connected to
     the corners, so a headline/spec block sitting on the same white field survives as floating islands in the
     alpha. Locate the product first (largest dark component on a 4×-downscaled mask), crop to it plus a few px,
-    then fill.
+    then fill. On an ad graphic, derive that bbox from a row/column profile of non-white pixels with the
+    text-banner rows excluded (a banner reads in the profile like the product), never from percentage guesses
+    of the image — then gate the cut: **if the alpha `getbbox()` touches a crop edge, the crop clipped the
+    product**, re-crop with margin before it reaches `gfx.json` (the frame sheet only catches this after a
+    render).
   - **Eat the JPEG halo and keep the sticker sharp**: `alpha = alpha.filter(ImageFilter.MinFilter(3))` before
     `getbbox()` drops the 1-px light fringe left at the edge, and upscaling the cut-out 2× (LANCZOS) stops it
     going soft at display size.
@@ -209,6 +217,12 @@ and `hook_id: "pft-N"`.
 ## Step 8 — build: `product_build.py` when the footage spans several files
 Mixing orientations (a 16:9 brand film plus vertical listing videos) does not fit `build_v5`'s single
 master/trailer pair — pre-cut each seg to its own file and drive `product_build.py` instead.
+- **Product on screen (2026-12-08, amazfit-helio-ring: the ring in ~40 % of the runtime, `กันน้ำ 10 ATM` over a man
+  in bed, the last 3.6 s a blurry nightstand):** every seg in `segs.json` carries `"shows": "product"` (the product
+  is on screen) or `"context"` (people / place, no product), read off the product-location sheet — `product_build`
+  refuses a cut_segs build without it before any TTS. It flags (deliver refuses until fixed or `--ack`ed with
+  Fix's word): product under 60 % of the footage, a last shot that is context, and a spec claim (a number, unit,
+  waterproof, battery) whose phrase plays over a context shot. Pick product windows first; context is a bridge.
 - **Cut every seg with `cut_segs.py segs.json`** (`{"bed", "xfade", "fps", "segs": [{"src", "in", "out"}]}`, run
   in the workdir) — never hand-roll the ffmpeg: a portrait source covers 720×1280; a landscape one becomes a band
   (720 wide) at `y=280` over its own **cover-fit** copy blurred `boxblur=24:2,eq=brightness=-0.12` (cover-fit,
@@ -253,9 +267,15 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
   `product_build` reads 3 source frames per pill, moves a pill over a face below it (note `moved to y N`) or FLAGs
   `no band is free` (drop it, move it in time, or give the pill a `"y"` — a set `y` is never moved). Haar misses a
   face hidden behind a prop or blur, so the post sheet still looks at every pill.
+- **Tune `bed_gain` BEFORE the first build, not after the gate fails**: `duck_gate.py --master <bed file>
+  --vo vo.mp3 --gain <bed_gain> --vo-gain 1.0 --dur <total> --segs 0-<dur> --phrases <windows from
+  subs.timeline.json>` needs only step-7 outputs — loop `--gain` down until min delta ≥6, then run
+  `product_build` once with the winner (building first costs a full re-render on a FAIL; `duck_stem_gate.py`
+  is build_v5-only — no stems / `music_gain` in a product_build plan. Recipe: `gameplay-pitfalls.md` → Audio).
 
 ## Steps 9–10 — gates, log, delivery
-Gates unchanged. Log row (written by `deliver --style footage`): `style:"footage"`, `category:<cat>`, `hook_id:"pft-N"`. In `notes`, record the
+Gates unchanged **except the duck gate — it was tuned in step 8 with `duck_gate.py`; `duck_stem_gate.py` is
+build_v5-only and dies on a product_build plan**. Log row (written by `deliver --style footage`): `style:"footage"`, `category:<cat>`, `hook_id:"pft-N"`. In `notes`, record the
 source URL + channel and the source_check verdict.
 - **That `deliver` must carry `--report <report.json>` and `--gfx <gfx.json>`** — the sticker gate
   (`cta_product_problems`: a footage clip with no end card must show the product through its last 2 s,

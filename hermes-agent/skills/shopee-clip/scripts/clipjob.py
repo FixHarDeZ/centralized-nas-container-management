@@ -838,12 +838,23 @@ def roster_names():
     return out
 
 
-def male_names():
+def male_lines():
+    """characters/male.txt: one man per line, `name` or `name | recorded look` (face / hair / build, copied
+    word-for-word into every shot; the outfit and setting are written per clip)."""
     try:
         with open(os.path.join(CHAR_DIR, "male.txt"), encoding="utf-8") as f:
-            return {ln.strip() for ln in f if ln.strip() and not ln.startswith("#")}
+            rows = [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
     except OSError:
-        return set()
+        return {}
+    out = {}
+    for ln in rows:
+        name, _, look = ln.partition("|")
+        out[name.strip()] = look.strip()
+    return out
+
+
+def male_names():
+    return set(male_lines())
 
 
 MALE_POOL_MIN = 2          # 4 men on file: POOL_MIN would always fall back and keep today's face (เอิร์ธ ×2 12-06)
@@ -870,16 +881,41 @@ def character_pool(t=None, male=False):
     return {"pool": pool, "newest": newest, "today": sorted(used), "males": sorted(males), "fallback": fallback}
 
 
-def male_pick_pool(t=None):
-    """Men offered by the last `pick-character --male` within MALE_PICK_H, else []."""
+def male_pick(t=None):
+    """The man named by the last `pick-character --male` within MALE_PICK_H, else None. A pick stamped after `t`
+    (a clock behind the file) is no pick."""
     try:
         with open(MALE_PICK, encoding="utf-8") as f:
             m = json.load(f)
-        if (now() if t is None else t) - _epoch(m["at"]) < MALE_PICK_H * 3600:
-            return list(m.get("pool") or [])
+        age = (now() if t is None else t) - _epoch(m["at"])
+        if 0 <= age < MALE_PICK_H * 3600:
+            return m.get("pick")
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    return []
+    return None
+
+
+def male_last_use(names):
+    """name -> index of his newest clip-log row (-1 = never shipped): the rotation picks the smallest."""
+    last = {n: -1 for n in names}
+    for i, r in enumerate(read_jsonl(CLIP_LOG)):
+        if r.get("character") in last:
+            last[r["character"]] = i
+    return last
+
+
+def jobs_with_character(name, day):
+    """Job names that ran `name` on `day` (YYYY-MM-DD), oldest first."""
+    out = []
+    for f in sorted(glob.glob(os.path.join(DIR, "*.json"))):
+        try:
+            with open(f, encoding="utf-8") as fh:
+                j = json.load(fh)
+        except (OSError, ValueError):
+            continue
+        if isinstance(j, dict) and j.get("character") == name and str(j.get("created", ""))[:10] == day:
+            out.append((j.get("created", ""), j.get("job")))
+    return [n for _, n in sorted(out)]
 
 
 def character_check(name, t=None):
@@ -888,10 +924,12 @@ def character_check(name, t=None):
     if os.environ.get("CLIPJOB_CHAR_OK"):
         return
     if name in male_names():
-        if name in male_pick_pool(t):
+        pick = male_pick(t)
+        if name == pick:
             return
         raise Refused(f"{name} is in characters/male.txt — an order for a man (ตัวละครผู้ชาย): `clipjob.py "
-                      "pick-character --male` and use a man from its pool; Fix named him: CLIPJOB_CHAR_OK=1; "
+                      "pick-character --male` and use the man it picks"
+                      + (f" ({pick})" if pick else "") + "; Fix named him: CLIPJOB_CHAR_OK=1; "
                       "otherwise `clipjob.py pick-character`")
     info = character_pool(t)
     if name in roster_names() and name not in info["pool"]:
@@ -3390,15 +3428,32 @@ def main(argv=None):
             if not info["pool"]:
                 raise Refused(f"no {'male' if a.male else 'female'} roster name with a portrait is left — create a "
                               "character (flow-driver templates/character-prompt.md) or ask Fix")
-            pick = random.Random(a.seed).choice(info["pool"])
+            rng = random.Random(a.seed)
+            if a.male:          # rotation, not a roll: the man whose last clip is oldest (never shipped first)
+                last = male_last_use(info["pool"])
+                low = min(last.values())
+                pick = rng.choice([n for n in info["pool"] if last[n] == low])
+            else:
+                pick = rng.choice(info["pool"])
             nxt = f"name {pick} on the board; new ... --character {pick}"
-            if a.male:          # the order said "a man": `new` takes any man of this pool (no clarify, no CHAR_OK)
+            extra = {}
+            if a.male:          # the order said "a man": `new` takes this man only (no clarify, no CHAR_OK)
                 os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
                 with open(MALE_PICK, "w", encoding="utf-8") as f:
                     json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
-                nxt += (" — or another man of `pool` whose recorded look fits the product better "
-                        f"(`new` accepts any of them for {MALE_PICK_H} h)")
-            return out({"pick": pick, **info, "next": nxt})
+                look = male_lines().get(pick) or ""
+                extra["look"] = look or None
+                nxt += (f" ({MALE_PICK_H} h). Copy `look` word-for-word into every shot (face / hair / build) and "
+                        "write the outfit + setting for THIS product" if look else
+                        f" ({MALE_PICK_H} h). He has no recorded look: describe his portrait's face / hair / build in "
+                        "one line, use it, and append it to characters/male.txt as `name | look`")
+                today = dt.date.fromtimestamp(now()).isoformat()
+                rep = jobs_with_character(pick, today)
+                if rep:         # 4 men, 6 tool orders on 12-07: a repeat is allowed, a lookalike clip is not
+                    extra["repeat_of"] = rep
+                    nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
+                            "different setting than those shot*.txt, said on the board")
+            return out({"pick": pick, **info, **extra, "next": nxt})
         if a.cmd == "cost":
             if a.job:
                 return out(cost([shot_seconds(s) for s in load(a.job)["shots"]], a.res))

@@ -35,6 +35,7 @@ metadata:
    After a context loss (refusal, reset, bare "ต่อ") continue from the row's `last` + the workdir, never
    `session_search`.
    Duplicate check: `grep -i "<most specific type noun, not brand>" /opt/data/clips/logs/clip-log.jsonl`; exit 1 = none (no `2>/dev/null`); exit 0 = read each hit. A duplicate is confirmed with Fix before any spend (may ride on the ⚠️ line) — proof + buttons: `references/run-mode-gates.md` → Duplicate order.
+   Then grep the BRAND too (a same-day sibling the noun grep misses → 📌 board line, never a dup).
    No dup: same game on another platform/edition/mode (reuse sources); same-brand sibling SKU (📌 board line
    names the same-day sibling); another brand/model of the same type (note it, no ask).
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
@@ -42,7 +43,7 @@ metadata:
 1. **Intake** (before any question that costs time). After step 0's `clipjob.py intake` (it makes the workdir):
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (never the shared
    root `/opt/data/clips/work`), then do
-   one vision pass on the sheet (`question=` only; `prompt=` is ignored). Sheet = the printed `sheet` key. The gateway already described each
+   one vision pass on the sheet (`question=` only; `prompt=` is ignored). Sheet = the printed `sheet` key (never a guessed path: it burns a slot). The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode** (`clarify`, one question, buttons):
@@ -82,7 +83,7 @@ metadata:
    `templates/clip-prompt.md` + `templates/style-card.md` + the board's hook line,
    plus the no-on-screen-text block. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Never write the character's
-   name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Then:
+   name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Order voice (dialect/persona) binds even when the board's VO omits it: `templates/clip-prompt.md` → Order voice. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). Credits (board, Q3): `clipjob.py cost --seconds 8,6` (standalone: `cost <job>` before
    `new` prints 0); later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
 8. **Q3 — who drives Flow** (`clarify`, one question, cost in the text):
@@ -90,6 +91,7 @@ metadata:
    Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
    ให้ไอยูทำ/กดใน Flow เอง = auto, skip Q3 (cost still on the board). Record: `clipjob.py production <job>
    prompt|auto` right after `new` (refused at `intake`; never `fallback` for this — it locks out `auto`).
+   `new` THEN `production`: `still at intake: …` = wrong order, not a missing approval — never re-ask Fix.
    Credits short after his tap: `references/prompt-pack.md` → Credits.
    Fix switches to 🤖 after `pack`, or changes the shot plan: `references/prompt-pack.md` → Switch / reshape.
 9. **Shots.**
@@ -106,15 +108,8 @@ metadata:
      🤖 download fails and Fix sends the mp4: save as `shotK_raw.mp4`, step 10's `ready` (no `ingest`).
      `"FALLBACK": true` printed: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.
-10. **Per-shot review (🤖 only — 📝 ended at step 9).** `references/frame-check.md` first. `clipjob.py idcheck
-    <job> K --raw <file>` → ONE vision call on its sheet: its `ask_vision` + the frame-check questions (Flow
-    text, sub band, scale, planned action). Then `clipjob.py ready <job> K --raw <file> --frame pass|flag:<what>
-    --identity match|drift:<part>|count:<2 vs 3 …>|presenter:<face/hair>`. `count:` = a part count differs (post cannot fix it; 🔁 goes first). ready runs ffprobe + (🧑)
-    the repeats/link gates and sends ✅/🔁; a failed send → `ready <job> K --resend`.
-    `decide --text` = button text only; his typed order → `clipjob.py decide <job> K approve|regen`. Never hand-edit the job JSON. On 🔁 regenerate via flow-driver;
-    a regen that repeats the defect = stop: name it, credits spent, zero-credit options, wait for Fix.
-    A 🔁 on shot K also asks Fix keep/regen for an already rendered shot K+1 (its start frame is gone); wait
-    for that tap too. Shot 2 may render while shot 1 is reviewed only when shot 1 passed every gate.
+10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
+    (idcheck → `ready --frame/--identity` → ✅/🔁; never hand-edit the job JSON).
 11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order — copy exactly those paths into the workdir (a leftover `shotK_raw.mp4` may be a rejected take).
     - 🧑: `references/presenter-rules.md` + `references/presenter-graphics.md`:
       `autogfx.py fx` → `presenter_fx` → `post_presenter` → `autogfx.py gfx` → `graphics_layer --report … --check`,
@@ -124,8 +119,9 @@ metadata:
     - Read `report.json` and every `FLAG:` line, then a frame sheet `S/postsheet.py` (`references/frame-check.md`)
       and the cover: `references/poster-cover.md`.
 12. **Deliver — one command, nothing else sends the final clip:**
-    `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--notes "…"] [--ack "<flag>=<Fix's call>"]`
+    `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     It refuses on any failed gate or a report flag Fix has not decided (one he passed: put it in `--notes`).
+    `--identity` is required with refs; 📝 = one `postsheet.py --ref` read (`references/frame-check.md` → Product identity).
     `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (a rephrasing is refused).
     Undecided flag: ask with its frame time; as-is = one `--ack "<flag>=<his
     call>"` per flag (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`. Run it in `terminal`

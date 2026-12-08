@@ -42,7 +42,17 @@ For a placeholder that must name ANOTHER game (`gph-1`'s `<เกมที่ค
 the name reads in Thai (house-rules → brand name): sharing the genre is enough — the technically closest title is
 the wrong pick if its Thai reading is uncertain, and the id still stays. The same holds for a verb that
 contradicts the product's state: `gph-3` ("ต้องพรีฯ") is wrong once the game is already on sale → swap that
-verb only (ต้องมี / ต้องโดน), keep the id, and name the change in the delivery notes.
+verb only (ต้องมี / ต้องโดน), keep the id, and name the change in the delivery notes. It also holds for a CLAIM
+the product contradicts — a palm-size line for a five-piece tool set, a "single" line for a multipack: swap only
+that claim (size/scale → a count or capability phrase), keep the id and the rest of the template's wording, and
+name the swap in the delivery notes; a claim the product cannot back is never spoken just because LRU picked it.
+**One test separates a subject swap from a bespoke line: does the sentence stay TRUE of this product with only
+the subject noun changed?** A desk line for a wearable still describes the wearable (swap the noun, keep the
+id — that example IS this shape), while a desk-DECOR line for a hand tool stays false however the noun is swapped
+(a screwdriver set does not make a workdesk look expensive): no noun swap repairs a premise the product does not
+live in, so that is the "wording plainly does not fit" branch — write the opener from the ad's own creative and
+take `custom-<slug>-N`. Settle it before the board is stamped: the stamp is one-way, and a wrong id found after
+Fix's tap can only be recorded in the job's `note`.
 
 ## เกม / ตลับเกม (`game`)
 **กติกาใหม่ของ Fix (2026-10-28): คลิปแผ่นเกมห้ามใช้ hook/เสียงพากย์แนวนี้ "วางบนชั้นแล้วเพื่อนทักทุกครั้งที่มาบ้าน"** (ใช้ไปแล้วในคลิป FINAL FANTASY RESONANCE — เขาสั่งเลิกเด็ดขาด) ให้ hook + voiceover พูดถึง **ตัวเกม** แทน: แนวเกม (RPG / แอคชัน / ผจญภัย / สยองขวัญ / ไฟต์เตอร์ / แข่งรถ / จำลองสถานการณ์), เนื้อเรื่อง, เกมเพลย์ หรือระบบการเล่น — แนวเกมนั้น **หาจาก `web_search` ครั้งเดียว** (ชื่อเกม + publisher/แพลตฟอร์มทางการ): ลิสติ้ง Shopee อ่านไม่ได้เพราะ WAF จึงเป็นแหล่งข้อมูลที่ใช้ไม่ได้จริง, และผลค้นหาทางการยืนยันได้ทั้ง แนวเกม + วันวางจำหน่าย (ใช้เป็นวันที่ในคลิปได้) + ภาษาที่รองรับ (ใช้ยืนยัน region/language ที่ Fix ส่งมา) แล้วเติมลง `<แนวเกม>` ใน hook ที่เป็น template — **ค้นครั้งแรกให้ใช้ภาษาของ publisher ด้วย**: query ชื่อเกมภาษาอังกฤษล้วนคืนผลว่างได้จริงสำหรับเกมที่ marketing ญี่ปุ่น (เช่น FINAL FANTASY RESONANCE ค้นอังกฤษได้ 0 รายการ แต่ `ชื่อเกม + スクウェア・エニックス + 発売日` ได้ press release ทางการทันที) ซึ่งให้ แนวเกม (ジャンル) + วันวางจำหน่าย + ตาราง対応言語 ที่ยืนยัน region/language ของตลับที่ Fix ส่งมา — ถ้า query แรกคืนว่าง ให้สลับภาษาอีกครั้งเดียวแล้วหยุด อย่าวนลูป
