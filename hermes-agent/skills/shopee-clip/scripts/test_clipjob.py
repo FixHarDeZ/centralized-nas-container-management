@@ -2548,8 +2548,11 @@ def test_family_cast_is_a_presenter_clip_with_one_recorded_child():
                    kid="a cute toddler")                                  # no age: Flow draws a new child per shot
     with pytest.raises(cj.Refused, match="--cast family"):
         cj.new_job("a", "presenter", "x", shots=1, refs=["r"], character="น้องมุก", kid=KID)
+    with pytest.raises(cj.Refused, match="English only"):            # Flow paints a Thai prompt line
+        cj.new_job("a", "presenter", "คาร์ซีท", shots=1, refs=["r"], character="น้องมุก", cast="family",
+                   kid="ลูกชาย 3 ขวบ ผมสั้นสีดำ เสื้อยืดลายไดโนเสาร์")
     assert cj.new_job("a", "presenter", "คาร์ซีท", shots=1, refs=["r"], character="น้องมุก", cast="family",
-                      kid="ลูกชาย 3 ขวบ ผมสั้นสีดำ เสื้อยืดลายไดโนเสาร์")["cast"] == "family"
+                      kid="a 9-month-old baby boy, wispy black hair, mint romper")["cast"] == "family"
 
 
 def test_family_cast_refuses_a_bath_or_skin_product_unless_fix_asked(monkeypatch):
@@ -2588,3 +2591,24 @@ def test_family_deliver_needs_the_family_post_report():
     gfx = {"headlines": [{"text": "x"}]}
     assert any("solo one" in p for p in cj.deliver_problems(j, rep, gfx, "#a"))
     assert cj.deliver_problems(j, {**rep, "cast": "family"}, gfx, "#a") == []
+
+
+def test_the_documented_family_prompt_passes_every_pack_gate(tmp_path):
+    """references/kids-mode.md → Prompt, as written there, through what pack/reserve run back to back."""
+    j = cj.new_job("t-1", "presenter", "รถเข็นเด็ก", "https://s.shopee.co.th/x", 1, ["/tmp/ref.jpg"],
+                   character="น้องมุก", cast="family", kid=KID, seconds="8")
+    j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text(
+        "The mother is the attached character chip. The child: " + KID + ".\n"
+        "The child does not speak; only the mother speaks the Thai voiceover.\n"
+        "1. The mother pushes the stroller along a sunny park path, the child sits buckled in, smiling.\n"
+        "HANDS AND LIMBS: the mother has exactly TWO arms and TWO hands, the child exactly two arms and two hands; "
+        "nothing floats in mid-air.\n"
+        "Beat 1 hands: left = holds the stroller handle; right = holds the stroller handle; products = stroller on "
+        "the path\n"
+        'Audio (Thai voiceover): "เข็นลูกเที่ยวสวนวันหยุด รถเข็นคันนี้เบา พับง่าย ล้อนุ่ม ลูกนั่งสบายตลอดทาง"\n',
+        encoding="utf-8")
+    cj.name_check(j, 1)
+    cj.cast_check(j, 1)
+    cj.vo_rate_check(j, 1)
+    cj.hands_check(j, 1)

@@ -1819,7 +1819,8 @@ def board_hands_check(j):
 # child has no chip and no photo (a real child's picture is never a reference): one recorded look line, copied
 # word-for-word into every shot so chained shots keep one child. Unproven on a real order.
 CASTS = ("family",)
-KID_AGE_RE = re.compile(r"\d+\s*(?:[-–]\s*\d+\s*)?(?:-?\s*(?:years?|yrs?|months?)\b|ขวบ|เดือน)", re.I)
+KID_AGE_RE = re.compile(r"\d+\s*(?:[-–]\s*\d+\s*)?-?\s*(?:years?|yrs?|months?)\b", re.I)
+THAI_RE = re.compile(r"[\u0E00-\u0E7F]")   # a Thai line outside the quoted VO = text Flow paints (presenter-rules 11-05)
 # skin / medicine / toilet products: no child in frame (bare skin, body care, medical claims) -> a solo presenter
 NO_CHILD_RE = re.compile(r"\b(?:bath|baths|bathing|wash|shampoo|soap|lotion|cream|oil|powder|diapers?|nappy|nappies|"
                          r"wipes?|swaddles?|swim\w*|potty|underwear|nasal|medicine|syrup|vitamins?)\b|"
@@ -1837,8 +1838,12 @@ def cast_new_check(mode, product, cast, kid):
         raise Refused(f"--cast must be one of {CASTS}")
     if mode != "presenter":
         raise Refused("--cast family is a 🧑 presenter clip (the mother is the roster chip): --mode presenter")
+    if kid and THAI_RE.search(kid):
+        raise Refused("--kid in English only: it sits outside the quoted voiceover, and Flow paints a Thai prompt line "
+                      "on screen, garbled (presenter-rules 2026-11-05) — e.g. 'a 3-year-old Thai boy, short black hair, "
+                      "dinosaur t-shirt'")
     if not kid or not KID_AGE_RE.search(kid) or len(kid) > 220:
-        raise Refused("--cast family needs --kid \"<one look line: age with its unit (a 1-year-old / 3 ขวบ), hair, "
+        raise Refused("--cast family needs --kid \"<one look line: age as N-year-old / N-month-old, hair, "
                       "everyday outfit>\" (≤220 chars) — Flow draws a generic 'a child' as a different child every shot")
     if NO_CHILD_RE.search(product or "") and not os.environ.get("CLIPJOB_CAST_OK"):
         raise Refused(f"no child in frame for this product ({NO_CHILD_RE.search(product).group(0)!r}: bath / skin / "

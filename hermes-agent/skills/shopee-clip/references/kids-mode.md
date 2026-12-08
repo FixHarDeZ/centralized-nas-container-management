@@ -18,7 +18,8 @@ presenter alone. **Unproven on a real order: Flow has never been asked to draw a
   her "the mother (the attached character chip)". **She speaks every line.**
 - **Child** = no chip, no photo — a real child's picture is never a reference (house-rules). One look line, written
   for THIS product's age: a stroller → `a 1-year-old`, a car seat → its group's age, clothes → the size's age.
-  Age with its unit, hair, one everyday outfit with colours, e.g.
+  **In English** (`new` refuses Thai: it sits outside the quoted VO, and Flow paints a Thai prompt line on screen),
+  age as `N-year-old` / `N-month-old`, hair, one everyday outfit with colours, e.g.
   `a 2-year-old Thai toddler girl, short black bob with a tiny clip, pastel yellow t-shirt and denim shorts`.
 - `clipjob.py new <job> --mode presenter --character <mother> --cast family --kid "<that line>" …` — `--kid` without
   an age is refused (Flow draws a generic "a child" as a different child every shot).
