@@ -869,3 +869,11 @@ User requested commit + push. Delivered AI Deck rename/features/quota fixes and 
 - Tests: `tests/test_login_link.py` 10 (shapes shared with harness, lookalikes, watcher skips old link, send once, desk filter, handler wiring). ai-deck suite **376 passed**; root 70 + manifest schema 9 passed.
 - Scope: Telegram only carries the link; code still pasted via ⎘ Paste. No Telegram→pane path (by design). Codex device-auth not covered.
 - Pending (needs user OK): vault add `stacks.ai_desk.login_link_token` → uncomment both manifests → `make secrets` → deploy n8n (recreate for env) → `n8n_import.sh` + activate → deploy ai-deck → smoke (press login, Telegram arrives). Also `?z-` fix still uncommitted.
+
+## 2026-12-08 — Antigravity (`agy`) support (local; NOT committed / NOT deployed)
+
+- Request: "support antigravity ตามเอกสาร SDK" + credits ใน status line; user asked whether it uses subscription credits. Answer: CLI on Google OAuth spends the Google AI plan's quota (5h + weekly per model group); AI credits are a separate top-up, only after quota runs out and only with `useG1Credits`. SDK (`google-antigravity`) auths with API key/Vertex = API billing → not used.
+- Probes: Mac `agy` 1.5.25 signed in (Google AI Pro) → captured `usage --json`, `-p /credits`, statusLine stdin (fixtures, email scrubbed). NAS throwaway container from `ai-deck:latest`: tarball sha512 OK, runs, signed-out errors, login screen URL, file-based token storage (no D-Bus).
+- Built: Dockerfile pin + install, `antigravity.py`, `agy-statusline.sh`, `agy_settings.py`, upload.py provider, UI (terminal-only provider, sign-in panel for Google link, credits chip cell), alias, `desk_latest.py` pin, README + root CLAUDE.md, container smoke additions.
+- Tests: ai-deck 386 passed, root 82 passed. Harness mutation-checked (broken host check → fails). Screenshot 390/900 px demo: chip `5h/wk + cr 12`, Chat toggle hidden.
+- Status: uncommitted, undeployed. Next: user OK → commit/push → `deploy.sh -s ai-deck -y` when desk idle → sign in agy in both workers → verify token file path + chip live.

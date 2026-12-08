@@ -222,6 +222,17 @@ body.chat-view #toolbar-btn { display: none; }
 .q-row.hot .q-pct { color: var(--warn); }
 .q-row.full .q-pct { color: var(--bad); }
 .q-row .q-in { min-width: 44px; text-align: right; opacity: 0.7; }
+/* Antigravity's AI credits: a second column beside the two quota rows, so
+   the chip keeps the header's height. */
+.quota.has-cr { display: inline-grid; grid-template-columns: auto auto; column-gap: 8px; }
+.quota.has-cr .q-row, .quota.has-cr .q-state { grid-column: 1; }
+.q-cr {
+  grid-column: 2; grid-row: 1 / span 2;
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center;
+  padding-left: 8px; border-left: 1px solid var(--line);
+}
+.q-cr[hidden] { display: none; }
+.q-cr b { font-weight: 600; opacity: 0.75; }
 
 .icon-btn {
   width: 36px; height: 36px;

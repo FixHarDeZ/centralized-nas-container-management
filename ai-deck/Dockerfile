@@ -16,7 +16,7 @@ FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS desk_runtime
 
-ARG CODEX_VERSION=0.172.0
+ARG CODEX_VERSION=0.174.0
 ARG CLAUDE_VERSION=2.1.272
 ARG SKILLS_REF=34040c9c568585f6929bedeaad110ad08f079624
 ARG TTYD_VERSION=1.7.7
@@ -24,6 +24,11 @@ ARG TTYD_SHA256=8a217c968aba172e0dbf3f34447218dc015bc4d5e59bf51db2f2cd12b7be4f55
 ARG MIMO_CODE_VERSION=0.1.18
 ARG RTK_VERSION=0.49.0
 ARG RTK_SHA256=7278231dfd7e6a730a4ab7f847b195bcf02289c2d57622b0dab75a6411100c8f
+# Antigravity CLI (`agy`): <version>-<build id> as it appears in the release
+# URL, plus the sha512 Google's own installer checks. `make desk-latest`
+# bumps both from the installer's manifest.
+ARG AGY_RELEASE=1.5.25-4542227695927296
+ARG AGY_SHA512=b14aeb6be86ba4111ed327e18c6b7b624bb17d34dbf9d72b9e3abb77af7caf1108a45fe6f480764f1e95adeb684bc4112642bc0ce4d5a7637a6eef74edf85e0a
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
@@ -65,6 +70,21 @@ RUN set -eu; \
     tar -xzf /tmp/rtk.tgz -C /usr/local/bin rtk; \
     chmod 0755 /usr/local/bin/rtk; rm /tmp/rtk.tgz; \
     rtk --version
+
+# Antigravity CLI — Google's agent harness on the user's Google AI plan.
+# The release tarball the official install.sh downloads, without the script:
+# that one installs whatever is newest into ~/.local/bin, which is the home
+# volume here, and then edits shell rc files. Root-owned in /usr/local/bin,
+# and its background self-updater is switched off below
+# (AGY_CLI_DISABLE_AUTO_UPDATE, the CLI logs "Auto-update disabled via
+# environment variable") — the pin holds the way it does for the npm agents.
+RUN set -eu; \
+    curl -fsSL --retry 3 -o /tmp/agy.tgz \
+        "https://storage.googleapis.com/antigravity-public/antigravity-cli/${AGY_RELEASE}/linux-x64/cli_linux_x64.tar.gz"; \
+    echo "${AGY_SHA512}  /tmp/agy.tgz" | sha512sum -c -; \
+    tar -xzf /tmp/agy.tgz -C /tmp antigravity; \
+    install -m 0755 /tmp/antigravity /usr/local/bin/agy; \
+    rm -f /tmp/agy.tgz /tmp/antigravity
 
 # Claude Code + the node side of the office skills (pptxgenjs for decks,
 # docx for documents, react-icons/sharp for icon rasterising). Global so the
@@ -113,7 +133,8 @@ COPY --chmod=0644 upload.py /opt/ai-deck/upload.py
 COPY --chmod=0644 codex_backend.py /opt/ai-deck/codex_backend.py
 COPY --chmod=0644 mimo_backend.py /opt/ai-deck/mimo_backend.py
 COPY --chmod=0644 agent_options.py claude_metadata.py /opt/ai-deck/
-COPY --chmod=0644 usage_status.py login_link.py /opt/ai-deck/
+COPY --chmod=0644 usage_status.py login_link.py antigravity.py agy_settings.py /opt/ai-deck/
+COPY --chmod=0755 agy-statusline.sh /opt/ai-deck/agy-statusline.sh
 COPY --chmod=0644 chat.py /opt/ai-deck/chat.py
 COPY --chmod=0644 healthcheck.py /opt/ai-deck/healthcheck.py
 COPY --chmod=0644 workspace_api.py workspaces.py chat_attachments.py deploy_bridge.py coding_terminal.py /opt/ai-deck/
@@ -145,6 +166,7 @@ RUN soffice --version | head -1 \
     && claude --version \
     && codex --version \
     && mimo --version \
+    && agy --version \
     && node -e "require('pptxgenjs'); require('docx')" \
     && python3 -c "import pptx, docx, openpyxl, markitdown, pypdf"
 
@@ -152,7 +174,8 @@ USER claude
 WORKDIR /work
 ENV HOME=/home/claude \
     TERM=xterm-256color \
-    DISABLE_AUTOUPDATER=1
+    DISABLE_AUTOUPDATER=1 \
+    AGY_CLI_DISABLE_AUTO_UPDATE=1
 
 EXPOSE 7681 7682 7683
 ENTRYPOINT ["/usr/local/bin/entrypoint.sh"]

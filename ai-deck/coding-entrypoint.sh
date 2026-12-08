@@ -15,6 +15,7 @@ for skill in /opt/user-skills/*/; do
 done
 git config --global credential.https://github.com.helper '!gh auth git-credential'
 # No Git author is invented: gh login and git user.name/user.email are operator setup.
+python3 /opt/ai-deck/agy_settings.py /workspaces || true
 cd /workspaces
 ( while true; do python3 /opt/ai-deck/upload.py; sleep 2; done ) &
 ( while true; do python3 /opt/ai-deck/chat.py; sleep 2; done ) &

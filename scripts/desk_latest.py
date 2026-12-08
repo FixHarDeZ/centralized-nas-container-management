@@ -51,7 +51,7 @@ GITHUB_HEAD = "https://api.github.com/repos/{}/commits/{}"
 class Pin:
     """One pinned version: where it is written, and where to look it up."""
 
-    def __init__(self, label, path, pattern, fetch, note=""):
+    def __init__(self, label, path, pattern, fetch, note="", show=None):
         self.label = label
         self.path = ROOT / path
         # Three groups: everything before the value, the value, everything
@@ -60,6 +60,8 @@ class Pin:
         self.pattern = re.compile(pattern)
         self.fetch = fetch
         self.note = note
+        # How a value is printed; long ones (digests) are cut to 12 by default.
+        self.show = show or (lambda v: v[:12] if len(v) > 20 else v)
 
     def current(self) -> str:
         text = self.path.read_text(encoding="utf-8")
@@ -120,6 +122,30 @@ def docker_hub(image: str, tag: str):
     return fetch
 
 
+AGY_MANIFEST = "https://antigravity-cli-auto-updater-974169037036.us-central1.run.app/manifests/linux_amd64.json"
+AGY_URL = re.compile(
+    r"https://storage\.googleapis\.com/antigravity-public/antigravity-cli/"
+    r"(\d+\.\d+\.\d+-\d+)/linux-x64/cli_linux_x64\.tar\.gz")
+
+
+def antigravity():
+    """Release + sha512 from the manifest Google's install.sh reads.
+
+    One pin holding both lines: the build id and the hash only make sense as
+    a pair, and a bump that moved one without the other would fail the build's
+    sha512sum check at best. The Dockerfile rebuilds the URL from the release,
+    so a manifest pointing anywhere else is refused here.
+    """
+    def fetch():
+        data = _get(AGY_MANIFEST)
+        match = AGY_URL.fullmatch(str(data.get("url", "")))
+        sha = str(data.get("sha512", ""))
+        if not match or not re.fullmatch(r"[0-9a-f]{128}", sha):
+            raise SystemExit(f"Antigravity: unexpected manifest {data!r} — fix this script")
+        return f"{match[1]}\nARG AGY_SHA512={sha}"
+    return fetch
+
+
 def base_image(label: str, path: str, image: str, tag: str) -> "Pin":
     return Pin(
         label, path,
@@ -151,6 +177,13 @@ PINS = [
         npm("@mimo-ai/cli"),
     ),
     Pin(
+        "Antigravity CLI",
+        "ai-deck/Dockerfile",
+        r"(ARG AGY_RELEASE=)(\d+\.\d+\.\d+-\d+\nARG AGY_SHA512=[0-9a-f]{128})(\n)",
+        antigravity(),
+        show=lambda v: v.split("-", 1)[0],
+    ),
+    Pin(
         "Office skills",
         "ai-deck/docker-compose.yml",
         r'(SKILLS_REF:\s*")([^"]+)(")',
@@ -177,8 +210,7 @@ def main() -> int:
         latest = pin.fetch()
         same = current == latest
         mark = "  " if same else "→ "
-        shown = current[:12] if len(current) > 20 else current
-        target = latest[:12] if len(latest) > 20 else latest
+        shown, target = pin.show(current), pin.show(latest)
         line = f"{mark}{pin.label:<16} {shown}"
         if not same:
             line += f"  →  {target}"

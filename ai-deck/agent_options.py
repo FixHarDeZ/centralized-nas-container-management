@@ -20,7 +20,7 @@ _versions = {}
 _versions_lock = threading.Lock()
 VERSION = re.compile(r'\d+\.\d+\.\d+[0-9A-Za-z.+-]*')
 # CLI binaries are pinned in the image, so one probe per process is enough.
-VERSION_COMMANDS = {'claude': 'claude', 'codex': 'codex', 'mimo': 'mimo'}
+VERSION_COMMANDS = {'claude': 'claude', 'codex': 'codex', 'mimo': 'mimo', 'agy': 'agy'}
 _cached = (float('-inf'), [])
 
 

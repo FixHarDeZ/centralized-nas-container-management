@@ -4,6 +4,7 @@
 set -euo pipefail
 codex --version
 command claude --version
+agy --version
 /usr/local/bin/entrypoint.sh >/tmp/desk-startup.log 2>&1 &
 desk_pid=$!
 trap 'cat /tmp/desk-startup.log; kill "$desk_pid" 2>/dev/null || true' EXIT
@@ -39,4 +40,10 @@ codex = status('codex')
 assert codex['provider'] == 'codex' and codex['status'] == 'unavailable'
 assert 'five_hour' not in codex and 'done' not in codex
 print('Chat quota persistence, API routing and credential-free Codex fallback OK')
+agy = status('agy')
+assert agy['provider'] == 'agy' and agy['status'] == 'unavailable' and agy.get('reason') == 'signin_required'
+assert json.load(urllib.request.urlopen('http://127.0.0.1:7682/api/auth?provider=agy', timeout=12)) == {'status': 'signed_out'}
+settings = json.load(open('/home/claude/.gemini/antigravity-cli/settings.json'))
+assert '/work' in settings['trustedWorkspaces'] and settings['statusLine']['command'] == '/opt/ai-deck/agy-statusline.sh'
+print('Signed-out Antigravity fallback and settings merge OK')
 PY

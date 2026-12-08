@@ -43,6 +43,7 @@ from urllib.parse import unquote, parse_qs, urlparse
 
 import codex_backend
 import mimo_backend
+import antigravity
 import workspace_api
 import shlex
 import agent_options
@@ -393,7 +394,7 @@ class Handler(BaseHTTPRequestHandler):
                     self._reply(exc.status, exc.message)
                     return None
         provider = parse_qs(urlparse(self.path).query).get("provider", ["claude"])[0]
-        if provider not in ("claude", "codex", "mimo"):
+        if provider not in ("claude", "codex", "mimo", "agy"):
             self._reply(400, "unknown provider")
             return None
         return provider
@@ -407,12 +408,16 @@ class Handler(BaseHTTPRequestHandler):
         if provider is None:
             return
         path = self.path.split("?", 1)[0]
-        if path == "/api/auth" and provider in ("claude", "codex"):
+        if path == "/api/auth" and provider == "agy":
+            self._json(antigravity.auth_status())
+        elif path == "/api/auth" and provider in ("claude", "codex"):
             self._json(agent_options.auth_status(provider))
         elif path == "/api/status":
             force = parse_qs(urlparse(self.path).query).get("refresh") == ["1"]
             if provider == "mimo":
                 self._json(usage_status.mimo_status())
+            elif provider == "agy":
+                self._json(antigravity.status(force))
             else:
                 self._json(usage_status.codex_status(force) if provider == "codex"
                            else usage_status.claude_status(status(), force))
@@ -421,8 +426,11 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 item = workspace_api.workspace(self)
                 import chat
+                # agy keeps its conversations in its own store; resume
+                # them from inside agy (/resume) for now.
                 items = (codex_backend.sessions(item['path']) if provider == 'codex'
                          else mimo_backend.sessions(item['path']) if provider == 'mimo'
+                         else [] if provider == 'agy'
                          else chat.workspace_sessions(item['path']))
                 self._json({'sessions': items, 'pane': pane_command(self._desk())})
             except WorkspaceError as exc:
@@ -433,6 +441,7 @@ class Handler(BaseHTTPRequestHandler):
             # letting every tap come back 409.
             self._json({"sessions": codex_backend.sessions(WORK_DIR) if provider == "codex"
                         else mimo_backend.sessions(WORK_DIR) if provider == "mimo"
+                        else [] if provider == "agy"
                         else sessions(), "pane": pane_command(self._desk())})
         else:
             self._reply(404, "not here")
@@ -453,8 +462,10 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/new":
             command = ('cd -- ' + shlex.quote(workspace_path) + ' && ' if workspace_path else '') + provider
             code, message = type_into_pane(command, self._desk())
-        elif path == "/api/login" and provider in ("claude", "codex"):
-            command = "claude auth login" if provider == "claude" else "codex login --device-auth"
+        elif path == "/api/login" and provider in ("claude", "codex", "agy"):
+            # agy has no login subcommand: started signed out it opens on its
+            # sign-in menu (Google OAuth → link → paste the code back).
+            command = {"claude": "claude auth login", "codex": "codex login --device-auth"}.get(provider, "agy")
             desk = self._desk()
             cfg = login_link.config() if provider == "claude" else None
             # Links already on screen (an earlier attempt) are not news.
@@ -464,6 +475,9 @@ class Handler(BaseHTTPRequestHandler):
                 login_link.start(desk, desk.split(":", 1)[0], {target_for(u) for u in cfg[2]}, before, cfg)
         elif path == "/api/quit":
             code, message = quit_pane(self._desk())
+        elif path == "/api/resume" and provider == "agy":
+            self._reply(400, "resume agy conversations from inside agy (/resume)")
+            return
         elif path == "/api/resume":
             try:
                 length = int(self.headers.get("Content-Length") or 0)

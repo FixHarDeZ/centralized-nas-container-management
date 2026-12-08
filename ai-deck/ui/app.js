@@ -25,12 +25,15 @@
   // The coding worker carries no mimo key, so MiMoCode is documents-only.
   const PROVIDERS = { claude: 'Claude', codex: 'Codex' };
   if (!workspace.coding) PROVIDERS.mimo = 'MiMo';
+  PROVIDERS.agy = 'Antigravity';
   let provider = PARAMS.get('provider');
   if (!(provider in PROVIDERS)) {
     try { provider = localStorage.getItem('ai-desk.provider'); } catch (_) {}
   }
   if (!(provider in PROVIDERS)) provider = 'claude';
   const providerName = PROVIDERS[provider];
+  // Antigravity (`agy`) is terminal-only for now: chat.py has no agy backend.
+  const HAS_CHAT = provider !== 'agy';
   function deskURL(path) {
     path = workspace.url(path);
     return path + (path.includes('?') ? '&' : '?') + 'provider=' + provider;
@@ -134,6 +137,14 @@
   const claudeLoginURL = document.getElementById('claude-login-url');
   const claudeLoginStatus = document.getElementById('claude-login-status');
   let previousClaudeLoginURL = '';
+  if (provider === 'agy') {
+    // Same panel, Google's page: agy signs in with a Google account and then
+    // shows a code to paste back into the terminal.
+    claudeLoginHelp.setAttribute('aria-label', 'Antigravity sign-in');
+    claudeLoginHelp.querySelector('strong').textContent = 'Continue signing in to Antigravity';
+    claudeLoginOpen.textContent = 'Open Google sign-in ↗';
+    claudeLoginURL.setAttribute('aria-label', 'Antigravity sign-in link');
+  }
 
   function clearClaudeLogin() {
     const wasVisible = !claudeLoginHelp.hidden;
@@ -143,6 +154,32 @@
     claudeLoginURL.value = '';
     claudeLoginStatus.textContent = '';
     if (wasVisible) requestAnimationFrame(refit);
+  }
+
+  // agy draws its Google sign-in link itself, hard-wrapped to the pane with
+  // a one-space indent, so the rows are not xterm soft wraps. Rejoin rows
+  // from the https:// row onward while they are one unbroken token.
+  function findAgyLoginURL(rows) {
+    let found = '';
+    for (let i = 0; i < rows.length; i++) {
+      const start = rows[i].indexOf('https://accounts.google.com/');
+      if (start < 0) continue;
+      let text = rows[i].slice(start).trim();
+      if (/\s/.test(text)) continue;
+      for (let j = i + 1; j < rows.length; j++) {
+        const next = rows[j].trim();
+        if (!next || /\s/.test(next) || !/^[A-Za-z0-9._~%&=+\/:?#@!$'()*,;-]+$/.test(next)) break;
+        text += next;
+      }
+      try {
+        const url = new URL(text);
+        if (url.hostname !== 'accounts.google.com' || url.username || url.password || url.port) continue;
+        if (!/^\/o\/oauth2(\/v2)?\/auth$/.test(url.pathname)) continue;
+        if (url.searchParams.get('redirect_uri') !== 'https://antigravity.google/oauth-callback') continue;
+        if (url.searchParams.has('client_id') && url.searchParams.has('state') && url.searchParams.has('code_challenge')) found = text;
+      } catch (_) { /* not a URL */ }
+    }
+    return found;
   }
 
   function findClaudeLoginURL(text) {
@@ -166,13 +203,22 @@
   }
 
   term.onWriteParsed(() => {
-    if (provider !== 'claude' || authStatus === 'signed_in') return;
+    if (!(provider === 'claude' || provider === 'agy') || authStatus === 'signed_in') return;
     const buffer = term.buffer.active;
     const cursorRow = buffer.baseY + buffer.cursorY;
     let line = '', found = '';
+    if (provider === 'agy') {
+      const rows = [];
+      for (let row = Math.max(0, cursorRow - 160); row <= buffer.baseY + term.rows - 1; row++) {
+        const part = buffer.getLine(row);
+        if (part) rows.push(part.translateToString(true));
+      }
+      found = findAgyLoginURL(rows);
+      line = null;
+    }
     // Reassemble soft-wrapped lines AFTER ANSI parsing. Only completed
     // logical lines count, so a websocket chunk cannot offer half a URL.
-    for (let row = Math.max(0, cursorRow - 160); row <= cursorRow; row++) {
+    for (let row = Math.max(0, cursorRow - 160); line !== null && row <= cursorRow; row++) {
       const part = buffer.getLine(row);
       if (!part) continue;
       if (!part.isWrapped) {
@@ -858,13 +904,32 @@
       fillWindow(quota.querySelector('.q-5h'), data.five_hour, '5h', data),
       fillWindow(quota.querySelector('.q-wk'), data.seven_day, 'wk', data),
     ].filter(Boolean);
+    // Antigravity: the rows are one model group's plan quota; AI credits are
+    // a separate top-up balance, spent only once a group's quota runs out.
+    const credits = quota.querySelector('.q-cr');
+    const hasCredits = typeof data.credits === 'number';
+    credits.hidden = !hasCredits;
+    quota.classList.toggle('has-cr', hasCredits);
+    if (hasCredits) {
+      credits.querySelector('.q-pct').textContent = data.credits >= 1e4 ? fmtTokens(data.credits) : String(data.credits);
+      tips.push('AI credits: ' + data.credits + ' left (used only after plan quota runs out)');
+    }
+    if (data.group && tips.length) tips[0] = data.group + ' — ' + tips[0];
+    for (const group of data.groups || []) {
+      if (group.name === data.group) continue;
+      const parts = [['5h', group.five_hour], ['wk', group.seven_day]]
+        .filter(([, w]) => w && typeof w.pct === 'number').map(([l, w]) => l + ' ' + Math.round(w.pct) + '%');
+      if (parts.length) tips.push(group.name + ' — ' + parts.join(', '));
+    }
     const state = quota.querySelector('.q-state');
     state.hidden = tips.length > 0 && data.status !== 'unavailable';
-    const needsLogin = data.reason === 'quota_access_unavailable';
-    state.textContent = needsLogin ? 'Claude sign-in required'
+    const needsLogin = data.reason === 'quota_access_unavailable' || data.reason === 'signin_required';
+    state.textContent = needsLogin ? providerName + ' sign-in required'
+      : data.reason === 'no_account_quota' ? 'API key · no plan quota'
       : data.status === 'unavailable' ? 'Quota unavailable' : 'Quota pending';
     quota.title = providerName + ' · ' + (tips.length ? tips.join(' · ') : state.textContent)
-      + (needsLogin ? ' · Run claude auth login in this workspace terminal'
+      + (needsLogin ? (provider === 'agy' ? ' · Run agy in the terminal and pick Google OAuth'
+        : ' · Run claude auth login in this workspace terminal')
         : data.status === 'unavailable' ? ' · Could not refresh' : '') + ' · Click to refresh';
     quota.setAttribute('aria-label', quota.title);
     quota.hidden = false;
@@ -875,6 +940,10 @@
   async function loadQuota(force = false) {
     if (quotaPending) return;
     if (DEMO) {
+      if (provider === 'agy') return renderQuota({ provider, group: 'Gemini Models',
+        five_hour: { pct: 1, resets_at: Date.now() / 1000 + 17400 }, seven_day: { pct: 1, resets_at: Date.now() / 1000 + 604000 },
+        credits: Number(PARAMS.get('credits') || 0), age: 5,
+        groups: [{ name: 'Claude and GPT models', five_hour: { pct: 0 }, seven_day: { pct: 0 } }] });
       if (provider === 'mimo') return renderQuota({ provider, estimate: true, five_hour: { pct: 0.3,
         used: 12300000, limit: 4100000000, label: 'mo', resets_at: Date.now() / 1000 + 400000 } });
       renderQuota({ provider, five_hour: { pct: 72, resets_at: Date.now() / 1000 + 7560 },
@@ -1022,7 +1091,8 @@
     if (workspace.coding) sessionsSub.textContent = 'Sessions in this coding workspace';
     sessionList.innerHTML = '';
     sessionEmpty.hidden = list.length > 0;
-    sessionEmpty.textContent = workspace.coding ? 'No past sessions in this workspace yet.' : 'No past sessions in /work yet.';
+    sessionEmpty.textContent = provider === 'agy' ? 'Antigravity keeps its own history: agy -c continues the last conversation, agy -r <id> opens one.'
+      : workspace.coding ? 'No past sessions in this workspace yet.' : 'No past sessions in /work yet.';
     for (const s of list) {
       const li = document.createElement('li');
       const row = document.createElement('button');
@@ -1194,6 +1264,7 @@
   const chatState = document.getElementById('chat-state');
   const viewTermBtn = document.getElementById('view-term');
   const viewChatBtn = document.getElementById('view-chat');
+  if (!HAS_CHAT) viewChatBtn.style.display = 'none';
 
   let chatOn = false;
   let chatStream = null;
@@ -1872,7 +1943,8 @@
     viewChatBtn.setAttribute('aria-selected', String(chatOn));
     viewTermBtn.setAttribute('aria-selected', String(!chatOn));
     viewTermBtn.classList.toggle('on', !chatOn);
-    try { localStorage.setItem(VIEW_KEY, which); } catch (_) { /* not persisted */ }
+    // agy is forced onto Terminal; that must not become every agent's choice.
+    if (HAS_CHAT) try { localStorage.setItem(VIEW_KEY, which); } catch (_) { /* not persisted */ }
     if (chatOn) {
       emptyState();
       openChatStream();
@@ -1924,7 +1996,7 @@
     location.assign(url);
   });
   const loginButton = document.getElementById('agent-login');
-  const supportsLogin = provider === 'codex' || provider === 'claude';
+  const supportsLogin = provider === 'codex' || provider === 'claude' || provider === 'agy';
   loginButton.hidden = !supportsLogin;
   loginButton.textContent = 'Checking ' + providerName + ' sign-in…';
   let authStatus = 'unknown', authPending = false;
@@ -1966,7 +2038,7 @@
     effortSelect.disabled = levels.length === 0;
   }
   async function refreshOptions() {
-    if (optionsPending) return;
+    if (optionsPending || !HAS_CHAT) return;
     optionsPending = true;
     let wanted = { model: modelSelect.value, effort: effortSelect.value };
     if (!optionsLoaded) {
@@ -2018,6 +2090,13 @@
     if (!document.hidden) { refreshAuth(); refreshOptions(); }
   });
   setInterval(refreshAuth, 30000);
+  // No chat view to put a notice in (agy): print it locally in the terminal
+  // instead — written to xterm only, never sent to the pane.
+  function tell(text) {
+    if (HAS_CHAT) { setView('chat'); note(text); return; }
+    setView('terminal');
+    term.write('\r\n\x1b[33m' + text + '\x1b[0m\r\n');
+  }
   async function openAgent(path, button) {
     button.disabled = true;
     const loginURLBefore = claudeLoginURL.value;
@@ -2033,8 +2112,8 @@
         if (path === 'api/login' && claudeLoginURL.value === loginURLBefore) clearClaudeLogin();
         setView('terminal');
       }
-      else { setView('chat'); note(result.text.startsWith('busy:') ? 'Terminal is busy. Quit the current program first.' : result.text); }
-    } catch (_) { setView('chat'); note('Could not connect to your desk. Please try again.'); }
+      else tell(result.text.startsWith('busy:') ? 'Terminal is busy. Quit the current program first.' : result.text);
+    } catch (_) { tell('Could not connect to your desk. Please try again.'); }
     finally {
       button.disabled = false;
       if (button === loginButton) refreshAuth();
@@ -2081,7 +2160,7 @@
   if (!DEMO) {
     let saved = null;
     try { saved = localStorage.getItem(VIEW_KEY); } catch (_) { /* no storage */ }
-    setView(saved !== 'terminal' && !(workspace.coding && !workspace.id) ? 'chat' : 'terminal');
+    setView(HAS_CHAT && saved !== 'terminal' && !(workspace.coding && !workspace.id) ? 'chat' : 'terminal');
   }
 
   function demoChat() {

@@ -1,0 +1,110 @@
+<!doctype html><meta charset="utf-8"><title>Antigravity provider checks</title>
+<pre id="result">pending</pre>
+<script>
+(async () => {
+  const failures = [];
+  const check = (value, label) => { if (!value) failures.push(label); };
+  const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+  // Shape of the link agy 1.5.25 printed in a real container; values synthetic.
+  const url = 'https://accounts.google.com/o/oauth2/auth?access_type=offline&client_id=fixture-client.apps.googleusercontent.com'
+    + '&code_challenge=' + 'Fx_8-Qa9'.repeat(5) + '&code_challenge_method=S256&prompt=consent'
+    + '&redirect_uri=https%3A%2F%2Fantigravity.google%2Foauth-callback&response_type=code'
+    + '&scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2Fcloud-platform+openid&state=fixture_state';
+  // agy wraps the link itself, one-space indent, hard newlines.
+  const drawn = (link, width = 30) => {
+    let out = ' Your browser should open automatically. If not:\r\n';
+    for (let i = 0; i < link.length; i += width) out += ' ' + link.slice(i, i + width) + '\r\n';
+    return out + " If you aren't automatically redirected, paste the authorization code below:\r\n authorization code...\r\n";
+  };
+  try {
+    let page = await (await fetch('../ui/index.html')).text();
+    const scripts = [];
+    for (const match of page.matchAll(/<script src="([^"]+)"><\/script>/g)) scripts.push({
+      tag: match[0], code: await (await fetch('../ui/' + match[1])).text(),
+    });
+    for (const script of scripts) page = page.replace(script.tag, () => '<script>'
+      + script.code.replaceAll('</' + 'script', '<\\/' + 'script') + '</' + 'script>');
+    for (const width of [390, 1280]) {
+      localStorage.setItem('ai-desk.provider', 'agy');
+      // A stored "chat" view must not strand agy on a view it does not have.
+      localStorage.setItem('claude-desk.view', 'chat');
+      const frame = document.createElement('iframe');
+      frame.style = `width:${width}px;height:844px`;
+      const setup = `
+        ${width === 390 ? "Object.defineProperty(navigator, 'userAgent', {value:'Mozilla/5.0 (Linux; Android 15) Chrome/140.0 Mobile'});" : ''}
+        window.errors = []; window.addEventListener('error', e => window.errors.push(e.message));
+        window.loginStatus = 'signed_out'; window.posts = []; window.gets = [];
+        window.fetch = async (path, options) => {
+          path = String(path);
+          if (options?.method === 'POST') { window.posts.push(path); return {ok:true,text:async()=>''}; }
+          window.gets.push(path);
+          if (path.includes('api/auth')) return {ok:true,json:async()=>({status:window.loginStatus})};
+          if (path.includes('api/status')) return {ok:true,json:async()=>({provider:'agy',status:'ok',group:'Gemini Models',
+            five_hour:{pct:12,resets_at:Date.now()/1000+7200,age:0}, seven_day:{pct:3,resets_at:Date.now()/1000+500000,age:0},
+            credits:7, groups:[{name:'Gemini Models'},{name:'Claude and GPT models',five_hour:{pct:40},seven_day:{pct:5}}]})};
+          return {ok:true,json:async()=>({token:'',sessions:[],items:[],busy:false,pane:'bash'})};
+        };
+        window.EventSource = class { constructor(u) { window.gets.push('SSE ' + u); } close() {} };
+        window.WebSocket = class {
+          static OPEN=1; static CONNECTING=0;
+          constructor() { window.testSocket=this; this.readyState=0;
+            setTimeout(()=>{this.readyState=1; this.onopen(); window.output('ready\\r\\n');},20); }
+          send() {} close() {}
+        };
+        window.output = text => window.testSocket.onmessage({data:new TextEncoder().encode('0'+text).buffer});
+      `;
+      const loaded = new Promise(resolve => frame.onload = resolve);
+      frame.srcdoc = page.replace('<head>', '<head><base href="' + new URL('../ui/', location.href) + '"><script>' + setup + '<\/script>');
+      document.body.append(frame);
+      await loaded;
+      const doc = frame.contentDocument, win = frame.contentWindow;
+      await delay(150);
+      check(win.testSocket?.readyState === 1, width + ': app initialized: ' + JSON.stringify(win.errors));
+      if (win.testSocket?.readyState !== 1) { frame.remove(); continue; }
+      win.requestAnimationFrame = fn => setTimeout(()=>fn(performance.now()),16);
+      const select = doc.getElementById('provider-select');
+      check(select.value === 'agy' && select.selectedOptions[0].textContent.startsWith('Antigravity'), width + ': Antigravity selected');
+      check(win.getComputedStyle(doc.getElementById('view-chat')).display === 'none', width + ': no chat view for agy');
+      check(!doc.body.classList.contains('chat-view'), width + ': opens on the terminal');
+      check(win.localStorage.getItem('claude-desk.view') === 'chat', width + ': other agents keep their Chat preference');
+      check(!win.gets.some(p => p.includes('chat/')), width + ': never asks chat.py: ' + win.gets.filter(p => p.includes('chat/')));
+      // Quota chip: plan quota rows + AI credits cell, no taller than before.
+      const chip = doc.getElementById('quota');
+      await delay(50);
+      check(!chip.hidden && chip.classList.contains('has-cr'), width + ': chip shows credits');
+      check(chip.querySelector('.q-cr .q-pct').textContent === '7', width + ': credit count');
+      check(chip.querySelector('.q-5h .q-pct').textContent === '12%', width + ': 5h used');
+      check(chip.title.includes('AI credits: 7') && chip.title.includes('Claude and GPT models — 5h 40%'),
+        width + ': tooltip names credits and the other group: ' + chip.title);
+      check(chip.getBoundingClientRect().height <= 40, width + ': chip keeps header height: ' + chip.getBoundingClientRect().height);
+      check(doc.documentElement.scrollWidth <= width, width + ': no horizontal overflow: ' + doc.documentElement.scrollWidth);
+      // Sign-in.
+      const login = doc.getElementById('agent-login');
+      check(!login.hidden && login.textContent === 'Sign in to Antigravity', width + ': sign-in button: ' + login.textContent);
+      login.click();
+      await delay(60);
+      check(win.posts.some(p => p.includes('api/login') && p.includes('provider=agy')), width + ': login posts for agy');
+      const panel = doc.getElementById('claude-login-help');
+      win.output(drawn(url.replace('antigravity.google%2Foauth', 'evil.example%2Foauth')));
+      win.output(drawn(url.replace('accounts.google.com', 'accounts.google.com.evil.example')));
+      await delay(120);
+      check(panel.hidden, width + ': foreign redirect or host ignored');
+      win.output(drawn(url));
+      await delay(150);
+      const link = doc.getElementById('claude-login-open'), field = doc.getElementById('claude-login-url');
+      check(!panel.hidden, width + ': hard-wrapped Google link offered');
+      check(field.value === url && link.href === url, width + ': link rejoined exactly');
+      check(link.textContent.includes('Google'), width + ': panel speaks Antigravity');
+      check(doc.documentElement.scrollWidth <= width, width + ': no overflow with panel');
+      win.loginStatus = 'signed_in';
+      win.dispatchEvent(new win.Event('focus'));
+      await delay(60);
+      check(panel.hidden && login.textContent.includes('Signed in to Antigravity'), width + ': sign-in completes');
+      frame.remove();
+    }
+  } catch (error) {
+    failures.push('harness: ' + error.message);
+  }
+  document.getElementById('result').textContent = JSON.stringify({ failures });
+})();
+</script>

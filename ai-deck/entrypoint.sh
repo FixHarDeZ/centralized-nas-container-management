@@ -125,6 +125,10 @@ else
     echo "WARNING: MIMO_API_KEY / MIMO_BASE_URL are empty — \`mimo\` and \`ask\` will not work" >&2
 fi
 
+# Antigravity CLI (`agy`): trust /work and use the desk's status line
+# (quota + AI credits). Merged, never overwritten — see agy_settings.py.
+python3 /opt/ai-deck/agy_settings.py /work || true
+
 if [[ ! -f "$HOME/.claude/.credentials.json" ]]; then
     echo "WARNING: Claude login missing — run claude auth login in this desk" >&2
 fi

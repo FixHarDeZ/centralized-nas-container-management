@@ -19,3 +19,11 @@ def offline_claude_metadata(monkeypatch):
     monkeypatch.setattr(usage_status, '_claude_attempt', float('-inf'))
     monkeypatch.setattr(usage_status, '_claude_ok', False)
     monkeypatch.setattr(usage_status, '_claude_reason', None)
+
+
+@pytest.fixture(autouse=True)
+def offline_antigravity(monkeypatch, tmp_path):
+    # A workstation with agy signed in must not answer the suite's quota polls.
+    import antigravity
+    monkeypatch.setattr(antigravity, 'AGY', str(tmp_path / 'no-agy-here'))
+    monkeypatch.setattr(antigravity, 'CREDITS_FILE', tmp_path / 'desk-credits.json')
