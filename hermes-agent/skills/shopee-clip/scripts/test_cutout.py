@@ -164,3 +164,25 @@ def test_a_thin_product_on_a_square_packshot_is_drawn_at_its_own_height(tmp_path
     assert h - 2 * M == 140                                     # the bottle is 140 px tall, not 84
     assert abs(pfx.cut_aspect(src) - 150 / 570) < 0.03
     assert abs((w - 2 * M) / 140 - 150 / 570) < 0.04
+
+
+# ---- punch head verdict (hyundai-keem-pump 2026-12-08: 107 min of hand probes on this question)
+def test_punch_verdicts_name_the_case_without_probes():
+    punch = [{"start": 4.0, "end": 5.0, "zoom": 1.12, "cx": 360, "cy": 640}]
+    insert = [None] * 3 + [[280, 150, 440, 310, 1]] * 2           # hands close-up, then his face (a cut)
+    v = pfx.punch_verdicts(punch, [None] * 16 + insert, ss=0.0)
+    assert v[0][0] == "ok" and "a cut inside the window" in v[0][1]
+    assert pfx.punch_verdicts(punch, [None] * 21)[0][0] == "ok"     # no face at all: an insert
+    high = [[300, 40, 420, 160, 1]] * 21                             # head top y -20: Flow framed it cut
+    assert pfx.punch_verdicts(punch, high)[0][0] == "info"
+    near = [[300, 80, 420, 200, 1]] * 21                             # hair at y 20; the 1.12 zoom shows y >= 68
+    got = pfx.punch_verdicts(punch, near)[0]
+    assert got[0] == "cut" and "trims the head" in got[1]
+    low = [{"start": 4.0, "end": 5.0, "zoom": 1.12, "cx": 360, "cy": 300}]
+    assert pfx.punch_verdicts(low, near)[0][0] == "ok"               # centred up: the view starts at y 0
+
+
+def test_punch_view_matches_the_ffmpeg_crop():
+    x0, y0, x1, y1 = pfx.punch_view({"zoom": 1.12, "cx": 360, "cy": 640})
+    assert round(x1 - x0) == round(720 / 1.12) and round(y0, 1) == round((640 * 1.12 - 640) / 1.12, 1)
+    assert pfx.punch_view({"zoom": 1.12, "cx": 0, "cy": 0})[:2] == (0, 0)

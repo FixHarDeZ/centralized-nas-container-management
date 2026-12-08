@@ -81,9 +81,9 @@ metadata:
      added in post); write the VO script into the storyboard.
    - ✋: every 📦 step from here on (no speech, VO in post), but hands use the product in frame and no
      face ever shows. Read `references/hands-mode.md` first; step 10 needs `clipjob.py scan` before `ready`.
-7. **Prompts → files.** Write `<workdir>/shot<K>.txt` for every shot. Build them from
-   `templates/clip-prompt.md` + `templates/style-card.md` + the board's hook line,
-   plus the no-on-screen-text block. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
+7. **Prompts → files.** Write `<workdir>/shots.json` (schema: `scripts/shotbuild.py`); after `new` below,
+   `clipjob.py shots <job> --spec <workdir>/shots.json` writes every `shot<K>.txt` with the fixed blocks + runs the pack
+   gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,6`. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Never write the character's
    name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Order voice (dialect/persona) binds even when the board's VO omits it: `templates/clip-prompt.md` → Order voice. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). Credits (board, Q3): `clipjob.py cost --seconds 8,6` (standalone: `cost <job>` before

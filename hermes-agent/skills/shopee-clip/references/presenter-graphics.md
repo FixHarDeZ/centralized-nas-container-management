@@ -112,6 +112,12 @@ $R gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json \
   on 720×1280) instead of failing — reject that lock like any edge hit, then either move the punch to the nearest
   steady-face window ≥1 s inside or adjacent to the promised beat (name the moved punch in the delivery) or leave
   it out; never accept it just because no `skipped` entry was printed.
+- **Head in the zoom = `presenter_fx`'s own `PUNCH` line, no probe of your own** (hyundai-keem-pump 2026-12-08: a
+  107-min hand-written head probe on what was a hands-only insert). Before it renders, `presenter_fx` measures the
+  faces at each punch window and prints one line per punch: `PUNCH OK` (head inside the zoom, or no face = an insert
+  on the hands/product), `PUNCH INFO` (head top already above the frame in the raw scene: Flow framed it, the zoom
+  changes nothing), `PUNCH CUT` (the zoom slices her head) → exit 3: move or drop that punch, never hand-place a
+  centre (`PUNCH_OK=1` only when Fix ordered this exact framing). Quote the line in the delivery; nothing else to check.
 - `--sticker-cut` is required with `--product-sticker`: `flood` = a product photo on a plain white background, `rect` = a game case / box cover crop (flood eats its white PS5 header / regulation band). A PNG with its own transparency keeps it either way. flood needs a UNIFORM background, not a white one: a rack or flat-lay shot on a plain pale wall floods cleanly
 (it keeps the hanger and drops the wall), while a room scene with bedding and props does not — that one is `rect`
 on a tight crop of ONE unit, because a whole-photo `rect` sticker carries the neighbouring unit and contradicts

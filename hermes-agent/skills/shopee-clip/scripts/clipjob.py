@@ -14,6 +14,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
                                                     # (status lists it) before Q1/board, so a lost context can resume
   clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--seconds 8,6] [--ref IMG ...] [--character NAME] [--cast family --kid "<look>"]
                                                     # on an intake job: fills it in (same slug)
+  clipjob.py vofit "<line 1>" "<line 2>" --seconds 6,4   # each VO line vs its shot: chars, rate, fits, verdict
+  clipjob.py shots JOB --spec <workdir>/shots.json       # writes every shot<K>.txt (shotbuild.py) + runs the gates
   clipjob.py cost [JOB] [--seconds 8,6] [--res 720p|360p]   # estimated credits, Omni 1.2 Flash
   clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only)
   clipjob.py reshape JOB --shots N [--seconds 10]   # change the shot plan before any render (no attempt on any shot)
@@ -437,6 +439,27 @@ def vo_rate(j, k):
     n = len(re.findall(r"[ก-๙A-Za-z0-9]", m.group(1)))
     sec = shot_seconds(shot(j, k))
     return n, sec, round(n / sec, 1)
+
+
+VO_RATE_MIN = 7.0           # below this Flow fills the scene by repeating (KENZZO 2026-11-06; presenter-rules: speech
+                            # >= 70 % of the scene at the ~9-11 chars/s clean lines run at)
+
+
+def vofit(lines, secs):
+    """Each Thai VO line against its shot length (the last line = the final shot): chars, rate, the char window
+    that passes, verdict. hyundai-keem-pump 2026-12-08: two model calls (~50k tokens) re-derived this by hand."""
+    if len(lines) != len(secs):
+        raise Refused(f"{len(lines)} line(s) for {len(secs)} shot length(s)")
+    rows = []
+    for k, (line, sec) in enumerate(zip(lines, secs), 1):
+        n = len(re.findall(r"[ก-๙A-Za-z0-9]", line))
+        cap = VO_RATE_MAX_LAST if k == len(lines) else VO_RATE_MAX
+        lo, hi = math.ceil(VO_RATE_MIN * sec), int(cap * sec)
+        verdict = ("too long: Flow drops the end" if n > hi else
+                   "short: Flow pads it by repeating, add a phrase" if n < lo else "ok")
+        rows.append({"shot": k, "seconds": sec, "chars": n, "rate": round(n / sec, 1), "fits": f"{lo}-{hi}",
+                     "verdict": verdict})
+    return rows
 
 
 def vo_rate_check(j, k):
@@ -945,21 +968,62 @@ TIMEBOX_MIN = 150     # 🎬 work minutes (waits on Fix excluded): 41 delivered 
                       # ones 175-545 (rs3 351, ittw 349, gta6 498) all in footage exploration
 
 
-def timebox_work(j, t=None):
-    """🎬 work minutes when past TIMEBOX_MIN, else None (other modes, revisions)."""
-    if j.get("mode") != "gameplay" or j.get("revision"):
+POST_BOX_MIN = 60     # 🧑/📦/✋ post work minutes after the last shot approval (waits on Fix excluded): 107 delivered
+                      # Flow jobs' post stage ran median 23, p75 40, p90 59 min. hyundai-keem-pump 2026-12-08: final,
+                      # sheet, cover and texts were ready at 54 min, then 107 min of self-made pixel probes on a
+                      # question no doc asks ("does the punch cut his head?" - a hands-only insert, nothing to fix)
+
+
+def post_work(j, t=None):
+    """Flow-mode post work minutes (every shot approved, counted from the last approval, minus Fix's waits)."""
+    if j.get("mode") not in FLOW_MODES or j.get("revision") or not j.get("shots"):
+        return None
+    if any(s["state"] != "approved" for s in j["shots"]):
+        return None
+    decides = [_epoch(e["ts"]) for e in j["events"] if e["msg"].startswith("decide shot")]
+    if not decides:
         return None
     t = now() if t is None else t
-    tl = timeline(j, t, job_asks(j, t), queue_gate(j, t))
-    work = tl["total_min"] - tl["wait_fix_min"]
-    return work if work >= TIMEBOX_MIN else None
+    start = max(decides)
+    ev = [(_epoch(e["ts"]), e["msg"]) for e in j["events"]]
+    spans = [(a, b) for a, b in job_asks(j, t)]
+    for (et, m), nxt in zip(ev, [x for x, _ in ev[1:]] + [t]):
+        if m.startswith("wait:"):
+            spans.append((et, max(et, nxt)))
+    wait, upto = 0.0, start
+    for a, b in sorted(spans):
+        a, b = max(a, start), min(b, t)
+        if b > a:
+            wait += max(0.0, b - max(a, upto))
+            upto = max(upto, b)
+    return max(0, round((t - start - wait) / 60))
+
+
+def timebox_work(j, t=None):
+    """(work minutes, kind) when past the box, else None: 🎬 the whole job past TIMEBOX_MIN; 🧑/📦/✋ the post
+    stage past POST_BOX_MIN. Revisions are never boxed."""
+    if j.get("revision"):
+        return None
+    if j.get("mode") == "gameplay":
+        t = now() if t is None else t
+        tl = timeline(j, t, job_asks(j, t), queue_gate(j, t))
+        work = tl["total_min"] - tl["wait_fix_min"]
+        return (work, "gameplay") if work >= TIMEBOX_MIN else None
+    work = post_work(j, t)
+    return (work, "post") if work is not None and work >= POST_BOX_MIN else None
 
 
 def timebox(j, t=None):
-    """🎬 past TIMEBOX_MIN of work -> the wrap-up order (first key of every clipjob output), else None."""
-    work = timebox_work(j, t)
-    if work is None:
+    """Past the box -> the wrap-up order (first key of every clipjob output), else None."""
+    got = timebox_work(j, t)
+    if got is None:
         return None
+    work, kind = got
+    if kind == "post":
+        return (f"🧑 post {work} min after the last approved shot, past the {POST_BOX_MIN}-min post box: no new "
+                "probes, scripts or checks the references do not ask for. Finish the documented steps "
+                "(report, sheet, cover, deliver); a doubt left open goes into deliver --notes with its frame time, "
+                "or ONE line to Fix (he answers ส่งเลย / แก้).")
     return (f"🎬 {work} min of work, past the {TIMEBOX_MIN}-min time box: no new sources, downloads or experiments. "
             "Build from the best footage already counted (DUR down to that count, 15 s floor), name what was cut "
             "in deliver --notes, and send Fix one status line now (he can answer ส่งเท่าที่มี / ทำต่อ).")
@@ -982,9 +1046,10 @@ def timebox_gate(tool, t=None):
     j = active_job(t)
     if not j:
         return None
-    work = timebox_work(j, t)
-    if work is None:
+    got = timebox_work(j, t)
+    if got is None:
         return None
+    work, kind = got
     try:
         with open(TIMEBOX_TOLD, encoding="utf-8") as f:
             told = json.load(f)
@@ -1000,7 +1065,8 @@ def timebox_gate(tool, t=None):
         json.dump(told, f)
     os.replace(tmp, TIMEBOX_TOLD)
     return (f"BLOCKED ONCE (clip time box, job {j['job']}): {timebox(j, t)} This {tool} call did not run. Run it "
-            f"again only if it builds from footage already counted; the next reminder comes after "
+            f"again only if it {'is a documented post step' if kind == 'post' else 'builds from footage already counted'}; "
+            f"the next reminder comes after "
             f"{TIMEBOX_AGAIN_MIN} more work minutes.")
 
 
@@ -2631,6 +2697,36 @@ def cmd_scan(j, k, raw):
 START_FRAME_RX = re.compile(r"last[- ]frame image|start[- ]frame", re.I)
 
 
+def cmd_shots(j, spec_path):
+    """Write every shot<K>.txt from the spec (shotbuild.py) and run the prompt gates pack/reserve run."""
+    if j["mode"] not in FLOW_MODES or not j.get("shots"):
+        raise Refused("shots is for a Flow job after `new` (🧑/📦/✋ with --shots)")
+    sys.path.insert(0, HERE)
+    import shotbuild
+    spec = shotbuild.load_spec(spec_path)
+    n = len(j["shots"])
+    probs = shotbuild.spec_problems(spec, j["mode"], n)
+    if probs:
+        raise Refused(f"{spec_path}: " + "; ".join(probs))
+    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"))
+    gates = {}
+    for k in range(1, n + 1):
+        bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
+        for chk in (cta_order_check, name_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check):
+            try:
+                chk(j, k)
+            except Refused as e:
+                bad.append(str(e))
+        gates[k] = bad or "ok"
+    log(j, "shots written from " + os.path.basename(spec_path)
+        + ("" if all(v == "ok" for v in gates.values()) else " (gates failed)"))
+    save(j)
+    ok = all(v == "ok" for v in gates.values())
+    return {"job": j["job"], "wrote": [os.path.join(j["workdir"], f"shot{k}.txt") for k in range(1, n + 1)],
+            "gates": gates, "next": ("clipjob.py pack (📝) / reserve (🤖)" if ok else
+                                     "fix the spec (never the shot files by hand) and run `shots` again")}
+
+
 def cmd_pack(j, only, no_send, no_start_frame=False):
     """no_start_frame: this pack attaches NO start frame (a Flow refusal test, a scene plate): the chain line
     says so and no frame photo goes out. ps2-hdd-175-pres 2026-11-24: the 'no start frame' re-pack still told
@@ -3275,6 +3371,8 @@ def main(argv=None):
     s.add_argument("--link", default=""); s.add_argument("--mode", choices=MODES); s.add_argument("--workdir")
     s = sub.add_parser("idcheck"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("startframe"); s.add_argument("job"); s.add_argument("shot", type=int)
+    s = sub.add_parser("vofit"); s.add_argument("line", nargs="+"); s.add_argument("--seconds", required=True)
+    s = sub.add_parser("shots"); s.add_argument("job"); s.add_argument("--spec", required=True)
     s = sub.add_parser("cost"); s.add_argument("job", nargs="?"); s.add_argument("--seconds")
     s.add_argument("--res", default="720p")
     s = sub.add_parser("production"); s.add_argument("job"); s.add_argument("value", choices=["auto", "prompt"])
@@ -3521,6 +3619,11 @@ def main(argv=None):
                     nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
                             "different setting than those shot*.txt, said on the board")
             return out({"pick": pick, **info, **extra, "next": nxt})
+        if a.cmd == "vofit":
+            rows = vofit(a.line, parse_seconds(a.seconds, 0))
+            bad = [r for r in rows if r["verdict"] != "ok"]
+            return out({"lines": rows, "next": "rewrite the lines whose verdict is not ok (stay inside `fits`), or "
+                        "size --seconds from the line" if bad else "every line fits: put them on the board"})
         if a.cmd == "cost":
             if a.job:
                 return out(cost([shot_seconds(s) for s in load(a.job)["shots"]], a.res))
@@ -3596,6 +3699,9 @@ def main(argv=None):
         if a.cmd == "production":
             set_production(j, a.value); save(j)
             return out(summary(j))
+        if a.cmd == "shots":
+            need_open(j)
+            return out(cmd_shots(j, a.spec))
         if a.cmd == "reshape":
             secs = reshape(j, a.shots, a.seconds); save(j)
             return out({**summary(j), "seconds": secs, "cost": cost(secs),

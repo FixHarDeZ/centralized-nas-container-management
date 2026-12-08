@@ -25,6 +25,8 @@ product on a white background) | "rect" (a game case / box cover crop: keep the 
   product, or to hide a seam / a looped phrase. hook_card = the cold open (the product in the
   first second, before the presenter's face).
 Then feed scene_fx.mp4 to post_presenter.py as that scene's `video`.
+Before rendering, each punch gets one measured `PUNCH OK|INFO|CUT:` line (faces on the raw scene vs the zoomed
+view). That line IS the head verdict: CUT exits 3 (move it, or PUNCH_OK=1); OK / INFO need no further probe.
 """
 import json, math, os, subprocess, sys, tempfile
 
@@ -223,6 +225,83 @@ def zoom_expr(punch):
     return "1+" + "+".join(terms)
 
 
+# hyundai-keem-pump 2026-12-08: the clip was ready 54 min into post, then IU spent 107 min of hand-written pixel
+# probes on "does the punch cut his head?" - the window was Flow's hands-only close-up (no head by design) followed
+# by a wide shot with his full head. The punch's head verdict is measured here, before the render, in one line.
+HEAD_SLACK = 6          # px of hair the zoom may trim before it counts as cutting the head
+
+
+def punch_view(p):
+    """Raw-frame rect (x0, y0, x1, y1) a punch shows at full zoom (same crop as the ffmpeg filter)."""
+    z = float(p.get("zoom", 1.12))
+    cx, cy = int(p.get("cx", 360)), int(p.get("cy", 640))
+    x0 = min(max(cx * z - W / 2, 0), W * (z - 1))
+    y0 = min(max(cy * z - H / 2, 0), H * (z - 1))
+    return (x0 / z, y0 / z, (x0 + W) / z, (y0 + H) / z)
+
+
+def punch_verdicts(punch, boxes, step=0.25, ss=0.0):
+    """punch = fx["punch"], boxes = pillclear face boxes of the RAW scene every `step` s from `ss` ->
+    [(verdict, line)]: verdict "ok" / "info" (nothing to fix) or "cut" (the zoom trims a head the raw shot shows)."""
+    out = []
+    for p in punch:
+        s, e = float(p["start"]), float(p["end"])
+        tag = f"punch {s:.2f}-{e:.2f}s"
+        idx = [i for i in range(len(boxes)) if s <= ss + i * step <= e]
+        win = [(round(ss + i * step, 2), boxes[i]) for i in idx]
+        faces = [(t, b) for t, b in win if b]
+        if not win:
+            out.append(("info", f"{tag}: faces not sampled in the window - check the frame sheet, no probes"))
+            continue
+        if not faces:
+            out.append(("ok", f"{tag}: no face in the window (a hands / product insert) - nothing to check"))
+            continue
+        vx0, vy0, vx1, vy1 = punch_view(p)
+        cuts, flow_cut = [], []
+        for t, b in faces:
+            h = b[3] - b[1]
+            top = b[1] - 0.5 * h                       # hair above the Haar box (pillclear HAIR_TOP)
+            if top < 0:
+                flow_cut.append(t)                     # Flow framed the head cut already: not the zoom's doing
+            elif top < vy0 - HEAD_SLACK or b[0] < vx0 - HEAD_SLACK or b[2] > vx1 + HEAD_SLACK:
+                cuts.append((t, int(max(vy0 - top, vx0 - b[0], b[2] - vx1))))
+        none = len(win) - len(faces)
+        mix = f" (no face in {none}/{len(win)} samples: a cut inside the window)" if none else ""
+        if cuts:
+            t, px = cuts[0]
+            out.append(("cut", f"{tag}: the zoom trims the head by ~{px} px at {t:.2f}s{mix} - lower cy / zoom "
+                               f"or move the punch (PUNCH_OK=1 = keep it as is)"))
+        elif flow_cut:
+            out.append(("info", f"{tag}: head cut by Flow's own frame top at {flow_cut[0]:.2f}s (raw shot), not by "
+                                f"the zoom{mix} - nothing to fix here"))
+        else:
+            out.append(("ok", f"{tag}: head fully in frame in {len(faces)}/{len(win)} samples{mix}"))
+    return out
+
+
+def punch_check(src, punch):
+    """Measure faces on the raw scene and print one PUNCH line per punch. Exit 3 on a zoom that cuts a head."""
+    if not punch or os.environ.get("NO_PUNCH_CHECK"):
+        return
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    try:
+        import pillclear
+        ss = max(0.0, min(float(p["start"]) for p in punch) - 0.25)
+        boxes = pillclear.measure_faces(src, ss, max(float(p["end"]) for p in punch) - ss + 0.25)
+    except Exception as e:
+        boxes = None
+        print(f"PUNCH check not run ({e}) - the frame sheet is the only head check; no hand probes")
+    if boxes is None:
+        print("PUNCH check not run (uv/cv2) - the frame sheet is the only head check; no hand probes")
+        return
+    bad = False
+    for v, line in punch_verdicts(punch, boxes, ss=ss):
+        print(f"PUNCH {v.upper()}: {line}")
+        bad |= v == "cut"
+    if bad and not os.environ.get("PUNCH_OK"):
+        sys.exit(3)
+
+
 def main():
     if len(sys.argv) != 4:
         sys.exit(__doc__)
@@ -234,6 +313,7 @@ def main():
                                capture_output=True, text=True, check=True).stdout.strip())
     wd = tempfile.mkdtemp(prefix="pfx_", dir=os.environ.get("TMPDIR", "/opt/data/cache/scratch"))
     punch = fx.get("punch", [])
+    punch_check(src, punch)
     # per-window centre: piecewise cx/cy (default 360/640)
     cx = "+".join(f"({int(p.get('cx', 360))}-360)*between(t,{p['start']},{p['end']})" for p in punch) or "0"
     cy = "+".join(f"({int(p.get('cy', 640))}-640)*between(t,{p['start']},{p['end']})" for p in punch) or "0"

@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Build every shot<K>.txt of a Flow job from one small spec, so no prompt is copied from an older job by hand.
+
+hyundai-keem-pump 2026-12-08: writing shot1.txt + shot2.txt took one 32k-token model call (15 min) spent copying
+two older jobs' files and swapping product, beats and VO. Every fixed block (style card, ON-SCREEN TEXT, voiceover
+suffix, visual-style / location / rules lines) is read here from the reference files that own it, so the prompt
+always carries today's wording; the spec carries only what is new for this product.
+
+  clipjob.py shots <job> --spec <workdir>/shots.json      # writes shot1.txt … and runs the prompt gates
+
+shots.json:
+{
+  "pitch": "Thai pitch line: the pain, then the product as the fix",
+  "presenter": "The presenter is … (🧑: chip + look line; a man = his recorded look + outfit; omit for 📦/✋)",
+  "set": "the shared set, one line (no location named in an action)",
+  "product": ["Product structure (keep exact): …", "Physical counts …", "Stray-prop prohibition: …", "…"],
+  "shots": [
+    {"actions": ["(0-2 วิ) …", "(2-4 วิ) …"],
+     "hands": ["left = …; right = …; products = …", "…"],          # one per action (🧑/✋)
+     "vo": "the Thai line, spoken in this shot",                     # 🧑 only
+     "extra": ["optional extra lines for this shot only"]}
+  ]
+}
+Family cast (references/kids-mode.md): the mother/child lines are added from the job; the spec writes none.
+"""
+import json
+import os
+import re
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(HERE)
+STYLE_CARD = os.path.join(SKILL, "templates", "style-card.md")
+CLIP_PROMPT = os.path.join(SKILL, "templates", "clip-prompt.md")
+PRESENTER_POST = os.path.join(SKILL, "references", "presenter-post.md")
+
+HANDS_HEADER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, never a third arm or an extra hand; "
+                "nothing floats in mid-air — every product is worn, held in a hand or resting on a surface.")
+HANDS_HEADER_FAMILY = ("HANDS AND LIMBS: the mother has exactly TWO arms and TWO hands, the child exactly two arms and "
+                       "two hands, never a third arm or an extra hand; nothing floats in mid-air — every product is "
+                       "worn, held in a hand or resting on a surface.")
+NO_SPEECH = "Audio: no speech, no voiceover, no music — natural ambient sound only."
+# words Flow turns into drawn graphics: allowed only inside the ON-SCREEN TEXT block (style-card.md → scan)
+STYLE_WORDS = re.compile(r"caption|label|pill|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def fixed_blocks():
+    """The fixed prompt text, read from the files that own it. A missing block raises: never a stale copy."""
+    card = re.search(r"```\n(การ์ดสไตล์.*?)\n```", _read(STYLE_CARD), re.S)
+    post = re.search(r"```\n(ON-SCREEN TEXT: NONE.*?)\n(Audio \(Thai voiceover\): \"<exact Thai lines>\"(.*?))\n```",
+                     _read(PRESENTER_POST), re.S)
+    cp = _read(CLIP_PROMPT)
+    lines = {k: re.search(rf"^({re.escape(k)}.*)$", cp, re.M) for k in ("Visual style:", "Never name a LOCATION",
+                                                                         "Rules baked in:")}
+    missing = [n for n, m in (("style card", card), ("ON-SCREEN block", post), *lines.items()) if not m]
+    if missing:
+        raise ValueError(f"fixed block(s) not found in the templates: {', '.join(missing)}")
+    return {"card": card.group(1), "onscreen": post.group(1), "vo_suffix": post.group(3),
+            "tail": [lines[k].group(1) for k in ("Visual style:", "Never name a LOCATION", "Rules baked in:")]}
+
+
+def spec_problems(spec, mode, n_shots):
+    probs = []
+    shots = spec.get("shots") or []
+    if len(shots) != n_shots:
+        probs.append(f"spec has {len(shots)} shot(s), the job has {n_shots}")
+    for key in ("pitch", "set"):
+        if not str(spec.get(key) or "").strip():
+            probs.append(f"spec needs `{key}`")
+    if mode == "presenter" and not str(spec.get("presenter") or "").strip():
+        probs.append("🧑 spec needs `presenter` (the chip + look line)")
+    for k, s in enumerate(shots, 1):
+        acts = s.get("actions") or []
+        if not acts:
+            probs.append(f"shot {k}: no actions")
+        if mode in ("presenter", "hands") and len(s.get("hands") or []) != len(acts):
+            probs.append(f"shot {k}: {len(s.get('hands') or [])} hand row(s) for {len(acts)} action(s)")
+        if mode == "presenter" and not str(s.get("vo") or "").strip():
+            probs.append(f"shot {k}: 🧑 shot needs `vo`")
+        if mode != "presenter" and s.get("vo"):
+            probs.append(f"shot {k}: `vo` in a {mode} shot — 📦/✋ VO is added in post (product_build)")
+    return probs
+
+
+def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
+    """-> the text of shot k (1-based) of n."""
+    b = blocks or fixed_blocks()
+    s = spec["shots"][k - 1]
+    later = k > 1
+    out = [("ต่อจากฉากก่อนหน้า — " if later else "") + spec["pitch"].strip() + " 9:16 vertical, short product review video."]
+    if spec.get("presenter"):
+        out.append(spec["presenter"].strip())
+    if cast == "family":
+        out += [f"The mother is the attached character chip. The child: {kid}.",
+                "The child does not speak; only the mother speaks the Thai voiceover."]
+    out.append(f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}")
+    out.append("Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
+               + ("; start from the attached start-frame image, the previous shot's last frame" if later else "") + "):")
+    out += [f"{i}. {a.strip()}" for i, a in enumerate(s["actions"], 1)]
+    if mode in ("presenter", "hands"):
+        out.append(HANDS_HEADER_FAMILY if cast == "family" else HANDS_HEADER)
+        out += [f"Beat {i} hands: {h.strip()}" for i, h in enumerate(s["hands"], 1)]
+    out += [str(x).strip() for x in spec.get("product") or []]
+    out += [str(x).strip() for x in s.get("extra") or []]
+    out.append(b["card"])
+    out.append(b["onscreen"])
+    if mode == "presenter":
+        out.append(f'Audio (Thai voiceover): "{s["vo"].strip()}"{b["vo_suffix"]}')
+    else:
+        out.append(NO_SPEECH)
+    out += b["tail"]
+    return "\n".join(out) + "\n"
+
+
+def style_word_hits(text, blocks=None):
+    """Banned graphic words outside the ON-SCREEN TEXT block (the block itself names them on purpose)."""
+    b = blocks or fixed_blocks()
+    rest = text.replace(b["onscreen"], "")
+    for line in b["tail"]:
+        rest = rest.replace(line, "")
+    return sorted({m.group(0).lower() for m in STYLE_WORDS.finditer(rest)})
+
+
+def write_all(spec, workdir, mode, n, cast=None, kid=None):
+    """Write shot1..n.txt; -> {k: [style-word hits]} (empty = clean)."""
+    blocks = fixed_blocks()
+    hits = {}
+    for k in range(1, n + 1):
+        txt = build(spec, k, n, mode, cast, kid, blocks)
+        with open(os.path.join(workdir, f"shot{k}.txt"), "w", encoding="utf-8") as f:
+            f.write(txt)
+        hits[k] = style_word_hits(txt, blocks)
+    return hits
+
+
+def load_spec(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)

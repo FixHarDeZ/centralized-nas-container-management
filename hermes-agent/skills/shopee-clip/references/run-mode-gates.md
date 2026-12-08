@@ -14,6 +14,7 @@ images are ads, review screenshots or crops.
   buttons: waive the scene review or keep it. Do not guess, and do not treat "keep going" as a waiver.
 
 - **Two jobs at once: a 📝 approval for job B while job A is mid-run = `new` + `pack B` NOW (two calls), then back to A.** Fix renders B's shots in Flow while A's post runs. ps2-hdd-175-pres 11-24: approved 11:50, packed 13:09 after the ✋ job delivered — 78 min with Fix holding an approved board and nothing to render.
+- **Post box: 60 work-min after the last approved shot** (hyundai-keem-pump 12-08: 306 min, 107 of them a self-made head probe). Past it, `clipjob.py` output carries a `timebox` key and the clip-vision-gate plugin blocks ONE tool call with the same text: no new probes or scripts the references do not ask for — finish the documented steps (report, sheet, cover, deliver), a doubt goes into `deliver --notes` with its frame time or ONE line to Fix. Fix waits (clarify) and open shots do not count.
 
 ## Price-angle brief (moved from the router, 2026-12-04)
 An order whose brief pushes a price angle ("เน้นว่าไม่ถึง 1000 บาท") is NOT a waiver of the no-price rule — ask

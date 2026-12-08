@@ -2327,7 +2327,7 @@ def test_plugin_shim_only_asks_for_vision(monkeypatch, capsys):
     assert "gate broken rc=2" in capsys.readouterr().err
 
 
-def test_plugin_shim_asks_the_time_box_only_while_a_gameplay_job_is_open(tmp_path, monkeypatch):
+def test_plugin_shim_asks_the_time_box_only_while_a_job_is_open(tmp_path, monkeypatch):
     path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
     if not os.path.exists(path):
         pytest.skip("plugin source lives in the repo, not in the synced skills dir")
@@ -2341,10 +2341,10 @@ def test_plugin_shim_asks_the_time_box_only_while_a_gameplay_job_is_open(tmp_pat
         stdout = json.dumps({"block": "BLOCKED ONCE (clip time box, job g): x"}) + "\n"
         returncode, stderr = 0, ""
     monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
-    (jobs / "p.json").write_text(json.dumps({"status": "open", "mode": "presenter"}))
+    (jobs / "p.json").write_text(json.dumps({"status": "delivered", "mode": "presenter"}))
     assert shim._pre_tool_call("execute_code", {"code": "1"}) is None and not calls
     (jobs / "g.tmp").write_text("x"); os.replace(jobs / "g.tmp", jobs / "g.json")      # a save moves the dir mtime
-    (jobs / "g.json").write_text(json.dumps({"status": "open", "mode": "gameplay"}))
+    (jobs / "g.json").write_text(json.dumps({"status": "open", "mode": "presenter"}))  # 🧑 post box too (12-08)
     os.utime(jobs, (1, 1))                                                             # force a fresh scan
     res = shim._pre_tool_call("execute_code", {"code": "1"})
     assert res["action"] == "block" and calls[-1][-3:] == ["tool-gate", "--tool", "execute_code"]
@@ -2612,3 +2612,115 @@ def test_the_documented_family_prompt_passes_every_pack_gate(tmp_path):
     cj.cast_check(j, 1)
     cj.vo_rate_check(j, 1)
     cj.hands_check(j, 1)
+
+
+# ---------------------------------------------------------------- post time box (hyundai-keem-pump 2026-12-08)
+def _post_at(tmp_path, monkeypatch, minutes, waits=()):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
+    monkeypatch.setattr(cj, "TIMEBOX_TOLD", str(tmp_path / "told" / "timebox-told.json"))
+    j = approved_job()
+    t0 = cj._epoch([e for e in j["events"] if e["msg"].startswith("decide shot")][-1]["ts"])
+    monkeypatch.setattr(cj, "clarify_spans", lambda a, b: [(t0 + a_ * 60, t0 + b_ * 60) for a_, b_ in waits])
+    j["status"], j["updated"] = "open", cj.iso(t0)
+    cj.save(j)
+    monkeypatch.setattr(cj, "now", lambda: t0 + minutes * 60)
+    return j, t0
+
+
+def test_post_box_blocks_one_call_an_hour_after_the_last_approval(tmp_path, monkeypatch):
+    j, t0 = _post_at(tmp_path, monkeypatch, 59)
+    assert cj.post_work(j) == 59 and cj.timebox(j) is None and cj.timebox_gate("execute_code") is None
+    monkeypatch.setattr(cj, "now", lambda: t0 + 61 * 60)
+    msg = cj.timebox_gate("write_file")
+    assert msg.startswith("BLOCKED ONCE") and "post box" in msg and "documented post step" in msg
+    assert cj.timebox_gate("terminal") is None                           # told once
+    assert "post box" in cj.timebox(cj.load(j["job"]))
+
+
+def test_post_box_excludes_fix_waits_and_open_shots(tmp_path, monkeypatch):
+    j, t0 = _post_at(tmp_path, monkeypatch, 80, waits=[(10, 40)])       # 30 min on a clarify to Fix
+    assert cj.post_work(j) == 50 and cj.timebox(j) is None
+    j["shots"][0]["state"] = "in_review"
+    assert cj.post_work(j) is None                                       # not in post yet
+    j["shots"][0]["state"] = "approved"; j["revision"] = {"n": 1}
+    assert cj.timebox(j) is None                                         # revisions are never boxed
+
+
+# ---------------------------------------------------------------- shots + vofit (hyundai-keem-pump 2026-12-08)
+SPEC = {
+    "pitch": "ยางรถแบนกลางทาง ไม่ต้องรอช่าง ปั๊มลมพกพาเติมเองได้ใน 3 นาที",
+    "presenter": "The presenter is the attached character chip, same face and outfit in every beat.",
+    "set": "a quiet roadside next to a white sedan, late-afternoon daylight",
+    "product": ["Product structure (keep exact): a black handheld air pump with a small digital screen and one "
+                "coiled hose.", "Stray-prop prohibition: no other tools in frame."],
+    "shots": [
+        {"actions": ["(0-4 วิ) The presenter crouches by the flat front tyre and shows the pump to camera.",
+                     "(4-8 วิ) She screws the hose onto the tyre valve and presses the start button."],
+         "hands": ["left = holds the pump; right = free, points at the tyre; products = pump in left",
+                   "left = holds the pump; right = screws the hose on; products = pump in left"],
+         "vo": "ยางแบนกลางทางไม่ต้องรอช่าง ปั๊มลมตัวนี้เติมเองได้เลย"},
+        {"actions": ["(0-6 วิ) The screen counts up to the set pressure and the pump stops by itself."],
+         "hands": ["left = holds the pump; right = free, points at the screen; products = pump in left"],
+         "vo": "ตั้งค่าไว้ ถึงแล้วหยุดเอง สะดวกสุดๆ"},
+    ],
+}
+
+
+def test_shotbuild_writes_every_shot_from_the_owner_files_in_order(tmp_path):
+    import shotbuild
+    b = shotbuild.fixed_blocks()
+    one = shotbuild.build(SPEC, 1, 2, "presenter", blocks=b)
+    two = shotbuild.build(SPEC, 2, 2, "presenter", blocks=b)
+    order = [SPEC["pitch"], SPEC["presenter"], "SET (", "1. (0-4", "HANDS AND LIMBS", "Beat 2 hands",
+             "Product structure", b["card"], b["onscreen"], 'Audio (Thai voiceover): "ยางแบน', b["tail"][-1]]
+    pos = [one.index(x) for x in order]
+    assert pos == sorted(pos)
+    assert two.startswith("ต่อจากฉากก่อนหน้า — ") and "start-frame image" in two and "start-frame image" not in one
+    fam = shotbuild.build(SPEC, 1, 2, "presenter", "family", KID, b)
+    assert f"The child: {KID}." in fam and "The child does not speak" in fam and "the child exactly two arms" in fam
+    silent = shotbuild.build({**SPEC, "shots": [{"actions": ["(0-6 วิ) the pump on a tyre"]}]}, 1, 1, "product",
+                             blocks=b)
+    assert shotbuild.NO_SPEECH in silent and "Beat 1" not in silent
+    assert shotbuild.spec_problems({**SPEC, "presenter": ""}, "presenter", 3) == [
+        "spec has 2 shot(s), the job has 3", "🧑 spec needs `presenter` (the chip + look line)"]
+    bad = {**SPEC, "shots": [dict(SPEC["shots"][1], hands=[]), dict(SPEC["shots"][1], vo="")]}
+    assert shotbuild.spec_problems(bad, "presenter", 2) == ["shot 1: 0 hand row(s) for 1 action(s)",
+                                                           "shot 2: 🧑 shot needs `vo`"]
+    assert shotbuild.style_word_hits(one, b) == []
+    assert shotbuild.style_word_hits(one + "\nA caption under her hand.", b) == ["caption"]
+
+
+def test_shotbuild_refuses_a_missing_fixed_block(tmp_path, monkeypatch):
+    import shotbuild
+    empty = tmp_path / "card.md"; empty.write_text("no card here", encoding="utf-8")
+    monkeypatch.setattr(shotbuild, "STYLE_CARD", str(empty))
+    with pytest.raises(ValueError, match="style card"):
+        shotbuild.fixed_blocks()
+
+
+def test_cli_shots_writes_the_files_and_runs_every_prompt_gate(tmp_path, monkeypatch):
+    j = cj.new_job("t-1", "presenter", "ปั๊มลมพกพา", "https://s.shopee.co.th/x", 2, ["/tmp/ref.jpg"],
+                   character="น้องมุก", seconds="8,6")
+    j["workdir"] = str(tmp_path)
+    spec = tmp_path / "shots.json"; spec.write_text(json.dumps(SPEC, ensure_ascii=False), encoding="utf-8")
+    r = cj.cmd_shots(j, str(spec))
+    assert r["gates"] == {1: "ok", 2: "ok"}, r["gates"]
+    assert (tmp_path / "shot2.txt").read_text(encoding="utf-8").startswith("ต่อจากฉากก่อนหน้า")
+    long = json.loads(json.dumps(SPEC)); long["shots"][1]["vo"] = "ตั้งค่าไว้ " * 12
+    spec.write_text(json.dumps(long, ensure_ascii=False), encoding="utf-8")
+    r = cj.cmd_shots(j, str(spec))
+    assert r["gates"][1] == "ok" and "Flow drops the end" in r["gates"][2][0] and "fix the spec" in r["next"]
+    spec.write_text(json.dumps({**SPEC, "shots": SPEC["shots"][:1]}), encoding="utf-8")
+    with pytest.raises(cj.Refused, match="the job has 2"):
+        cj.cmd_shots(j, str(spec))
+    with pytest.raises(cj.Refused, match="Flow job"):
+        cj.cmd_shots(cj.new_job("g", "gameplay", "x"), str(spec))
+
+
+def test_vofit_gives_the_char_window_per_shot():
+    rows = cj.vofit(["ยางแบนกลางทางไม่ต้องรอช่าง ปั๊มลมตัวนี้เติมเองได้เลย", "ถึงแล้วหยุด", "ก" * 80], [6, 4, 6])
+    assert [r["verdict"][:5] for r in rows] == ["ok", "short", "too l"]
+    assert rows[0]["fits"] == "42-72" and rows[2]["fits"] == "42-69"           # the last shot: 11.5/s
+    assert rows[0]["chars"] == len("ยางแบนกลางทางไม่ต้องรอช่างปั๊มลมตัวนี้เติมเองได้เลย")
+    with pytest.raises(cj.Refused, match="2 line"):
+        cj.vofit(["a", "b"], [6])
