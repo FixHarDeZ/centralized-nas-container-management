@@ -3257,3 +3257,23 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
   her head; disc `Clean Cut` 5.14 → 1.85-3.41 x68 (frames checked, both off faces). male.txt rewritten `name | look`
   (portrait-visible traits only; backup `male.txt.bak-20261208`).
 - Closed 12-08 (user: "จบงาน commit push"): notes + README "Model fallbacks" committed `3979369`, pushed. No image change, no gateway restart, no open job.
+
+## 2026-12-08 (5) 👩‍👧 Mother + child cast for kids' products (Fix: "สินค้าเด็ก เช่นรถเข็นเด็ก ต้องมีแม่กับเด็กในคลิป")
+- Pull first: `make hermes-skills ARGS=--pull` = 0 live edits; `open_jobs: []`.
+- Found: 12 kids' products shipped 11-05..12-06 with the presenter alone (KENZZO, MALI BABY, Nikos bath toy,
+  Cal-D-Kiiz …); no clip ever asked Flow to draw a child; real-child photos are already banned as refs.
+- Design (no Q1 change): a 🧑 presenter clip with a cast, not a new mode (≈10 gates key on `mode == "presenter"`).
+  Mother = `pick-character` chip, speaks every line; child = no chip / no photo, one `--kid` look line with an age,
+  verbatim in every shot + "The child does not speak". Category `kids` (hooks kids-1..6, hashtag pool) for every
+  kids' product, cast or not.
+- Code `fcb35cc` (pushed, **live synced**, 538 container tests): clipjob `new --cast family --kid` (presenter only, age
+  required, bath/skin/diaper/swaddle/medicine/supplement products refused unless `CLIPJOB_CAST_OK=1`), `cast_check`
+  in pack/reserve, deliver refuses a family job whose post report lacks `cast`, clip-log `cast`; pillclear
+  `pick_faces`/`primary`/`heads_all` + `faces --all` (verified 2nd faces only — hands/knits show no eye), overlay_hits
+  reads face lists; post_presenter plan `"cast": "family"` → pills off both heads + FLAG for a sub on any face;
+  graphics_layer `--check` every face in family. Docs: `references/kids-mode.md` (+ pointers SKILL.md step 6,
+  storyboard Character pick, presenter-post). Local 510 passed / 27 skipped.
+- Live check: `pillclear.py faces <hyundai-keem-pump final> --all --dur 1` → per-sample lists OK.
+- **Unproven:** Flow may refuse or drift a child (never tried); Haar on a toddler face not measured; the sub-on-child
+  FLAG and heads_all only synthetic-tested. First family order = trial (board ⚠️ line, one try then ask Fix; next
+  lever = a mother-holding-child character chip, Fix's OK).
