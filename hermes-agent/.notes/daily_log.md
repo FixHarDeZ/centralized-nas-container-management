@@ -3126,3 +3126,92 @@ build_v5 + new `--hook-id`; offered `pft-3` (WATCH FIRST) / `pft-4` (ONE FEATURE
 trip, first pill move on a real build, first `pick-character --male`, the one `--identity` refusal on the next 📝 deliver.
 **จบงาน 22:1x:** oppo-watch-5 `-rev` auto-closed (status delivered/closed), no open job. Repo pushed through `5e7d8ba`
 (notes); live skills `9a9d19a`, plugin 0.2.0 running. Pending on Fix only: deli-cs36 regen yes/no, immziv hook pft-3/pft-4.
+
+## 2026-12-08 🔎 — review of the 11 jobs 12-07 00:18 → 12-08 09:16 (Fix: "ตรวจงานเมื่อวานกับวันนี้ว่างานออกมาโอเคไหม มีอะไร enhance ได้อีกไหม")
+Read job records, clip-log, Fix's messages (state.db), agent.log gates, 1.5-fps sheets of every final
+(`/opt/data/cache/scratch/review1208/`), face boxes on yuedpao. `hyundai-keem-pump` OPEN (intake 10:35, IU working)
+→ **no sync / no restart this session.** Fix's only remark: 12-07 15:17 yuedpao gen-1 dress drift (handled: IDENTITY LOCK + regen). New order 10:16 says `ตัวละครผู้หญิงชาย` (typo — IU must pick).
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| coppexton-sprayer | 🧑📝 เอิร์ธ | 106 | ⚠ `--identity drift:` nozzle ring (noted); `Cordless` pill dropped → headline fallback at y431 8.1-9.0 s (**corrected later 12-08: on his collar under the chin, NOT on the face** — frame tile 8.0-8.7 + face boxes end y≈402); headline `ใช้ได้หลายงาน` repeats the sub under it; product sticker ~107 px real, small |
+| amazfit-helio-ring | 🎬 product film | 101 | ⚠ ring visible ~40% of runtime: 5.3-12 s = swimmer / empty sports field / phone / man in bed, no ring; claims cross visuals (`กันน้ำ 10 ATM` over the bed shot, sleep/heart claim over pool + field); last 3.6 s one blurry nightstand b-roll |
+| clip-coppexton-disc | 🧑📝 วิน | 44 | ⚠ `Clean Cut` pill moved in time 5.14→3.60 'off her face' straight onto his chin/mouth in the lean-in shot (head cut by the frame top → Haar sees no face); headline `ตัดเนียนไม่แตก` duplicates the sub under it |
+| clip-coppexton-sickle | 🧑📝 ภูมิ | 172 | ✅ (153 min = board clarify timeout + Fix re-sent the order; IU side fine) |
+| hyundai-crv-screwdriver | 🧑📝 วิน | 94 | ✅ (deliver failed once at copy_buttons, retried OK; random grey switch box prop) |
+| yuedpao-sleep-3 | 🧑📝 เฮเซล | 73 | ❌ `Sleep Mode` pill over her EYES/forehead 2.0-3.3 s (see root cause); gen 1 dress drift → Fix regen with IDENTITY LOCK ✓; Flow repeat `ขาสั้น` cut by detect_repeats ✓ |
+| garden5 | 🧑📝 เอิร์ธ | 65 | ⚠ `--identity drift:` shears lost the red accent (noted, Fix accepted) |
+| screwdriver10 | 🧑📝 ภูมิ | 53 | ✅ |
+| deli-portable-vacuum | 🧑📝 ลิลลี่ | 121 | ✅ (90 min = Fix's Flow time; subs `ช่องแอร์` over the seat / `ซอกประตู` over the vent = Flow's beat order) |
+| muramasa-ps5-20261208 | 🎬 game | 83 | ✅ clean (no stage notes after footage → timing has no vo/build rows) |
+| solomon-pj | 🧑📝 มิ้ม | 70 | ✅ |
+
+Watch items from 12-06: `--identity` refusal fired once as expected (sprayer 02:00) then every 📝 deliver carried it,
+2 drifts recorded ✓. tool-gate: no 🎬 job crossed 150 min (101 / 83) → still unproven. VO repeat gate: no trip. Pill
+move in product_build: no 📦/🎬-product build ran. `pick-character --male`: ran (male-pick.json 12-07 19:41 pick
+น้องคิม) but screwdriver10 shipped ภูมิ (`new` accepts any man of the pool).
+
+Findings:
+1. **Real sync is blocked by a test leak** (`--pull` skips tests, so pulling still works): `test_new_refuses_a_male_or_the_newest_face` reads the LIVE
+   `characters/male-pick.json` (fixture `roster` patches CHAR_DIR but `MALE_PICK` is bound at import) → in the container
+   the 12-07 pick (with น้องคิม) is "within 6 h" of the mocked 12-04 clock (negative age passes `< 6h`) → no refusal →
+   `make hermes-skills ARGS=-n` = 1 failed / 519 passed → REFUSED. Live is unaffected (still `9a9d19a`).
+2. **Overlays on faces, 2 of 11 clips** (sprayer re-checked later: not on the face — see the build entry) (after oppo / venita / rushbag fixes): yuedpao = slot slid
+   beside a stale head box; disc = time move into a shot whose face is cut by the frame top; (sprayer = hand-placed
+   headline fallback: WRONG, it sits on his collar). yuedpao detail (`pillclear.head_box`): window 1.10-3.96 spans Flow's cut wide →
+   close-up at 2.0 s; verified samples split 3 wide (x0 390-402) / 3 close-up (x0 67-70), the median index landed on
+   the wide shot and the 80 px filter kept only those → head on the right → x 111 = on the close-up face. One box
+   cannot summarise a window that spans a cut (no threshold tweak fixes it). The skin series only measures the
+   CENTRED pill rect, never the slid x.
+3. **Men repeat, น้องคิม never runs**: 12-07 had 6 male tool clips = เอิร์ธ ×2 (sprayer, garden5 — same sage tee,
+   same garden), วิน ×2 (disc, hyundai — same navy mechanic shirt, same workshop), ภูมิ ×2 (olive shirt). คิม has a
+   portrait but no job file, and IU's own live storyboard rule says "a pool man with NO job file has no recorded look
+   → switch to another man" → he is skipped forever.
+4. 🎬 product films: segment choice is "clean + any source" — nothing checks the product is in the window or that
+   the phrase matches the picture (amazfit).
+5. **Live drift**: 12 doc files edited live 12-07 04:06 → 12-08 09:15 (no scripts), ±diff ~50 KB (product-image-prep
+   ±18 KB, clip-prompt ±12 KB); live SKILL.md 17,102 B vs the 15 KB router budget → port + condense to DOC_BUDGETS at the next sync. One IU
+   `skill_manage` patch failed 12-07 12:22 (old_string not found).
+Proposals for Fix (not built): see the reply of this session (1 test leak, 2 output-side overlay-vs-face gate on the final render, 3 male rotation
+with a recorded look per man in male.txt + pick binding, 4 product-film window gate, 5 port drift, 6 headline≠sub).
+
+## 2026-12-08 (2) 🛠 — Fix: "ที่แนะนำมาทั้งหมดทำได้เลย" → all 6 proposals built, `bc497e8` pushed (NOT live)
+- **1 test leak**: `roster` fixture patches `cj.MALE_PICK`; `male_pick()` takes only `0 <= age < 6 h` (a future stamp no
+  longer counts as fresh). Local gate 511 passed / 28 skipped.
+- **2 overlays on faces** (pills + graphics):
+  - `pillclear.head_boxes()` splits a window's samples into runs at a cut (centre jump >120 px or size ×1.6), one head
+    per run; `slot_all()` must clear every head. yuedpao-sleep-3 `Sleep Mode` window → 2 heads, no slot → pill moves
+    in time (old: x 100 = on the close-up face). Verified on the live fx video.
+  - `cut_face()`: no Haar face in the window but the scene has faces elsewhere AND the centre column above the band
+    (x240-480, y40-190) ≥45 % skin = a face cut by the frame top → refused. Measured on 9 presenter jobs: fires only on
+    disc (2.5-5.0 s, 0.68-0.77); every other faceless shot 0.00-0.15 (yuedpao's 1.00 wall has a found face).
+  - post_presenter `fit()` uses both (`skin_above` cached per scene, in a try).
+  - `graphics_layer --check` with a post_presenter `--report` (`scenes` key): `overlay_hits` on the input video refuses
+    headline / callout / badge / image sticker / endcard covering ≥15 % of a face in ≥2 samples; `FACE_OK=1`; no
+    uv/cv2 = prints `face check not run`. Run on 9 finals: **0 hits — no false positive, but also no real positive
+    case** (sprayer was a mis-read, see correction above); positive coverage is synthetic tests only. Not run on 🎬/📦
+    (game/product footage faces).
+- **6 headline ≠ sub**: `graphics_layer.echo_problems` (and `autogfx.py --headline` exits) when the headline text is
+  contained in the concurrent sub or vice versa. On 9 finals: 2 real hits — disc `ตัดเนียนไม่แตก`, sprayer
+  `ใช้ได้หลายงาน` (sub `รดน้ำ พ่นยา ฆ่าเชื้อ / ใช้ได้หลายงาน`).
+- **4 product film**: `product_build.film_marks/film_problems` — every cut_segs seg needs `"shows": "product"|"context"`
+  (refused before TTS); flags product <60 % of footage, last shot context, spec claim (digit/unit/กันน้ำ/แบต) over a
+  context shot. amazfit as a test: all three fire. **Known gap: only the cut_segs → product_build path**; a single
+  16:9 source via segplan → build_v5 gets no product-on-screen check.
+- **3 male rotation**: male.txt `name | look`; `pick-character --male` = least-recently-used man, prints his `look`
+  and `repeat_of` (today's jobs with him); `new` accepts only the fresh pick (CHAR_OK only for a man Fix named);
+  storyboard: copy the look verbatim, null look = describe the portrait and append it, repeat = different outfit +
+  setting.
+- **5 port**: 12 live doc edits ported; SKILL.md 14,991 B, house-rules 20,439 B (detail moved to frame-check /
+  clip-prompt / product-image-prep).
+- Docs: presenter-graphics Layout rules (face gate, echo), presenter-post pillclear bullet, product-footage "Product on
+  screen".
+- Note: another session committed ai-deck (a57125a) mid-session; I ran `git stash`/`pop` once on the shared tree
+  (nothing lost) — don't stash on this tree.
+**Pending (in order, once `hyundai-keem-pump` closes):** (1) `make hermes-skills ARGS=--pull` again — port any new IU
+edits (DRIFT_OK=1 only if the pulled diff is empty vs `bc497e8`+); (2) re-run post_presenter on scratch copies of
+yuedpao-sleep-3 + disc workdirs with the new scripts → `Sleep Mode` moved/dropped (not x≈100), `Clean Cut` not at
+3.60 s — the `fit()` glue has no end-to-end proof yet; (3) `make hermes-skills`; (4) back up then rewrite live
+`characters/male.txt` to `name | look` (เอิร์ธ swept-up hair/defined jaw; ภูมิ round face/tan/wide grin; วิน K-idol fair
+soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER the sync, the old parser can't read the new format.
+

@@ -350,7 +350,7 @@ def face_problems(src, plan, fonts):
 
 
 def _norm(t):
-    return re.sub(r"[\s\\N.,!?'\"“”‘’…~\-]+", "", t.replace("\\N", "")).lower()
+    return re.sub(r"[\s.,!?'\"“”‘’…~\-/]+", "", t.replace("\\N", "")).lower()
 
 
 def echo_problems(plan, report):
