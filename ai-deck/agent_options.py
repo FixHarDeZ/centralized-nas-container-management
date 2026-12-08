@@ -10,6 +10,7 @@ import time
 
 from claude_metadata import read as claude_read, environment as claude_environment
 import mimo_backend
+import agy_backend
 
 EFFORTS = ('none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra')
 MODEL_ID = re.compile(r'[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,127}(?:\[1m\])?\Z')
@@ -192,6 +193,8 @@ def catalog(provider):
         return {'models': _claude_models()}
     if provider == 'mimo':
         return {'models': mimo_backend.models()}
+    if provider == 'agy':
+        return {'models': agy_backend.models()}
     return {'models': [{'id': '', 'label': 'Default', 'efforts': []}] + _codex_models()}
 
 

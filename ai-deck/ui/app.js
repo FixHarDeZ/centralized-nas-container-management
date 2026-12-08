@@ -32,8 +32,6 @@
   }
   if (!(provider in PROVIDERS)) provider = 'claude';
   const providerName = PROVIDERS[provider];
-  // Antigravity (`agy`) is terminal-only for now: chat.py has no agy backend.
-  const HAS_CHAT = provider !== 'agy';
   function deskURL(path) {
     path = workspace.url(path);
     return path + (path.includes('?') ? '&' : '?') + 'provider=' + provider;
@@ -1113,8 +1111,7 @@
     if (workspace.coding) sessionsSub.textContent = 'Sessions in this coding workspace';
     sessionList.innerHTML = '';
     sessionEmpty.hidden = list.length > 0;
-    sessionEmpty.textContent = provider === 'agy' ? 'Antigravity keeps its own history: agy -c continues the last conversation, agy -r <id> opens one.'
-      : workspace.coding ? 'No past sessions in this workspace yet.' : 'No past sessions in /work yet.';
+    sessionEmpty.textContent = workspace.coding ? 'No past sessions in this workspace yet.' : 'No past sessions in /work yet.';
     for (const s of list) {
       const li = document.createElement('li');
       const row = document.createElement('button');
@@ -1286,7 +1283,6 @@
   const chatState = document.getElementById('chat-state');
   const viewTermBtn = document.getElementById('view-term');
   const viewChatBtn = document.getElementById('view-chat');
-  if (!HAS_CHAT) viewChatBtn.style.display = 'none';
 
   let chatOn = false;
   let chatStream = null;
@@ -1965,8 +1961,7 @@
     viewChatBtn.setAttribute('aria-selected', String(chatOn));
     viewTermBtn.setAttribute('aria-selected', String(!chatOn));
     viewTermBtn.classList.toggle('on', !chatOn);
-    // agy is forced onto Terminal; that must not become every agent's choice.
-    if (HAS_CHAT) try { localStorage.setItem(VIEW_KEY, which); } catch (_) { /* not persisted */ }
+    try { localStorage.setItem(VIEW_KEY, which); } catch (_) { /* not persisted */ }
     if (chatOn) {
       emptyState();
       openChatStream();
@@ -2060,7 +2055,7 @@
     effortSelect.disabled = levels.length === 0;
   }
   async function refreshOptions() {
-    if (optionsPending || !HAS_CHAT) return;
+    if (optionsPending) return;
     optionsPending = true;
     let wanted = { model: modelSelect.value, effort: effortSelect.value };
     if (!optionsLoaded) {
@@ -2112,12 +2107,9 @@
     if (!document.hidden) { refreshAuth(); refreshOptions(); }
   });
   setInterval(refreshAuth, 30000);
-  // No chat view to put a notice in (agy): print it locally in the terminal
-  // instead — written to xterm only, never sent to the pane.
   function tell(text) {
-    if (HAS_CHAT) { setView('chat'); note(text); return; }
-    setView('terminal');
-    term.write('\r\n\x1b[33m' + text + '\x1b[0m\r\n');
+    setView('chat');
+    note(text);
   }
   async function openAgent(path, button) {
     button.disabled = true;
@@ -2182,7 +2174,7 @@
   if (!DEMO) {
     let saved = null;
     try { saved = localStorage.getItem(VIEW_KEY); } catch (_) { /* no storage */ }
-    setView(HAS_CHAT && saved !== 'terminal' && !(workspace.coding && !workspace.id) ? 'chat' : 'terminal');
+    setView(saved !== 'terminal' && !(workspace.coding && !workspace.id) ? 'chat' : 'terminal');
   }
 
   function demoChat() {

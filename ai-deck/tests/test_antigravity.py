@@ -121,14 +121,15 @@ def test_api_key_login_has_no_plan_quota(fake_agy):
     assert antigravity.auth_status() == {'status': 'signed_in'}
 
 
-def test_login_types_agy_and_resume_is_refused(monkeypatch, api):
+def test_login_new_and_resume_type_agy(monkeypatch, api):
     calls = []
     monkeypatch.setattr(upload, 'type_into_pane', lambda line, target: (calls.append(line) or 200, 'ok'))
     assert api(upload.Handler, 'POST', '/api/login?provider=agy')[0] == 200
     assert api(upload.Handler, 'POST', '/api/new?provider=agy')[0] == 200
     assert calls == ['agy', 'agy']
     status, _ = api(upload.Handler, 'POST', '/api/resume?provider=agy', {'id': '0199a213-81c0-7800-8aa1-bbab2a035a53'})
-    assert status == 400 and calls == ['agy', 'agy']
+    assert status == 200 and calls[-1] == 'agy --conversation 0199a213-81c0-7800-8aa1-bbab2a035a53'
+    assert api(upload.Handler, 'POST', '/api/resume?provider=agy', {'id': '0199a213; rm -rf /'})[0] == 400
     assert api(upload.Handler, 'GET', '/api/status?provider=gemini')[0] == 400
 
 

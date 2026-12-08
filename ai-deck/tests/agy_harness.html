@@ -27,7 +27,7 @@
       + script.code.replaceAll('</' + 'script', '<\\/' + 'script') + '</' + 'script>');
     for (const width of [390, 1280]) {
       localStorage.setItem('ai-desk.provider', 'agy');
-      // A stored "chat" view must not strand agy on a view it does not have.
+      // agy has a chat view now (chat.py drives `agy -p --output-format stream-json`).
       localStorage.setItem('claude-desk.view', 'chat');
       const frame = document.createElement('iframe');
       frame.style = `width:${width}px;height:844px`;
@@ -60,15 +60,19 @@
       await loaded;
       const doc = frame.contentDocument, win = frame.contentWindow;
       await delay(150);
+      check(win.getComputedStyle(doc.getElementById('view-chat')).display !== 'none', width + ': chat view offered for agy');
+      check(doc.body.classList.contains('chat-view'), width + ': stored Chat view opens');
+      check(win.gets.some(p => p.includes('chat/') && p.includes('provider=agy')),
+        width + ': chat.py asked as agy: ' + win.gets.filter(p => p.includes('chat/')).slice(0, 3));
+      doc.getElementById('view-term').click();
+      await delay(60);
+      check(!doc.body.classList.contains('chat-view'), width + ': terminal one tap away');
+      await delay(150);
       check(win.testSocket?.readyState === 1, width + ': app initialized: ' + JSON.stringify(win.errors));
       if (win.testSocket?.readyState !== 1) { frame.remove(); continue; }
       win.requestAnimationFrame = fn => setTimeout(()=>fn(performance.now()),16);
       const select = doc.getElementById('provider-select');
       check(select.value === 'agy' && select.selectedOptions[0].textContent.startsWith('Antigravity'), width + ': Antigravity selected');
-      check(win.getComputedStyle(doc.getElementById('view-chat')).display === 'none', width + ': no chat view for agy');
-      check(!doc.body.classList.contains('chat-view'), width + ': opens on the terminal');
-      check(win.localStorage.getItem('claude-desk.view') === 'chat', width + ': other agents keep their Chat preference');
-      check(!win.gets.some(p => p.includes('chat/')), width + ': never asks chat.py: ' + win.gets.filter(p => p.includes('chat/')));
       // Quota chip: plan quota rows + AI credits cell, no taller than before.
       const chip = doc.getElementById('quota');
       await delay(50);

@@ -38,6 +38,7 @@ outside the container.
 import collections
 import codex_backend
 import mimo_backend
+import agy_backend
 import agent_options
 import claude_metadata
 import usage_status
@@ -749,7 +750,11 @@ class MimoAgent(mimo_backend.MimoMixin, Agent):
     pass
 
 
-PROVIDERS = {"codex": CodexAgent, "mimo": MimoAgent}
+class AgyAgent(agy_backend.AgyMixin, Agent):
+    pass
+
+
+PROVIDERS = {"codex": CodexAgent, "mimo": MimoAgent, "agy": AgyAgent}
 
 
 AGENT = Agent()
@@ -837,7 +842,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def _agent(self):
         provider = parse_qs(urlparse(self.path).query).get("provider", ["claude"])[0]
-        if provider not in ("claude", "codex", "mimo"):
+        if provider not in ("claude", "codex", "mimo", "agy"):
             self._reply(400, "unknown provider")
             return None
         # The coding worker has no mimo key by design (see coding-entrypoint.sh).
@@ -879,6 +884,7 @@ class Handler(BaseHTTPRequestHandler):
         elif path == "/chat/sessions":
             items = (codex_backend.sessions(agent.cwd) if self.provider == 'codex'
                      else mimo_backend.sessions(agent.cwd) if self.provider == 'mimo'
+                     else agy_backend.sessions(agent.cwd) if self.provider == 'agy'
                      else workspace_sessions(agent.cwd))
             self._json_body(json.dumps({'sessions': items, 'pane': None}))
             return
@@ -913,6 +919,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             items = (codex_backend.transcript(wanted, agent.cwd) if self.provider == "codex"
                      else mimo_backend.transcript(wanted, agent.cwd) if self.provider == "mimo"
+                     else agy_backend.transcript(wanted, agent.cwd) if self.provider == "agy"
                      else transcript(wanted, agent.cwd))
             self._json_body(json.dumps({"items": items},
                                        ensure_ascii=False))

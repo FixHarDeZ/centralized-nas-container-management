@@ -43,6 +43,7 @@ from urllib.parse import unquote, parse_qs, urlparse
 
 import codex_backend
 import mimo_backend
+import agy_backend
 import antigravity
 import workspace_api
 import shlex
@@ -426,11 +427,9 @@ class Handler(BaseHTTPRequestHandler):
             try:
                 item = workspace_api.workspace(self)
                 import chat
-                # agy keeps its conversations in its own store; resume
-                # them from inside agy (/resume) for now.
                 items = (codex_backend.sessions(item['path']) if provider == 'codex'
                          else mimo_backend.sessions(item['path']) if provider == 'mimo'
-                         else [] if provider == 'agy'
+                         else agy_backend.sessions(item['path']) if provider == 'agy'
                          else chat.workspace_sessions(item['path']))
                 self._json({'sessions': items, 'pane': pane_command(self._desk())})
             except WorkspaceError as exc:
@@ -441,7 +440,7 @@ class Handler(BaseHTTPRequestHandler):
             # letting every tap come back 409.
             self._json({"sessions": codex_backend.sessions(WORK_DIR) if provider == "codex"
                         else mimo_backend.sessions(WORK_DIR) if provider == "mimo"
-                        else [] if provider == "agy"
+                        else agy_backend.sessions(WORK_DIR) if provider == "agy"
                         else sessions(), "pane": pane_command(self._desk())})
         else:
             self._reply(404, "not here")
@@ -475,9 +474,6 @@ class Handler(BaseHTTPRequestHandler):
                 login_link.start(desk, desk.split(":", 1)[0], {target_for(u) for u in cfg[2]}, before, cfg)
         elif path == "/api/quit":
             code, message = quit_pane(self._desk())
-        elif path == "/api/resume" and provider == "agy":
-            self._reply(400, "resume agy conversations from inside agy (/resume)")
-            return
         elif path == "/api/resume":
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -502,13 +498,14 @@ class Handler(BaseHTTPRequestHandler):
                 import chat
                 exists = (codex_backend.rollout(session_id, workspace_path) if provider == 'codex'
                           else mimo_backend.session_exists(session_id, workspace_path) if provider == 'mimo'
+                          else agy_backend.session_exists(session_id, workspace_path) if provider == 'agy'
                           else chat.session_exists(session_id, workspace_path))
                 if not exists:
                     self._reply(404, 'Session not found in this workspace')
                     return
             prefix = 'cd -- ' + shlex.quote(workspace_path) + ' && ' if workspace_path else ''
             code, message = type_into_pane(
-                prefix + {"codex": "codex resume ", "mimo": "mimo -s "}.get(provider, "claude --resume ") + session_id, self._desk()
+                prefix + {"codex": "codex resume ", "mimo": "mimo -s ", "agy": "agy --conversation "}.get(provider, "claude --resume ") + session_id, self._desk()
             )
         else:
             self._reply(404, "not here")
