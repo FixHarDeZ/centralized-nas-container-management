@@ -3215,3 +3215,44 @@ yuedpao-sleep-3 + disc workdirs with the new scripts → `Sleep Mode` moved/drop
 `characters/male.txt` to `name | look` (เอิร์ธ swept-up hair/defined jaw; ภูมิ round face/tan/wide grin; วิน K-idol fair
 soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER the sync, the old parser can't read the new format.
 
+
+## 2026-12-08 (3) 🔌 Antigravity as a Hermes provider (in progress) + pending sync done
+- User picked "option 2": Hermes on the Google AI plan quota via `agy` (not the Python SDK = API billing).
+- Catalog already has providers; chose **`antigravity-subscription-directsdk` 1.0.35** (pinned `6e46b46`, matches catalog):
+  native vision (clip gates need it), own agent on agy ≥1.5.16 (no agy built-in tools), quota/billing errors classed
+  for fallback, `/usage`. Rejected `antigravity-agy` 0.1.0 (text-only, tested agy 1.2.x only), `antigravity-oauth`
+  (derived from it), `antigravity-acp-provider` (its entry: Google restricts third-party use of personal Antigravity OAuth).
+- Installed: agy **1.5.26** (same tarball+sha512 as ai-deck) → `/opt/data/.local/bin/agy` on the volume (gateway user
+  `hermes` uid 1000, HOME=/opt/data, already on PATH — claude precedent; image does not know it). Plugin in
+  `/opt/data/plugins/antigravity-subscription-directsdk` (provider plugins active without `plugins.enabled`).
+  Gateway NOT restarted, config NOT changed yet.
+- Plugin reads `~/.gemini/antigravity-cli/{jetski-standalone,antigravity}-oauth-token`; ai-deck's headless 1.5.26
+  writes `antigravity-oauth-token` → path matches.
+- Sign-in: no tmux in the container → pty driver `/tmp/agy-login/drv.py` (3000 cols so the 704-char URL is one line;
+  write `in.txt` to type). User pasted the code 16:05 → token `/opt/data/.gemini/antigravity-cli/antigravity-oauth-token`
+  (0600 hermes). Onboarding: **unticked** "help improve … collect Interactions data" (it was pre-ticked; space
+  toggles, → moves to [Done]; not verifiable in any file afterwards), declined trust of `/opt/hermes`.
+- `agy models` (account): gemini-4-neon/-carbon/-hydrogen (low…xhigh), Orchestrator neon/carbon/argon,
+  claude-opus-5-5 / claude-sonnet-5-5 (low/medium/high). `agy usage`: Gemini weekly 100%.
+- Verified with one-off `hermes chat --provider antigravity-subscription-directsdk -m gemini-4-neon` (agent.log
+  `model=gemini-4-neon provider=antigravity-subscription-directsdk`, no fallback): plain answer 17 s; terminal tool
+  round trip (`ls /tmp/ppcheck | wc -l` → 5, real `tool_calls` in state.db); `--image` answered right, BUT the image
+  went through `auxiliary.vision` (mimo) first, not native — `agent.vision_capability_first` is unset (same as today
+  for every provider; left alone).
+- Live config (`config.yaml.bak-20261208-agy` first): `fallback_providers` = Claude Haiku (1st, unchanged) →
+  **`antigravity-subscription-directsdk` / `gemini-4-neon`** (replaced the TEMP free-tier `gemini`/`gemini-3.5-flash`;
+  Gemini key stays for VO TTS). `hermes fallback check` static: both ready.
+- **No gateway restart needed**: `providers.get_provider_profile` re-scans plugin dirs on a name miss, and the fallback
+  chain is re-read per agent (a turn was running 15:59-16:11+ → did not restart). `hermes fallback check --live`:
+  agy entry ok 8.6 s; Claude entry `FAIL deadlock detected by _ModuleLock('openai.types')` = the checker's parallel
+  import, Claude alone answered (`model=claude-haiku-5-5[1m]`). Container /tmp scratch (agy-login, ppcheck) removed.
+- Open: first real in-gateway agy rescue not seen yet (watch agent.log for `provider=antigravity-subscription-directsdk`
+  in a gateway session); worker idles 900 s holding ~400 MB — set `ANTIGRAVITY_WORKER_IDLE_SECONDS` in compose (needs
+  recreate) if memory gets tight; agy is NOT in the image (volume install, bump by hand); risks told to user (Google
+  restricts third-party use of personal Antigravity OAuth; token = `cloud-platform` scope, plain file in a container
+  that takes Telegram input; shares the account's plan quota).
+- Pending sync (from 12-08 (2)) DONE in the quiet window (`open_jobs: []`): `--pull` = the same 9 IU edits already
+  ported (live mtimes ≤ 09:15, earlier pull 11:01) → NAS clone reset → `DRIFT_OK=1` sync **live = `cd138e0`** (530
+  container tests). post_presenter re-run on scratch copies: yuedpao-sleep-3 `Sleep Mode` 2.06 → 5.35-8.21 x68 beside
+  her head; disc `Clean Cut` 5.14 → 1.85-3.41 x68 (frames checked, both off faces). male.txt rewritten `name | look`
+  (portrait-visible traits only; backup `male.txt.bak-20261208`).

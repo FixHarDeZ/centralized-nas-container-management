@@ -87,3 +87,14 @@ inside the container and runs `skills/sync.sh`, which copies the tracked files, 
 any in-place edit (agent or curator) to `/opt/data/clips/skill-drift/` before overwriting it. The skills are not
 locked: the lock's terminal heuristic blocked legit pipeline commands. Runtime data lives
 in `/opt/data/clips/` (`jobs/`, `logs/`, `flow-state/`). Details: `skills/README.md`.
+
+## Model fallbacks (volume-installed, not in the image)
+
+`fallback_providers` in the live `/opt/data/config.yaml`: mimo (primary) → Claude Haiku through the catalog plugin
+`claude-subscription-directsdk-experimental` (auth = `CLAUDE_CODE_OAUTH_TOKEN`) → Google AI plan through the catalog
+plugin `antigravity-subscription-directsdk` (model `gemini-4-neon`). The second one drives Google's `agy` CLI, installed
+by hand on the volume at `/opt/data/.local/bin/agy` (same pinned tarball + sha512 as `ai-deck/Dockerfile`) and signed in
+once as the gateway user (`hermes`, HOME `/opt/data`; token `~/.gemini/antigravity-cli/antigravity-oauth-token`).
+Plugins live in `/opt/data/plugins/`; a new provider plugin is picked up on first use without a gateway restart.
+Check the chain with `hermes fallback check --live`, and confirm a real answer by `model=` in `agent.log`.
+Caveats: Google restricts third-party use of personal Antigravity OAuth, and the token carries `cloud-platform` scope.
