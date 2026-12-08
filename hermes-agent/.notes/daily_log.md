@@ -3326,3 +3326,4 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
   72 h, also before this restart); gateway runs fine.
 - Not proven yet: the builder on a real order — first 🧑 job after this: check its `shots` output against the
   board before `pack`.
+- Closed 12-08 (7) (user: "จบงาน"): code `d0c95c6`+`545bcfb`, notes `b326587`, all pushed; live synced at `545bcfb`, plugin 0.3.0 installed, gateway restarted, no open job. Other session's 12-08 (4) bench hunks left unstaged.
