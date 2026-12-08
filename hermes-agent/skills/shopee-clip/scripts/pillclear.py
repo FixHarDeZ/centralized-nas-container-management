@@ -18,7 +18,8 @@ rails start at y 560, the top bars end at y 192); X_MIN/X_MAX keep Meta's 6 % si
 head = the old path: move in time inside the scene, or drop (the CTA goes to autogfx as a headline instead).
 
   pillclear.py scene.mp4 [--text "GEL TEXTURE"]      # prints the skin share every 0.25 s (debug)
-  pillclear.py faces scene.mp4 [--ss S] [--dur D]    # head boxes every 0.25 s as JSON (needs cv2)
+  pillclear.py faces scene.mp4 [--ss S] [--dur D] [--all]   # head boxes every 0.25 s as JSON (needs cv2);
+                                                            # --all = every face per sample (mother + child)
 """
 import json
 import os
@@ -228,8 +229,55 @@ def pick_face(cands):
     return [int(x), int(y), int(x + w), int(y + h), int(e >= 1 and sk >= VERIFY_SKIN)]
 
 
-def face_boxes(video, ss=0.0, dur=None, step=STEP):
+def _same_face(a, b, frac=0.3):
+    """Two boxes overlap by >= frac of the smaller one (the same face found twice)."""
+    ix = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    return ix >= frac * min((a[2] - a[0]) * (a[3] - a[1]), (b[2] - b[0]) * (b[3] - b[1]))
+
+
+def pick_faces(cands):
+    """Every face of one frame for a two-person cast (mother + child, references/kids-mode.md): pick_face()'s face
+    first, then each other VERIFIED box (an eye + VERIFY_SKIN; hands and knits never show an eye) that is not the
+    same face. [] = no face. A solo presenter keeps pick_face(): one face, no new false positives."""
+    first = pick_face(cands)
+    if not first:
+        return []
+    out = [first]
+    for x, y, w, h, sk, e in sorted(cands, key=lambda c: -c[2] * c[3]):
+        b = [int(x), int(y), int(x + w), int(y + h), 1]
+        if e >= 1 and sk >= VERIFY_SKIN and not any(_same_face(b, o) for o in out):
+            out.append(b)
+    return out
+
+
+def primary(sets):
+    """pick_faces() samples -> the pick_face() series every single-face reader takes (None = no face)."""
+    return [s[0] if s else None for s in sets] if sets is not None else None
+
+
+def heads_all(sets):
+    """Samples of one window, each a pick_faces() list -> one head rect per face: the first face of each sample
+    through head_boxes() as before, every other face clustered by position (centre within CUT_PX, size within
+    1.6x) and kept when seen in >= 2 samples (a child who holds still for 0.5 s)."""
+    heads = head_boxes(primary(sets))
+    clusters = []
+    for s in sets:
+        for b in (s or [])[1:]:
+            for c in clusters:
+                a = c[-1]
+                w0, w1 = a[2] - a[0], b[2] - b[0]
+                if (abs((a[0] + a[2]) - (b[0] + b[2])) / 2 <= CUT_PX and abs((a[1] + a[3]) - (b[1] + b[3])) / 2 <= CUT_PX
+                        and max(w0, w1) <= 1.6 * max(1, min(w0, w1))):
+                    c.append(b)
+                    break
+            else:
+                clusters.append([b])
+    return heads + [head_box(c) for c in clusters if len(c) >= 2]
+
+
+def face_boxes(video, ss=0.0, dur=None, step=STEP, all_faces=False):
     """One face per sample every `step` s from `ss` (pick_face): [[x0, y0, x1, y1, verified] | None].
+    `all_faces` = a list per sample instead (pick_faces; a mother + child cast).
     Needs cv2 (opencv-python-headless<5 ships the cascades); post_presenter calls measure_faces()."""
     import cv2
     import numpy as np
@@ -254,14 +302,16 @@ def face_boxes(video, ss=0.0, dur=None, step=STEP):
                 e = len(eye.detectMultiScale(g[y:y + h * 6 // 10, x:x + w], 1.1, 3, minSize=(m, m),
                                              maxSize=(w // 2, w // 2)))
             cands.append((x, y, w, h, sk, e))
-        out.append(pick_face(cands))
+        out.append(pick_faces(cands) if all_faces else pick_face(cands))
     return out
 
 
-def measure_faces(video, ss=0.0, dur=None, step=STEP):
+def measure_faces(video, ss=0.0, dur=None, step=STEP, all_faces=False):
     """face_boxes() in a uv subprocess (post_presenter's own env has no cv2). None = not measured."""
     cmd = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
            os.path.abspath(__file__), "faces", video, "--ss", str(ss), "--step", str(step)]
+    if all_faces:
+        cmd.append("--all")
     if dur:
         cmd += ["--dur", str(dur)]
     try:
@@ -313,18 +363,19 @@ def skin_above(video, ss=0.0, dur=None, step=STEP):
 def overlay_hits(boxes, items, step=STEP, min_share=0.15):
     """items = [(name, t0, t1, (x0, y0, x1, y1))] in clip seconds, boxes = face_boxes of the same clip from 0 ->
     [(name, t, face box)] for each item whose rect covers >= min_share of a face in >= 2 samples (1 when the item
-    spans fewer than 3). The graphics layer runs it on post's out.mp4 (pills and subs drawn, headlines not yet)."""
+    spans fewer than 3). The graphics layer runs it on post's out.mp4 (pills and subs drawn, headlines not yet).
+    A sample may be a pick_faces() list (mother + child): an item on ANY of its faces counts."""
     out = []
     for name, t0, t1, r in items:
         idx = range(int(t0 / step + 0.999), min(len(boxes), int(t1 / step) + 1))
         hit = []
         for i in idx:
-            f = boxes[i]
-            if not f:
-                continue
-            ix = max(0, min(r[2], f[2]) - max(r[0], f[0])) * max(0, min(r[3], f[3]) - max(r[1], f[1]))
-            if ix >= min_share * (f[2] - f[0]) * (f[3] - f[1]):
-                hit.append((round(i * step, 2), f[:4]))
+            fs = boxes[i] or []
+            for f in (fs if fs and isinstance(fs[0], list) else [fs] if fs else []):
+                ix = max(0, min(r[2], f[2]) - max(r[0], f[0])) * max(0, min(r[3], f[3]) - max(r[1], f[1]))
+                if ix >= min_share * (f[2] - f[0]) * (f[3] - f[1]):
+                    hit.append((round(i * step, 2), f[:4]))
+                    break
         if len(hit) >= (2 if len(idx) >= 3 else 1):
             out.append((name, hit[0][0], hit[0][1]))
     return out
@@ -338,6 +389,6 @@ if __name__ == "__main__":
     if sys.argv[1] == "faces":
         d = _arg("--dur")
         print(json.dumps(face_boxes(sys.argv[2], float(_arg("--ss", 0)), float(d) if d else None,
-                                    float(_arg("--step", STEP)))))
+                                    float(_arg("--step", STEP)), all_faces="--all" in sys.argv)))
     else:
         print(" ".join(f"{int(v * 100)}" for v in skin_series(sys.argv[1], _arg("--text", "GEL TEXTURE"))))

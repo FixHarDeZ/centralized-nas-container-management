@@ -103,6 +103,7 @@ A re-gen is NOT the only remedy — the repeat can be removed from the delivered
 - Prove it: unprompted ASR of the CUT file must show the script once, and sample one frame each side of every join (subs/pills complete, no half-drawn glyphs).
 - Cost it honestly in the delivery: the clip gets SHORTER than the ordered duration (19.71 → 16.71 s) and each cut is a visible jump cut.
 - **A final scene cut short needs the script trimmed to match.** The burned subs follow `Audio (Thai voiceover)`, so keep the script identical to the audio that survives the cut (use a `prompt_sN_cut.txt` beside the raw scene), otherwise post_presenter flags the dropped phrase as `not heard`.
+- **Mother + child cast: `"cast": "family"` in the plan** (every face measured; `references/kids-mode.md` → Post).
 - **Brand names stay on one subtitle line (2026-11-17).** The 2-line split rejoins a name the Thai dictionary cut up (`โช|กุ|บุ|สซึ`). When a name still breaks on the sheet, add it to the plan as spoken: `"keep_words": ["โชกุบุสซึ"]`.
 The mute-and-patch alternative (kept for when a cut would break a gesture): voice and music share ONE track, so muting leaves a hole in the music — splice music-only audio from a speech-free span of the same scene over the repeat instead, with ~30 ms crossfades, via stdlib `wave` + numpy, then remux `-c:v copy`.
 

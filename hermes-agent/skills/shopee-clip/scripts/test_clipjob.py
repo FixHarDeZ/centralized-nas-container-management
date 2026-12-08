@@ -2530,3 +2530,61 @@ def test_deliver_of_a_prompt_job_with_refs_needs_the_identity_answer():
     assert cj.identity_problems(dict(j, mode="gameplay"), None) == []
     t = cj.drift_text(j, "drift: pen driver turns into a drill@2-4s")
     assert "pen driver turns into a drill@2-4s" in t and "ปล่อยไว้ก็ได้" in t
+
+
+# ---------------------------------------------------------------- mother + child cast (references/kids-mode.md)
+KID = "a 2-year-old Thai toddler girl, short black bob with a tiny clip, pastel yellow t-shirt and denim shorts"
+
+
+def test_family_cast_is_a_presenter_clip_with_one_recorded_child():
+    j = cj.new_job("a", "presenter", "รถเข็นเด็ก พับได้", shots=2, refs=["r"], character="น้องมุก",
+                   cast="family", kid=KID)
+    assert j["cast"] == "family" and j["kid"] == KID
+    assert "cast" not in cj.new_job("a", "presenter", "x", shots=1, refs=["r"], character="น้องมุก")
+    with pytest.raises(cj.Refused, match="--mode presenter"):
+        cj.new_job("a", "product", "รถเข็นเด็ก", shots=1, refs=["r"], cast="family", kid=KID)
+    with pytest.raises(cj.Refused, match="--kid"):
+        cj.new_job("a", "presenter", "รถเข็นเด็ก", shots=1, refs=["r"], character="น้องมุก", cast="family",
+                   kid="a cute toddler")                                  # no age: Flow draws a new child per shot
+    with pytest.raises(cj.Refused, match="--cast family"):
+        cj.new_job("a", "presenter", "x", shots=1, refs=["r"], character="น้องมุก", kid=KID)
+    assert cj.new_job("a", "presenter", "คาร์ซีท", shots=1, refs=["r"], character="น้องมุก", cast="family",
+                      kid="ลูกชาย 3 ขวบ ผมสั้นสีดำ เสื้อยืดลายไดโนเสาร์")["cast"] == "family"
+
+
+def test_family_cast_refuses_a_bath_or_skin_product_unless_fix_asked(monkeypatch):
+    for prod in ("Pureen Baby Head to Toe Wash 400ml", "ผ้าห่อตัวเด็กแรกเกิด", "ของเล่นอาบน้ำเด็ก", "Baby lotion"):
+        with pytest.raises(cj.Refused, match="no child in frame"):
+            cj.new_job("a", "presenter", prod, shots=1, refs=["r"], character="น้องมุก", cast="family", kid=KID)
+    for prod in ("รถเข็นเด็ก ล้อยางกันสะเทือน", "Washable kids' wardrobe", "เก้าอี้ทานข้าวเด็ก"):
+        cj.new_job("a", "presenter", prod, shots=1, refs=["r"], character="น้องมุก", cast="family", kid=KID)
+    monkeypatch.setenv("CLIPJOB_CAST_OK", "1")
+    cj.new_job("a", "presenter", "Baby lotion", shots=1, refs=["r"], character="น้องมุก", cast="family", kid=KID)
+
+
+def test_family_shot_needs_the_child_line_verbatim_and_a_silent_child(tmp_path):
+    j = cj.new_job("t-1", "presenter", "รถเข็นเด็ก", "https://s.shopee.co.th/x", 1, ["/tmp/ref.jpg"],
+                   character="น้องมุก", cast="family", kid=KID)
+    j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text("The mother (the attached character chip) pushes the stroller; a toddler "
+                                        "sits in it.\nThe child does not speak.", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="word-for-word"):
+        cj.cast_check(j, 1)
+    (tmp_path / "shot1.txt").write_text(f"The child: {KID}.\nAudio (Thai voiceover): \"นั่งสบายมาก\"",
+                                        encoding="utf-8")
+    with pytest.raises(cj.Refused, match="does not speak"):
+        cj.cast_check(j, 1)
+    (tmp_path / "shot1.txt").write_text(f"The child: {KID}. The child does not speak.", encoding="utf-8")
+    cj.cast_check(j, 1)
+    solo = job(shots=1); solo["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text("nothing about a child", encoding="utf-8")
+    cj.cast_check(solo, 1)                                           # a solo presenter is untouched
+
+
+def test_family_deliver_needs_the_family_post_report():
+    j = approved_job()
+    j["cast"], j["kid"] = "family", KID
+    rep = {"flags": [], "v_dur": 8.0, "a_dur": 8.0}
+    gfx = {"headlines": [{"text": "x"}]}
+    assert any("solo one" in p for p in cj.deliver_problems(j, rep, gfx, "#a"))
+    assert cj.deliver_problems(j, {**rep, "cast": "family"}, gfx, "#a") == []

@@ -26,7 +26,7 @@ resets `sent` (the window `new` reads his reply in) and drops `answer`, and `new
 unapproved. A wrong id discovered after the tap can only be recorded in the job's `note`.
 
 ## Picking (moved from house-rules 2026-11-26)
-The category argument is the `hooks.md` section id (`game|gadget|home|beauty|fashion|food`); an id outside that
+The category argument is the `hooks.md` section id (`game|gadget|home|beauty|fashion|food|kids`); an id outside that
 set returns `no candidate hook ids` with no list — read the `##` sections of `hooks.md` to get the id, don't
 invent one from the product noun.
 **A product with no section of its own (hand tools, outdoor gear, sports gear) takes `gadget`** — that is where
@@ -175,6 +175,16 @@ nobody used it, and never price/ถูก/คุ้ม/ลด. Placeholders: `<�
 - `food-4` — "เปิดถุงแล้วหยุดไม่ได้ เตือนแล้วนะ"
 - `food-5` — "หิวตอนดึกทีไร หยิบอันนี้ตลอด"
 - `food-6` — "รสชาติที่ต้องลองเองถึงจะเข้าใจ"
+
+## แม่และเด็ก / ของใช้เด็ก (`kids`, added 2026-12-08)
+Every product bought FOR a child (stroller, car seat, high chair, toys, kids' clothes, baby care), with or without
+the mother + child cast (`references/kids-mode.md`). No safety / health claim in the hook (house-rules → Claims).
+- `kids-1` — "แม่ๆ คนไหนเหนื่อยกับ<เรื่องที่สินค้าช่วย> ดูตัวนี้ก่อน"
+- `kids-2` — "ของใช้ลูกที่แม่บอกว่าซื้อแล้วไม่เสียดาย"
+- `kids-3` — "พาลูกออกไปข้างนอกทีไร ต้องมีตัวนี้ติดไปด้วย"
+- `kids-4` — "ลูกชอบ แม่ก็สบาย ดูกัน"
+- `kids-5` — "ใครกำลังหา<ประเภทสินค้า>ให้ลูก ดูคลิปนี้ก่อน"
+- `kids-6` — "ตัวช่วยแม่มือใหม่ ที่อยากให้รู้จัก"
 
 ## hook_id selection with performance (when data exists)
 Perf numbers live in `/opt/data/clips/logs/perf-log.jsonl` (one row per stats reading, joined to `/opt/data/clips/logs/clip-log.jsonl` by `sha256`) — **never inside clip-log rows**. Details: `references/performance-tracking.md`.

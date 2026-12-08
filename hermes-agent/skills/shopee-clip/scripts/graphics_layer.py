@@ -332,7 +332,7 @@ def face_items(plan, fonts):
     return out
 
 
-def face_problems(src, plan, fonts):
+def face_problems(src, plan, fonts, all_faces=False):
     """Graphics on her face, measured on the clip itself (pillclear face boxes every 0.25 s). coppexton-sprayer
     2026-12-07: a headline handed over by post_presenter landed on his face and no check looked at the picture
     (`avoid` zones are only what someone read off a frame). None = not measured (no uv/cv2): the vision look
@@ -342,10 +342,11 @@ def face_problems(src, plan, fonts):
     items = face_items(plan, fonts)
     if not items:
         return []
-    boxes = pillclear.measure_faces(src)
+    boxes = pillclear.measure_faces(src, all_faces=all_faces)    # mother + child: every face (kids-mode.md)
     if boxes is None:
         return None
-    return [f"{n} covers the presenter's face at {t:.2f}s (face {tuple(f)}) - move it beside the head or to "
+    who = "a" if all_faces else "the presenter's"
+    return [f"{n} covers {who} face at {t:.2f}s (face {tuple(f)}) - move it beside the head or to "
             f"another beat" for n, t, f in pillclear.overlay_hits(boxes, items)]
 
 
@@ -442,7 +443,7 @@ def main():
         sys.exit(f"PLAN ERROR: {err}")
     probs = list(layout_check(plan, report, a.fonts)) + list(echo_problems(plan, report))
     if report and "scenes" in report and not os.environ.get("FACE_OK"):   # presenter clips (post_presenter report)
-        faces = face_problems(a.src, plan, a.fonts)
+        faces = face_problems(a.src, plan, a.fonts, all_faces=report.get("cast") == "family")
         if faces is None:
             print("face check not run (uv/cv2 unavailable) - the frame-sheet look is the only face check")
         probs += faces or []

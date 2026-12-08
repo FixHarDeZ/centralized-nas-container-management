@@ -12,7 +12,7 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py board JOB --check [--mode M]           # BEFORE the send: validate board.txt only (no stamp); --mode
                                                     # is required on either form when intake ran without one
                                                     # (status lists it) before Q1/board, so a lost context can resume
-  clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--seconds 8,6] [--ref IMG ...] [--character NAME]
+  clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--seconds 8,6] [--ref IMG ...] [--character NAME] [--cast family --kid "<look>"]
                                                     # on an intake job: fills it in (same slug)
   clipjob.py cost [JOB] [--seconds 8,6] [--res 720p|360p]   # estimated credits, Omni 1.2 Flash
   clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only)
@@ -223,7 +223,8 @@ def character_image(name):
     return None
 
 
-def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, character=None, seconds=None):
+def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, character=None, seconds=None,
+            cast=None, kid=None):
     if not JOB_RE.match(job):
         raise Refused("job slug must match [a-z0-9][a-z0-9-]{0,40}")
     if mode not in MODES:
@@ -234,10 +235,12 @@ def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, charact
         raise Refused("presenter needs --character (the roster pick; the prompt pack tells Fix which one to attach)")
     if mode in FLOW_MODES and not refs:
         raise Refused("Flow modes need at least one clean product photo (--ref) — run the photo gate first")
+    cast_new_check(mode, product, cast, kid)
     secs = parse_seconds(seconds, shots) if mode in FLOW_MODES else []
     t = now()
     return {"job": job, "mode": mode, "product": product, "link": link, "status": "open",
             "production": None, "character": character, "refs": [os.path.abspath(r) for r in refs],
+            **({"cast": cast, "kid": kid.strip()} if cast else {}),
             "workdir": workdir or os.path.join(WORK, job),
             "created": iso(t), "updated": iso(t), "fallback": None, "trouble": {},
             "shots": fresh_shots(secs) if mode in FLOW_MODES else [],
@@ -1237,6 +1240,7 @@ def reserve(j, k, last_reserve, t=None):
         raise Refused(f"shot {k} is {s['state']}; a rendered or failed shot needs Fix's 🔁 first")
     cta_order_check(j, k)
     name_check(j, k)
+    cast_check(j, k)
     spec_check(j, k)
     shade_check(j, k)
     vo_rate_check(j, k)
@@ -1809,6 +1813,56 @@ def board_hands_check(j):
                       "(templates/storyboard.md → Hand plan). Fix the board, re-send it, then run board again")
 
 
+# ---------------------------------------------------------------- mother + child cast (references/kids-mode.md)
+# Fix 2026-12-08: a kids' product used WITH a child (stroller, car seat, high chair, toys, kids' clothes) needs a
+# mother and her child in the clip. The mother is the roster chip (pick-character, she speaks every line); the
+# child has no chip and no photo (a real child's picture is never a reference): one recorded look line, copied
+# word-for-word into every shot so chained shots keep one child. Unproven on a real order.
+CASTS = ("family",)
+KID_AGE_RE = re.compile(r"\d+\s*(?:[-–]\s*\d+\s*)?(?:-?\s*(?:years?|yrs?|months?)\b|ขวบ|เดือน)", re.I)
+# skin / medicine / toilet products: no child in frame (bare skin, body care, medical claims) -> a solo presenter
+NO_CHILD_RE = re.compile(r"\b(?:bath|baths|bathing|wash|shampoo|soap|lotion|cream|oil|powder|diapers?|nappy|nappies|"
+                         r"wipes?|swaddles?|swim\w*|potty|underwear|nasal|medicine|syrup|vitamins?)\b|"
+                         r"อาบน้ำ|สบู่|แชมพู|ยาสระ|โลชั่น|ครีม|น้ำมัน|แป้ง|ผ้าอ้อม|แพมเพิส|ทิชชู่เปียก|ห่อตัว|"
+                         r"ว่ายน้ำ|กระโถน|ชุดชั้นใน|กางเกงใน|พ่นจมูก|ยาน้ำ|ยาแก้|ยาลด|วิตามิน|อาหารเสริม", re.I)
+KID_SILENT_RE = re.compile(r"\bchild (?:does not|doesn't|never) speaks?\b|เด็กไม่พูด", re.I)
+
+
+def cast_new_check(mode, product, cast, kid):
+    if not cast:
+        if kid:
+            raise Refused("--kid goes with --cast family")
+        return
+    if cast not in CASTS:
+        raise Refused(f"--cast must be one of {CASTS}")
+    if mode != "presenter":
+        raise Refused("--cast family is a 🧑 presenter clip (the mother is the roster chip): --mode presenter")
+    if not kid or not KID_AGE_RE.search(kid) or len(kid) > 220:
+        raise Refused("--cast family needs --kid \"<one look line: age with its unit (a 1-year-old / 3 ขวบ), hair, "
+                      "everyday outfit>\" (≤220 chars) — Flow draws a generic 'a child' as a different child every shot")
+    if NO_CHILD_RE.search(product or "") and not os.environ.get("CLIPJOB_CAST_OK"):
+        raise Refused(f"no child in frame for this product ({NO_CHILD_RE.search(product).group(0)!r}: bath / skin / "
+                      "diaper / medicine): run a solo presenter (no --cast). Fix asked for the child anyway: "
+                      "CLIPJOB_CAST_OK=1 and keep the child fully clothed (references/kids-mode.md)")
+
+
+def cast_check(j, k):
+    """Family cast shot: the child's recorded look verbatim (one child across chained shots) and a silent child."""
+    if j.get("cast") != "family":
+        return
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if not os.path.exists(path):
+        return
+    txt = open(path, encoding="utf-8").read()
+    probs = []
+    if j.get("kid") and j["kid"] not in txt:
+        probs.append(f"the child's look line is not in it word-for-word ({j['kid'][:60]}…)")
+    if not KID_SILENT_RE.search(txt):
+        probs.append("no 'The child does not speak' line (Flow pads a short script by making someone talk)")
+    if probs:
+        raise Refused(f"shot {k} ({path}) family cast: " + "; ".join(probs) + " — references/kids-mode.md → Prompt")
+
+
 def name_check(j, k):
     """No Thai nickname (or the roster name) in the prompt outside the quoted voiceover: Flow draws it as text."""
     path = os.path.join(j["workdir"], f"shot{k}.txt")
@@ -2218,6 +2272,9 @@ def deliver_problems(j, report, gfx, tags, acks=()):
                          "chosen keep/regen for them yet")
         if gfx_elements(gfx) == 0:
             probs.append("graphics plan is empty — graphics are mandatory on Flow-mode clips")
+    if j.get("cast") == "family" and report.get("cast") != "family":
+        probs.append("family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
+                     "plan and rerun post (pills and subs must stay off the child's face too)")
     flags = open_flags(report.get("flags") or [], acks)
     if flags:
         probs.append(f"report has {len(flags)} FLAG(s) Fix has not decided on (tell him, then --ack '<flag>=<his call>'): "
@@ -2590,6 +2647,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
     for k in targets:
         cta_order_check(j, k)
         name_check(j, k)
+        cast_check(j, k)
         spec_check(j, k)
         shade_check(j, k)
         vo_rate_check(j, k)
@@ -3080,7 +3138,8 @@ def cmd_deliver(j, a):
         if a.identity:
             notes += f" | identity {a.identity}"
         row = {"date": dt.date.today().isoformat(), "product": j["product"], "category": a.category,
-               "style": a.style or j["mode"], "character": j.get("character"), "edit_id": edit_ids[-1] if edit_ids else None,
+               "style": a.style or j["mode"], "character": j.get("character"),
+               **({"cast": j["cast"]} if j.get("cast") else {}), "edit_id": edit_ids[-1] if edit_ids else None,
                "sha256": digest, "hook_id": a.hook_id, "post_hook": a.post_hook.strip(),
                "comment": a.comment.strip(), "hashtags": a.hashtags,
                "duration_s": round(float(report.get("v_dur") or 0), 2),
@@ -3198,6 +3257,8 @@ def main(argv=None):
     s.add_argument("--product", required=True); s.add_argument("--link", default="")
     s.add_argument("--shots", type=int, default=0); s.add_argument("--ref", action="append", default=[])
     s.add_argument("--workdir"); s.add_argument("--character")
+    s.add_argument("--cast", choices=CASTS, help="family = mother (the --character chip) + a prompt-described child")
+    s.add_argument("--kid", help="family cast: the child's look line (age with unit, hair, outfit), verbatim in every shot")
     s.add_argument("--seconds", help="per-shot length: 8 or 8,6,8 (3-10, default 10)")
     s = sub.add_parser("board"); s.add_argument("job")
     s.add_argument("--hook-id"); s.add_argument("--mode", choices=MODES)
@@ -3393,7 +3454,8 @@ def main(argv=None):
                               "or pick a roster name that has one")
             if a.mode == "presenter" and a.character:
                 character_check(a.character)
-            j = new_job(a.job, a.mode, a.product, a.link, a.shots, a.ref, a.workdir, a.character, a.seconds)
+            j = new_job(a.job, a.mode, a.product, a.link, a.shots, a.ref, a.workdir, a.character, a.seconds,
+                        a.cast, a.kid)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
             if old:

@@ -75,6 +75,8 @@ metadata:
    - 🧑: `clipjob.py pick-character` (female pool, not by hand); `new --character` refuses any other face unless
      `CLIPJOB_CHAR_OK=1`. A gender-only order (ตัวละครผู้ชาย) = `templates/storyboard.md` → Character pick, never a
      clarify. The Thai voiceover is spoken by the presenter inside Flow.
+   - 🧑 kids' product used with a child (stroller, toys, kids' clothes): mother + child cast, category `kids` —
+     `references/kids-mode.md`.
    - 📦: no person, no hands: hero shots, macro, texture, lifestyle set. The prompt says **no speech** (VO is
      added in post); write the VO script into the storyboard.
    - ✋: every 📦 step from here on (no speech, VO in post), but hands use the product in frame and no

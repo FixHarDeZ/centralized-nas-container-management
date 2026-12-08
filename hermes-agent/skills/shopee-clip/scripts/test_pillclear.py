@@ -156,3 +156,41 @@ def test_overlay_hits_names_an_element_on_a_face():
     early = ("badge 1", 0.0, 1.5, (240, 300, 480, 380))
     hits = pc.overlay_hits(boxes, [on, below, early])
     assert [h[0] for h in hits] == ["headline 'x'"] and hits[0][1] == 2.0
+
+
+# ---- mother + child cast (references/kids-mode.md): her face high, a toddler's face low in the frame
+MOM = [250, 180, 400, 330, 1]
+KID = [300, 820, 400, 920, 1]
+
+
+def test_pick_faces_keeps_the_childs_verified_face_and_drops_an_eyeless_hand():
+    cands = [(250, 180, 150, 150, 0.85, 2), (300, 820, 100, 100, 0.8, 1), (100, 600, 120, 120, 0.95, 0)]
+    assert pc.pick_faces(cands) == [MOM, KID]
+    assert pc.pick_faces([(250, 180, 150, 150, 0.85, 2), (255, 185, 140, 140, 0.8, 1)]) == [MOM]  # same face twice
+    assert pc.pick_faces([(10, 10, 100, 100, 0.1, 2)]) == []
+    assert pc.primary([[MOM, KID], [], None]) == [MOM, None, None]
+
+
+def test_heads_all_adds_the_child_head_beside_hers():
+    sets = [[MOM, KID]] * 6 + [[MOM]] * 2
+    hs = pc.heads_all(sets)
+    assert len(hs) == 2 and hs[1][1] > 700                             # the child's head, low in the frame
+    assert len(pc.heads_all([[MOM, KID]] + [[MOM]] * 7)) == 1          # one stray sample is not a head
+
+
+def test_pill_band_child_head_blocks_the_slot_a_solo_head_left_free():
+    width = lambda f: 200
+    kid_in_band = [210, 150, 330, 270, 1]                              # child held up beside her face
+    sets = [[[420, 150, 560, 290, 1], kid_in_band]] * 6
+    solo = pc.slot_all(pc.head_boxes(pc.primary(sets)), width)
+    both = pc.slot_all(pc.heads_all(sets), width)
+    assert solo != both
+    if both is not None and both[0] is not None:
+        assert both[0] + 200 <= pc.heads_all(sets)[1][0] or both[0] >= pc.heads_all(sets)[1][2]
+
+
+def test_overlay_hits_reads_every_face_of_a_sample():
+    sets = [[MOM, KID]] * 8
+    sub = ("sub 'x'", 0.0, 1.5, (240, 830, 480, 900))
+    assert [h[0] for h in pc.overlay_hits(sets, [sub])] == ["sub 'x'"]
+    assert pc.overlay_hits(pc.primary(sets), [sub]) == []              # the single-face series misses the child

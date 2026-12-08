@@ -734,6 +734,21 @@ def main():
     import pillclear
     import subclear
     heads = {}                     # scene -> head boxes every 0.25 s (pillclear), shared with the pill step
+    # mother + child cast (references/kids-mode.md): every face per sample too, so pills slide off the child's
+    # head as well and a sub over the child's face is a FLAG. A solo presenter measures exactly as before.
+    family = plan.get("cast") == "family"
+    allf = {}                      # scene -> pick_faces() lists (family only)
+    if family:
+        report["cast"] = "family"
+
+    def measure(k, sc):
+        if k in heads:
+            return
+        if family:
+            allf[k] = pillclear.measure_faces(P(sc["video"]), sc["_T"], sc["_D"], all_faces=True)
+            heads[k] = pillclear.primary(allf[k])
+        else:
+            heads[k] = pillclear.measure_faces(P(sc["video"]), sc["_T"], sc["_D"])
     starts = [s["global_start"] for s in report["scenes"]]
     sizes = [subclear.size([text_w(ln) * 48 / SUB_SIZE for ln in e["lines"]]) for e in events]   # style = Itim 48
     places = [subclear.choose(w, h, None, None, mv=a.sub_marginv) for w, h in sizes]
@@ -756,8 +771,7 @@ def main():
                 report.setdefault("notes", []).append(f"scene {k+1}: product located by {why} - the ref has no hue")
                 report.setdefault("product_boxes", []).extend(
                     [round(g + tt - sc["_T"], 2), b] for tt, b in zip(times, boxes))
-            if k not in heads:
-                heads[k] = pillclear.measure_faces(P(sc["video"]), sc["_T"], sc["_D"])
+            measure(k, sc)
             for n, i in enumerate(idx):
                 face = pillclear.head_box(pillclear.window(heads[k], *loc[n])) if heads[k] else None
                 ch = subclear.choose(*sizes[i], boxes[3 * n:3 * n + 3], face, mv=a.sub_marginv)
@@ -771,6 +785,19 @@ def main():
                     report.setdefault("notes", []).append(
                         f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}' overlaps the product "
                         f"({ch['cover0']:.0%}) and no spot beside or above it misses her face - left in the band")
+    if family and not os.environ.get("NO_SUB_CLEAR"):
+        # the sub band sits low, where a toddler's face often is: a sub on ANY face is Fix's call (FLAG)
+        for i, e in enumerate(events):
+            k, g = e["scene"], starts[e["scene"]]
+            measure(k, scenes[k])
+            if not allf.get(k):
+                report.setdefault("notes", []).append(f"scene {k+1}: faces not measured (uv/cv2) - subs not checked "
+                                                      "against the child's face")
+                continue
+            r = places[i]["rect"] if places[i] else None
+            if r and pillclear.overlay_hits(allf[k], [("sub", e["t0"] - g, e["t1"] - g, r)]):
+                report["flags"].append(f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}' covers a "
+                                       "face (the child's?) - check the frame; move/shorten it or Fix accepts it")
     with open(os.path.join(wd, "subs.ass"), "w", encoding="utf-8") as f:
         f.write(STYLE_HDR.format(mv=a.sub_marginv))
         for e, ch, (w, h) in zip(events, places, sizes):
@@ -792,7 +819,7 @@ def main():
             k, g = p["scene"], starts[p["scene"]]
             sc = scenes[k]
             if k not in heads:
-                heads[k] = pillclear.measure_faces(P(sc["video"]), sc["_T"], sc["_D"])
+                measure(k, sc)
                 if heads[k] is None:
                     report.setdefault("notes", []).append(f"scene {k+1}: head not measured (uv/cv2) - pills checked "
                                                           "by skin share only")
@@ -810,7 +837,10 @@ def main():
                     aboves[k] = []
 
             def fit(a, b, p=p, k=k, series=series):
-                hs = pillclear.head_boxes(pillclear.window(heads[k], a, b)) if heads[k] else []
+                if allf.get(k):
+                    hs = pillclear.heads_all(pillclear.window(allf[k], a, b))
+                else:
+                    hs = pillclear.head_boxes(pillclear.window(heads[k], a, b)) if heads[k] else []
                 spot = pillclear.slot_all(hs, lambda f: wfn(p["text"], f))
                 if spot is None or (not hs and pillclear.on_face(series, a, b)):
                     return None
