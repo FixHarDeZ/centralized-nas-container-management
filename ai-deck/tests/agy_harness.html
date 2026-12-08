@@ -23,6 +23,7 @@
       tag: match[0], code: await (await fetch('../ui/' + match[1])).text(),
     });
     for (const script of scripts) page = page.replace(script.tag, () => '<script>'
+      + (script.tag.includes('app.js') ? 'const RealTerminal = Terminal; window.Terminal = class extends RealTerminal {constructor(options) {super(options); window.testTerminal = this;}};\n' : '')
       + script.code.replaceAll('</' + 'script', '<\\/' + 'script') + '</' + 'script>');
     for (const width of [390, 1280]) {
       localStorage.setItem('ai-desk.provider', 'agy');
@@ -89,12 +90,38 @@
       win.output(drawn(url.replace('accounts.google.com', 'accounts.google.com.evil.example')));
       await delay(120);
       check(panel.hidden, width + ': foreign redirect or host ignored');
-      win.output(drawn(url));
+      win.output(drawn(url, width === 1280 ? 110 : 30));
       await delay(150);
       const link = doc.getElementById('claude-login-open'), field = doc.getElementById('claude-login-url');
       check(!panel.hidden, width + ': hard-wrapped Google link offered');
       check(field.value === url && link.href === url, width + ': link rejoined exactly');
       check(link.textContent.includes('Google'), width + ': panel speaks Antigravity');
+      // The terminal's own link covers one row; clicking it must open the
+      // whole sign-in link, not the cut-off first row.
+      if (width === 1280) {
+        const opened = [];
+        win.open = () => { const tab = {location: {}}; opened.push(tab); return tab; };
+        const term = win.testTerminal, buffer = term.buffer.active;
+        let line = -1;
+        for (let y = buffer.length - 1; y >= 0 && line < 0; y--) {
+          if ((buffer.getLine(y)?.translateToString(true) || '').includes('https://accounts.google.com/')) line = y;
+        }
+        term.scrollToLine(Math.max(0, line - 2));
+        await delay(80);
+        const screenBox = doc.querySelector('.xterm-screen').getBoundingClientRect();
+        const cellH = screenBox.height / term.rows, cellW = screenBox.width / term.cols;
+        const at = {bubbles: true, cancelable: true, button: 0,
+          clientX: screenBox.left + cellW * 10.5, clientY: screenBox.top + cellH * (line - buffer.viewportY + 0.5)};
+        const screen = doc.querySelector('.xterm-screen');
+        screen.dispatchEvent(new win.MouseEvent('mousemove', at));
+        await delay(80);
+        screen.dispatchEvent(new win.MouseEvent('mousedown', at));
+        screen.dispatchEvent(new win.MouseEvent('mouseup', at));
+        screen.dispatchEvent(new win.MouseEvent('click', at));
+        await delay(80);
+        check(opened.length === 1 && opened[0].location.href === url,
+          width + ': terminal link opens the full sign-in URL: ' + (opened[0]?.location.href || 'nothing opened').slice(0, 80));
+      }
       check(doc.documentElement.scrollWidth <= width, width + ': no overflow with panel');
       win.loginStatus = 'signed_in';
       win.dispatchEvent(new win.Event('focus'));

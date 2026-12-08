@@ -121,7 +121,22 @@
   });
   const fit = new FitAddon.FitAddon();
   term.loadAddon(fit);
-  term.loadAddon(new WebLinksAddon.WebLinksAddon());
+  // xterm links one row at a time. agy hard-wraps its Google sign-in link
+  // over several rows, so a click on the first row used to open a cut-off
+  // URL (Google: "Required parameter is missing: response_type"). A click on
+  // a sign-in row opens the whole rejoined link instead.
+  term.loadAddon(new WebLinksAddon.WebLinksAddon((event, uri) => {
+    let target = uri;
+    if (provider === 'agy' && uri.startsWith('https://accounts.google.com/')) {
+      const full = findAgyLoginURL(terminalRows());
+      if (full.startsWith(uri)) target = full;
+    }
+    const opened = window.open();
+    if (opened) {
+      try { opened.opener = null; } catch (_) { /* cross-origin already */ }
+      opened.location.href = target;
+    }
+  }));
 
   const container = document.getElementById('terminal');
   term.open(container);
@@ -154,6 +169,18 @@
     claudeLoginURL.value = '';
     claudeLoginStatus.textContent = '';
     if (wasVisible) requestAnimationFrame(refit);
+  }
+
+  // The last screenful plus 160 rows of scrollback, as text.
+  function terminalRows() {
+    const buffer = term.buffer.active;
+    const rows = [];
+    const last = buffer.baseY + term.rows - 1;
+    for (let row = Math.max(0, buffer.baseY + buffer.cursorY - 160); row <= last; row++) {
+      const part = buffer.getLine(row);
+      if (part) rows.push(part.translateToString(true));
+    }
+    return rows;
   }
 
   // agy draws its Google sign-in link itself, hard-wrapped to the pane with
@@ -208,12 +235,7 @@
     const cursorRow = buffer.baseY + buffer.cursorY;
     let line = '', found = '';
     if (provider === 'agy') {
-      const rows = [];
-      for (let row = Math.max(0, cursorRow - 160); row <= buffer.baseY + term.rows - 1; row++) {
-        const part = buffer.getLine(row);
-        if (part) rows.push(part.translateToString(true));
-      }
-      found = findAgyLoginURL(rows);
+      found = findAgyLoginURL(terminalRows());
       line = null;
     }
     // Reassemble soft-wrapped lines AFTER ANSI parsing. Only completed
