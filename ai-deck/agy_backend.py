@@ -191,8 +191,13 @@ class AgyMixin:
                 return 503, "Antigravity could not start. Sign in from Terminal (agy) first."
             self.busy = True
             self._interrupted = False
+            # The transcript gets each item as it completes, so a page that
+            # reloads mid-turn reads the question and the finished steps from
+            # it; `partial` and `open_tools` carry only what is still running.
+            self._unlogged = []
+            self._note({"k": "you", "text": text})
             self.emit(t="busy", on=True)
-            threading.Thread(target=self._read_agy, args=(self.proc, errors, text),
+            threading.Thread(target=self._read_agy, args=(self.proc, errors),
                              daemon=True).start()
             return 200, "ok"
 
@@ -238,20 +243,27 @@ class AgyMixin:
     def context_of(self, session_id):
         return 0, 0
 
-    def _read_agy(self, proc, errors, prompt):
+    def _note(self, item):
+        # The first turn learns its conversation id from agy's first event.
+        if not self.session_id:
+            self._unlogged.append(item)
+            return
+        _record(self.session_id, self._unlogged + [item])
+        self._unlogged = []
+
+    def _read_agy(self, proc, errors):
         context, out, failure, status = 0, 0, "", ""
-        saying, said = None, []          # step index of the open bubble, its text
-        tools = set()                    # tool steps already announced
-        log = [{"k": "you", "text": prompt}]
+        saying = None                    # step index of the open bubble
+        tools = {}                       # tool step index -> (name, detail)
 
         def close_say():
-            nonlocal saying, said
+            nonlocal saying
             if saying is not None:
-                self.emit(t="say_end")
-                text = "".join(said)
+                text, self.partial = self.partial, ""
                 if text.strip():
-                    log.append({"k": "claude", "text": text})
-            saying, said = None, []
+                    self._note({"k": "claude", "text": text})
+                self.emit(t="say_end")
+            saying = None
 
         try:
             for line in proc.stdout:
@@ -264,6 +276,9 @@ class AgyMixin:
                 cid = event.get("conversation_id") or (event.get("result") or {}).get("conversation_id")
                 if cid and SESSION_ID.fullmatch(cid) and not self.session_id:
                     self.session_id = cid
+                    if self._unlogged:
+                        _record(cid, self._unlogged)
+                        self._unlogged = []
                 kind = event.get("event")
                 if kind == "step_update":
                     step = event.get("step_update") or {}
@@ -274,8 +289,9 @@ class AgyMixin:
                             if saying != index:
                                 close_say()
                                 saying = index
+                                self.partial = ""
                                 self.emit(t="say_start")
-                            said.append(delta)
+                            self.partial += delta
                             self.emit(t="say", text=delta)
                         if state != "ACTIVE":
                             if saying == index:
@@ -289,15 +305,17 @@ class AgyMixin:
                         close_say()
                         info = step.get("tool_info") or {}
                         if index not in tools:
-                            tools.add(index)
-                            name = str(step.get("tool_name") or info.get("name") or "tool")
-                            detail = _tool_detail(info)
-                            self.emit(t="tool", name=name, detail=detail)
-                            log.append({"k": "tool", "name": name, "detail": detail})
-                        if state != "ACTIVE":
+                            pill = {"name": str(step.get("tool_name") or info.get("name") or "tool"),
+                                    "detail": _tool_detail(info)}
+                            tools[index] = pill
+                            self.open_tools.append(pill)
+                            self.emit(t="tool", **pill)
+                        if state != "ACTIVE" and tools[index] in self.open_tools:
                             ok = _tool_ok(state, info)
+                            self.open_tools.remove(tools[index])
+                            self._note({"k": "tool", **tools[index]})
+                            self._note({"k": "tool_done", "ok": ok})
                             self.emit(t="tool_done", ok=ok)
-                            log.append({"k": "tool_done", "ok": ok})
                 elif kind == "result":
                     close_say()
                     result = event.get("result") or {}
@@ -317,9 +335,11 @@ class AgyMixin:
             errors.close()
             proc.stdout.close()
             stopped = self._interrupted or status in ("CANCELED", "CANCELLED", "INTERRUPTED")
-            _record(self.session_id, log)
+            if self.partial.strip():
+                self._note({"k": "claude", "text": self.partial})
             with self.lock:
                 self.busy = False
+                self.partial = ""
                 self.open_tools = []
                 if context:
                     self.context = context

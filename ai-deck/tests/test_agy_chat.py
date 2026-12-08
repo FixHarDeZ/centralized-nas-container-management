@@ -43,7 +43,7 @@ if prompt == "fail":
     sys.exit(1)
 for n, line in enumerate(open({str(STREAM)!r})):
     print(line.rstrip(), flush=True)
-    if prompt == "wait" and n == 4:
+    if (prompt, n) in (("wait", 6), ("wait tool", 3)):
         time.sleep(60)
 ''')
     binary.chmod(0o755)
@@ -178,3 +178,41 @@ def test_stop(fake_agy):
 def test_chat_routes_agy_to_its_backend(fake_agy, monkeypatch):
     monkeypatch.setattr(chat, "AGENTS", {})
     assert isinstance(chat.agent_for("someone", "agy", cwd=str(fake_agy)), chat.AgyAgent)
+
+
+def test_reload_mid_turn_finds_question_steps_and_partial(fake_agy):
+    summaries(fake_agy / "data", [(CID, "", "earlier", "2026-12-08 05:30:25+00:00",
+                                   json.dumps(["file://" + str(fake_agy)]), "", 0)])
+    agent = chat.AgyAgent(cwd=str(fake_agy))
+    channel = agent.subscribe()
+    agent.send("first")
+    events_until(channel, "turn")
+    events_until(channel, "busy")
+    # Second turn, stopped mid-answer: what a reloading page reads.
+    agent.send("wait")
+    events = events_until(channel, "say")
+    while [e["t"] for e in events].count("say") < 2:
+        events.append(channel.get(timeout=5))
+    snap = agent.snapshot()
+    assert snap["partial"] == "The command ran and prin" and snap["tools"] == []
+    items = agy_backend.transcript(CID, str(fake_agy))
+    assert [i["k"] for i in items[4:]] == ["you", "tool", "tool_done"]
+    assert items[4]["text"] == "wait"
+    agent.interrupt()
+    events_until(channel, "turn")
+    assert agent.snapshot()["partial"] == ""
+    # The words already shown are kept once the turn is stopped.
+    assert agy_backend.transcript(CID, str(fake_agy))[-1] == {"k": "claude", "text": "The command ran and prin"}
+
+
+def test_running_tool_is_in_the_snapshot_not_the_transcript(fake_agy):
+    agent = chat.AgyAgent(cwd=str(fake_agy))
+    channel = agent.subscribe()
+    agent.send("wait tool")
+    events_until(channel, "tool")
+    assert agent.snapshot()["tools"] == [{"name": "run_command", "detail": "echo hi"}]
+    log = (fake_agy / "data" / "desk-chat" / (CID + ".jsonl")).read_text().splitlines()
+    assert [json.loads(line)["k"] for line in log] == ["you"]
+    agent.interrupt()
+    events_until(channel, "turn")
+    assert agent.snapshot()["tools"] == []
