@@ -3256,3 +3256,4 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
   container tests). post_presenter re-run on scratch copies: yuedpao-sleep-3 `Sleep Mode` 2.06 → 5.35-8.21 x68 beside
   her head; disc `Clean Cut` 5.14 → 1.85-3.41 x68 (frames checked, both off faces). male.txt rewritten `name | look`
   (portrait-visible traits only; backup `male.txt.bak-20261208`).
+- Closed 12-08 (user: "จบงาน commit push"): notes + README "Model fallbacks" committed `3979369`, pushed. No image change, no gateway restart, no open job.
