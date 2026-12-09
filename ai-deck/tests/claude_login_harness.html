@@ -124,6 +124,8 @@
       check(!panel.hidden && link.href.endsWith('state=second'), width + ': busy login preserves the pending sign-in link');
       win.rejectLogin = false;
       doc.getElementById('view-term').click();
+      win.output('\r\nLogin successful.\r\ndesk /work > ');
+      await delay(50);
       win.loginStatus = 'signed_in';
       win.dispatchEvent(new win.Event('focus'));
       await delay(50);
@@ -185,6 +187,15 @@
       chatEvent({seq: 9003, t: 'turn', status: 'done'});
       await delay(30);
       check(login.textContent === '✓ Signed in to Claude', width + ': a working turn clears the revoked mark');
+      // A fresh page knows nothing of the revocation and `claude auth login`
+      // was typed by hand: the waiting prompt alone brings the link.
+      win.output('\r\ndesk /work > claude auth login\r\nIf the browser didn\'t open, visit:\r\n'
+        + url.replace('state=fixture%2Bstate', 'state=byhand') + '\r\nPaste code here if prompted > ');
+      await delay(150);
+      check(!panel.hidden && link.href.endsWith('state=byhand'), width + ': waiting login offers its link while status reads signed in');
+      win.dispatchEvent(new win.Event('focus'));
+      await delay(50);
+      check(!panel.hidden && link.href.endsWith('state=byhand'), width + ': auth refresh keeps the link while login waits');
       let posted = win.posts.length;
       login.click();
       await delay(30);

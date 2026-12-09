@@ -227,8 +227,19 @@
     return found;
   }
 
+  // `claude auth login` sits at this prompt until the code is pasted. While
+  // it does, the link is wanted whatever `/api/auth` says: a login revoked on
+  // the server still reads "signed in" (12-09), and the panel stayed hidden
+  // with the only link wrapped over two rows xterm cannot open whole.
+  function claudeLoginWaiting() {
+    if (provider !== 'claude') return false;
+    const buffer = term.buffer.active;
+    const line = buffer.getLine(buffer.baseY + buffer.cursorY);
+    return !!line && /Paste code here/i.test(line.translateToString(true));
+  }
+
   term.onWriteParsed(() => {
-    if (!(provider === 'claude' || provider === 'agy') || signedIn()) return;
+    if (!(provider === 'claude' || provider === 'agy') || (signedIn() && !claudeLoginWaiting())) return;
     const buffer = term.buffer.active;
     const cursorRow = buffer.baseY + buffer.cursorY;
     let line = '', found = '';
@@ -2070,7 +2081,7 @@
       const data = DEMO ? { status: PARAMS.get('auth') || 'signed_out' }
         : response.ok ? await response.json() : { status: 'unknown' };
       authStatus = data.status;
-      if (signedIn()) clearClaudeLogin();
+      if (signedIn() && !claudeLoginWaiting()) clearClaudeLogin();
     } catch (_) { authStatus = 'unknown'; }
     finally {
       authPending = false;
