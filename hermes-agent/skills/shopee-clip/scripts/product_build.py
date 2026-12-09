@@ -310,7 +310,9 @@ def sub_width(line):
 
 
 def clear_subs(ass_text, shots, durs, xf, ref, notes):
-    """Move each VO sub off the product (subclear) -> the ass text to burn. Measuring errors never block."""
+    """Move each VO sub off the product (subclear) -> (the ass text to burn, one drawn rect per Dialogue row).
+    The rects go to report.json `sub_rects`, which autogfx headlines/stickers and graphics_layer --check read
+    (without them they assume the fixed band and can land a headline on a moved sub)."""
     import post_presenter as pp
     import subclear
     events = dialogues(ass_text)
@@ -326,10 +328,11 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes):
         for (i, _), b in zip(pts, got):
             boxes[i][seen.setdefault(i, 0)] = b
             seen[i] += 1
-    rows = {}
+    rows, rects = {}, []
     for (n, t0, t1, lines), bx in zip(events, boxes):
         w, h = subclear.size([sub_width(ln) for ln in lines])
         ch = subclear.choose(w, h, bx, None, mv=SUB_MARGINV, faceless=True)
+        rects.append([round(v) for v in ch["rect"]])
         label = f"sub {t0:.2f}-{t1:.2f} '{' / '.join(lines)[:24]}'"
         if ch["how"] == "moved":
             rows[n] = subclear.margins(ch, w)
@@ -338,7 +341,7 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes):
         elif ch["how"] == "stuck":
             notes.append(f"{label} overlaps the product ({ch['cover0']:.0%}) and no spot is clear of it - left in "
                          "the band (a close-up the product fills)")
-    return with_margins(ass_text, rows) if rows else ass_text
+    return (with_margins(ass_text, rows) if rows else ass_text), rects
 
 
 def set_marginv(ass_text, mv):
@@ -460,11 +463,12 @@ def main():
                 notes.append(why)
 
     ref = plan.get("product") or ("ref1.jpg" if os.path.exists(os.path.join(base, "ref1.jpg")) else None)
+    sub_rects = None
     if ref and not os.environ.get("NO_SUB_CLEAR"):
         with open(vo_ass, encoding="utf-8") as f:
             ass_text = f.read()
         try:
-            moved = clear_subs(ass_text, shots, durs, xf, P(ref), notes)
+            moved, sub_rects = clear_subs(ass_text, shots, durs, xf, P(ref), notes)
         except Exception as e:                       # a measuring error never blocks the build
             moved = ass_text
             notes.append(f"subtitles not checked against the product ({str(e)[:120]})")
@@ -527,6 +531,11 @@ def main():
               "v_dur": ffdur(out, "v:0"), "a_dur": ffdur(out, "a:0"),
               "pills": [(p["start"], p["end"], p["text"]) for p in pills],
               "subs": [(round(e["start"], 2), round(e["end"], 2), e.get("sub", e.get("say", ""))) for e in timeline]}
+    if sub_rects and len(sub_rects) == len(report["subs"]):     # Dialogue rows = timeline rows (gen_vo writes both)
+        report["sub_rects"] = sub_rects
+    elif sub_rects:
+        report["flags"].append(f"subs.ass has {len(sub_rects)} Dialogue rows, the timeline {len(report['subs'])}: "
+                               "moved subs cannot be handed to the graphics check - rebuild the VO files")
     if abs(report["v_dur"] - report["a_dur"]) > 0.1:
         report["flags"].append(f"audio {report['a_dur']:.2f}s != video {report['v_dur']:.2f}s")
     json.dump(report, open(os.path.join(wd, "report.json"), "w"), ensure_ascii=False, indent=1)

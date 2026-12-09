@@ -147,7 +147,8 @@ def test_clear_subs_moves_a_sub_off_the_wrench(monkeypatch):
     wrench = [120, 600, 560, 900]
     monkeypatch.setattr(pp, "product_boxes", lambda video, ref, times: ([wrench] * len(times), None))
     notes = []
-    out = pb.clear_subs(NEXTOOL_ASS, ["s1.mp4"], [10.0], 0.25, "ref1.jpg", notes)
+    out, rects = pb.clear_subs(NEXTOOL_ASS, ["s1.mp4"], [10.0], 0.25, "ref1.jpg", notes)
     assert out != NEXTOOL_ASS and any("moved off the product" in n for n in notes)
+    assert len(rects) == 2 and all(r[3] <= 700 for r in rects)          # both drawn above the wrench
     moved = [l for l in out.splitlines() if l.startswith("Dialogue:")][1].split(",", 9)
     assert int(moved[7]) > 465                             # climbed above the band: no face in a ✋ shot
