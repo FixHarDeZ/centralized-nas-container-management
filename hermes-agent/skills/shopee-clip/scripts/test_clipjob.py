@@ -2400,12 +2400,14 @@ def test_vision_gate_cli_fails_open(monkeypatch, capsys):
     assert json.loads(capsys.readouterr().out)["allow"] is True
 
 
-def test_plugin_shim_only_asks_for_vision(monkeypatch, capsys):
+def test_plugin_shim_only_asks_for_vision(tmp_path, monkeypatch, capsys):
     path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
     if not os.path.exists(path):
         pytest.skip("plugin source lives in the repo, not in the synced skills dir")
     spec2 = importlib.util.spec_from_file_location("cvg", path)
     shim = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(shim)
+    # an empty jobs dir: the live one holds whatever job IU has open (the 12-09 sync ran during create-go-16table)
+    monkeypatch.setattr(shim, "JOBS", str(tmp_path))
     calls = []
 
     class R:
