@@ -3258,6 +3258,17 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
   (portrait-visible traits only; backup `male.txt.bak-20261208`).
 - Closed 12-08 (user: "จบงาน commit push"): notes + README "Model fallbacks" committed `3979369`, pushed. No image change, no gateway restart, no open job.
 
+## 2026-12-08 (4) 📊 Which agy model/effort for clip work (bench, no config change)
+- Same read-only clip question (face gate + FACE_OK, headline≈sub echo → LAYOUT exit 2, male.txt `name | look`) via
+  `hermes chat --provider antigravity-subscription-directsdk -m M --reasoning E`, CLIPJOB_DIR=scratch, 1 run each:
+  hydrogen low 40 s/5 tools, medium 42 s/7; neon low 55 s/7, medium 60 s/8; carbon low 97 s/11, medium 79 s/11
+  (also opened fix-preferences/flow-driver); sonnet-5-5 low 60 s → empty reply + `NativeToolProtocolError` → fell back
+  to Claude Haiku mid-run; sonnet-5-5 medium 66 s ok. All Gemini answers correct on all 3 points.
+- Quota cost: 6 Gemini runs = 5h 99→89 %, weekly 99→96 %; 2 Claude-in-agy runs = 5h 100→72 %, weekly 100→86 %.
+- Plugin effort order = explicit Hermes effort > slug suffix > config, so the fallback inherits `agent.reasoning_effort:
+  low` (mimo needs low) — a `-medium` slug in fallback_providers would be overridden.
+- Verdict: keep `gemini-4-neon` (low). Hydrogen = faster alternative, Carbon slow + quota-hungry, Claude via agy no.
+
 ## 2026-12-08 (5) 👩‍👧 Mother + child cast for kids' products (Fix: "สินค้าเด็ก เช่นรถเข็นเด็ก ต้องมีแม่กับเด็กในคลิป")
 - Pull first: `make hermes-skills ARGS=--pull` = 0 live edits; `open_jobs: []`.
 - Found: 12 kids' products shipped 11-05..12-06 with the presenter alone (KENZZO, MALI BABY, Nikos bath toy,
@@ -3327,3 +3338,47 @@ soft fringe; คิม brown-black textured hair, boyish slim face) — AFTER th
 - Not proven yet: the builder on a real order — first 🧑 job after this: check its `shots` output against the
   board before `pack`.
 - Closed 12-08 (7) (user: "จบงาน"): code `d0c95c6`+`545bcfb`, notes `b326587`, all pushed; live synced at `545bcfb`, plugin 0.3.0 installed, gateway restarted, no open job. Other session's 12-08 (4) bench hunks left unstaged.
+
+## 2026-12-09 🎞 Veo 3.1 Lite = default Flow model + review of 9 jobs (12-08 pm → 12-09)
+Fix: "Omni 1.1 ถูกยกเลิก เหลือ Omni 1.2 แพงมาก อยากใช้ Veo 3.1 Lite เป็นตัวหลัก gen รอบละ 10 credit แต่ระบุวินาทีไม่ได้
+มี option ให้เลือก Omni 1.2 ได้" + "ตรวจคลิปเมื่อวานกับวันนี้ มีอะไร enhance ได้อีกไหม".
+- Pull first: 3 IU live edits (Q1 👩‍👧 button, partial board revision + Q3 kept, recorded look line, answered clarify
+  questions kept, angle specs, edge test on any hue); after commit 2 more (postsheet `--at` per element / no hand
+  hstack, reference side = intake read) → all ported, condensed (SKILL.md 15,354 / 15,360 B, house-rules 20,436 /
+  20,480; moved: dup rules + partial revision → run-mode-gates, look line → storyboard Character pick, wallshelf
+  anecdote + "give the split" → house-rules-history).
+- **Lite evidence = create-go-16fan (OPEN during the session, closed ~12:05):** planned Omni 6 + 4 s, Fix's files both
+  190 frames = 7.917 s @24 (Omni renders whole seconds: 107 shots 11-15..12-08 all 24×s frames) → final 15.5 s with a
+  ~3.3 s silent tail (shot 2's VO was sized for 4 s), shot 2 did NOT open on shot 1's last frame (wide re-framed set),
+  Thai speech fine (CER 0.07 / 0.22), ingest logged 18+12 = 30 credits for a ~20 spend (left as is, told Fix).
+- Built `bd8579b` + `80f12fc` (pushed, **live synced `80f12fc`**, 556 container / 534 local tests):
+  clipjob per-shot `model` (no field = omni), `new --model lite|omni` default lite = 8 s shots (`--seconds` ≠ 8 refused
+  on Lite), `cost` → `other` total + `cost --shots N`, `cost <job>` per shot, new `model JOB lite|omni [--shot K]
+  [--seconds]` (pending/packed/regen_approved only), pack header + every shot message = model · seconds · credits,
+  `ingest` reads the model off Fix's file (7.917 s = Lite → 10; whole seconds = Omni → 3/s, seconds corrected).
+  speccheck: `°`/`องศา` = spec unit (create-go 120 vs 90/30, IU caught it by eye). Docs: router Q2 8/16/24/32 (order
+  word `omni` → 10/20/30/40), board clarify asks the model (Lite ≈X / Omni ≈Y, timeout = Lite), house-rules Credits,
+  storyboard, prompt-pack (refusal → the OTHER model), project-state, product-mode, flow-driver model check + pitfalls.
+- Live smoke: `cost --shots 1` = Lite 10 (other Omni 24); `cost create-go-16fan` still Omni 6+4 (ingested before
+  deploy).
+- Review (sheets 1.5 fps `/opt/data/cache/scratch/review1209/`): 8 delivered + create-go.
+  | job | mode | min | verdict |
+  |---|---|---|---|
+  | saker-stroller | 🧑👩‍👧 📝 2 shots | 36 | ⚠ first family order: Flow drew mother+toddler cleanly; 4 subs sit on the CHILD's face (FLAG, Fix "ส่งแบบนี้เลย") |
+  | hyundai-hand-saw | 🧑 คิม | 17 | ⚠ both pills dropped (close-up) → headlines SK5 BLADE / EASY GRIP at his chin/neck |
+  | remothered-sw2/ps5 | 🎬 | 27 / 19 | ✅ (sw2: ~2.7 s red blurry trailer stretch) |
+  | bigone-box-135l | 🧑 เฮเซล | 41 | ✅ subs moved off the box |
+  | nextool-w20-pro | ✋ | 125 (117 = Fix's Flow time) | ⚠ subs cross the wrench/hands 0-2 s, 5-6 s |
+  | yuedpao-sleep-4 | 🧑 มุก | 24 | ✅ |
+  | avent-ultra-air | 🧑👩‍👧 ปุ้ย | 25 | ✅ baby clean, identity drift noted |
+  | create-go-16fan | 🧑 พีช | — | ⚠ Lite length/tail/continuity above |
+  Speed fixes hold: post 5-16 min, no post-box trip; shot builder proven on 4 real orders (gate fail → fixed ≤25 s);
+  kids cast 2/2 no refusal.
+- Proposals (not built, Fix decides): (1) family cast: move subs off every face like the product mover (saker);
+  (2) post trims a scene's dead tail > ~1.5 s after speech (Lite 8 s shots); (3) first Lite multi-shot order: learn
+  whether Lite takes start frame + chips together (create-go shot 2 jumped) — else plan 1-shot Lite or accept the cut;
+  (4) headline fallback keeps clear of chin/neck (hand-saw, sprayer); (5) ✋ product_build moves subs off the product;
+  (6) create-go credits row 30 → 20 if Fix confirms Lite.
+- Unproven: 🤖 on Lite (panel DOM, credit line), Lite with chip + product ingredients, the board's model question on a
+  real order, `ingest` auto-detect on a real Lite file (synthetic + the measured 190-frame signature only).
+
