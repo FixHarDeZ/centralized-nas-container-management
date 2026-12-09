@@ -38,7 +38,8 @@ BOARD_OK = "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" 
 
 
 def job(shots=3, mode="presenter", prod=None):
-    j = cj.new_job("t-1", mode, "Thing", "https://s.shopee.co.th/x", shots, ["/tmp/ref.jpg"], character="น้องมุก")
+    j = cj.new_job("t-1", mode, "Thing", "https://s.shopee.co.th/x", shots, ["/tmp/ref.jpg"], character="น้องมุก",
+                   model="omni")   # the tests before 2026-12-09 were written for Omni; Lite has its own below
     if prod:
         cj.set_production(j, prod)
     return j
@@ -702,15 +703,15 @@ def test_timeline_counts_clarify_waits():
 # ---------------------------------------------------------------- Omni 1.2 Flash: per-shot seconds and cost
 def test_shot_seconds_default_and_per_shot():
     assert [s["seconds"] for s in job(2)["shots"]] == [10, 10]
-    j = cj.new_job("t-2", "product", "Thing", "", 3, ["/tmp/r.jpg"], seconds="8,6,8")
+    j = cj.new_job("t-2", "product", "Thing", "", 3, ["/tmp/r.jpg"], seconds="8,6,8", model="omni")
     assert [s["seconds"] for s in j["shots"]] == [8, 6, 8]
-    assert [s["seconds"] for s in cj.new_job("t-3", "hands", "T", "", 2, ["/tmp/r.jpg"], seconds="8")["shots"]] == [8, 8]
+    assert [s["seconds"] for s in cj.new_job("t-3", "hands", "T", "", 2, ["/tmp/r.jpg"], seconds="8", model="omni")["shots"]] == [8, 8]
 
 
 def test_shot_seconds_refuses_the_double_rate_band_and_bad_counts():
     for bad in ("12", "8,15", "2", "8,6", "x"):
         with pytest.raises(cj.Refused):
-            cj.new_job("t-2", "product", "Thing", "", 3, ["/tmp/r.jpg"], seconds=bad)
+            cj.new_job("t-2", "product", "Thing", "", 3, ["/tmp/r.jpg"], seconds=bad, model="omni")
 
 
 def test_cost_is_per_second_and_names_the_model():
@@ -726,6 +727,107 @@ def test_cost_is_per_second_and_names_the_model():
 
 def test_old_job_without_seconds_reads_as_ten():
     assert cj.shot_seconds({"k": 1}) == 10
+
+
+# ---------------------------------------------------------------- Veo 3.1 Lite default (Fix 2026-12-09)
+def lite_job(shots=2, prod=None):
+    j = cj.new_job("l-1", "presenter", "Thing", "https://s.shopee.co.th/x", shots, ["/tmp/ref.jpg"], character="น้องมุก")
+    if prod:
+        cj.set_production(j, prod)
+    return j
+
+
+def test_new_defaults_to_lite_with_fixed_eight_second_shots():
+    j = lite_job(2)
+    assert j["model"] == "lite" and [(s["model"], s["seconds"]) for s in j["shots"]] == [("lite", 8), ("lite", 8)]
+    assert cj.new_job("l-2", "product", "T", "", 2, ["/tmp/r.jpg"], seconds="8")["shots"][1]["seconds"] == 8
+    with pytest.raises(cj.Refused, match="no length control"):
+        cj.new_job("l-2", "product", "T", "", 2, ["/tmp/r.jpg"], seconds="6,4")
+    with pytest.raises(cj.Refused, match="--model"):
+        cj.new_job("l-2", "product", "T", "", 1, ["/tmp/r.jpg"], model="veo")
+    assert "model" not in cj.new_job("g-1", "gameplay", "Game")
+
+
+def test_lite_cost_is_flat_per_generation_and_shows_the_omni_total():
+    c = cj.cost([8, 8], model="lite")
+    assert c["model"] == "Veo 3.1 Lite" and c["credits"] == [10, 10] and c["total"] == 20 and c["regen_one"] == 10
+    assert c["other"] == {"model": "Omni 1.2 Flash", "total": 48}
+    assert cj.cost([8, 6])["other"] == {"model": "Veo 3.1 Lite", "total": 20}
+    assert cj.job_cost(lite_job(3))["total"] == 30
+
+
+def test_an_old_shot_without_a_model_is_omni():
+    assert cj.shot_model({"k": 1, "seconds": 6}) == "omni" and cj.shot_seconds({"k": 1, "seconds": 6}) == 6
+    assert cj.est_credits({"k": 1, "seconds": 6}) == 18 and cj.est_credits({"k": 1, "model": "lite", "seconds": 6}) == 10
+
+
+def test_model_switch_moves_only_shots_not_rendered(tmp_path):
+    j = lite_job(2, prod="prompt"); j["workdir"] = str(tmp_path)
+    assert cj.set_model(j, "omni") == [1, 2]
+    assert j["model"] == "omni" and [(s["model"], s["seconds"]) for s in j["shots"]] == [("omni", 8), ("omni", 8)]
+    assert cj.job_cost(j)["total"] == 48
+    cj.ingest(j, 1, str(tmp_path / "a.mp4"))                       # shot 1 now has a file: it keeps its model
+    with pytest.raises(cj.Refused, match="before its render"):
+        cj.set_model(j, "lite", 1)
+    assert cj.set_model(j, "omni", 2, "6") == [2] and cj.shot(j, 2)["seconds"] == 6
+    assert cj.set_model(j, "lite", 2) == [2] and cj.shot_seconds(cj.shot(j, 2)) == 8 and j["model"] == "omni"
+    with pytest.raises(cj.Refused, match="no length control"):
+        cj.set_model(j, "lite", 2, "6")
+
+
+def test_ingest_reads_the_model_off_the_file(tmp_path, monkeypatch):
+    """create-go-16fan 2026-12-09: planned Omni 6 + 4 s, Fix rendered both on Lite (7.917 s), 30 credits logged."""
+    j = job(2, prod="prompt"); j["workdir"] = str(tmp_path)
+    cj.shot(j, 1)["seconds"], cj.shot(j, 2)["seconds"] = 6, 4
+    f = tmp_path / "in.mp4"; f.write_bytes(b"x")
+    monkeypatch.setattr(cj, "av_durations", lambda p: (7.916667, 7.936))
+    cj.ingest(j, 1, str(f))
+    s1 = cj.shot(j, 1)
+    assert (s1["model"], s1["seconds"]) == ("lite", 8) and s1["attempts"][-1]["credits"] == 10
+    assert s1["attempts"][-1]["model"] == "lite" and "rendered on Veo 3.1 Lite" in j["events"][-2]["msg"]
+    monkeypatch.setattr(cj, "av_durations", lambda p: (6.0, 6.03))
+    cj.ingest(j, 2, str(f))
+    s2 = cj.shot(j, 2)
+    assert (s2["model"], s2["seconds"]) == ("omni", 6) and s2["attempts"][-1]["credits"] == 18
+    j2 = lite_job(1, prod="prompt"); j2["workdir"] = str(tmp_path)
+    monkeypatch.setattr(cj, "av_durations", lambda p: (7.916667, 7.936))
+    n = len(j2["events"]); cj.ingest(j2, 1, str(f))
+    assert cj.shot(j2, 1)["attempts"][-1]["credits"] == 10 and len(j2["events"]) == n + 1   # as planned: no extra line
+    monkeypatch.setattr(cj, "av_durations", lambda p: (None, None))
+    assert cj.rendered_model(str(f)) is None and cj.rendered_model(str(tmp_path / "missing.mp4")) is None
+
+
+def test_lite_pack_names_the_model_and_has_no_seconds_setting(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d, files)) or {"message_id": 1})
+    monkeypatch.setattr(cj, "CHAR_DIR", str(tmp_path / "none"))
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text(LEDGER, encoding="utf-8")
+    cj.cmd_pack(j, None, False)
+    assert "Veo 3.1 Lite" in calls[0][1]["text"] and "ไม่มีช่องตั้งวินาที" in calls[0][1]["text"]
+    shot_msg = next(d["text"] for m, d, _ in calls if m == "sendMessage" and "[ช็อต 1 · l-1]" in d.get("text", ""))
+    assert "Veo 3.1 Lite · ~8 วิ" in shot_msg and "10 เครดิต" in shot_msg
+    assert "≈10 เครดิต" in calls[-1][1]["text"]
+
+
+def test_lite_vo_rate_reads_eight_seconds(tmp_path):
+    j = lite_job(1); j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text('VOICEOVER: "' + "ก" * 60 + '"\n', encoding="utf-8")
+    r = cj.vo_rate(j, 1)
+    assert r is None or r[1] == 8
+
+
+def test_cli_cost_and_model(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path))
+    assert cj.main(["cost", "--shots", "2"]) == 0
+    assert json.loads(capsys.readouterr().out)["total"] == 20
+    assert cj.main(["cost", "--model", "omni", "--seconds", "8,6"]) == 0
+    assert json.loads(capsys.readouterr().out)["total"] == 42
+    assert cj.main(["cost"]) == 1
+    capsys.readouterr()
+    j = lite_job(2, prod="prompt"); j["workdir"] = str(tmp_path / "w"); cj.save(j)
+    assert cj.main(["model", "l-1", "omni"]) == 0
+    o = json.loads(capsys.readouterr().out)
+    assert o["moved"] == [1, 2] and o["cost"]["total"] == 48 and o["model"] == {"1": "Omni 1.2 Flash", "2": "Omni 1.2 Flash"}
 
 
 def test_pack_sends_the_character_portrait_for_an_account_without_it(tmp_path, monkeypatch):
@@ -1296,7 +1398,7 @@ def test_pack_offers_the_takeover_button_with_start_shot_and_cost(tmp_path, monk
     calls = []
     monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d)) or {"message_id": 1})
     j = cj.new_job("t-1", "presenter", "Thing", "https://s.shopee.co.th/x", 2, ["/tmp/ref.jpg"],
-                   character="น้องมุก", seconds="8,6")
+                   character="น้องมุก", seconds="8,6", model="omni")
     cj.set_production(j, "prompt"); j["workdir"] = str(tmp_path)
     for k in (1, 2):
         (tmp_path / f"shot{k}.txt").write_text(LEDGER, encoding="utf-8")
@@ -1657,7 +1759,7 @@ def test_gameplay_new_needs_no_board(tmp_path, monkeypatch):
 
 def vo_job(tmp_path, seconds, lines):
     j = cj.new_job("v-1", "presenter", "Tee", "https://s.shopee.co.th/x", len(seconds), ["/tmp/ref.jpg"],
-                   workdir=str(tmp_path), character="น้องเนย", seconds=",".join(map(str, seconds)))
+                   workdir=str(tmp_path), character="น้องเนย", seconds=",".join(map(str, seconds)), model="omni")
     for k, line in enumerate(lines, 1):
         (tmp_path / f"shot{k}.txt").write_text(f'Scene.\nAudio (Thai voiceover): "{line}"\nmore\n' + LEDGER, encoding="utf-8")
     return j
@@ -2596,7 +2698,7 @@ def test_family_deliver_needs_the_family_post_report():
 def test_the_documented_family_prompt_passes_every_pack_gate(tmp_path):
     """references/kids-mode.md → Prompt, as written there, through what pack/reserve run back to back."""
     j = cj.new_job("t-1", "presenter", "รถเข็นเด็ก", "https://s.shopee.co.th/x", 1, ["/tmp/ref.jpg"],
-                   character="น้องมุก", cast="family", kid=KID, seconds="8")
+                   character="น้องมุก", cast="family", kid=KID, seconds="8", model="omni")
     j["workdir"] = str(tmp_path)
     (tmp_path / "shot1.txt").write_text(
         "The mother is the attached character chip. The child: " + KID + ".\n"
@@ -2703,7 +2805,7 @@ def test_shotbuild_refuses_a_missing_fixed_block(tmp_path, monkeypatch):
 
 def test_cli_shots_writes_the_files_and_runs_every_prompt_gate(tmp_path, monkeypatch):
     j = cj.new_job("t-1", "presenter", "ปั๊มลมพกพา", "https://s.shopee.co.th/x", 2, ["/tmp/ref.jpg"],
-                   character="น้องมุก", seconds="8,6")
+                   character="น้องมุก", seconds="8,6", model="omni")
     j["workdir"] = str(tmp_path)
     spec = tmp_path / "shots.json"; spec.write_text(json.dumps(SPEC, ensure_ascii=False), encoding="utf-8")
     r = cj.cmd_shots(j, str(spec))

@@ -14,6 +14,14 @@ def test_spec_tokens_read_number_and_unit():
     assert s.hits("ใช้คีมเชื่อมลวด800Aตัวนี้", ["800A"]) == ["800A"]
 
 
+def test_angles_are_specs():
+    """create-go-16fan 2026-12-09: order 120 องศา vs the ad's 90° / 30° — IU caught it by eye only."""
+    assert s.spec_tokens("ส่ายได้ 120 องศา") == {"DEG": {"120"}} and s.spec_tokens("ส่าย 90° ก้ม 30°") == {"DEG": {"90", "30"}}
+    assert s.conflicts(s.spec_tokens("พัดลม ส่าย 120องศา"), s.spec_tokens("ส่าย 90° ก้ม 30°")) == \
+        {"DEG": {"listing": ["120"], "photos": ["30", "90"]}}
+    assert s.hits("ส่ายกว้าง 120 องศา", ["120DEG", "90DEG"]) == ["120DEG"] and s.hits("หันได้ 90°", ["90DEG"]) == ["90DEG"]
+
+
 def test_conflict_only_when_no_listing_value_is_printed():
     """keem-herm-loud-800a 2026-11-27: listing 800A, the holder in Fix's photo prints 300A."""
     title = s.spec_tokens("คีมเชื่อมลวด 800A ด้ามจับถนัดมือ")

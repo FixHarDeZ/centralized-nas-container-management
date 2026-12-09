@@ -95,15 +95,15 @@ The portraits come from the main account: one crop per roster name from the Char
 under exactly the roster name. No portrait on disk = say so in the header message's follow-up and ask Fix which
 account he is on; never swap in another character silently. A face attached as a plain image holds less well
 than a saved character (unmeasured here): for a multi-shot 🧑 clip keep all shots on ONE account, and chain
-from the previous shot's last frame as usual. The model line in the header (`Omni 1.2 Flash · 720p · x1`) is
-what Fix sets in either account. Do NOT follow a pack with a settings restatement: the header carries the model
-line and every shot message carries `9:16 · <N> วิ`, so a follow-up line earns its place only with what the pack
+from the previous shot's last frame as usual. The model line in the header (`Veo 3.1 Lite · 720p · x1`, or
+Omni 1.2 Flash when Fix picked it) is what Fix sets in either account; a job mixing models names it per shot. Do NOT follow a pack with a settings restatement: the header carries the model
+line and every shot message carries `9:16 · <model> · <N> วิ · <credits>`, so a follow-up line earns its place only with what the pack
 does not say — the ≥5 min gap between submits, the per-shot credit estimate, a quota line he asked for.
 
 ## Credits
-Fix's own submits spend his Flow credits like 🤖. `ingest` records the published rate for the shot's length
-(3 credits/s at 720p) with `credits_est`, so the clip-log row has a number (it was `null` on six 📝 jobs of
-11-19..22). A different real figure from Fix goes into `--notes`.
+Fix's own submits spend his Flow credits like 🤖. `ingest` reads the model off his file (Lite = 7.917 s → 10;
+Omni = whole seconds → 3/s) and records that estimate with `credits_est`, so the clip-log row has a number (it was
+`null` on six 📝 jobs of 11-19..22). A different real figure from Fix: `ingest --credits N`.
 Credits short after his Q3 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
@@ -111,13 +111,12 @@ Credits short after his Q3 tap ("Credit ไม่พอ"): `production <job> pro
   auto-description of a Thai screenshot inverted `คุณจะได้รับเครดิตคืน` into "will NOT receive a refund" once,
   and the wrong number then went out as a status line that had to be retracted. A policy refusal
   (`การสร้างนี้อาจละเมิดนโยบายของเรา`) IS refunded: it costs nothing, and the answer is never "budget N extra credits".
-- **First move = the model, not the prompt: ask Fix to switch that shot to Omni 1.1 Flash** (Settings → model; same
-  prompt, same chips), and back to 1.2 for the next shot — Flow keeps the last model per project. ps2-hdd-175-pres shot 2 (2026-11-24): an
-  unchanged retry, plain gradient tiles instead of game covers, no character chip, no start frame — all refused on
-  1.2 (80 min); Fix tried 1.1 and it rendered first time. 1.1 = 1.5 cr/s (6 s = 9): ingest that file with
-  `--credits 9` (the default records the 1.2 estimate). Omni 1.1 leaves Flow on 2026-12-05; after that the
-  fallback model is Veo 3.1 Lite (cost unread — ask Fix to read its credit line).
-- **Refused on BOTH Omni 1.2 and 1.1 = the model is not the variable — the trigger is in what you attached OR
+- **First move = the model, not the prompt: ask Fix to switch that shot to the OTHER model** (Lite ↔ Omni 1.2;
+  Settings → model; same prompt, same chips; the cost of the switch in the question), then back for the next shot —
+  Flow keeps the last model per project. Record it: `clipjob.py model <job> omni|lite --shot K` (+ `pack --shot K`
+  when the header must change); his file's length corrects it anyway at `ingest`. ps2-hdd-175-pres shot 2
+  (2026-11-24): every retry refused on Omni 1.2 (80 min), Omni 1.1 rendered first time (1.1 left Flow 12-05).
+- **Refused on BOTH models = the model is not the variable — the trigger is in what you attached OR
   what the prompt SAYS.** Attachments first: a person portrait attached as an Ingredient rather than a Character
   chip is the usual image-side culprit — drop it, describe the presenter in the prompt with the gender stated
   explicitly, rewrite, then `clipjob.py pack <job> --shot K` (prompt only: refs and character portrait are not

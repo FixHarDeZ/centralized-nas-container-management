@@ -32,8 +32,8 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 - **TRIAL (Fix 2026-11-24, next 🧑 / ✋ order only): a scene plate before shot 1** — Image tab, 0 credits,
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
   Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped`.
-- **Model check before every `reserve`:** the Settings panel reads `Omni 1.2 Flash` and its credit line 3/s (6 s = 18).
-  1.5/s = the project is still on Omni 1.1 (settings persist after a refusal workaround): switch back first.
+- **Model check before every `reserve`:** panel model = the shot's (`clipjob.py status` → `model`); credit line =
+  `clipjob.py cost <job>` (Lite 10, no Length; Omni 1.2 3/s). Flow keeps the last model: switch back first.
 - **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
   attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.

@@ -7,22 +7,22 @@
 > (known edit ids, roster, last character), `/opt/data/clips/work/<job>` (job workdirs).
 
 ## Credits
-- **Model = Omni 1.2 Flash** (Omni 1.1 Flash and Veo 3.1 Fast/Quality leave Flow on 2026-12-05; Veo 3.1 Lite stays,
-  4/6/8 s, cost not known here). 720p = 3 credits/s for seconds 1–10 — **now measured on Fix's account** from the
-  Settings panel's `Generating will use N credits` (Omni 1.2: 6 s → 18, 7 s → 21, 8 s → 24; Omni 1.1 measured
-  cheaper at 1.5/s: 8 s → 12). Unmeasured: 6/s for seconds 11–15, the 360p rates. So 720p: 6 s = 18, 8 s = 24, 10 s = 30, 15 s = 60. Estimate with
-  `clipjob.py cost --seconds 8,6`. Every account has 50/day (≈16 s at 720p); Pro adds 1,000/month.
-- **Spend less on 1.2 (twice the 1.1 price):** (1) a shot is as long as its speech needs (~4 Thai syllables/s):
-  6–8 s is normal, 10 s only when the line fills it — pass `--seconds`. The clip is the SUM of its shots (post
-  adds no seconds: cards and end cards are overlays), so a "20 วิ" order planned as 8 + 8 is a 16 s clip for
-  ≈48 instead of ≈60; put the real total on the board and let Fix approve it. (2) Never 11–15 s: two shots are
-  cheaper. (3) One regen that repeats the same defect = stop and ask (router step 10); gta6 2026-11-14 paid three
-  generations for the same wrong cover. (4) A product Flow cannot hold (new game cover art, rigid rack) is not
-  fixed by a reworded prompt: offer 🎬/📦 or a post insert of the real photo. A 360p generation saved at 720p
-  is reported as a third of the price but softer, and is untested here: only when Fix says so (`cost --res 360p`).
-- **The board's quota line = `clipjob.py credits` → `line`, verbatim** (one file, Fix 2026-12-05: every 12-04 board
-  grepped old jobs and quoted 144 from 26 พ.ย. with the 29 พ.ย. reset long past; the line now says a passed reset is
-  unread). A live read (account menu → `Account details` → `N Google Flow credits`, `Resets <date>`;
+- **Model = Veo 3.1 Lite by default** (Fix 2026-12-09: Omni 1.2 costs ~3×, 1.1 is gone): 10 credits per
+  generation, no Length control, every render ~8 s (190 frames = 7.917 s; create-go-16fan planned 6 + 4 s, got 8 + 8
+  = 15.5 s with a silent tail). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
+  --seconds 8,8`), no `--seconds` on `new`. 50 credits/day = 5 Lite shots.
+- **Omni 1.2 Flash = Fix's pick, per job or per shot:** 720p 3 credits/s, 3–10 s (8 s = 24; 11–15 s bill double:
+  never). Order word `omni` → `new --model omni --seconds …` (speech-sized); otherwise the model question at
+  the board (timeout = Lite; Omni tap → `new --model omni --seconds` = the board's 8 s; later: `clipjob.py model`). Quote both
+  totals (`cost` → `total` + `other`). A refusal on one model → that shot on the other (`prompt-pack.md`).
+- 📝: Fix sets the model in his Flow; `ingest` reads it off the file (7.917 s = Lite, whole seconds = Omni) and fixes
+  the shot's model + estimate — a Lite file is 8 s by design, never a defect. Unproven on Lite (first jobs = trial,
+  ⚠️ on the board): chip + product ingredients together, a start frame for shot ≥2 (create-go shot 2 did not open on
+  the sent frame; its Thai speech held).
+- A regen that repeats the same defect = stop and ask (router step 10); a product Flow cannot hold (new game cover,
+  rigid rack) is not fixed by rewording: offer 🎬/📦 or a post insert of the real photo.
+- **The board's quota line = `clipjob.py credits` → `line`, verbatim** (Fix 2026-12-05: 12-04 boards quoted a stale
+  144 past its reset; the line says a passed reset is unread). A live read (account menu → `Account details` → `N Google Flow credits`, `Resets <date>`;
   `flow-driver` → `flow-browser-env.md`) or Fix's figure → `credits --set N --src 'live read'|'Fix' [--reset
   YYYY-MM-DD]` at once. Never launch Chrome pre-approval for that number; the account pools far above 50/day, so
   never write "ต้องรอรอบโควต้า" from a 50/day sum.
@@ -30,8 +30,8 @@
 - Never edit inside Flow (40 credits per edit). Never retry a failed submit with his credits without saying so.
 - **Do not pre-run `verify-clip.py` before `deliver`** (`deliver` runs it; the copy it leaves in Downloads can make
   `deliver` refuse as a resend). If `deliver` refuses so, delete that copy from both Downloads dirs and re-run it.
-- Credit approval is per product and per question; put the cost inside the question text.
-- **Reported spend = the clip-log row's `credits`** (every attempt, regens included); never shots × a rate.
+- Credit approval is per product and per question, cost in the question text. Reported spend = the clip-log
+  row's `credits` (every attempt), never shots × a rate.
 
 ## Running an order
 - **After the order, run end to end without per-step confirmation** (Fix: "หลังผมสั่งครั้งแรกทำตั้งแต่ต้นจนจบได้เลยนะ").
@@ -56,8 +56,6 @@
 - **First `unusual activity` card → stop driving Flow** (clipjob falls back to the prompt pack; `flow-browser-env.md` →
   Manual mode). No retry, no cookie clearing.
 - **Fix cannot inspect the Flow UI.** Verify from the DOM and read-backs and report results as text; never ask him to look.
-- **When he says it is slow, give the split.** A measured 10 s run took 47 min end to end with ~12 min of render; the rest
-  was image prep, chip cycles, vision reads and an upload timeout. Do image prep while the render runs and batch vision reads.
 - **A queue of clips:** start clip N+1's submit before composing clip N's delivery (clipjob paces submits across jobs).
   Compute clip N+1's hook and character only after clip N's log row is written, and frame-check every clip on its own.
 - **A new ORDER arriving while another job is mid-run:** capture it at once — `intake` + a note
@@ -77,6 +75,8 @@
   A reply that carries images or prose but no chosen option is input, not an answer: use the material, re-ask once,
   hold at zero spend. New input (re-sent order, prose) re-opens the SAME ask once (approval+Q3, zero
   spend till a tap; prose never approves) — no new intake/job, no Q1/Q2 already answered.
+  **The answered questions of a partly answered clarify are his answers:** `note` each at once (driver, model,
+  count/spec pick) so a timeout or resume never re-asks them; only the unanswered one is re-asked, once.
   A FLAG question follows the same rule (after the one re-ask times out, run `deliver` with
   `--ack "<flag>=zero-spend default (clarify timed out)"`) — the ack value must state it is the timeout default,
   never pretend Fix chose it.
@@ -104,7 +104,7 @@ reads; reserve reads for idcheck, plate gate, post frame sheet, cover. Per job (
 **Photo-gate cap = 3 reads before the board** (intake sheet + ONE candidate sheet + ≤1 locator); one identity
 read may follow the approval: `product-image-prep.md` → Photo-gate cap.
 **A plugin BLOCKS the call at budget + 2 and at the 3rd RE-read since Fix's last message** (same picture again,
-or a `cache/scratch/` crop; wallshelf-304: 1 h 53 min, 14 reads on which way the shelf folds, Fix "นานมาก").
+or a `cache/scratch/` crop).
 Blocked = decide, or send Fix ONE line asking the exact fact and end the turn (his reply resets the count).
 **A physical fact a photo leaves open (fold direction, which side opens, part count) is Fix's to answer: ask
 after two reads.** Fix asked for another look → `clipjob.py vision-more <job> --fix "<his words>"` (+3). Chip identity is `flow-driver/scripts/chipcheck.py` (pixels, 0 vision; Fix 2026-11-23).
@@ -171,6 +171,8 @@ newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person).
 - **No size, dimension, capacity or load numbers**, spoken or on screen, unless Fix's brief supplies them for this clip.
   Drop them even when a photo prints them, and name what you dropped in the delivery. Conflicting specs across listing,
   ad and label are omitted until Fix picks one.
+- **Angles are specs** (`°`/`องศา`, scanned by `speccheck` since 2026-12-09): a conflict = a `🚫` board line with both
+  values and "บอกได้ถ้าจะให้ใช้ค่าไหน"; the approval buttons never pick a spec.
 - **A second value of the same unit that exists ONLY in Fix's title (100W/240W, 500GB/1TB) is a variant list, not a
   conflicting spec:** the value the product's own label prints is label-backed and may be used (pill/VO under the
   rules above); the other value never enters VO, pills, subs or cover, and the board states which value you kept and

@@ -13,7 +13,7 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   it reads only that block); the VO script itself carries no link line (`product_build` refuses one in its subs).
 - Use the reference photo as the Ingredient on every shot, the same as 🧑. The product must not drift
   between shots. Check it in each shot's frame verdict.
-- Shots are 3–10 s (one Omni 1.2 Flash generation, `--seconds`; 3 credits/s, so no spare seconds beyond the VO need). Plan ~1–2 s more footage than the VO needs (`fit()` holds the last frame when the
+- Shots are ~8 s on Veo 3.1 Lite (default, 10 credits, no seconds control) or 3–10 s on Omni 1.2 when Fix picks it (`--model omni --seconds`; 3 credits/s, so no spare seconds beyond the VO need). Plan ~1–2 s more footage than the VO needs (`fit()` holds the last frame when the
   footage is short, and flags a hold >2 s).
 
 ## Voiceover = the gameplay recipe

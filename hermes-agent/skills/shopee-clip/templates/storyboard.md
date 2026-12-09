@@ -26,14 +26,14 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
-- Shot length: one Flow generation is 3–10 s (Omni 1.2 Flash, 3 credits/s at 720p). Give each shot the seconds
-  its speech or action needs (6–8 s normal; ~4 Thai syllables/s) and pass them as `clipjob.py new --seconds 8,6`.
-  Never 11–15 s (double rate). The clip length is the sum of the shots (post adds none): show that total on the
-  board. Example, a "20 วิ" 🧑 order: 8 + 8 = 16 s ≈48 credits, or 10 + 10 = 20 s ≈60; Fix picks with the
-  approval tap, and the board marks which option fits what is left in the account (read the live balance first,
-  `house-rules.md` → Credits) — 10 + 10 = 60 does not, and a regen on
-  top of 48 usually does not either (`house-rules.md` → Credits).
-- **Keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the  control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
+- Shot length (Fix 2026-12-09): **Veo 3.1 Lite (default) renders every shot ~8 s for 10 credits, no seconds
+  control** — plan 8 s shots and fill each VO line to 8 s (`clipjob.py vofit … --seconds 8,8`; a short line leaves a
+  silent tail or Flow pads it by repeating). A "20 วิ" order = 16 s ≈20 or 24 s ≈30 on the approval buttons.
+  Omni 1.2 (Fix's pick: an order word or the board's model question) = 3–10 s per shot sized to the speech
+  (6–8 s normal; ~4 Thai syllables/s), 3 credits/s, `new --model omni --seconds 8,6`, never 11–15 s (double rate).
+  The clip length is the sum of the shots (post adds none): show that total on the board, and mark which option
+  fits what is left in the account (`house-rules.md` → Credits).
+- **Omni: keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the  control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
 - **An ODD ordered length no split can hit exactly (สั่ง 15 วิ, 2 shots) is the same fork shape, settled BEFORE
   the board:** put the nearest expressible totals on the approval buttons (`ผ่าน 8+8 = 16 วิ (≈48 เครดิต)`,
   `ผ่าน 8+6 = 14 วิ (≈42 เครดิต)`, `แก้ storyboard`, `ยกเลิก`) and say the mismatch in the question text — one
@@ -163,8 +163,8 @@ phone; a correction (`02 ไม่ใช่ wine เป็นน้ำตาล�
 **กราฟิก: promise only what `autogfx` places** (`presenter-graphics.md` top): `pill "<EN ≤2 words>"`, `zoom <beat> (หน้า/สินค้า)`, `สติกเกอร์สินค้า` (cut-out; never write a TIME on this promise — `autogfx gfx` picks the window from where free
 wall exists, not from the beat you had in mind, so a board that says "ท้ายช็อต" ships a mid-clip sticker and turns
 into a delivery note; write `สติกเกอร์สินค้า (ถ้ามีที่วาง)` and let the tool place it), `headline "<คำ>"`, and `sticker sparkle/heart` — the vector sticker is the one element with NO flag: `autogfx.py gfx` places it itself, one per ~2.6 s window with the kind cycling sparkle → star → heart, so a Fix ask for 「อีโมจิ/น่ารัก ๆ/ sparkle」 goes on the board as a sticker promise and lands without a flag. Emoji themselves go in the Thai caption at `deliver`, never in the Flow prompt (the ON-SCREEN TEXT block bans emoji there, so Flow would draw them) and never in the Thai subs. Each may be left out when it does not fit the real frames; the board says "ถ้ามีที่วาง" once, not per item.
-**Shot count, seconds per shot, per-shot credits and the total are MANDATORY lines (Fix 2026-11-09).** Credits, Omni 1.2 Flash 720p x1 = 3 per second (4 s = 12, 6 s = 18, 8 s = 24, 10 s = 30; `clipjob.py cost --seconds 8,6`); published rates, not measured here yet, so mark every figure `≈`. Size each shot to its speech (6–8 s normal), never above 10 s, and cover the remaining clip seconds in post (0 credits). Before each submit read the Settings panel `Generating will use N credits`; if it differs from the board, tell Fix before generating.
-Then ask with `clarify`: `["ผ่าน เริ่ม gen (≈X เครดิต)", "แก้ storyboard", "ยกเลิก"]`. Unanswered = zero spend, no generation.
+**Shot count, seconds per shot, per-shot credits and the total are MANDATORY lines (Fix 2026-11-09).** Credits: Veo 3.1 Lite = 10 per shot (`clipjob.py cost --shots N`); Omni 1.2 Flash 720p x1 = 3 per second (6 s = 18, 8 s = 24, 10 s = 30; `cost --model omni --seconds 8,6`, sized to the speech, never above 10 s). Mark every figure `≈`. Before each submit read the Settings panel `Generating will use N credits`; if it differs from the board, tell Fix before generating.
+Then ask with `clarify`: `["ผ่าน เริ่ม gen (≈X เครดิต)", "แก้ storyboard", "ยกเลิก"]`. Unanswered = zero spend, no generation. The same clarify asks the model: `["Veo 3.1 Lite ≈X เครดิต (แนะนำ)", "Omni 1.2 ≈Y เครดิต"]` (`cost` → `total` / `other`; unanswered = Lite; skip it when the order already named the model).
 The board itself goes out FIRST as its own message (`S/send_status.py`, posts its first argument verbatim); the `clarify` carries only the buttons (router step 6) — a board stuffed into a question text is a wall of text on the phone. When the source images show two colourways, make the approval buttons carry the colour choice, so the same tap approves the board and resolves the colour. **The button cap is 4 and two asks can compete for it:** the quota length fork needs both split buttons because it decides the credits, so with three or more colourways there is no button left for colour — name the default colourway in the board body (what the ad's hero shows) with the route to change it (`บอกใน แก้ storyboard`) and keep the fork on the buttons. **The same slot carries a photo-gate fork** (use the partial ref / wait for a
 clean photo): put it on the approval buttons instead of asking it as its own question while the board is pending
 — one tap then approves AND picks, and a separate ask raised before the board goes out is a round-trip he often
@@ -184,6 +184,9 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
 5. [R/P 4s] flat bags stacked neatly in the wardrobe, presenter smiles - before/after card
 
 ## Character pick (🧑)
+- **The look line in shots.json's `presenter` = her RECORDED look**, never re-described from the portrait:
+  `grep -l "<name>" /opt/data/clips/work/*/shot1.txt` (clip-log notes carry it too); the portrait only for a face
+  never used (IU live edit 2026-12-08).
 - **A kids' product used with a child = mother + child** (`references/kids-mode.md`): the mother is this pick, the
   child is one `--kid` look line (no chip, no photo); name both on the board.
 - **`clipjob.py pick-character` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and

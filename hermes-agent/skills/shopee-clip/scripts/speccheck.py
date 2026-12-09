@@ -6,7 +6,7 @@ printed "300A ELECTRODE HOLDER". Hermes saw both (it searched "300A 800A") and s
 voiceover, a pill and the cover, and never told Fix — product-image-prep's "listing and the art disagree" rule says
 keep the number out and say so. This module turns that rule into a gate:
 
-  * spec_tokens(text)      -> {"A": {"800"}, "V": {"20"}} : a number + a unit (A V W kW mAh Ah Wh Nm rpm Hz GB TB,
+  * spec_tokens(text)      -> {"A": {"800"}, "V": {"20"}} : a number + a unit (A V W kW mAh Ah Wh Nm rpm Hz GB TB °,
                               Thai แอมป์ / โวลต์ / วัตต์ too). "999VF" / "2A2" (a letter or digit glued after the unit: a model code) is not a spec.
   * conflicts(title, imgs) -> per unit, the listing's values when NONE of them is printed on any photo while a photo
                               prints another value of that unit. A photo that prints both (a variant chart) = no
@@ -30,14 +30,16 @@ UNIT_MAP = {"a": "A", "amp": "A", "amps": "A", "แอมป์": "A", "แอ�
             "v": "V", "volt": "V", "volts": "V", "โวลต์": "V", "โวลท์": "V",
             "w": "W", "watt": "W", "watts": "W", "วัตต์": "W", "kw": "KW",
             "mah": "MAH", "ah": "AH", "wh": "WH", "nm": "NM", "n.m": "NM", "n·m": "NM", "rpm": "RPM", "hz": "HZ",
-            "gb": "GB", "tb": "TB"}
+            "gb": "GB", "tb": "TB",
+            # create-go-16fan 2026-12-09: the order said 120 องศา, the ad printed 90° / 30° — angles are specs too
+            "°": "DEG", "องศา": "DEG"}
 _UNITS = sorted(UNIT_MAP, key=len, reverse=True)
 # ASCII-only lookbehind: Python's \w is Unicode, so Thai glued to the number ("คีมเชื่อมลวด800A", a common Shopee
 # title) would hide it and switch the whole gate off
 SPEC_RE = re.compile(r"(?<![A-Za-z0-9_.,])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s?(" + "|".join(re.escape(u) for u in _UNITS)
                      + r")(?![A-Za-z0-9])", re.I)
 THAI_UNIT = {"A": ("แอมป์", "แอมแปร์", "แอมป"), "V": ("โวลต์", "โวลท์"), "W": ("วัตต์",), "KW": ("กิโลวัตต์",),
-             "MAH": ("มิลลิแอมป์",)}
+             "MAH": ("มิลลิแอมป์",), "DEG": ("องศา",)}
 
 
 def _num(s):

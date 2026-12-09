@@ -117,3 +117,6 @@ they differ (the router, `clipjob.py` and the 2026-11-10 question flow replaced 
 - 2026-11-25 (Hermes live edit): flow-state `roster_note` describes only the three characters added most recently;
   reading it alone left the original nine with no look to copy and tempted a generic description back in. The full
   roster (hair / outfit / backdrop, one entry per name) is `flow-driver/references/flow-steps.md` step 2.
+- Moved from house-rules 2026-12-09 (budget): wallshelf-304 spent 1 h 53 min on 14 vision reads of which way the shelf folds (Fix "นานมาก") — why the plugin blocks the 3rd re-read.
+- **(moved 2026-12-09) When he says it is slow, give the split.** A measured 10 s run took 47 min end to end with ~12 min of render; the rest
+  was image prep, chip cycles, vision reads and an upload timeout. Do image prep while the render runs and batch vision reads.

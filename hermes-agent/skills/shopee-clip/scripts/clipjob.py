@@ -12,11 +12,14 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py board JOB --check [--mode M]           # BEFORE the send: validate board.txt only (no stamp); --mode
                                                     # is required on either form when intake ran without one
                                                     # (status lists it) before Q1/board, so a lost context can resume
-  clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--seconds 8,6] [--ref IMG ...] [--character NAME] [--cast family --kid "<look>"]
+  clipjob.py new JOB --mode presenter|product|hands|gameplay --product "..." [--link URL] [--shots N] [--model lite|omni] [--seconds 8,6] [--ref IMG ...] [--character NAME] [--cast family --kid "<look>"]
+                                                    # --model: lite (default, Veo 3.1 Lite, every shot ~8 s, 10 cr)
+                                                    # or omni (Omni 1.2 Flash, --seconds 3-10, 3 cr/s) = Fix's pick
                                                     # on an intake job: fills it in (same slug)
   clipjob.py vofit "<line 1>" "<line 2>" --seconds 6,4   # each VO line vs its shot: chars, rate, fits, verdict
   clipjob.py shots JOB --spec <workdir>/shots.json       # writes every shot<K>.txt (shotbuild.py) + runs the gates
-  clipjob.py cost [JOB] [--seconds 8,6] [--res 720p|360p]   # estimated credits, Omni 1.2 Flash
+  clipjob.py cost [JOB] [--model lite|omni] [--seconds 8,6] [--res 720p|360p]   # estimated credits + the other model's total
+  clipjob.py model JOB lite|omni [--shot K] [--seconds N]   # switch the model of the shots not rendered yet (or shot K)
   clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only)
   clipjob.py reshape JOB --shots N [--seconds 10]   # change the shot plan before any render (no attempt on any shot)
   clipjob.py status [JOB]
@@ -98,8 +101,15 @@ CHAT = os.environ.get("CLIPJOB_CHAT", "8663614341")
 CLIP_LOG = os.environ.get("CLIP_LOG", "/opt/data/clips/logs/clip-log.jsonl")
 PACING_S = 300
 WAIT_CAP_S = 150           # one `reserve --wait` sleeps at most this long: the Hermes terminal tool times out at 180 s
-FLOW_MODEL = "Omni 1.2 Flash"   # Omni 1.1 Flash and Veo 3.1 Fast/Quality leave Flow on 2026-12-05
-SHOT_SECONDS = 10          # default and cap of one generation: seconds 11-15 bill at double rate
+# Fix 2026-12-09: Omni 1.1 is gone and Omni 1.2 costs too much to be the default -> Veo 3.1 Lite is the main model
+# (10 credits per generation, no seconds control); Omni 1.2 is the opt-in Fix picks per job (or per shot).
+MODELS = {"lite": "Veo 3.1 Lite", "omni": "Omni 1.2 Flash"}
+DEFAULT_MODEL = "lite"
+FLOW_MODEL = MODELS["omni"]   # Omni 1.1 Flash and Veo 3.1 Fast/Quality left Flow on 2026-12-05
+LITE_SECONDS = 8           # a Lite render is 190 frames = 7.917 s whatever the plan said (create-go-16fan 2026-12-09,
+                           # planned 6 + 4 s); Omni renders whole seconds (24 x s frames on 107 shots 11-15..12-08)
+LITE_CREDITS = 10          # per generation, Fix's figure 2026-12-09 (the Lite panel has no Length control)
+SHOT_SECONDS = 10          # Omni: default and cap of one generation: seconds 11-15 bill at double rate
 SHOT_MIN = 3
 # credits per second for a 3-10 s generation. 720p is measured (withat-softener 2026-11-15: Flow's panel read
 # "6 Sec · Generating will use 18 credits", an 8 s shot billed 24); 360p is a third-party figure. Flow's line
@@ -184,8 +194,24 @@ def iso(t=None):
     return dt.datetime.fromtimestamp(t if t is not None else now()).astimezone().isoformat(timespec="seconds")
 
 
-def parse_seconds(text, shots):
-    """'8' or '8,6,8' -> one length per shot. Empty = SHOT_SECONDS each."""
+def need_model(model):
+    if model not in MODELS:
+        raise Refused(f"--model must be one of {sorted(MODELS)} (lite = {MODELS['lite']}, omni = {MODELS['omni']})")
+    return model
+
+
+def parse_seconds(text, shots, model="omni"):
+    """'8' or '8,6,8' -> one length per shot. Empty = SHOT_SECONDS each (Lite: LITE_SECONDS, the only length)."""
+    if need_model(model) == "lite":
+        secs = [int(x) for x in str(text).split(",") if x.strip().isdigit()] if text else []
+        if text and (len(secs) != len(str(text).split(",")) or any(x != LITE_SECONDS for x in secs)):
+            raise Refused(f"{MODELS['lite']} has no length control: every shot renders ~{LITE_SECONDS} s. Drop "
+                          f"--seconds (size each VO line to {LITE_SECONDS} s with vofit), or --model omni when Fix "
+                          "picked Omni 1.2 for this job")
+        n = shots or len(secs)
+        if shots and secs and len(secs) not in (1, shots):
+            raise Refused(f"--seconds names {len(secs)} lengths for {shots} shots")
+        return [LITE_SECONDS] * n
     if not text:
         return [SHOT_SECONDS] * shots
     try:
@@ -203,18 +229,41 @@ def parse_seconds(text, shots):
     return secs
 
 
-def cost(secs, res="720p"):
-    """Estimated credits for the given shot lengths. An estimate: the Flow panel line is the truth."""
+def gen_credits(model, sec, res="720p"):
+    """One generation's credits: Lite is flat per generation, Omni bills per second."""
     if res not in RATE:
         raise Refused(f"--res must be one of {sorted(RATE)}")
-    per = [s * RATE[res] for s in secs]
-    return {"model": FLOW_MODEL, "res": res, "seconds": secs, "credits": per, "total": sum(per),
-            "regen_one": max(per) if per else 0,
+    return LITE_CREDITS if model == "lite" else sec * RATE[res]
+
+
+def cost(secs, res="720p", model="omni", models=None):
+    """Estimated credits for the given shot lengths (models: one per shot, for a job that mixes them) plus what
+    the same shots cost on the other model, so the board can put both in Fix's model question. An estimate: the
+    Flow panel line is the truth."""
+    models = list(models) if models else [need_model(model)] * len(secs)
+    per = [gen_credits(m, s, res) for m, s in zip(models, secs)]
+    names = sorted({MODELS[m] for m in models}) or [MODELS[need_model(model)]]
+    alt = {"model": "lite" if set(models) <= {"omni"} else "omni"}
+    alt["total"] = sum(gen_credits(alt["model"], LITE_SECONDS if alt["model"] == "lite" else s, res) for s in secs)
+    alt["model"] = MODELS[alt["model"]]
+    return {"model": " + ".join(names), "res": res, "seconds": secs, "credits": per, "total": sum(per),
+            "regen_one": max(per) if per else 0, "other": alt,
             "note": "estimate from published rates; quote Flow's 'Generating will use N credits' line when read"}
 
 
+def shot_model(s):
+    """A shot without a model field is from before 2026-12-09, when every shot was Omni."""
+    return s.get("model") or "omni"
+
+
 def shot_seconds(s):
+    if shot_model(s) == "lite":
+        return LITE_SECONDS
     return s.get("seconds") or SHOT_SECONDS
+
+
+def job_cost(j, res="720p"):
+    return cost([shot_seconds(s) for s in j["shots"]], res, models=[shot_model(s) for s in j["shots"]])
 
 
 def character_image(name):
@@ -226,7 +275,7 @@ def character_image(name):
 
 
 def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, character=None, seconds=None,
-            cast=None, kid=None):
+            cast=None, kid=None, model=None):
     if not JOB_RE.match(job):
         raise Refused("job slug must match [a-z0-9][a-z0-9-]{0,40}")
     if mode not in MODES:
@@ -238,19 +287,21 @@ def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, charact
     if mode in FLOW_MODES and not refs:
         raise Refused("Flow modes need at least one clean product photo (--ref) — run the photo gate first")
     cast_new_check(mode, product, cast, kid)
-    secs = parse_seconds(seconds, shots) if mode in FLOW_MODES else []
+    model = need_model(model or DEFAULT_MODEL)
+    secs = parse_seconds(seconds, shots, model) if mode in FLOW_MODES else []
     t = now()
     return {"job": job, "mode": mode, "product": product, "link": link, "status": "open",
             "production": None, "character": character, "refs": [os.path.abspath(r) for r in refs],
             **({"cast": cast, "kid": kid.strip()} if cast else {}),
+            **({"model": model} if mode in FLOW_MODES else {}),
             "workdir": workdir or os.path.join(WORK, job),
             "created": iso(t), "updated": iso(t), "fallback": None, "trouble": {},
-            "shots": fresh_shots(secs) if mode in FLOW_MODES else [],
+            "shots": fresh_shots(secs, model) if mode in FLOW_MODES else [],
             "events": [], "delivery": None}
 
 
-def fresh_shots(secs):
-    return [{"k": k, "seconds": sec, "state": "pending", "attempts": [], "raw": None, "file": None,
+def fresh_shots(secs, model="omni"):
+    return [{"k": k, "seconds": sec, "model": model, "state": "pending", "attempts": [], "raw": None, "file": None,
              "gates": None, "pack_msg": None} for k, sec in enumerate(secs, 1)]
 
 
@@ -264,11 +315,37 @@ def reshape(j, shots, seconds=None):
                       "spend; regenerate per shot, or cancel and open a new job")
     if not 1 <= shots <= 8:
         raise Refused("--shots 1..8")
-    secs = parse_seconds(seconds, shots)
+    model = j.get("model") or "omni"
+    secs = parse_seconds(seconds, shots, model)
     old = [shot_seconds(s) for s in j["shots"]]
-    j["shots"] = fresh_shots(secs)
+    j["shots"] = fresh_shots(secs, model)
     log(j, f"reshaped: {old} -> {secs}")
     return secs
+
+
+SWITCHABLE = ("pending", "packed", "regen_approved")
+
+
+def set_model(j, model, k=None, seconds=None):
+    """Fix's model pick for this job ("รอบนี้ใช้ Omni"), or for one shot (a refusal / a 🔁 on the other model).
+    Only shots not rendered yet move; a rendered shot keeps the model it was billed on. -> the shots moved."""
+    need_open(j); need_flow(j); need_model(model)
+    if k:
+        moving = [shot(j, k)]
+        if moving[0]["state"] not in SWITCHABLE:
+            raise Refused(f"shot {k} is {moving[0]['state']}: switch a model before its render (or after Fix's 🔁)")
+    else:
+        moving = [s for s in j["shots"] if s["state"] in SWITCHABLE]
+        if not moving:
+            raise Refused("no shot left to render on another model")
+    secs = (parse_seconds(seconds, len(moving), model) if seconds or model == "lite"
+            else [shot_seconds(s) for s in moving])   # Lite -> Omni keeps the 8 s plan unless --seconds
+    for s, sec in zip(moving, secs):
+        s["model"], s["seconds"] = model, sec
+    if not k:
+        j["model"] = model
+    log(j, f"model {MODELS[model]} for shot(s) {[s['k'] for s in moving]} ({secs} s)")
+    return [s["k"] for s in moving]
 
 
 INTAKE_LOOKBACK_S = 20 * 60   # intake runs in the order's first minutes; older files are not this order's
@@ -1344,7 +1421,22 @@ def set_edit_id(j, k, edit_id):
 
 
 def est_credits(s):
-    return shot_seconds(s) * RATE["720p"]
+    return gen_credits(shot_model(s), shot_seconds(s))
+
+
+def rendered_model(path):
+    """-> (model, seconds) read off a render, or None (no file / not a Flow length). Omni renders whole seconds
+    (24 fps x s frames, 107 shots 11-15..12-08); Veo 3.1 Lite renders 190 frames = 7.917 s (create-go-16fan)."""
+    if not path or not os.path.exists(path):
+        return None
+    v, _ = av_durations(path)
+    if not v:
+        return None
+    if abs(v - round(v)) <= 0.02 and SHOT_MIN <= round(v) <= 15:
+        return "omni", int(round(v))
+    if LITE_SECONDS - 0.5 <= v < LITE_SECONDS + 0.5:
+        return "lite", LITE_SECONDS
+    return None
 
 
 def submitted(j, k, edit_id=None, credits=None):
@@ -1352,7 +1444,7 @@ def submitted(j, k, edit_id=None, credits=None):
     if s["state"] != "submitting":
         raise Refused(f"shot {k} is {s['state']}, not submitting (reserve first)")
     s["state"] = "submitted"
-    s["attempts"][-1].update({"submitted_at": iso(), "edit_id": real_edit_id(edit_id),
+    s["attempts"][-1].update({"submitted_at": iso(), "edit_id": real_edit_id(edit_id), "model": shot_model(s),
                               "credits": credits if credits is not None else est_credits(s),
                               **({} if credits is not None else {"credits_est": True})})
     log(j, f"submitted shot {k} edit_id={edit_id}")
@@ -1408,12 +1500,19 @@ def spent_shots(j):
     return out
 
 
-def prompt_messages(job, k, total, prompt, seconds, chain=""):
+def model_line(model, seconds):
+    """What Fix sets in Flow for one shot."""
+    if model == "lite":
+        return f"{MODELS['lite']} · ~{LITE_SECONDS} วิ (ตั้งวินาทีไม่ได้) · {LITE_CREDITS} เครดิต"
+    return f"{MODELS['omni']} · {seconds} วิ · {gen_credits('omni', seconds)} เครดิต"
+
+
+def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
     """Telegram texts for one shot. Every part carries the tag, so a reply to any part maps back."""
     parts = [prompt[i:i + PROMPT_CHUNK] for i in range(0, len(prompt), PROMPT_CHUNK)] or [""]
     out = []
     for i, part in enumerate(parts, 1):
-        head = f"{shot_tag(job, k)} ช็อต {k}/{total} · 9:16 · {seconds} วิ"
+        head = f"{shot_tag(job, k)} ช็อต {k}/{total} · 9:16 · {model_line(model, seconds)}"
         if len(parts) > 1:
             head += f" · ส่วน {i}/{len(parts)} (ก๊อปทุกส่วนต่อกัน)"
         if i == 1:
@@ -1423,6 +1522,16 @@ def prompt_messages(job, k, total, prompt, seconds, chain=""):
             raise Refused(f"shot {k} prompt part {i} is {len(text)} chars after HTML escaping (> 4096)")
         out.append(text)
     return out
+
+
+def pack_model_text(j, targets):
+    models = {shot_model(shot(j, k)) for k in targets}
+    if models == {"lite"}:
+        return (f"โมเดล: {MODELS['lite']} · 720p · x1 · {LITE_CREDITS} เครดิต/ช็อต (ไม่มีช่องตั้งวินาที "
+                f"ออกมา ~{LITE_SECONDS} วิ)\n")
+    if models == {"omni"}:
+        return f"โมเดล: {MODELS['omni']} · 720p · x1 (ห้ามเกิน 10 วิ/ช็อต วินาทีที่ 11-15 คิดเครดิต 2 เท่า)\n"
+    return "โมเดล: ต่างกันรายช็อต ดูหัวข้อความของแต่ละช็อต · 720p · x1\n"
 
 
 def pack_targets(j, only=None):
@@ -1448,8 +1557,10 @@ def parse_tag(text):
 
 def ingest(j, k, path, credits=None):
     """Record Fix's file for shot k. -> the durable copy's path inside the job workdir (inbound media
-    caches are pruned by age; a 📝 job can wait a day for Fix). credits: the real figure when Fix says it
-    (a shot rendered on Omni 1.1 = half the 1.2 estimate; ps2-hdd-175-pres shot 2, 2026-11-24)."""
+    caches are pruned by age; a 📝 job can wait a day for Fix). credits: the real figure when Fix says it.
+    Fix picks the model in his own Flow, so the file decides: its length tells Lite (7.917 s) from Omni (whole
+    seconds), and the shot + its estimate follow the render (create-go-16fan 2026-12-09: planned Omni 6 + 4 s,
+    rendered on Lite, logged 30 credits for a 20-credit spend)."""
     need_open(j); need_flow(j)
     s = shot(j, k)
     if s["state"] == "approved" and j["production"] == "prompt":
@@ -1460,10 +1571,16 @@ def ingest(j, k, path, credits=None):
         raise Refused(f"shot {k} already has a file in review — Fix taps 🔁 first, then sends the new one")
     n = len(s["attempts"]) + 1
     dst = os.path.join(j["workdir"], f"shot{k}_a{n}{os.path.splitext(path)[1] or '.mp4'}")
+    got = rendered_model(path)
+    if got and got != (shot_model(s), shot_seconds(s)):
+        log(j, f"shot {k} rendered on {MODELS[got[0]]} ({got[1]} s); the plan said {MODELS[shot_model(s)]} "
+               f"({shot_seconds(s)} s)")
+        s["model"], s["seconds"] = got
     s["state"] = "submitted"
     # 📝: Fix renders in his own Flow, so the spend is the published rate for the shot's length (clip-log had
     # credits: null on six 📝 jobs of 11-19..22 — the board's quota line then under-counted the day)
     s["attempts"].append({"via": "prompt", "submitted_at": iso(), "file_in": dst, "source": os.path.abspath(path),
+                          "model": shot_model(s),
                           **({"credits": credits} if credits is not None
                              else {"credits": est_credits(s), "credits_est": True})})
     log(j, f"ingest shot {k}: {os.path.basename(path)} -> {os.path.basename(dst)}")
@@ -2773,7 +2890,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
                 + (f"ตัวละคร: {j['character']} (แนบจาก Characters ใน Flow ทุกช็อต"
                    + (" · account ที่ไม่มีตัวนี้ ให้แนบรูปตัวละครด้านล่างเป็น Ingredient แทน" if char_img else "")
                    + ")\n" if j.get("character") else "")
-                + f"โมเดล: {FLOW_MODEL} · 720p · x1 (ห้ามเกิน 10 วิ/ช็อต วินาทีที่ 11-15 คิดเครดิต 2 เท่า)\n"
+                + pack_model_text(j, targets)
                 + f"ช็อตที่ต้องทำ: {', '.join(map(str, targets))}\n\n"
                   "วิธีใช้: เซฟรูปอ้างอิงด้านล่างไปแนบใน Flow (Ingredients) → ก๊อป prompt ของแต่ละช็อต "
                   "→ gen ใน Flow → กด reply ข้อความ prompt ของช็อตนั้นแล้วแนบ mp4 กลับมา "
@@ -2808,7 +2925,8 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
             chain = (f"\nเฟรมเริ่ม: ส่ง mp4 ของช็อต {k - 1} กลับมาก่อน แล้วรอรูป 'เฟรมเริ่มของช็อต {k}' ที่ไอยูส่งให้ "
                      "แนบรูปนั้นเป็น start frame (ห้อง แสง ชุด จะต่อเนื่อง)")
         mid = None
-        for text in prompt_messages(j["job"], k, len(j["shots"]), prompt, shot_seconds(shot(j, k)), chain):
+        for text in prompt_messages(j["job"], k, len(j["shots"]), prompt, shot_seconds(shot(j, k)), chain,
+                                    shot_model(shot(j, k))):
             if not no_send:
                 r = tg("sendMessage", {"chat_id": CHAT, "text": text, "parse_mode": "HTML"})
                 mid = mid or r["message_id"]
@@ -3347,6 +3465,8 @@ def summary(j):
     out = {"job": j["job"], "mode": j["mode"], "production": j["production"], "status": j["status"],
            "product": j["product"], "updated": j["updated"],
            "shots": {s["k"]: s["state"] for s in j["shots"]}}
+    if j["shots"]:
+        out["model"] = {s["k"]: MODELS[shot_model(s)] for s in j["shots"]}
     if j.get("stage"):
         out["stage"] = j["stage"]
     if j.get("fallback"):
@@ -3365,7 +3485,8 @@ def main(argv=None):
     s.add_argument("--workdir"); s.add_argument("--character")
     s.add_argument("--cast", choices=CASTS, help="family = mother (the --character chip) + a prompt-described child")
     s.add_argument("--kid", help="family cast: the child's look line (age with unit, hair, outfit), verbatim in every shot")
-    s.add_argument("--seconds", help="per-shot length: 8 or 8,6,8 (3-10, default 10)")
+    s.add_argument("--seconds", help="Omni only: per-shot length 8 or 8,6,8 (3-10, default 10)")
+    s.add_argument("--model", choices=sorted(MODELS), help="lite (default: Veo 3.1 Lite, ~8 s, 10 cr) | omni (Fix's pick)")
     s = sub.add_parser("board"); s.add_argument("job")
     s.add_argument("--hook-id"); s.add_argument("--mode", choices=MODES)
     s.add_argument("--check", action="store_true")
@@ -3379,7 +3500,10 @@ def main(argv=None):
     s = sub.add_parser("vofit"); s.add_argument("line", nargs="+"); s.add_argument("--seconds", required=True)
     s = sub.add_parser("shots"); s.add_argument("job"); s.add_argument("--spec", required=True)
     s = sub.add_parser("cost"); s.add_argument("job", nargs="?"); s.add_argument("--seconds")
-    s.add_argument("--res", default="720p")
+    s.add_argument("--res", default="720p"); s.add_argument("--model", choices=sorted(MODELS))
+    s.add_argument("--shots", type=int, default=0, help="Lite: how many shots (no --seconds)")
+    s = sub.add_parser("model"); s.add_argument("job"); s.add_argument("value", choices=sorted(MODELS))
+    s.add_argument("--shot", type=int); s.add_argument("--seconds")
     s = sub.add_parser("production"); s.add_argument("job"); s.add_argument("value", choices=["auto", "prompt"])
     s = sub.add_parser("reshape"); s.add_argument("job"); s.add_argument("--shots", type=int, required=True)
     s.add_argument("--seconds")
@@ -3400,7 +3524,8 @@ def main(argv=None):
                    help="attach no start frame this round (the chain line says so; the prompt must not ask for one)")
     s = sub.add_parser("ingest"); s.add_argument("job"); s.add_argument("file")
     s.add_argument("--reply-text"); s.add_argument("--shot", type=int)
-    s.add_argument("--credits", type=int, help="the real spend when Fix names it (Omni 1.1 = 1.5/s)")
+    s.add_argument("--credits", type=int, help="the real spend when Fix names it (the file's length already "
+                                                 "tells Lite from Omni)")
     s = sub.add_parser("scan"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("ready"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--raw"); s.add_argument("--frame"); s.add_argument("--identity"); s.add_argument("--pixel-ok")
@@ -3563,7 +3688,7 @@ def main(argv=None):
             if a.mode == "presenter" and a.character:
                 character_check(a.character)
             j = new_job(a.job, a.mode, a.product, a.link, a.shots, a.ref, a.workdir, a.character, a.seconds,
-                        a.cast, a.kid)
+                        a.cast, a.kid, a.model)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
             if old:
@@ -3631,10 +3756,11 @@ def main(argv=None):
                         "size --seconds from the line" if bad else "every line fits: put them on the board"})
         if a.cmd == "cost":
             if a.job:
-                return out(cost([shot_seconds(s) for s in load(a.job)["shots"]], a.res))
-            if not a.seconds:
-                raise Refused("cost needs a job or --seconds 8,6")
-            return out(cost(parse_seconds(a.seconds, 0), a.res))
+                return out(job_cost(load(a.job), a.res))
+            model = a.model or DEFAULT_MODEL
+            if not (a.seconds or (model == "lite" and a.shots)):
+                raise Refused("cost needs a job, --shots N (Lite) or --model omni --seconds 8,6")
+            return out(cost(parse_seconds(a.seconds, a.shots, model), a.res, model))
         if a.cmd == "status":
             if a.job:
                 j = load(a.job)
@@ -3707,9 +3833,16 @@ def main(argv=None):
         if a.cmd == "shots":
             need_open(j)
             return out(cmd_shots(j, a.spec))
+        if a.cmd == "model":
+            moved = set_model(j, a.value, a.shot, a.seconds); save(j)
+            packed = [k for k in moved if shot(j, k)["state"] == "packed"]
+            return out({**summary(j), "moved": moved, "cost": job_cost(j),
+                        "next": (f"clipjob.py pack {a.job} --shot K for shot(s) {packed}: the prompt Fix holds names "
+                                 "the old model" if packed and j["production"] == "prompt" else
+                                 "board / Q3 / pack quote the new cost")})
         if a.cmd == "reshape":
             secs = reshape(j, a.shots, a.seconds); save(j)
-            return out({**summary(j), "seconds": secs, "cost": cost(secs),
+            return out({**summary(j), "seconds": secs, "cost": job_cost(j),
                         "next": "rewrite shot<K>.txt for the new plan (delete the extra ones), then pack / reserve; a "
                                 "prompt message sent before the reshape now maps to the new shot of the same number"})
         if a.cmd == "reserve":

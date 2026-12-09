@@ -22,6 +22,9 @@ once with buttons before the board; never silently break the rule, and never sil
 asked for.
 
 ## Board stamp
+- **Partial revision** (one concrete edit named, the rest of the clarify timed out): apply it, re-send + re-stamp the
+  board, ask approval once; never wait for a fuller edit order that may not come. A question a `note` already
+  answers (Q3 driver, model) is left out of the re-ask.
 - Run `clipjob.py board <job> --hook-id <id>` right after the board message goes out and BEFORE the approval
   clarify — every board sent, a revised board too (the newest stamp counts). `<id>` = the hook on THAT board
   (`hooks.md` id, or `custom-<slug>-N` for Fix's own line); every stamped id counts as used in `perf.py pick-hook`.
@@ -70,7 +73,10 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
 - The senders parse no flags — `S/send_status.py "<line>"` posts its FIRST argument verbatim as the message body, so probing one with `--help` or any flag posts that literal text to the chat. Read the script's docstring instead of running it to ask what it does.
 
 ## Duplicate order — the same product arriving again
-A `clip-log.jsonl` row for that product does not say WHICH case this message is. Settle it before any spend:
+A `clip-log.jsonl` row for that product does not say WHICH case this message is. Settle it before any spend.
+**Not a duplicate** (no ask): the same game on another platform/edition/mode (reuse sources); a same-brand
+sibling SKU (a 📌 board line names the same-day sibling — grep the BRAND too, the noun grep misses it); another
+brand/model of the same type (note it).
 0. **A grep hit is not yet a duplicate:** print each hit WITH context (`grep -io ".\{0,15\}<word>.\{0,15\}"`)
    and read it — a type word sits inside unrelated words (`บรา` inside `แถบราคา`, a price phrase), so only a hit
    whose surrounding TEXT names the product type counts. Grep the MOST SPECIFIC noun the title gives
