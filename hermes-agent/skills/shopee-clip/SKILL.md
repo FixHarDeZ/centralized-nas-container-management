@@ -51,8 +51,8 @@ metadata:
    `footage` = 🎬, `presenter` (also in `presenter + graphic`) = 🧑; `+ graphic` names no mode (post, every mode). Rigid product: add one line (Flow redrew its parts 3 of 3).
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`): `["8 วิ (แนะนำ)", "16 วิ", "24 วิ", "32 วิ"]`
    (order says `omni`: 10/20/30/40 วิ). **🎬 skips Q2** (15–50 s from footage).
-   **Model** (`house-rules.md` → Credits): Veo 3.1 Lite by default = every shot ~8 s, 10 credits, N = round(length / 8);
-   Omni 1.2 only on Fix's pick = 3–10 s shots sized to the speech (`--seconds`), 3 credits/s. Clip = sum of shots.
+   **Model** (`house-rules.md` → Credits): Veo 3.1 Lite default = ~8 s shots, 10 cr each, N = round(length / 8);
+   Omni 1.2 on Fix's pick = 3–10 s shots (`--seconds`), 3 cr/s. Clip = sum of shots.
    A mode/length already named in the order is not asked again.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; it holds the state across resets (`note` at each stage)
@@ -86,8 +86,8 @@ metadata:
    gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Never write the character's
    name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Order voice (dialect/persona) binds even when the board's VO omits it: `templates/clip-prompt.md` → Order voice. Then:
-   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job;
-   Omni tapped at the board = `--model omni --seconds` of the board). Credits: `clipjob.py cost --shots N` (Omni:
+   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
+   Credits: `clipjob.py cost --shots N` (Omni:
    `--model omni --seconds 8,6`); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
 8. **Q3 — who drives Flow** (`clarify`, one question, cost in the text):
    `["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈<cost> เครดิต ถ้าติดจะสลับเป็นโหมด prompt ให้เอง)"]`.
@@ -119,8 +119,9 @@ metadata:
       then render. `autogfx` MEASURES every coordinate: never work one out by hand.
     - 📦/✋: `references/product-mode.md`: `product_build.py` (gameplay VO recipe), then
       `graphics_layer --report <workdir>/report.json`.
-    - Read `report.json` and every `FLAG:` line, then a frame sheet `S/postsheet.py` (`references/frame-check.md`)
-      and the cover: `references/poster-cover.md`.
+    - Read `report.json` and every `FLAG:` line, then ONE sheet `S/postsheet.py --out <sheet>.jpg` with every burned
+      element at `--at <start+0.3>=<label>` (never a hand-built hstack; `references/frame-check.md`), then the cover
+      (`references/poster-cover.md`).
 12. **Deliver — one command, nothing else sends the final clip:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     It refuses on any failed gate or a report flag Fix has not decided (one he passed: put it in `--notes`).

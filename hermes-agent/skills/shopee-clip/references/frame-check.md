@@ -35,7 +35,9 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   lining into `monochrome grey — matches the OTHER reference` on two shots of the same job, while the full-res
   ref-vs-frame pair read the identical colourway both times: so a sheet verdict of `wrong colourway` / `wrong
   lining colour` goes through that same full-res pairing (ask for the exact plaid and lining colours there)
-  before it becomes `--identity drift`. On a worn garment the lining can be in shadow or simply out of view at
+  before it becomes `--identity drift`. The same tile-size misread turns a BLACK product cut-out sticker into
+  `the white variant`: settle a sticker's colour/variant on a `crop` of the element's own region from the actual
+  frame, never on the sheet tile. On a worn garment the lining can be in shadow or simply out of view at
   that frame — that is `match`, not a colour flip.
   Conversely a full-res pairing that finds every part matching overrides the sheet's drift call the same way —
   the pixels decide, never the tile read. The confirmation runs BOTH ways: a part the tile claims is PRESENT is
@@ -64,6 +66,9 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
 - 📝 shots skip idcheck (Fix's file is his review), so the ONE post-sheet read also compares the product with its photo:
   `postsheet.py <final> --ref <workdir>/ref1.jpg --every 1.5 --out <sheet.jpg> [--at …]` puts REF first and samples the whole clip (the
   deli drill showed at 2-4 s and 6-7 s, between the pill and sub moments). Its ASK line carries the identity question.
+  **The reference side of that comparison is the INTAKE's description of `refN.jpg` — never spend a call re-reading
+  the reference photo to settle colour/variant** (the intake sheet already described it); spend the budget on the
+  zoomed RENDERED frame, which is the side that can actually be a defect.
   **Put every burned element on that SAME sheet with `--at <start+0.3>=<label>`** (headline, product sticker,
   sparkle — times from `report.json` / `gfx.json`): the `--every` cadence falls between the windows of a ~1 s
   element, so a separate element sheet costs a second read the budget rarely has — one read then settles
