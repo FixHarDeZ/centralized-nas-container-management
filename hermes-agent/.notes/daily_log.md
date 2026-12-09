@@ -3414,5 +3414,11 @@ Fix: "Omni 1.1 ถูกยกเลิก เหลือ Omni 1.2 แพงม
   `autogfx gfx` + 2 test headlines (y 262 / 192, above the subs at 452–522) → `graphics_layer --check` layout OK →
   render → `sub_linecheck` SUB STRUCTURE PASS (it already reads each event's MarginV).
 - No length gate in `deliver`: with the tail cut a Lite "16 วิ" order whose VO ends early ships ~13 s (create-go).
-- Watch: `create-go-16table` (opened 12:28, intake at sync) = first real run of the tail cut / new post.
-
+- `create-go-16table` (opened 12:28) ran on the new post and was delivered + auto-closed 13:18: 1 Lite shot,
+  credits logged 10 / lite (right), v_dur 7.54 s, speech to the end so `tail_cut_s` 0 (the cut still unproven on a
+  real order). 3 subs stuck on the fan (91–100 %, the fan fills the chest band), 1 moved; pill `3 SPEEDS` dropped
+  (close-up); 1 FLAG `นิ้ว` timing interpolated.
+- Session closed ("จบงาน"). Pending for Fix: nextool-style one-line sub wider than the 520 px safe box (gen_vo_natural
+  ass, pre-existing) — offered, not built. Watch: first real dead-tail cut (Lite multi-shot with a short VO), first
+  family order on the face mover, first ✋ order on the sub mover. Scratch replays in
+  `/opt/data/cache/scratch/replay1209/` (cg, sk, nx) can be deleted. Live `88cd230`, repo `f5cd50d`+notes.
