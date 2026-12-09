@@ -39,7 +39,7 @@
           if (String(path).includes('chat/options')) return {ok:true,json:async()=>({models:[]})};
           return {ok:true,json:async()=>({token:'',sessions:[],items:[],busy:false})};
         };
-        window.EventSource = class {close() {}};
+        window.EventSource = class {constructor() { window.testChat = this; } close() {}};
         window.WebSocket = class {
           static OPEN=1; static CONNECTING=0;
           constructor() { window.testSocket=this; this.readyState=0;
@@ -158,6 +158,51 @@
       await delay(30);
       check(doc.activeElement === field && field.selectionEnd === field.value.length,
         width + ': browsers without Clipboard API still offer manual copy');
+      // 12-09: the server revoked the stored login while `claude auth status`
+      // still read signed in, and the disabled "✓ Signed in" button left no
+      // way back to sign-in from the page.
+      win.testSocket.onclose();
+      win.testSocket.onopen();
+      win.output('ready\r\n');
+      win.loginStatus = 'signed_in';
+      win.dispatchEvent(new win.Event('focus'));
+      await delay(50);
+      const login = doc.getElementById('agent-login');
+      check(!login.disabled && login.textContent === '✓ Signed in to Claude', width + ': signed-in button stays clickable');
+      check(!!win.testChat?.onmessage, width + ': chat stream connected');
+      const chatEvent = ev => win.testChat.onmessage({data: JSON.stringify(ev)});
+      chatEvent({seq: 9001, t: 'turn', status: 'error', reason: 'api_error',
+        text: 'Failed to authenticate: OAuth token revoked. Please log in again or contact your administrator.'});
+      await delay(30);
+      check(login.textContent === 'Sign in again to Claude' && login.classList.contains('revoked')
+        && !login.classList.contains('signed-in'), width + ': revoked login turns the button back into sign-in');
+      const bubbleSignIn = [...doc.querySelectorAll('.bubble.err button')].find(b => b.textContent === 'Sign in again');
+      check(!!bubbleSignIn, width + ': failed turn offers sign in again');
+      win.dispatchEvent(new win.Event('focus'));
+      await delay(50);
+      check(login.textContent === 'Sign in again to Claude', width + ': stale "signed in" status does not hide the revoked login');
+      chatEvent({seq: 9002, t: 'turn', status: 'error', reason: 'api_error', text: 'Overloaded'});
+      chatEvent({seq: 9003, t: 'turn', status: 'done'});
+      await delay(30);
+      check(login.textContent === '✓ Signed in to Claude', width + ': a working turn clears the revoked mark');
+      let posted = win.posts.length;
+      login.click();
+      await delay(30);
+      check(win.posts.length === posted && login.textContent.includes('again'), width + ': one tap on a working login only arms');
+      login.click();
+      await delay(80);
+      check(win.posts.slice(posted).filter(path => path.includes('api/login')).length === 1, width + ': second tap starts a new login');
+      check(login.textContent === 'Sign in again to Claude', width + ': re-sign-in keeps sign-in mode while status still reads signed in');
+      win.output('\r\nIf the browser didn\'t open, visit:\r\n' + url.replace('state=fixture%2Bstate', 'state=reauth') + '\r\nPaste code here if prompted > ');
+      await delay(150);
+      check(!panel.hidden && link.href.endsWith('state=reauth'), width + ': re-sign-in link offered while status reads signed in');
+      posted = win.posts.length;
+      bubbleSignIn.click();
+      await delay(60);
+      check(win.posts.slice(posted).some(path => path.includes('api/login')), width + ': bubble button starts login');
+      win.loginStatus = 'signed_out';
+      win.dispatchEvent(new win.Event('focus'));
+      await delay(50);
       // Replay at the actual captured PTY dimensions. A tmux redraw clears
       // all 36 rows; replaying it into fewer rows would scroll away the URL.
       win.requestAnimationFrame = () => 0;

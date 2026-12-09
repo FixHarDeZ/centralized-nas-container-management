@@ -197,6 +197,11 @@ TOOL_RESULT_ID = re.compile(r'"tool_use_id"\s*:\s*"([^"]+)"')
 CLIPPED_USER = re.compile(r'"type"\s*:\s*"user"')
 CLIPPED_RESULT = re.compile(r'"type"\s*:\s*"tool_result"')
 CLIPPED_ERROR = re.compile(r'"is_error"\s*:\s*true')
+# A turn the server refused for the login itself (12-09: "Failed to
+# authenticate: OAuth token revoked. Please log in again…"). Same words the
+# page matches to offer sign-in again.
+LOGIN_REFUSED = re.compile(r'OAuth token (?:revoked|has expired)|Please (?:run /login|log in again)'
+                           r'|authentication_failed|Invalid (?:API key|bearer token)', re.I)
 
 
 def _skip_rest(handle, budget: int) -> int:
@@ -356,6 +361,10 @@ class Agent:
         self.partial = ""
         self.open_tools = []
         self.last_used = time.monotonic()
+        # Set when a turn failed on the login. The child holds its token in
+        # memory, so after `claude auth login` it would keep failing; the next
+        # send starts a fresh child (same session) that reads the new login.
+        self.login_refused = False
 
     # ── fan-out ───────────────────────────────────────────────────────────
     def subscribe(self) -> queue.Queue:
@@ -495,10 +504,11 @@ class Agent:
             effort = self.effort if effort is None else effort
             changed = (model, effort) != (self.model, self.effort)
             self.model, self.effort = model, effort
-            if changed and self.running():
+            if (changed or self.login_refused) and self.running():
                 resume = self.session_id or ""
                 self.stop_child()
                 self.start(resume=resume)
+            self.login_refused = False
             if not self.running():
                 self.start(resume=self.session_id or "")
             ok = self._write({
@@ -720,6 +730,8 @@ class Agent:
                 status = "stopped"
             elif event.get("is_error"):
                 status = "error"
+                if LOGIN_REFUSED.search(str(event.get("result") or "")):
+                    self.login_refused = True
             else:
                 status = "done"
             self.emit(

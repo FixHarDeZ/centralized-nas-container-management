@@ -228,7 +228,7 @@
   }
 
   term.onWriteParsed(() => {
-    if (!(provider === 'claude' || provider === 'agy') || authStatus === 'signed_in') return;
+    if (!(provider === 'claude' || provider === 'agy') || signedIn()) return;
     const buffer = term.buffer.active;
     const cursorRow = buffer.baseY + buffer.cursorY;
     let line = '', found = '';
@@ -1611,6 +1611,12 @@
     const box = add(el('div', 'bubble them err'));
     box.appendChild(el('div', null, text || 'ทำงานไม่สำเร็จ'));
     if (reason) box.appendChild(el('div', 'err-why', reason));
+    if (loginRevoked(text)) {
+      const signIn = el('button', 'retry', 'Sign in again');
+      signIn.type = 'button';
+      signIn.addEventListener('click', () => openAgent('api/login', loginButton));
+      box.appendChild(signIn);
+    }
     if (!lastSent && !lastAttachments.length) return;
     const retryText = lastSent, retryFiles = lastAttachments;
     const again = el('button', 'retry', 'ลองใหม่');
@@ -1764,6 +1770,7 @@
       stream.close(markdown);
       setChatBusy(false);
       settlePills();
+      if (ev.status === 'done') loginWorks();
       if (ev.status === 'stopped') note('หยุดแล้ว');
       else if (ev.status === 'error') failed(ev.text, ev.reason);
       addMeter(ev);
@@ -2017,6 +2024,43 @@
   loginButton.hidden = !supportsLogin;
   loginButton.textContent = 'Checking ' + providerName + ' sign-in…';
   let authStatus = 'unknown', authPending = false;
+  // `claude auth status` only reads the stored login; it never asks the
+  // server. A login revoked on the server still reads "signed in" (12-09:
+  // every chat turn failed "OAuth token revoked" while this button sat
+  // disabled at "✓ Signed in" — no way back but typing in the terminal).
+  // The failed turn is the server's word, so it flips the desk back to
+  // sign-in mode until a turn goes through; a second tap on "✓ Signed in"
+  // does the same for any failure the pattern does not know.
+  let authRevoked = false, reauthTimer = null;
+  const LOGIN_REVOKED = /OAuth token (?:revoked|has expired)|Please (?:run \/login|log in again)|authentication_failed|Invalid (?:API key|bearer token)/i;
+  function signedIn() { return authStatus === 'signed_in' && !authRevoked; }
+  function loginRevoked(text) {
+    if (!supportsLogin || !LOGIN_REVOKED.test(text || '')) return false;
+    authRevoked = true;
+    paintAuth();
+    return true;
+  }
+  function loginWorks() {
+    if (!authRevoked) return;
+    authRevoked = false;
+    paintAuth();
+  }
+  function disarmReauth() {
+    clearTimeout(reauthTimer);
+    reauthTimer = null;
+  }
+  function paintAuth() {
+    const revoked = authStatus === 'signed_in' && authRevoked;
+    loginButton.textContent = reauthTimer ? 'Tap again to sign in again'
+      : revoked ? 'Sign in again to ' + providerName
+      : authStatus === 'signed_in' ? '✓ Signed in to ' + providerName
+      : authStatus === 'signed_out' ? 'Sign in to ' + providerName : 'Check ' + providerName + ' sign-in';
+    loginButton.title = authStatus === 'unknown' ? 'Could not check sign-in. Click to retry.'
+      : revoked ? providerName + ' refused the saved login. Click to sign in again.'
+      : signedIn() ? 'Click twice to sign in again' : '';
+    loginButton.classList.toggle('signed-in', signedIn() && !reauthTimer);
+    loginButton.classList.toggle('revoked', revoked || !!reauthTimer);
+  }
   async function refreshAuth() {
     if (!supportsLogin || authPending || document.hidden) return;
     authPending = true;
@@ -2026,15 +2070,12 @@
       const data = DEMO ? { status: PARAMS.get('auth') || 'signed_out' }
         : response.ok ? await response.json() : { status: 'unknown' };
       authStatus = data.status;
-      if (authStatus === 'signed_in') clearClaudeLogin();
+      if (signedIn()) clearClaudeLogin();
     } catch (_) { authStatus = 'unknown'; }
     finally {
       authPending = false;
-      loginButton.disabled = authStatus === 'signed_in';
-      loginButton.textContent = authStatus === 'signed_in' ? '✓ Signed in to ' + providerName
-        : authStatus === 'signed_out' ? 'Sign in to ' + providerName : 'Check ' + providerName + ' sign-in';
-      loginButton.title = authStatus === 'unknown' ? 'Could not check sign-in. Click to retry.' : '';
-      loginButton.classList.toggle('signed-in', authStatus === 'signed_in');
+      loginButton.disabled = false;
+      paintAuth();
     }
   }
 
@@ -2134,8 +2175,20 @@
     }
   }
   loginButton.addEventListener('click', () => {
-    if (authStatus === 'signed_out') openAgent('api/login', loginButton);
-    else refreshAuth();
+    if (authStatus === 'signed_out' || (authStatus === 'signed_in' && authRevoked)) {
+      openAgent('api/login', loginButton);
+    } else if (authStatus === 'signed_in') {
+      // Two taps: a stray tap on a working login must not start a new one.
+      if (reauthTimer) {
+        disarmReauth();
+        authRevoked = true;
+        paintAuth();
+        openAgent('api/login', loginButton);
+      } else {
+        reauthTimer = setTimeout(() => { reauthTimer = null; paintAuth(); }, 4000);
+        paintAuth();
+      }
+    } else refreshAuth();
   });
   const startButton = document.getElementById('agent-start');
   startButton.addEventListener('click', () => openAgent('api/new', startButton));

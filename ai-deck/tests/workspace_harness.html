@@ -38,7 +38,11 @@ window.addEventListener('load', () => setTimeout(async () => {
     check(!desktop.getElementById('agent-login').hidden && !desktop.getElementById('agent-login').disabled, 'Signed-out Codex login offered');
     check(!mobile.getElementById('agent-login').hidden && mobile.getElementById('agent-login').textContent === 'Sign in to Claude', 'Signed-out Claude login offered');
     const signedIn = document.getElementById('signed-in').contentDocument.getElementById('agent-login');
-    check(signedIn.disabled && signedIn.textContent.includes('Signed in to Codex'), 'Signed-in Codex cannot launch duplicate login');
+    check(!signedIn.disabled && signedIn.textContent.includes('Signed in to Codex'), 'Signed-in Codex stays clickable for sign in again');
+    signedIn.click();
+    check(signedIn.textContent === 'Tap again to sign in again', 'One tap on a working login only arms');
+    await new Promise(resolve => setTimeout(resolve, 4200));
+    check(signedIn.textContent.includes('Signed in to Codex'), 'Armed sign in again times out');
     const unknown = document.getElementById('unknown').contentDocument.getElementById('agent-login');
     check(!unknown.disabled && unknown.textContent === 'Check Codex sign-in', 'Unknown auth offers status retry');
     const storage = desktopFrame.contentWindow.localStorage;

@@ -39,6 +39,11 @@ FAKE_AGENT = textwrap.dedent("""
                  "is_error": True, "terminal_reason": "aborted_tools", "result": None})
             continue
         text = msg.get("message", {}).get("content")
+        if text == "revoked":
+            out({"type": "result", "subtype": "success", "is_error": True,
+                 "result": "Failed to authenticate: OAuth token revoked. "
+                           "Please log in again or contact your administrator."})
+            continue
         if text == "boom":
             out({"type": "result", "subtype": "error_during_execution",
                  "is_error": True, "result": "something went wrong"})
@@ -204,6 +209,33 @@ def test_an_error_result_is_reported_with_its_text(agent):
     end = drain(channel, "turn")[-1]
     assert end["status"] == "error"
     assert end["text"] == "something went wrong"
+
+
+def test_a_refused_login_restarts_the_child_on_the_next_send(agent):
+    """The child keeps its token in memory; after a fresh `claude auth login`
+    only a new child (same session) picks the new login up."""
+    channel = agent.subscribe()
+    agent.send("revoked")
+    end = drain(channel, "turn")[-1]
+    assert end["status"] == "error"
+    first = agent.proc
+    agent.send("hello")
+    assert drain(channel, "turn")[-1]["status"] == "done"
+    assert agent.proc is not first
+    second = agent.proc
+    agent.send("hello")
+    drain(channel, "turn")
+    assert agent.proc is second
+
+
+def test_an_ordinary_failure_keeps_the_child(agent):
+    channel = agent.subscribe()
+    agent.send("boom")
+    drain(channel, "turn")
+    first = agent.proc
+    agent.send("hello")
+    drain(channel, "turn")
+    assert agent.proc is first
 
 
 def test_new_session_kills_the_child(agent):
