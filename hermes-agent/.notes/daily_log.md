@@ -3382,3 +3382,30 @@ Fix: "Omni 1.1 ถูกยกเลิก เหลือ Omni 1.2 แพงม
 - Unproven: 🤖 on Lite (panel DOM, credit line), Lite with chip + product ingredients, the board's model question on a
   real order, `ingest` auto-detect on a real Lite file (synthetic + the measured 190-frame signature only).
 
+## 2026-12-09 (2) 🛠 the review's proposals built (Fix: "ทำตามแนะได้เลย") — live `e199203`
+- `e30e60b` + `bfb6b1f` + `e199203` (pushed, synced; 568 container / 546 local tests). Synced while IU had
+  `create-go-16table` open at intake (no shots yet) — it gets the new post.
+- (1) family cast: `subclear.choose(faces=)` = a sub on ANY head (pillclear `heads_all`) moves like off the product,
+  no candidate may touch a face; FLAG only when no spot is left. Real replay of saker-stroller post (scratch
+  `/opt/data/cache/scratch/replay1209/sk`): 4 FLAGs → 0, 5 subs moved (3 up between the faces, 1 sideways, 1 down
+  17 px); frames: the child's face clear in all.
+- (2) `post_presenter.tail_cut`: a scene with >1.5 s after the last spoken char (closing phrase heard, not SKIPPED /
+  fallback) is cut to speech end + 0.6 s (last scene + 1.0 s); pills inside the cut clamp/drop with a note; plan
+  `"tail_trim": false` opts out. Replay create-go-16fan: scene 2 cut 2.4 s, final 15.5 → 13.1 s. Scene 2 had NO
+  silencedetect silence at -30 dB (ambient) → the cut uses the aligned phrase end + last ASR char, not silence.
+- (3) DROPPED as a Lite issue: shot ≥2 never opens ON the sent start frame on EITHER model — SSIM(prev last frame,
+  next first frame) 0.10–0.51 on all 5 multi-shot jobs (inverter, anitech, keem-pump, saker = Omni; create-go = Lite),
+  side-by-side: same room/outfit, new framing. house-rules says so; no check built.
+- (4) `autogfx.place_headline`: a neck zone (0.3 × face h under each face box, middle 70 %) is blocked; nothing fits →
+  old spot + note `under the chin`. Replay hyundai-hand-saw (real font/faces/subs/product): SK5 BLADE 502 → 592,
+  EASY GRIP 522 → 532. Frame check: the old ones sat on the collar right under the chin (presenter = คิม, male), not
+  on the face — smaller defect than the review said.
+- (5) `product_build.clear_subs` (✋/📦): each VO Dialogue's 3 moments → shot → `post_presenter.product_boxes` →
+  `subclear.choose(faceless=True)` (may climb: no person) → per-row margins. Replay nextool (vision 1 call 11.6 s):
+  all 4 subs moved (43–64 % → 0–22 %) above the wrench/hands. Build command + `--with pillow` (widths; fallback
+  28 px/char). nextool's first line is 677 px wide on one line (> 520 safe) — pre-existing gen_vo ass wrap, not fixed.
+- (6) create-go-16fan credits 30 → 20 on NAS: job shots model lite / 8 s / 10 each + event, clip-log row credits 20
+  + model; backups `*.bak-<stamp>` beside both files.
+- Test fix: `test_plugin_shim_only_asks_for_vision` read the LIVE jobs dir → failed the sync while a job was open;
+  now an empty tmp dir.
+
