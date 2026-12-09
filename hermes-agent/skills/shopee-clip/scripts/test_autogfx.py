@@ -338,7 +338,7 @@ def test_face_items_cover_every_element_but_the_watermark_cover():
 
 def test_headline_keeps_off_her_chin_and_neck():
     """hyundai-hand-saw 2026-12-08: a close-up face box y 180-491, the sub band from 687 - the headline landed at
-    y 502 right under her chin. The chest between the neck and the sub band still holds it."""
+    y 502 right under the chin. The chest between the neck and the sub band still holds it."""
     faces = [(0.1, 2.45, [243, 180, 502, 491]), (2.45, 4.8, [240, 175, 510, 493])]
     subs, rects = [[0.13, 2.63, "s"]], [[127, 687, 513, 815]]
     entry, note = ag.place_headline("SK5 BLADE", 1.5, 2.6, faces, [], subs, rect_fn, sub_rects=rects)
@@ -350,4 +350,4 @@ def test_no_room_below_the_neck_falls_back_under_the_chin_with_a_note():
     faces = [(0, 5, [200, 180, 520, 560])]                    # neck zone to y 656: nothing fits above the subs
     subs, rects = [[0, 5, "s"]], [[100, 660, 560, 815]]
     entry, note = ag.place_headline("EASY GRIP", 1, 3, faces, [], subs, rect_fn, sub_rects=rects)
-    assert entry is not None and "under her chin" in note
+    assert entry is not None and "under the chin" in note

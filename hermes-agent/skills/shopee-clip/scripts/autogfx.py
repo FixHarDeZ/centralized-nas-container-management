@@ -304,8 +304,8 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
     box down; the first rect that is inside the safe box and clear of every face, of the product, of the pill
     band while a pill shows, of each showing sub and of the taken rects wins.
     The chin and neck under each face (NECK x the face height) are kept clear too; only when no y misses them is
-    the headline put there, with a note (hyundai-hand-saw 2026-12-08: SK5 BLADE / EASY GRIP sat on her neck at
-    y 502/522, right under a face box that ended at y 491-493)."""
+    the headline put there, with a note (hyundai-hand-saw 2026-12-08: SK5 BLADE at y 502 sat on the collar right
+    under a face box ending at y 491; replayed, it goes to y 592, EASY GRIP 522 -> 532)."""
     live = lambda rows: [r for r in rows if r[0] < t1 and t0 < r[1]]
     blk = [f[2] for f in live(faces)] + [x[2] for x in live(list(taken))] + [x[2] for x in live(list(products))]
     if live(pills):
@@ -313,7 +313,7 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
     rects = sub_rects if sub_rects and len(sub_rects) == len(subs) else [(0, SUB_TOP, W, 835)] * len(subs)
     blk += [r for s, r in zip(subs, rects) if s[0] < t1 and t0 < s[1]]
     necks = [neck(f[2]) for f in live(faces)]
-    for extra, why in ((necks, ""), ([], " - under her chin: no y clear of her neck, check the frame")):
+    for extra, why in ((necks, ""), ([], " - under the chin: no y clear of the neck, check the frame")):
         for size in (58, 52, 46):
             for y in range(192, 832, 10):
                 r = rect_fn(text, size, y)
