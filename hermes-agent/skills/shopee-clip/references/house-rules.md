@@ -16,9 +16,9 @@
   the board (timeout = Lite; Omni tap → `new --model omni --seconds` = the board's 8 s; later: `clipjob.py model`). Quote both
   totals (`cost` → `total` + `other`). A refusal on one model → that shot on the other (`prompt-pack.md`).
 - 📝: Fix sets the model in his Flow; `ingest` reads it off the file (7.917 s = Lite, whole seconds = Omni) and fixes
-  the shot's model + estimate — a Lite file is 8 s by design, never a defect. Unproven on Lite (first jobs = trial,
-  ⚠️ on the board): chip + product ingredients together, a start frame for shot ≥2 (create-go shot 2 did not open on
-  the sent frame; its Thai speech held).
+  the shot's model + estimate — a Lite file is 8 s by design, never a defect (post cuts its dead tail). Unproven on
+  Lite (⚠️ on the board): chip + product ingredients together. Shot ≥2 never opens ON the start frame (same room,
+  new framing) on either model (SSIM 0.10–0.51, 5 jobs): not a Lite defect.
 - A regen that repeats the same defect = stop and ask (router step 10); a product Flow cannot hold (new game cover,
   rigid rack) is not fixed by rewording: offer 🎬/📦 or a post insert of the real photo.
 - **The board's quota line = `clipjob.py credits` → `line`, verbatim** (Fix 2026-12-05: 12-04 boards quoted a stale

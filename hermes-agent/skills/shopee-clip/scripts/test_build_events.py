@@ -126,3 +126,22 @@ def test_without_speech_there_the_flag_stays():
     thai = aot3()
     thai[4]["text"] = "สวิตช์"                                                  # a Thai word is not excused
     assert pp.auto_ok(thai, AOT3_INS)[0] == set()
+
+
+def test_a_lite_scene_loses_its_dead_tail():
+    """create-go-16fan 2026-12-09 scene 2: a 4 s VO on a 7.83 s Veo 3.1 Lite shot, speech ends 4.42 s."""
+    rows = phr([("ปรับแรงลม", 0.1, 0.9), ("3", 0.9, 1.2), ("ระดับ", 1.2, 1.7), ("ส่ายซ้ายขวาก้มเงยได้", 2.1, 3.79),
+                ("ดี๊ดี", 3.85, 4.42)])
+    assert pp.tail_cut(7.833, rows, [("ด", 4.0, 4.4)], last=True) == (5.42, 4.42)
+    assert pp.tail_cut(7.833, rows, [("ด", 4.0, 4.4)])[0] == 5.02
+    assert pp.tail_cut(7.833, rows, [("ด", 5.9, 6.2)])[1] == 6.2     # ASR heard more (an ad-lib): never cut it
+
+
+def test_a_scene_that_ends_on_its_line_or_a_guessed_line_keeps_its_length():
+    rows = phr([("ลมแรงเย็นทั่วถึง", 5.2, 6.58)])                     # scene 1: 1.34 s left = kept
+    assert pp.tail_cut(7.917, rows, []) == (7.917, None)
+    rows[-1]["status"] = "fallback"
+    assert pp.tail_cut(9.9, rows, []) == (9.9, None)
+    rows[-1]["status"] = "SKIPPED"
+    assert pp.tail_cut(9.9, rows, []) == (9.9, None)
+    assert pp.tail_cut(9.9, [], []) == (9.9, None)

@@ -8,7 +8,7 @@ timing is involved. Graphics are NOT added here: run graphics_layer.py on the ou
 --report <workdir>/report.json (same as the presenter chain).
 
 Usage:
-  uv run --with edge-tts --with faster-whisper --with numpy \
+  uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
       python product_build.py plan.json [--workdir DIR] [--out out.mp4]
 
 plan.json:
@@ -32,6 +32,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 GP = os.environ.get("GAMEPLAY_SKILL", os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips")))
@@ -258,6 +259,88 @@ def fit(footage_s, vo_end, tail):
     return total, hold, flags
 
 
+# ---------------------------------------------------------------- subs off the product (✋ / 📦)
+# nextool-w20-pro 2026-12-08: the subs ran across the wrench and the hands at 0-2 s and 5-6 s. The presenter
+# chain moves a sub off the held product since 11-27 (subclear.py); this is the same step for the VO subs here.
+# No person is in these shots, so a sub may climb above its band (subclear faceless).
+
+def ass_t(s):
+    h, m, sec = s.split(":")
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def dialogues(ass_text):
+    """-> [(row index, t0, t1, [lines])] of the Dialogue rows (final-timeline seconds)."""
+    out = []
+    for n, line in enumerate(ass_text.splitlines()):
+        if line.startswith("Dialogue:"):
+            f = line[len("Dialogue:"):].split(",", 9)
+            out.append((n, ass_t(f[1].strip()), ass_t(f[2].strip()), f[9].split("\\N")))
+    return out
+
+
+def moments(events, durs, xf):
+    """Each event's 3 moments (start+0.15, middle, end-0.15) -> {shot k: [(event i, seconds into shot k)]}."""
+    out = {}
+    for i, (_, t0, t1, _) in enumerate(events):
+        for t in (t0 + 0.15, (t0 + t1) / 2, max(t0 + 0.15, t1 - 0.15)):
+            k, local = shot_at(durs, xf, t)
+            out.setdefault(k, []).append((i, round(local, 3)))
+    return out
+
+
+def with_margins(ass_text, rows):
+    """rows = {row index: (MarginL, MarginR, MarginV)} -> the ass text with those Dialogue rows' margins set."""
+    lines = ass_text.splitlines()
+    for n, (ml, mr, mv) in rows.items():
+        f = lines[n].split(",", 9)
+        f[5], f[6], f[7] = str(ml), str(mr), str(mv)
+        lines[n] = ",".join(f)
+    return "\n".join(lines) + "\n"
+
+
+def sub_width(line):
+    """Drawn width (px) of one sub line: Itim 48 bold as post_presenter measures it; ~28 px a Thai base char
+    when Pillow is missing (nextool lines measured 25-30)."""
+    try:
+        import post_presenter as pp
+        return pp.text_w(line) * 48 / pp.SUB_SIZE
+    except ImportError:
+        return 28 * sum(not unicodedata.combining(c) for c in line)
+
+
+def clear_subs(ass_text, shots, durs, xf, ref, notes):
+    """Move each VO sub off the product (subclear) -> the ass text to burn. Measuring errors never block."""
+    import post_presenter as pp
+    import subclear
+    events = dialogues(ass_text)
+    boxes = [[None] * 3 for _ in events]
+    seen = {}
+    for k, pts in moments(events, durs, xf).items():
+        got, why = pp.product_boxes(shots[k], ref, [t for _, t in pts])
+        if got is None:
+            notes.append(f"shot {k + 1}: subtitles not checked against the product - {why}")
+            continue
+        if why:
+            notes.append(f"shot {k + 1}: product located by {why}")
+        for (i, _), b in zip(pts, got):
+            boxes[i][seen.setdefault(i, 0)] = b
+            seen[i] += 1
+    rows = {}
+    for (n, t0, t1, lines), bx in zip(events, boxes):
+        w, h = subclear.size([sub_width(ln) for ln in lines])
+        ch = subclear.choose(w, h, bx, None, mv=SUB_MARGINV, faceless=True)
+        label = f"sub {t0:.2f}-{t1:.2f} '{' / '.join(lines)[:24]}'"
+        if ch["how"] == "moved":
+            rows[n] = subclear.margins(ch, w)
+            notes.append(f"{label} moved off the product (covered {ch['cover0']:.0%} -> {ch['cover']:.0%}): "
+                         f"centre x {ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
+        elif ch["how"] == "stuck":
+            notes.append(f"{label} overlaps the product ({ch['cover0']:.0%}) and no spot is clear of it - left in "
+                         "the band (a close-up the product fills)")
+    return with_margins(ass_text, rows) if rows else ass_text
+
+
 def set_marginv(ass_text, mv):
     out = []
     for line in ass_text.splitlines():
@@ -375,6 +458,21 @@ def main():
             pills[i]["y"] = y
             if why:
                 notes.append(why)
+
+    ref = plan.get("product") or ("ref1.jpg" if os.path.exists(os.path.join(base, "ref1.jpg")) else None)
+    if ref and not os.environ.get("NO_SUB_CLEAR"):
+        with open(vo_ass, encoding="utf-8") as f:
+            ass_text = f.read()
+        try:
+            moved = clear_subs(ass_text, shots, durs, xf, P(ref), notes)
+        except Exception as e:                       # a measuring error never blocks the build
+            moved = ass_text
+            notes.append(f"subtitles not checked against the product ({str(e)[:120]})")
+        if moved != ass_text:
+            with open(vo_ass, "w", encoding="utf-8") as f:
+                f.write(moved)
+    elif not ref:
+        notes.append("subtitles not checked against the product: no plan `product` / ref1.jpg")
 
     # ---- 3. graph
     ins, fv, fa = [], [], []

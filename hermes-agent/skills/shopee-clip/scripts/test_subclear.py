@@ -77,3 +77,45 @@ def test_apothecary_first_sub_moves_off_the_case_but_not_onto_her_face():
     ch = sc.choose(460, 128, [None, [171, 616, 255, 750], None], face)
     assert ch["how"] == "stuck"                                      # = where Fix's revision put it (the band)
     assert sc.inter(ch["rect"], (268, 323, 571, 631)) == 0          # her measured face (Haar boxes' extent)
+
+
+# saker-stroller 2026-12-08 shot 1 at 4.0 s: her head, the toddler's face in the stroller (pillclear pick_faces)
+MOM, KID = [140, 205, 300, 375], [365, 689, 448, 772]
+
+
+def test_a_sub_on_the_childs_face_moves_off_every_face():
+    w, h = sc.size([222])                           # 'ดูตัวนี้ก่อน' 3.57-4.73
+    assert sc.choose(w, h, None, MOM)["how"] == "kept"           # a solo presenter: the band stays put
+    ch = sc.choose(w, h, None, MOM, faces=[MOM, KID])
+    assert ch["how"] == "moved" and not ch["on_face"]
+    r = ch["rect"]
+    assert all(sc.inter(r, sc.pad(f)) == 0 for f in (MOM, KID))
+    assert r[0] >= sc.X_LO and r[2] <= sc.X_HI and sc.Y_TOP <= r[1] and r[3] <= sc.Y_BOT
+
+
+def test_a_two_line_sub_on_the_child_finds_the_gap_between_the_faces():
+    w, h = sc.size([450, 380])                      # 'เข็นลื่นนุ่มสบาย / แถมเข็นได้สองทิศทาง' 6.87-9.78
+    kid, stroller = [302, 643, 373, 714], [90, 512, 639, 1194]   # the stroller fills 42 % = a close-up, ignored
+    ch = sc.choose(w, h, [stroller] * 3, MOM, faces=[MOM, kid])
+    assert ch["how"] == "moved" and ch["cover"] == 0
+    assert sc.inter(ch["rect"], sc.pad(kid)) == 0 and sc.inter(ch["rect"], sc.pad(MOM)) == 0
+
+
+def test_a_face_move_never_trades_the_face_for_the_product():
+    w, h = sc.size([450, 380])
+    kid, prod = [302, 643, 373, 714], [380, 420, 640, 640]          # a held product right in the gap
+    ch = sc.choose(w, h, [prod] * 3, MOM, faces=[MOM, kid])
+    assert ch["how"] == "stuck" and ch["on_face"]
+
+
+def test_a_face_clear_of_the_band_changes_nothing():
+    w, h = sc.size([300])
+    ch = sc.choose(w, h, None, MOM, faces=[MOM, [420, 420, 500, 500]])
+    assert ch["how"] == "kept" and not ch["on_face"]
+
+
+def test_no_spot_off_every_face_is_stuck_and_says_so():
+    w, h = sc.size([500, 500])
+    wall = [[60, 270, 580, 520], [60, 560, 580, 832]]   # faces fill the whole safe box but a sliver
+    ch = sc.choose(w, h, None, [300, 100, 400, 200], faces=wall)
+    assert ch["how"] == "stuck" and ch["on_face"]

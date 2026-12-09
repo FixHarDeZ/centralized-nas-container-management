@@ -47,8 +47,10 @@ The child does not speak; only the mother speaks the Thai voiceover.
 
 ## Post (🧑 pipeline, one extra key)
 - Put `"cast": "family"` in the `post_presenter` plan: it measures every face (mother + child, `pillclear.pick_faces`),
-  slides pills off both heads, and FLAGs a sub that covers a face (the low sub band is where a toddler's face often
-  is — shorten / move it, or Fix acks it). `graphics_layer --check` then checks headlines / stickers against every
+  slides pills off both heads, and moves a sub off every face like off the product (`subclear` `faces`; the low sub
+  band is where a toddler's face often is — saker-stroller 2026-12-08 shipped 4 subs on the child; replayed on its
+  measured faces all 4 move off: 3 up between the faces, 1 sideways). `NOTE: sub … moved off a face`; a FLAG only when no spot misses every face
+  (shorten it, or Fix acks it). `graphics_layer --check` then checks headlines / stickers against every
   face. `deliver` refuses a family job whose report has no `cast`.
 
 ## First order (feasibility)

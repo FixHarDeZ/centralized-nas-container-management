@@ -149,7 +149,9 @@ the prompt's exactly-ONE lock. Judge from the background itself, not from "lifes
   frame sheet for a cut-out or headline on the product yourself.
 - `--headline TEXT@T0-T1` (repeatable) = a text the board promised, e.g. a pill `post_presenter` dropped off her
   face; size 58→46, y measured clear of faces, the product, live pills/subs (where `report.json` `sub_rects` says
-  each sub is drawn) and the sticker. An older report's
+  each sub is drawn) and the sticker, and clear of her chin / neck (0.3 × face height under the face box; hyundai-
+  hand-saw 2026-12-08: both headlines sat on her neck) — only when nothing else fits it goes there with a note
+  `under her chin`. An older report's
   `headlines` (a pill post could not draw) are added the same way. **`graphics_layer` aborts with `PLAN ERROR:
   headline … overlaps …` on TIME alone, before any layout test.** No link CTA as a headline (Fix 2026-12-04:
   `deliver` refuses link text anywhere in gfx.json).

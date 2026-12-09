@@ -288,26 +288,40 @@ def place_product_sticker(windows, image, aspect, t0, t1, hook=None, subs=()):
     return entry, f"product sticker {entry['start']}-{entry['end']}s h {h} ({how})"
 
 
+NECK = 0.3               # chin + neck under a face box, as a share of the face height
+
+
+def neck(f):
+    """The chin / neck zone under a face box: the middle 70 % of its width, NECK x its height down."""
+    w, h = f[2] - f[0], f[3] - f[1]
+    return (f[0] + 0.15 * w, f[3], f[2] - 0.15 * w, f[3] + NECK * h)
+
+
 def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products=(), sub_rects=None):
     """faces = [(t0, t1, rect)], pills/subs = report rows, taken = [(t0, t1, rect)] of elements already placed,
     products = [(t0, t1, rect)] of the product she holds, sub_rects = report `sub_rects` (one per sub row; the
     fixed band when absent) -> (headline entry, note). Tries sizes 58/52/46 and every y from the top of the safe
     box down; the first rect that is inside the safe box and clear of every face, of the product, of the pill
-    band while a pill shows, of each showing sub and of the taken rects wins."""
+    band while a pill shows, of each showing sub and of the taken rects wins.
+    The chin and neck under each face (NECK x the face height) are kept clear too; only when no y misses them is
+    the headline put there, with a note (hyundai-hand-saw 2026-12-08: SK5 BLADE / EASY GRIP sat on her neck at
+    y 502/522, right under a face box that ended at y 491-493)."""
     live = lambda rows: [r for r in rows if r[0] < t1 and t0 < r[1]]
     blk = [f[2] for f in live(faces)] + [x[2] for x in live(list(taken))] + [x[2] for x in live(list(products))]
     if live(pills):
         blk.append((0, 186, W, PILL_BOTTOM))
     rects = sub_rects if sub_rects and len(sub_rects) == len(subs) else [(0, SUB_TOP, W, 835)] * len(subs)
     blk += [r for s, r in zip(subs, rects) if s[0] < t1 and t0 < s[1]]
-    for size in (58, 52, 46):
-        for y in range(192, 832, 10):
-            r = rect_fn(text, size, y)
-            if r[0] < 80 or r[2] > 592 or r[1] < 192 or r[3] > 832:
-                continue
-            if not any(overlap(r, b) for b in blk):
-                return ({"text": text, "start": round(t0, 2), "end": round(t1, 2), "y": y, "style": "pop",
-                         "size": size}, f"headline '{text}' {t0}-{t1}s y {y} size {size}")
+    necks = [neck(f[2]) for f in live(faces)]
+    for extra, why in ((necks, ""), ([], " - under her chin: no y clear of her neck, check the frame")):
+        for size in (58, 52, 46):
+            for y in range(192, 832, 10):
+                r = rect_fn(text, size, y)
+                if r[0] < 80 or r[2] > 592 or r[1] < 192 or r[3] > 832:
+                    continue
+                if not any(overlap(r, b) for b in blk + extra):
+                    return ({"text": text, "start": round(t0, 2), "end": round(t1, 2), "y": y, "style": "pop",
+                             "size": size}, f"headline '{text}' {t0}-{t1}s y {y} size {size}{why}")
     return None, (f"headline '{text}' {t0}-{t1}s: no y clear of her face, the product and the pill/sub bands — "
                   "left out (a shorter text, or another beat)")
 

@@ -497,6 +497,25 @@ def leads_next(phr, k, pause=0.2, glued=0.1):
     return bool(nxt and prv and phr[k]["t0"] - prv["t1"] >= pause and nxt["t0"] - phr[k]["t1"] < glued)
 
 
+# a scene that runs on past its last line: a Veo 3.1 Lite shot is always ~7.9 s, so a VO written for 4 s leaves
+# ~3.4 s of her standing there (create-go-16fan 2026-12-09: final 15.5 s, the last sub ended 12.21 s)
+TAIL_MAX = 1.5            # dead tail (s after the last spoken char) a scene may keep
+TAIL_KEEP = 0.6           # what a cut scene keeps after the last char (the xfade eats 0.25 of it)
+TAIL_KEEP_LAST = 1.0      # the closing scene ends on a beat, not mid-breath
+
+
+def tail_cut(D, phr, A, last=False):
+    """Scene length D, aligned phrases, ASR chars [(c, t0, t1)] (scene-local) -> (new D, spoken end) when more
+    than TAIL_MAX s of the scene is left after the speech, else (D, None). Never cuts when the closing phrase
+    was not heard as said (SKIPPED / fallback): its timing is a guess, the cut could take the line with it."""
+    if not phr or phr[-1]["status"] in ("SKIPPED", "fallback"):
+        return D, None
+    end = max(phr[-1]["t1"], A[-1][2] if A else 0.0)
+    if D - end <= TAIL_MAX:
+        return D, None
+    return round(end + (TAIL_KEEP_LAST if last else TAIL_KEEP), 3), round(end, 2)
+
+
 def build_events(phr, max_dur=3.2, max_gap=0.35):
     """Greedy merge of consecutive timed phrases into <=2-line events."""
     ev = []
@@ -649,6 +668,13 @@ def main():
             if f["status"] == "SKIPPED" and p["status"] != "matched":
                 p["status"] = "SKIPPED"
         terr, onset = timing_error(A, sil, D)
+        D0 = D
+        if plan.get("tail_trim", True):
+            D, spoken = tail_cut(D, phr, A, last=k == len(scenes) - 1)
+            if spoken is not None:
+                report.setdefault("notes", []).append(
+                    f"scene{k+1}: cut {D0 - D:.1f} s of dead tail - speech ends {spoken:.2f} s of {D0:.2f} s "
+                    f"(plan \"tail_trim\": false keeps it)")
 
         # silence snapping: speech edges from silencedetect beat Whisper's cross-attention times
         starts = [b for a_, b in sil]           # speech resumes
@@ -672,7 +698,12 @@ def main():
         events += evs
 
         for pl in sc.get("pills", []):
-            pills.append({"text": pl["text"], "t0": gstart + pl["start"], "t1": gstart + pl["end"], "scene": k})
+            t1 = min(pl["end"], D - 0.1)
+            if t1 - pl["start"] < 0.8:              # the tail cut took the pill's window
+                report.setdefault("notes", []).append(f"pill '{pl['text']}' DROPPED: it showed in the dead tail "
+                                                      f"cut from scene {k+1} - move it earlier in the plan")
+                continue
+            pills.append({"text": pl["text"], "t0": gstart + pl["start"], "t1": gstart + t1, "scene": k})
 
         import ctarule
         said = [p for p in phr if p["status"] != "SKIPPED"]
@@ -684,6 +715,7 @@ def main():
                 f" - Fix ruled every link line out: cut it (0 credits, plan the scene to end before it) or re-gen")
 
         st = {"video": sc["video"], "freeze_head_s": round(fz, 3), "trim_s": round(T, 3), "dur_s": D,
+              "tail_cut_s": round(D0 - D, 3),
               "global_start": round(gstart, 3), "asr_model": best["model"], "asr_text": best["text"],
               "cer": best["cer"], "cer_prompted": rp["cer"], "asr_text_prompted": rp["text"],
               "timing_from": "prompted" if A is rp["chars"] else "unprompted", "align_mode": mode, "char_match": round(sim, 3),
@@ -753,6 +785,7 @@ def main():
     sizes = [subclear.size([text_w(ln) * 48 / SUB_SIZE for ln in e["lines"]]) for e in events]   # style = Itim 48
     places = [subclear.choose(w, h, None, None, mv=a.sub_marginv) for w, h in sizes]
     ref = plan.get("product") or ("ref1.jpg" if os.path.exists(os.path.join(pdir, "ref1.jpg")) else None)
+    pboxes = {}                    # event -> its 3 product boxes (the family face step re-places with them)
     if not ref:
         report.setdefault("notes", []).append("subtitles not checked against the product: no plan `product` / ref1.jpg")
     elif not os.environ.get("NO_SUB_CLEAR"):
@@ -774,7 +807,8 @@ def main():
             measure(k, sc)
             for n, i in enumerate(idx):
                 face = pillclear.head_box(pillclear.window(heads[k], *loc[n])) if heads[k] else None
-                ch = subclear.choose(*sizes[i], boxes[3 * n:3 * n + 3], face, mv=a.sub_marginv)
+                pboxes[i] = boxes[3 * n:3 * n + 3]
+                ch = subclear.choose(*sizes[i], pboxes[i], face, mv=a.sub_marginv)
                 places[i] = ch
                 e = events[i]
                 if ch["how"] == "moved":
@@ -786,7 +820,8 @@ def main():
                         f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}' overlaps the product "
                         f"({ch['cover0']:.0%}) and no spot beside or above it misses her face - left in the band")
     if family and not os.environ.get("NO_SUB_CLEAR"):
-        # the sub band sits low, where a toddler's face often is: a sub on ANY face is Fix's call (FLAG)
+        # the sub band sits low, where a toddler's face often is (saker-stroller 2026-12-08: 4 subs on the child):
+        # a sub on ANY face moves off every face like it moves off the product; no spot left = Fix's call (FLAG)
         for i, e in enumerate(events):
             k, g = e["scene"], starts[e["scene"]]
             measure(k, scenes[k])
@@ -794,10 +829,22 @@ def main():
                 report.setdefault("notes", []).append(f"scene {k+1}: faces not measured (uv/cv2) - subs not checked "
                                                       "against the child's face")
                 continue
+            a0, a1 = e["t0"] - g, e["t1"] - g
+            faces = [f for f in pillclear.heads_all(pillclear.window(allf[k], a0, a1)) if f]
             r = places[i]["rect"] if places[i] else None
-            if r and pillclear.overlay_hits(allf[k], [("sub", e["t0"] - g, e["t1"] - g, r)]):
-                report["flags"].append(f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}' covers a "
-                                       "face (the child's?) - check the frame; move/shorten it or Fix accepts it")
+            if not (r and (subclear.on_faces(r, faces)
+                           or pillclear.overlay_hits(allf[k], [("sub", a0, a1, r)]))):
+                continue
+            head = pillclear.head_box(pillclear.window(heads[k], a0, a1)) if heads[k] else None
+            ch = subclear.choose(*sizes[i], pboxes.get(i), head, mv=a.sub_marginv, faces=faces)
+            label = f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}'"
+            if ch["how"] == "moved":
+                places[i] = ch
+                report.setdefault("notes", []).append(f"{label} moved off a face (the child's?): centre x "
+                                                      f"{ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
+            else:
+                report["flags"].append(f"{label} covers a face (the child's?) and no spot off every face is left - "
+                                       "check the frame; shorten it or Fix accepts it")
     with open(os.path.join(wd, "subs.ass"), "w", encoding="utf-8") as f:
         f.write(STYLE_HDR.format(mv=a.sub_marginv))
         for e, ch, (w, h) in zip(events, places, sizes):

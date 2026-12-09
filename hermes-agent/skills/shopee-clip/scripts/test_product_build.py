@@ -112,3 +112,42 @@ def test_a_film_that_shows_its_product_passes():
           {"start": 7.0, "end": 9.0, "say": "แบตอยู่ได้เจ็ดวัน", "sub": "แบตอยู่ได้ 7 วัน"}]
     assert pb.film_problems(marks, shots, [3.0, 2.0, 4.0], 0.25, tl) == []
     assert pb.film_problems(None, shots, [3.0], 0.25, tl) == []
+
+
+NEXTOOL_ASS = """[Script Info]
+PlayResX: 720
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+Dialogue: 0,0:00:00.10,0:00:02.87,Sub,,0,0,0,,พกอันเดียวจบ ประแจ+คีม 12-in-1
+Dialogue: 0,0:00:02.97,0:00:04.90,Sub,,0,0,0,,ปรับปากขัน\\Nน็อตลื่นปรื๊ด
+"""
+
+
+def test_vo_subs_are_read_and_their_moments_mapped_to_shots():
+    ev = pb.dialogues(NEXTOOL_ASS)
+    assert [(round(a, 2), round(b, 2), ln) for _, a, b, ln in ev] == [
+        (0.1, 2.87, ["พกอันเดียวจบ ประแจ+คีม 12-in-1"]), (2.97, 4.9, ["ปรับปากขัน", "น็อตลื่นปรื๊ด"])]
+    m = pb.moments(ev, [3.0, 8.0], 0.25)                  # shot 2 starts at 2.75 s
+    assert m == {0: [(0, 0.25), (0, 1.485), (0, 2.72)], 1: [(1, 0.37), (1, 1.185), (1, 2.0)]}
+
+
+def test_a_moved_sub_gets_its_own_margins_and_the_rest_stays():
+    ev = pb.dialogues(NEXTOOL_ASS)
+    out = pb.with_margins(NEXTOOL_ASS, {ev[1][0]: (12, 300, 700)})
+    rows = [l for l in out.splitlines() if l.startswith("Dialogue:")]
+    assert rows[0].endswith(",Sub,,0,0,0,,พกอันเดียวจบ ประแจ+คีม 12-in-1")
+    assert ",Sub,,12,300,700,,ปรับปากขัน\\Nน็อตลื่นปรื๊ด" in rows[1]
+    assert pb.dialogues(out)[1][3] == ["ปรับปากขัน", "น็อตลื่นปรื๊ด"]
+
+
+def test_clear_subs_moves_a_sub_off_the_wrench(monkeypatch):
+    """nextool-w20-pro 2026-12-08 0-2 s: the wrench and the hands across the sub band."""
+    import post_presenter as pp
+    wrench = [120, 600, 560, 900]
+    monkeypatch.setattr(pp, "product_boxes", lambda video, ref, times: ([wrench] * len(times), None))
+    notes = []
+    out = pb.clear_subs(NEXTOOL_ASS, ["s1.mp4"], [10.0], 0.25, "ref1.jpg", notes)
+    assert out != NEXTOOL_ASS and any("moved off the product" in n for n in notes)
+    moved = [l for l in out.splitlines() if l.startswith("Dialogue:")][1].split(",", 9)
+    assert int(moved[7]) > 465                             # climbed above the band: no face in a ✋ shot

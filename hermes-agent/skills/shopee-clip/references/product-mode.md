@@ -54,7 +54,7 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
 
 ## Build
 ```
-uv run --with edge-tts --with faster-whisper --with numpy \
+uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   python /opt/data/skills/shopee-clip/scripts/product_build.py plan.json --workdir <workdir>
 ```
 `plan.json`: `{"shots": [<assemble-check files>], "vo": "vo_plan.json", "pills": [...], "xfade": 0.25}`.
@@ -68,7 +68,10 @@ uv run --with edge-tts --with faster-whisper --with numpy \
   raises `SameFileError` on the same path. Copy to distinct names first (`vo_src.mp3`, `subs_src.ass`,
   `subs_src.timeline.json`) and point the plan at those.
 - The bed is Flow's ambient audio at 0.75, ducked under the VO with the gameplay sidechain. Subs use the
-  Itim house style from the VO timeline (known text, no ASR timing). Pills are drawn at y=210.
+  Itim house style from the VO timeline (known text, no ASR timing). Pills are drawn at y=210. A sub over the
+  product moves off it (`subclear`, like 🧑; no person in frame, so it may climb above the band) when the plan has
+  `"product"` or `ref1.jpg` sits beside it: `NOTE: sub … moved off the product` (nextool-w20-pro 2026-12-08: subs
+  across the wrench and the hands). `NO_SUB_CLEAR=1` = the fixed band.
 - An edge fallback applies the warm EQ automatically and adds a `notes` line. Tell Fix that voice A was used.
 - `report.json` has `flags`, and `deliver` refuses while any flag stands.
 - The VO pause gate scales with length (`vo_gates.gap_need`: one gap >0.25 s per 5 s of VO, so 2 on a 10 s

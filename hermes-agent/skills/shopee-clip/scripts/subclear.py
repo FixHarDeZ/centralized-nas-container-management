@@ -18,6 +18,9 @@ boxes over a cut reads small against its own size while the one-line "แบต�
   * nothing better -> left in the band ("stuck": a close-up insert the product fills), a report note, never on
     the face.
 With no head measured the sub never climbs above its band (it could land on a face it cannot see).
+Mother + child cast (`faces`, every head of the window): a sub over ANY face moves like a sub over the product,
+and no candidate may touch one. saker-stroller 2026-12-08: the toddler's face sat at y 640-775 in the stroller,
+right in the sub band, and 4 subs covered it (FLAG only, Fix shipped it).
 Pure geometry, no I/O: unit-tested in test_subclear.py.
 """
 W, H = 720, 1280
@@ -29,6 +32,7 @@ COVER_MAX = 0.2               # overlap (see covered) a sub may have with the pr
 GAIN = 0.25                   # an overlap cut by this much is worth the move
 CLOSE_UP = 0.3                # a product box over this share of the frame = an insert close-up, not avoidable
 FACE_PAD = 12
+ON_FACE = 0.1                 # share of a face (padded) the sub may cover before it has to move (family cast)
 STEP = 10
 
 
@@ -66,9 +70,20 @@ def covered(r, prods):
     return out
 
 
-def choose(w, h, prods, face, mv=465, ml=60, mr=140):
-    """prods = the product box at each sampled moment (None = not found) -> {"how": kept|moved|stuck, "cx",
-    "yb", "cover", "cover0", "rect"}."""
+def pad(f):
+    return (f[0] - FACE_PAD, f[1] - FACE_PAD, f[2] + FACE_PAD, f[3] + FACE_PAD)
+
+
+def on_faces(r, faces):
+    """The sub rect covers > ON_FACE of a padded face."""
+    return any(area(pad(f)) and inter(r, pad(f)) > ON_FACE * area(pad(f)) for f in faces or ())
+
+
+def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
+    """prods = the product box at each sampled moment (None = not found), face = her head, faces = every other
+    head to keep clear of (mother + child cast) -> {"how": kept|moved|stuck, "cx", "yb", "cover", "cover0",
+    "rect", "on_face"}. "on_face" = the kept/stuck rect still covers one of `faces`.
+    faceless = no person in the shot (✋ hands, 📦): the sub may climb above its band with no head measured."""
     # one box = a flat list of numbers; a list of moments may lead with None (product not found then).
     # adjwrench-tap / deli-trekking-pole 2026-11-28/30: [None, None, None] was read as ONE box -> TypeError
     one = bool(prods) and isinstance(prods[0], (int, float))
@@ -76,26 +91,31 @@ def choose(w, h, prods, face, mv=465, ml=60, mr=140):
     cx0, yb0 = (ml + W - mr) / 2, H - mv
     r0 = rect(cx0, yb0, w, h)
     c0 = covered(r0, prods)
-    res = {"how": "kept", "cx": cx0, "yb": yb0, "cover": round(c0, 2), "cover0": round(c0, 2), "rect": r0}
-    if c0 <= COVER_MAX:
+    hit0 = on_faces(r0, faces)
+    res = {"how": "kept", "cx": cx0, "yb": yb0, "cover": round(c0, 2), "cover0": round(c0, 2), "rect": r0,
+           "on_face": hit0}
+    if c0 <= COVER_MAX and not hit0:
         return res
-    fr = (face[0] - FACE_PAD, face[1] - FACE_PAD, face[2] + FACE_PAD, face[3] + FACE_PAD) if face else None
+    fr = pad(face) if face else None
+    others = [pad(f) for f in faces or ()]
     xs = list(range(int(X_LO + w / 2), int(X_HI - w / 2) + 1, STEP)) or [int(cx0)]
     best = None
     for yb in range(Y_BOT, int(Y_TOP + h) - 1, -STEP):
-        if fr is None and yb < yb0:
+        if fr is None and yb < yb0 and not faceless:
             continue
         for cx in xs:
             r = rect(cx, yb, w, h)
-            if fr and inter(r, fr) > 0:
+            if fr and inter(r, fr) > 0 or any(inter(r, f) > 0 for f in others):
                 continue
             c = covered(r, prods)
             cost = c + abs(yb - yb0) / 2000 + abs(cx - cx0) / 4000
             if best is None or cost < best[0]:
                 best = (cost, cx, yb, c, r)
-    if best and (best[3] <= COVER_MAX or best[3] <= c0 / 2 or best[3] <= c0 - GAIN):
+    # off a face: any spot that touches no face and covers no more of the product than the band did (or <= COVER_MAX)
+    if best and (best[3] <= COVER_MAX or best[3] <= c0 / 2 or best[3] <= c0 - GAIN
+                 or hit0 and best[3] <= max(c0, COVER_MAX)):
         return {"how": "moved", "cx": best[1], "yb": best[2], "cover": round(best[3], 2), "cover0": round(c0, 2),
-                "rect": best[4]}
+                "rect": best[4], "on_face": False}
     return {**res, "how": "stuck"}
 
 
