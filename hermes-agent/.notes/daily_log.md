@@ -3408,4 +3408,11 @@ Fix: "Omni 1.1 ถูกยกเลิก เหลือ Omni 1.2 แพงม
   + model; backups `*.bak-<stamp>` beside both files.
 - Test fix: `test_plugin_shim_only_asks_for_vision` read the LIVE jobs dir → failed the sync while a job was open;
   now an empty tmp dir.
+- Advisor catch → `88cd230` (live): product_build wrote no `report.json` `sub_rects`, so autogfx headlines /
+  graphics_layer --check assumed the fixed band and could land a headline on a moved ✋ sub. Now one rect per
+  Dialogue row (FLAG if Dialogue rows ≠ timeline rows). Full ✋ chain on the scratch nextool replay: build →
+  `autogfx gfx` + 2 test headlines (y 262 / 192, above the subs at 452–522) → `graphics_layer --check` layout OK →
+  render → `sub_linecheck` SUB STRUCTURE PASS (it already reads each event's MarginV).
+- No length gate in `deliver`: with the tail cut a Lite "16 วิ" order whose VO ends early ships ~13 s (create-go).
+- Watch: `create-go-16table` (opened 12:28, intake at sync) = first real run of the tail cut / new post.
 
