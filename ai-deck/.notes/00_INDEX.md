@@ -1,7 +1,7 @@
-## 2026-12-09 — Revoked Claude login: re-sign-in from the page (local; NOT committed / NOT deployed)
+## 2026-12-09 — Revoked Claude login: re-sign-in from the page (`df094f0` pushed + deployed)
 - Cause: stored claude.ai login revoked server-side; `claude auth status` reads the file only → `signed_in` → button disabled. Fresh `claude -p` confirmed revoked (probe with `env -u CLAUDE_CODE_OAUTH_TOKEN`; compose still injects the legacy setup-token into `docker exec`).
 - Fix: signed-in button clickable (two taps → `api/login`); chat error matching revoked/auth text → "Sign in again to Claude" + bubble button + login panel scan despite `signed_in`; `chat.py` restarts the child (`--resume`) on next send after a refused login. Tests + harnesses updated, mutation-checked; suite **397 passed**.
-- Pending: commit/push + deploy (chat.py needs container recreate; UI-only could be hot-copied to `ai-deck-nginx`). User must re-run `claude auth login` once (page button after deploy, or Terminal now). Not verified: real chat turn after re-login. Known gaps: page stays "Sign in again" until a turn succeeds; mobile hides `.signed-in` so two-tap is desktop-only (phone path = failed turn → button).
+- Deployed 12-09 (103 s, rc 0, 3 containers healthy, live sha = commit). Pending: user must re-run `claude auth login` once (page button after deploy, or Terminal now). Not verified: real chat turn after re-login. Known gaps: page stays "Sign in again" until a turn succeeds; mobile hides `.signed-in` so two-tap is desktop-only (phone path = failed turn → button).
 
 ## 2026-12-08 (2) — Antigravity chat view (`3608c97` + `954d9e1` pushed + deployed)
 - User: "antigravity ไม่ได้มีหน้า chat แยกเหมือน claude หรอ" — was terminal-only by design (no backend). Built it.
