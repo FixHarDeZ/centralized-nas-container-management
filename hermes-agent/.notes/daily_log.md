@@ -3488,3 +3488,8 @@ Fix: "พอเปลี่ยน Flow model จาก Omni เป็น Veo อ
   30 cr; `board --check` model_advice via ffprobe → omni (ไขควง + 156×650).
 - Unproven: first real board under the gate (IU rewriting a use beat to ⚠️ Omni option), Fix's caption habit, the
   negation warning changing what IU writes, whether Lite hold-and-show + positive wording lowers gens/shot.
+- Closed 12-10 (Fix: "จบงาน"): code `bc351e2` (live-edit port) + `624f532` (Lite gates), notes `9fdd164` /
+  `b751643` + this close, all pushed; live synced `624f532`, no open job, NAS scratch (review1210, /tmp literule)
+  removed. Pending: watch first gated board / first ✋ on Lite / Fix's `รอบ N` captions. Local `gh` active account
+  is the work one (403 on push) — push via `gh auth switch -u FixHarDeZ`, then switch back. Other session's
+  shopee-analyst notes + uv.lock left unstaged.
