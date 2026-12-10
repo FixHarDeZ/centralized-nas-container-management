@@ -3457,3 +3457,34 @@ Fix: "พอเปลี่ยน Flow model จาก Omni เป็น Veo อ
   Omni for rigid products with screens/fine parts or ref < 500 px, Lite for soft/simple; (4) count Fix's own Flow tries
   on 📝 (`ingest --tries N` or a pack button) so Lite vs Omni can be measured.
 - Scratch sheets `/opt/data/cache/scratch/review1210/` can be deleted.
+
+## 2026-12-10 (2) 🛠 the 4 Lite proposals built (Fix: "ที่เสนอมาทั้งหมดทำได้เลย") — `624f532` live
+- Pull first: 0 live edits. Pushed + synced `624f532` (no open job); 546 local / 574 container tests.
+- (1) **Contact-beat gate** `scripts/literule.py`: English verbs in a shot's `Sequence of actions` lines only (plug …
+  into, insert, connect, cable running/plugged into, screw … in/on/tight, drive/tighten a screw/bolt, tighten,
+  loosen, drill into, install/mount(ing), assembling, attach/snap/slot/click/fit/clip/hook/thread … into/onto) and
+  Thai on board shot lines before `— พากย์` (เสียบ ต่อสาย ขัน/ไขสกรู ขัน/ไขน็อต เจาะ ติดตั้ง ประกอบ ร้อยสาย หมุนเกลียว
+  ใส่/สอด/ยัด/ดันเข้า). `lite_action_check` in `shots` / `pack` / `reserve` (Lite shots only; `LITE_ACTION_OK=1`;
+  `model JOB omni --shot K` lifts it); `lite_board_check` in `board --check` and the stamp (`board --model omni` when
+  the order named Omni). Board rule: Lite shot lines = hold-and-show, the use beat on ⚠️ as `ถ้าเลือก Omni: …`.
+  History scan (160 shot files, 117 boards, all pre-Lite): 22 shots / 17 boards would trip, all real contact moves
+  after two rounds of false-positive cuts (`mounted` state, `wire`/`cords` material, a cable product held, hands into
+  pockets). Catches 4/4 failed takes of 12-09/10, passes both take 3s.
+- (3) **`model_advice`** in `board --check` (`recommend: omni` + `why`): rigid-with-screen/fine-parts keywords
+  (Latin word-bounded: sunscreen/tablets/Swatch don't fire) or a ref under 150k px (screwdriver 156×650; the tall
+  387×945 fan crop stays Lite). History: 27 / 135 Flow jobs → omni (chargers, power banks, screwdrivers, wrenches,
+  pliers, watches, earbuds, tablet, presenter remote). `next` tells IU to put (แนะนำ) on Omni + one reason line.
+  ✋ mode NOT a trigger (baskets/racks would go Omni for nothing): **watch the first ✋ order on Lite** — its contact
+  beats get refused with no Omni reason line.
+- (2) **Prompt hygiene**: writer notes out of the ON-SCREEN block (presenter-post.md) and the `Rules baked in:` line
+  (clip-prompt.md; "BEHIND her" → "in the background"); shotbuild says the attached-images line once (singular
+  "image … it" counts); `shots` warns past 6 negations in a shot's spec text. clip-prompt.md "Positive wording"
+  section; stray-prop and physical-count examples rewritten positive. Real escrewdriver t3 spec = 9 negations → warns.
+- (4) **📝 tries**: the pack asks Fix to write `รอบ N` in his file caption; `ingest --caption "<caption>"` (or
+  `--tries N`) stores `tries`, credits = est × tries; no count = unknown (never 1). `clipjob.py genrate [--since]` =
+  gens per approved shot by model. Live since 12-09: Lite 4 shots / 8 gens (🤖), 6 📝 unknown.
+- E2E on live scripts (scratch copies in /tmp, removed): real escrewdriver board refused with the Omni hint; take-1
+  spec → gate fail; take-3 spec → ok, attached ×1, 0 writer notes; `ingest --caption "ได้แล้ว รอบ 3"` → tries 3 /
+  30 cr; `board --check` model_advice via ffprobe → omni (ไขควง + 156×650).
+- Unproven: first real board under the gate (IU rewriting a use beat to ⚠️ Omni option), Fix's caption habit, the
+  negation warning changing what IU writes, whether Lite hold-and-show + positive wording lowers gens/shot.
