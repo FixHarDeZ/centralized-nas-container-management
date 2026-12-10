@@ -47,8 +47,8 @@ metadata:
 2. **Q1 — mode** (`clarify`, one question, buttons, max 4):
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
    Kids' product used with a child: swap ✋ (🎬 for a non-game) for `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` (`references/kids-mode.md`).
-   Do not guess from the product type. **A mode word in the order → skip Q1:** `gameplay` / `ฟุตเตจ` /
-   `footage` = 🎬, `presenter` (also in `presenter + graphic`) = 🧑; `+ graphic` names no mode (post, every mode). Rigid product: add one line (Flow redrew its parts 3 of 3).
+   Never guess from the product type. **One mode word → skip Q1:** `gameplay`/`ฟุตเตจ`/`footage` = 🎬, `presenter`
+   = 🧑; `+ graphic` = no mode. Cues for two modes → ask (`references/run-mode-gates.md` → Mode cues). Rigid product: add one line (Flow redrew its parts 3 of 3).
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`): `["8 วิ (แนะนำ)", "16 วิ", "24 วิ", "32 วิ"]`
    (order says `omni`: 10/20/30/40 วิ). **🎬 skips Q2** (15–50 s from footage).
    **Model** (`house-rules.md` → Credits): Veo 3.1 Lite default = ~8 s shots, 10 cr each, N = round(length / 8);

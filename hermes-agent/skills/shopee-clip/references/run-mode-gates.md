@@ -124,3 +124,8 @@ brand/model of the same type (note it).
    he asks for the คลิป itself (cleanup already deleted the Downloads copy). The recap comes from the
    clip-log row — gates passed once, no re-check — and the day's other clips are offered in one line, not
    dumped.
+
+## Mode cues (router Q1, IU live edit 2026-12-10)
+Two cues that point to different modes — a footage word AND a presenter/character cue, e.g. "gameplay + graphic"
+with "ตัวละครผู้หญิง Present" — make the order ambiguous: ask Q1, never skip it. Pick the mode by what the order asks
+the viewer to see; a product with no game footage cannot be a 🎬 clip just because the order uses the word.

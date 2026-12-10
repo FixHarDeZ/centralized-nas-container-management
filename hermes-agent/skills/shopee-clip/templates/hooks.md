@@ -46,6 +46,7 @@ verb only (ต้องมี / ต้องโดน), keep the id, and name th
 the product contradicts — a palm-size line for a five-piece tool set, a "single" line for a multipack: swap only
 that claim (size/scale → a count or capability phrase), keep the id and the rest of the template's wording, and
 name the swap in the delivery notes; a claim the product cannot back is never spoken just because LRU picked it.
+**A personal-experience opener is a claim, not a template slot.** An opener that asserts the presenter's own use or history ("ใช้มาสักพักแล้ว", "ลองใช้มาหนึ่งสัปดาห์", "ติดมาตั้งนาน") cannot be backed for a product sourced from its listing or ad, because nobody on the team used it. Skip that id even when LRU lands on it, and take the next eligible id whose line is true of the product as shown.
 **One test separates a subject swap from a bespoke line: does the sentence stay TRUE of this product with only
 the subject noun changed?** A desk line for a wearable still describes the wearable (swap the noun, keep the
 id — that example IS this shape), while a desk-DECOR line for a hand tool stays false however the noun is swapped

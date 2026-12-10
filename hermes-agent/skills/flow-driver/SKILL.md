@@ -26,14 +26,14 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 - Picker DOM recipes: `references/flow-picker-dom.md`, `templates/picker-attach-helpers.md`. Character creation (prompt + how to run it): `templates/character-prompt.md`. Failure catalogue:
   `references/pitfalls.md`. Tool-call cap: `references/session-cuts.md`. Flow-UI production facts moved from the
   house rules: `references/flow-production-notes.md`.
-- To actually SEE a region of the page (a chip row for `chipcheck.py`, a zoom for a vision read), capture it to a file with
-  `scripts/cdp_shot.py <out.jpg> <x> <y> <w> <h> [scale]` — never read `Page.captureScreenshot` through a tool
-  result, whose base64 alone costs tens of thousands of tokens before the pixels can be saved.
+- To SEE a page region (chip row, zoom for vision): `scripts/cdp_shot.py <out.jpg> <x> <y> <w> <h> [scale]` to a
+  file — never `Page.captureScreenshot` through a tool result (its base64 costs tens of thousands of tokens).
 - **TRIAL (Fix 2026-11-24, next 🧑 / ✋ order only): a scene plate before shot 1** — Image tab, 0 credits,
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
-  Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped`.
+  Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped --why "…"`.
 - **Model check before every `reserve`:** panel model = the shot's (`clipjob.py status` → `model`); credit line =
-  `clipjob.py cost <job>` (Lite 10, no Length; Omni 1.2 3/s). Flow keeps the last model: switch back first.
+  `clipjob.py cost <job>` (Lite 10, no Length; Omni 1.2 3/s). A fresh project opens on Omni (30 cr) even for a Lite
+  board: read the panel and switch BEFORE typing (`references/flow-browser-env.md` → Model switch); `reserve` cannot see it.
 - **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
   attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.
