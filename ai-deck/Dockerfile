@@ -12,7 +12,7 @@
 # NodeSource, same trick hermes-agent uses.
 # Base images pinned by digest (tag kept for reading): the NAS only ever
 # built from whatever it happened to have cached. `make desk-latest` bumps them.
-FROM node:22-bookworm-slim@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node_source
+FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node_source
 
 FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS desk_runtime
 
