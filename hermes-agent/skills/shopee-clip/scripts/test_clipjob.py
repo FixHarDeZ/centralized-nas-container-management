@@ -2840,3 +2840,101 @@ def test_vofit_gives_the_char_window_per_shot():
     assert rows[0]["chars"] == len("ยางแบนกลางทางไม่ต้องรอช่างปั๊มลมตัวนี้เติมเองได้เลย")
     with pytest.raises(cj.Refused, match="2 line"):
         cj.vofit(["a", "b"], [6])
+
+
+# ---------------------------------------------------------------- Veo Lite gates (review 2026-12-10)
+PLUG_BEAT = ("2. (2.5-5.5 วิ) She steadies the small white power strip with her left hand and uses her right hand to "
+             "plug the CUKTECH charger firmly into the power strip, with a white USB-C cable running into her laptop.")
+SCREW_BEAT = ("2. (2-5.5 วิ) He aligns the screwdriver bit onto a screw on the wooden shelf corner and smoothly drives "
+              "the screw tight into the wood.")
+HOLD_BEATS = ["1. (0-3 วิ) He holds the black cylindrical electric screwdriver upright in his right hand at chest "
+              "height, silver chuck at the top and two orange buttons facing the camera.",
+              "2. (3-8 วิ) She holds the brush and scrubs the bathroom floor tiles with it, smiling."]
+
+
+def _seq(*beats):
+    return "Pitch.\n\nSequence of actions (do them IN ORDER):\n" + "\n".join(beats) + "\n\nBeat 1 hands: x\n"
+
+
+def test_literule_flags_contact_moves_and_passes_hold_and_show():
+    import literule
+    assert [n for n, _ in literule.shot_hits(_seq(PLUG_BEAT, SCREW_BEAT, *HOLD_BEATS))] == [1, 2]
+    assert literule.shot_hits(_seq(*HOLD_BEATS)) == []              # "screwdriver" is not "screw"; scrubbing is fine
+    # only the Sequence lines count: the product structure may name a plug or a cable
+    assert literule.shot_hits(_seq(*HOLD_BEATS) + "\nProduct structure: a 2-pin plug, no cable.\n") == []
+    board = ("1. [P 8 วิ] น้องมิ้มหยิบหัวชาร์จขึ้นโชว์ แล้วเสียบปลั๊กพ่วงและต่อสายชาร์จเข้าโน้ตบุ๊ก — พากย์: \"เสียบปุ๊บชาร์จ\" — มือ: ซ้าย\n"
+             "2. [P 8 วิ] น้องเนยถือหัวชาร์จโชว์หน้าจอ — พากย์: \"ต่อสายได้ 4 เครื่อง\" — มือ: ขวา\n"
+             "⚠️ ช็อตเสี่ยง: ถ้าเลือก Omni: ขันสกรูลงชั้นไม้\n")
+    assert literule.board_hits(board) == [(1, ["ต่อสาย", "เสียบ"])]   # the VO and the ⚠️ line never count
+    assert literule.negations("NO power strip, NEVER blue, ห้ามมีสาย, without cables") == 4
+
+
+def test_lite_shot_with_a_contact_beat_is_refused_until_omni_or_override(tmp_path, monkeypatch):
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text(_seq(PLUG_BEAT), encoding="utf-8")
+    with pytest.raises(cj.Refused, match="Veo 3.1 Lite.*hold-and-show"):
+        cj.lite_action_check(j, 1)
+    monkeypatch.setenv("LITE_ACTION_OK", "1")
+    cj.lite_action_check(j, 1)
+    monkeypatch.delenv("LITE_ACTION_OK")
+    cj.set_model(j, "omni")
+    cj.lite_action_check(j, 1)                                       # Omni: the use beat stays
+
+
+def test_lite_board_check_moves_the_use_beat_to_the_omni_option(tmp_path, monkeypatch):
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    (tmp_path / "board.txt").write_text("1. [P 8 วิ] น้องวินขันสกรูลงชั้นไม้ — พากย์: \"x\" — มือ: ซ้าย\n", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="ถ้าเลือก Omni"):
+        cj.lite_board_check(j)
+    cj.lite_board_check(j, "omni")                                   # the order named Omni
+    (tmp_path / "board.txt").write_text("1. [P 8 วิ] น้องวินถือไขควงโชว์ — พากย์: \"x\" — มือ: ซ้าย\n"
+                                        "⚠️ ถ้าเลือก Omni: ขันสกรูลงชั้นไม้\n", encoding="utf-8")
+    cj.lite_board_check(j)
+
+
+def test_model_advice_recommends_omni_for_screens_and_tiny_refs():
+    import literule
+    big = {"/r/ref1.jpg": (951, 950)}
+    a = literule.advice("CUKTECH AD1204U หัวชาร์จ 120W 4 พอร์ต", ["/r/ref1.jpg"], sizes=big)
+    assert a["recommend"] == "omni" and "หัวชาร์จ" in a["why"][0]
+    a = literule.advice("ที่จับกล่องสปริงสีดำ", ["/r/ref1.jpg"], sizes={"/r/ref1.jpg": (156, 650)})
+    assert a["recommend"] == "omni" and "156×650" in a["why"][0]
+    for calm in ("แชมพูเคราติน 911 แบบถุง", "Sunscreen SPF50", "Vitamin C 30 tablets", "Swatch strap"):
+        assert literule.advice(calm, ["/r/ref1.jpg"], sizes=big) == {"recommend": "lite", "why": []}, calm
+    assert literule.advice("พัดลม", ["/r/ref1.jpg"], sizes={"/r/ref1.jpg": (387, 945)})["recommend"] == "lite"
+    assert literule.advice("ชั้นเก็บของ พร้อมลิ้นชัก", [])["recommend"] == "lite"
+
+
+def test_shotbuild_says_attached_once_and_warns_on_negations():
+    import shotbuild
+    b = shotbuild.fixed_blocks()
+    spec = {**SPEC, "presenter": "She reviews the charger (use the attached product image so the product matches it "
+                                 "exactly)."}
+    one = shotbuild.build(spec, 1, 2, "presenter", blocks=b)
+    assert one.lower().count("attached product image") == 1
+    neg = {**SPEC, "set": "NO power strip, NO cables, NO extension cord, never a lamp, no cup, no phone, no pen"}
+    w = shotbuild.negation_warnings(neg)
+    assert set(w) == {1, 2} and "say what IS in frame" in w[1]
+    assert shotbuild.negation_warnings(SPEC) == {}
+    assert "(Flow still drew" not in b["onscreen"] and "CTA gate" not in b["tail"][1]   # writer notes stay out
+    assert "BEHIND her" not in b["tail"][1]
+
+
+def test_ingest_records_fix_tries_and_genrate_counts_them(tmp_path):
+    assert [cj.parse_tries(t) for t in ("รอบ 3", "3 รอบ", "gen 2", "ได้แล้ว", "รอบที่ 4", "99 รอบ")] == [
+        3, 3, 2, None, 4, None]
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    cj.ingest(j, 1, str(tmp_path / "a.mp4"), tries=3)
+    at = j["shots"][0]["attempts"][-1]
+    assert at["tries"] == 3 and at["credits"] == 30 and at["credits_est"]
+    j["shots"][0]["state"] = "approved"
+    k = lite_job(1, prod="prompt"); k["workdir"] = str(tmp_path)
+    cj.ingest(k, 1, str(tmp_path / "b.mp4"))                         # no count: unknown, never 1
+    k["shots"][0]["state"] = "approved"
+    a = job(shots=1, prod="auto")
+    for _ in range(2):
+        a["shots"][0]["attempts"].append({"via": "auto", "submitted_at": "x", "credits": 30})
+    a["shots"][0]["state"] = "approved"
+    r = cj.gen_rate([j, k, a, {"job": "pacing"}])
+    assert r["lite"] == {"shots": 1, "gens": 3, "unknown": 1, "per_shot": 3.0}
+    assert r["omni"] == {"shots": 1, "gens": 2, "unknown": 0, "per_shot": 2.0}

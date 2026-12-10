@@ -74,10 +74,11 @@ Outputs: `subs.ass`, `pills.txt`, `out.mp4` (mastered, FB-safe High/yuv420p, fas
 ## Prompt block for Flow (paste into every presenter scene, replaces any caption instructions)
 ```
 ON-SCREEN TEXT: NONE. No captions, no subtitles, no titles, no labels, no logos, no watermark,
-no stickers, no emoji, no cartoon graphics, no hand icons, no pointing-hand graphics, no arrows, no floating text of any language anywhere in the frame for the whole clip. (Flow still drew a cartoon pointing-hand overlay when only "no stickers, no emoji" was written, so name the graphic types explicitly.)
+no stickers, no emoji, no cartoon graphics, no hand icons, no pointing-hand graphics, no arrows, no floating text of any language anywhere in the frame for the whole clip.
 ห้ามมีตัวอักษรใดๆ บนจอตลอดทั้งคลิป (ไม่มีซับ ไม่มีป้าย ไม่มีโลโก้) — ข้อความทั้งหมดจะใส่ทีหลังเอง
 Audio (Thai voiceover): "<exact Thai lines>"  — พูดตามนี้ทุกคำ ไม่เพิ่ม ไม่ตัด ห้ามพูดประโยคใดซ้ำสอง พูดจบแล้วเงียบจนจบคลิป เหลือแค่เสียงดนตรี
 ```
+*(Why the block names each graphic type: Flow still drew a cartoon pointing-hand overlay when only "no stickers, no emoji" was written. Writer notes stay OUT of the block — `shotbuild.py` pastes it into the Flow prompt verbatim, and Veo reads every word as scene description; 2026-12-10.)*
 Keep each spoken line short with natural breaks between ideas (each break becomes a subtitle event), but the WHOLE script must still fill the scene — see the repetition rule below.
 
 **Products with their own display (smartwatch, phone, appliance panel, dash cam):** the block's absolute "no text anywhere" blanks the device's screen, and a dead screen means the product is never seen working — the defect the storyboard gate exists to prevent. Carve the device's own UI out inside the same block: `(the <device>'s OWN screen may show its normal interface of time and metric numbers — that is the product itself, not on-screen text; no OTHER text anywhere)`. Then judge only OVERLAY text as a frame-check defect, never the device's own readout.

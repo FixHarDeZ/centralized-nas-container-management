@@ -99,12 +99,11 @@ metadata:
    Fix switches to 🤖 after `pack`, or changes the shot plan: `references/prompt-pack.md` → Switch / reshape.
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
-     Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>"`
-     (the quote as received, even cut); no reply → ask which shot (buttons), `--shot K` (one waiting = no ask).
+     Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
+     (the quote as received, even cut); no reply → ask which shot (buttons), `--shot K` (one waiting: no ask).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
-     vision/idcheck/scan (approved at
-     once, no ✅/🔁); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
-     Fix's cache path. Full rules: `references/prompt-pack.md`.
+     vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
+     Fix's cache path. Rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
      `file` null = character chip + refs only). 📝 gets the same pick from `ingest`/`pack`.

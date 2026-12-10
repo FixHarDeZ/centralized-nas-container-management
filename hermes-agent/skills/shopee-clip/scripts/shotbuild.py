@@ -26,6 +26,10 @@ Family cast (references/kids-mode.md): the mother/child lines are added from the
 import json
 import os
 import re
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import literule  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -41,6 +45,7 @@ HANDS_HEADER_FAMILY = ("HANDS AND LIMBS: the mother has exactly TWO arms and TWO
 LOCATION = ("Never move to another location in any beat: every action happens in the SET above, same backdrop and "
             "lighting.")     # the clip-prompt.md paragraph of that name is advice to the writer, not prompt text
 ATTACHED = "use the attached product images so the product matches them exactly"
+ATTACHED_RE = re.compile(r"attached product images?\b", re.I)
 NO_SPEECH = "Audio: no speech, no voiceover, no music — natural ambient sound only."
 # words Flow turns into drawn graphics: allowed only inside the ON-SCREEN TEXT block (style-card.md → scan)
 STYLE_WORDS = re.compile(r"caption|label|pill|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
@@ -102,7 +107,7 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
         head += [f"The mother is the attached character chip. The child: {kid}.",
                  "The child does not speak; only the mother speaks the Thai voiceover."]
     product = [str(x).strip() for x in spec.get("product") or []]
-    if ATTACHED.lower() not in " ".join(head + product).lower():
+    if not ATTACHED_RE.search(" ".join(head + product)):     # presenter lines say "image … matches it": one is enough
         head.append(ATTACHED[0].upper() + ATTACHED[1:] + ".")
     seq = ["Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
            + ("; start from the attached start-frame image, the previous shot's last frame" if later else "") + "):"]
@@ -126,6 +131,21 @@ def style_word_hits(text, blocks=None):
     for line in b["tail"]:
         rest = rest.replace(line, "")
     return sorted({m.group(0).lower() for m in STYLE_WORDS.finditer(rest)})
+
+
+def negation_warnings(spec, threshold=6):
+    """Veo reads 'NO power strip' as a power strip (Google's Veo guide: never write no / don't, describe what is
+    there). -> {k: warning} for shots whose spec-written text (set, product, actions, extra) has many negations;
+    the fixed blocks are not counted. A warning, never a refusal (12-10 review: ~35 negations per Lite prompt)."""
+    common = " ".join([str(spec.get("set") or ""), *[str(x) for x in spec.get("product") or []]])
+    res = {}
+    for k, s in enumerate(spec.get("shots") or [], 1):
+        n = literule.negations(" ".join([common, *map(str, s.get("actions") or []), *map(str, s.get("extra") or [])]))
+        if n > threshold:
+            res[k] = (f"{n} negations (no / never / without / ห้าม / ไม่มี) in the spec text — say what IS in frame "
+                      "('the table holds only the laptop and a coffee cup', 'the orange buttons face the camera') "
+                      "instead of listing what is not (templates/clip-prompt.md → Positive wording)")
+    return res
 
 
 def write_all(spec, workdir, mode, n, cast=None, kid=None, only=None):

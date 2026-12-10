@@ -32,7 +32,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py fallback JOB --reason "..."            # switch to prompt pack from the first shot not rendered
   # prompt pack (Fix runs Flow, replies to each shot's prompt message with the mp4)
   clipjob.py pack JOB [--shot K] [--no-send]
-  clipjob.py ingest JOB FILE (--reply-text "<replied-to message text>" | --shot K)
+  clipjob.py ingest JOB FILE (--reply-text "<replied-to message text>" | --shot K) [--caption "<Fix's caption>"] [--tries N]
+  clipjob.py genrate [--since YYYY-MM-DD]          # gens per approved shot by model (🤖 attempts, 📝 Fix's tries)
   # both
   clipjob.py scan JOB K --raw FILE                  # ✋ required before ready: frame sheets every 0.5 s (a face lasts <1 s)
   clipjob.py idcheck JOB K --raw FILE               # Flow modes, required before ready: refs + 6 frames on one sheet
@@ -1388,6 +1389,7 @@ def reserve(j, k, last_reserve, t=None):
     shade_check(j, k)
     vo_rate_check(j, k)
     hands_check(j, k)
+    lite_action_check(j, k)
     plate_check(j, k)
     if k > 1:
         prev = shot(j, k - 1)
@@ -1555,7 +1557,17 @@ def parse_tag(text):
     return (m.group(2), int(m.group(1))) if m else None
 
 
-def ingest(j, k, path, credits=None):
+TRIES_RE = re.compile(r"(?:รอบ(?:ที่)?|gen|ครั้ง(?:ที่)?)\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:รอบ|ครั้ง|tries|gens?)", re.I)
+
+
+def parse_tries(text):
+    """'รอบ 3' / '3 รอบ' / 'gen 2' in Fix's caption -> 3 / 2; nothing -> None (unknown, never assumed 1)."""
+    m = TRIES_RE.search(text or "")
+    n = int(m.group(1) or m.group(2)) if m else None
+    return n if n and 1 <= n <= 20 else None
+
+
+def ingest(j, k, path, credits=None, tries=None):
     """Record Fix's file for shot k. -> the durable copy's path inside the job workdir (inbound media
     caches are pruned by age; a 📝 job can wait a day for Fix). credits: the real figure when Fix says it.
     Fix picks the model in his own Flow, so the file decides: its length tells Lite (7.917 s) from Omni (whole
@@ -1579,10 +1591,12 @@ def ingest(j, k, path, credits=None):
     s["state"] = "submitted"
     # 📝: Fix renders in his own Flow, so the spend is the published rate for the shot's length (clip-log had
     # credits: null on six 📝 jobs of 11-19..22 — the board's quota line then under-counted the day)
+    # tries: how many gens Fix ran in his own Flow for this file (12-10: 📝 hid every retry, so Lite vs Omni could
+    # only be compared on 🤖 jobs); None = he did not say
     s["attempts"].append({"via": "prompt", "submitted_at": iso(), "file_in": dst, "source": os.path.abspath(path),
-                          "model": shot_model(s),
+                          "model": shot_model(s), "tries": tries,
                           **({"credits": credits} if credits is not None
-                             else {"credits": est_credits(s), "credits_est": True})})
+                             else {"credits": est_credits(s) * (tries or 1), "credits_est": True})})
     log(j, f"ingest shot {k}: {os.path.basename(path)} -> {os.path.basename(dst)}")
     return dst
 
@@ -1976,6 +1990,76 @@ def hands_check(j, k):
     if why:
         raise Refused(f"shot {k} ({path}) hand ledger: " + " | ".join(why) + ". Fix the beats themselves first "
                       "(templates/clip-prompt.md → Hands ledger), then the ledger rows; S/handsrule.py <file> re-checks")
+
+
+def gen_rate(jobs, since=None):
+    """Gens per approved Flow shot by model: 🤖 = its attempts, 📝 = the tries Fix reported (unknown counted apart).
+    -> {model: {"shots", "gens", "per_shot", "unknown"}}."""
+    res = {}
+    for j in jobs:
+        if j.get("mode") not in FLOW_MODES or (since and (j.get("created") or "") < since):
+            continue
+        for s in j.get("shots") or []:
+            at = [a for a in s.get("attempts") or [] if a.get("submitted_at")]
+            if s.get("state") != "approved" or not at:
+                continue
+            r = res.setdefault(shot_model(s), {"shots": 0, "gens": 0, "unknown": 0})
+            if all(a.get("via") == "auto" for a in at):
+                r["shots"] += 1; r["gens"] += len(at)
+            elif all(a.get("tries") for a in at):
+                r["shots"] += 1; r["gens"] += sum(a["tries"] for a in at)
+            else:
+                r["unknown"] += 1
+    for r in res.values():
+        r["per_shot"] = round(r["gens"] / r["shots"], 2) if r["shots"] else None
+    return res
+
+
+def lite_action_check(j, k):
+    """Veo 3.1 Lite shot: no beat where the product meets another object exactly (literule.py). 12-09/10: the
+    plug-in + cable (cuktech-ad653u) and screw-in (escrewdriver-47pcs) beats failed 4 of 4 Lite takes; the
+    hold-and-show retakes passed."""
+    import literule
+    if shot_model(shot(j, k)) != "lite" or os.environ.get(literule.OVERRIDE):
+        return
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        h = literule.shot_hits(f.read())
+    if h:
+        raise Refused(f"shot {k} is Veo 3.1 Lite and beat(s) " + "; ".join(f"{n}: {', '.join(w)}" for n, w in h)
+                      + " make the product meet another object (connect / insert / fasten / assemble) — Lite drew "
+                      "that wrong on 4 of 4 takes (12-09/10). Write the beat as hold-and-show (the board's Lite line), "
+                      f"or move the shot to Omni once Fix picks it (clipjob.py model {j['job']} omni --shot {k}); "
+                      f"Fix asked for this beat on Lite anyway: {literule.OVERRIDE}=1")
+
+
+def lite_board_check(j, model=None):
+    """Board for a Lite job: its shot lines show what Lite can render (hold / show / gesture), the use beat goes on
+    the ⚠️ line as the Omni option — so the clip Fix gets matches the board he approved (12-10 review)."""
+    import literule
+    if j.get("mode") not in FLOW_MODES or model == "omni" or os.environ.get(literule.OVERRIDE):
+        return
+    path = os.path.join(j["workdir"], "board.txt")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        h = literule.board_hits(f.read())
+    if h:
+        raise Refused(f"{path}: shot line(s) " + "; ".join(f"{n}: {', '.join(w)}" for n, w in h)
+                      + " — a contact move (เสียบ / ต่อสาย / ขันสกรู / ติดตั้ง / ประกอบ …) that Veo 3.1 Lite (the "
+                      "default) draws wrong. Write each shot line as the hold-and-show beat Lite renders, and put the "
+                      "use beat on the ⚠️ line as the Omni option (`ถ้าเลือก Omni: <ท่าใช้งาน>`) with the model question "
+                      "recommending Omni; the order named Omni = board --model omni (templates/storyboard.md → Lite)")
+
+
+def model_advice(j):
+    import literule
+    wd = j.get("workdir") or ""
+    refs = sorted(os.path.join(wd, f) for f in (os.listdir(wd) if os.path.isdir(wd) else [])
+                  if re.match(r"ref\d+\.(?:jpe?g|png)$", f, re.I))
+    return literule.advice(j.get("product") or "", refs or j.get("refs") or [])
 
 
 def board_hands_check(j):
@@ -2834,7 +2918,8 @@ def cmd_shots(j, spec_path):
     gates = {}
     for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
-        for chk in (cta_order_check, name_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check):
+        for chk in (cta_order_check, name_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check,
+                    lite_action_check):
             try:
                 chk(j, k)
             except Refused as e:
@@ -2844,7 +2929,9 @@ def cmd_shots(j, spec_path):
         + ("" if all(v == "ok" for v in gates.values()) else " (gates failed)"))
     save(j)
     ok = all(v == "ok" for v in gates.values())
+    warns = {k: w for k, w in shotbuild.negation_warnings(spec).items() if k in ks}
     return {"job": j["job"], "wrote": [os.path.join(j["workdir"], f"shot{k}.txt") for k in ks],
+            **({"warnings": warns} if warns else {}),
             **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": ("clipjob.py pack (📝) / reserve (🤖)" if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
 
@@ -2875,6 +2962,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
         shade_check(j, k)
         vo_rate_check(j, k)
         hands_check(j, k)
+        lite_action_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
             asks_frame = START_FRAME_RX.search(f.read())
         if not asks_frame:
@@ -2895,7 +2983,8 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
                   "วิธีใช้: เซฟรูปอ้างอิงด้านล่างไปแนบใน Flow (Ingredients) → ก๊อป prompt ของแต่ละช็อต "
                   "→ gen ใน Flow → กด reply ข้อความ prompt ของช็อตนั้นแล้วแนบ mp4 กลับมา "
                   "(ส่งแบบ 'ไฟล์' จะได้ไม่โดนบีบ ไม่เกิน 20 MB)\n"
-                  "ไฟล์ที่ส่งกลับมา = ฟิกรีวิวแล้ว ไอยูใช้เลย ไม่ถามซ้ำ"
+                  "ไฟล์ที่ส่งกลับมา = ฟิกรีวิวแล้ว ไอยูใช้เลย ไม่ถามซ้ำ\n"
+                  "gen กี่รอบกว่าจะได้ไฟล์นี้ พิมพ์ใน caption ตอนส่ง เช่น 'รอบ 3' (ไว้วัดว่า Lite/Omni เพี้ยนบ่อยแค่ไหน)"
                   + ("\nก่อนส่งกลับดูให้ครบทั้งคลิป: แขน/มือเกิน 2 ข้าง หรือสินค้าลอยไม่มีมือ/พื้นรอง = gen ใหม่"
                      if j.get("mode") in HANDS_MODES else "")
                   + ("\nทำทีละช็อตตามลำดับ: ส่งช็อตก่อนหน้ากลับมาก่อน แล้วใช้รูปเฟรมเริ่มที่ไอยูส่งให้ "
@@ -3490,6 +3579,8 @@ def main(argv=None):
     s = sub.add_parser("board"); s.add_argument("job")
     s.add_argument("--hook-id"); s.add_argument("--mode", choices=MODES)
     s.add_argument("--check", action="store_true")
+    s.add_argument("--model", choices=sorted(MODELS), help="omni = the order named Omni: use beats may stay on the "
+                                                           "shot lines (Lite boards show hold-and-show)")
     s = sub.add_parser("spec"); s.add_argument("job")
     s.add_argument("--ok", action="append", default=[], metavar="TOKEN", help="Fix picked this number (e.g. 800A)")
     s.add_argument("--rescan", action="store_true")
@@ -3497,6 +3588,7 @@ def main(argv=None):
     s.add_argument("--link", default=""); s.add_argument("--mode", choices=MODES); s.add_argument("--workdir")
     s = sub.add_parser("idcheck"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("startframe"); s.add_argument("job"); s.add_argument("shot", type=int)
+    s = sub.add_parser("genrate"); s.add_argument("--since", help="YYYY-MM-DD (job created on or after)")
     s = sub.add_parser("vofit"); s.add_argument("line", nargs="+"); s.add_argument("--seconds", required=True)
     s = sub.add_parser("shots"); s.add_argument("job"); s.add_argument("--spec", required=True)
     s = sub.add_parser("cost"); s.add_argument("job", nargs="?"); s.add_argument("--seconds")
@@ -3526,6 +3618,8 @@ def main(argv=None):
     s.add_argument("--reply-text"); s.add_argument("--shot", type=int)
     s.add_argument("--credits", type=int, help="the real spend when Fix names it (the file's length already "
                                                  "tells Lite from Omni)")
+    s.add_argument("--tries", type=int, help="gens Fix ran in Flow for this file (his caption: 'รอบ 3')")
+    s.add_argument("--caption", help="Fix's caption on the file message, verbatim: the tries count is read from it")
     s = sub.add_parser("scan"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("ready"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--raw"); s.add_argument("--frame"); s.add_argument("--identity"); s.add_argument("--pixel-ok")
@@ -3637,12 +3731,14 @@ def main(argv=None):
                               "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
             if a.check:
                 board_hands_check(j)
+                lite_board_check(j, a.model)
                 sh_next = shade_board_check(j)
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
                 res = {"job": a.job, "mode": j["mode"], "board_ok": True}
                 if j["mode"] in FLOW_MODES:
                     res["credits_line"] = credits_line()
+                    res["model_advice"] = model_advice(j)
                     btxt = os.path.join(j["workdir"], "board.txt")
                     try:
                         has = res["credits_line"].split(": ", 1)[1][:12] in open(btxt, encoding="utf-8").read()
@@ -3650,14 +3746,18 @@ def main(argv=None):
                         has = True
                     if not has:
                         res["warning"] = "board.txt's 💳 line does not quote credits_line — paste it verbatim"
+                adv = res.get("model_advice") or {}
+                omni_q = ("; the model question puts (แนะนำ) on Omni with one reason line: " + "; ".join(adv["why"])
+                          if adv.get("recommend") == "omni" and a.model != "omni" else "")
                 return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
-                            + ", then clipjob.py board <job> --hook-id <id>"})
+                            + omni_q + ", then clipjob.py board <job> --hook-id <id>"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
                 raise Refused("board needs --hook-id: the hooks.md id of the hook on this board (`perf.py pick-hook`), "
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
             board_hands_check(j)
+            lite_board_check(j, a.model)
             shade_board_check(j)
             t = iso()
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
@@ -3749,6 +3849,16 @@ def main(argv=None):
                     nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
                             "different setting than those shot*.txt, said on the board")
             return out({"pick": pick, **info, **extra, "next": nxt})
+        if a.cmd == "genrate":
+            jobs = []
+            for f in sorted(glob.glob(os.path.join(DIR, "*.json"))):
+                try:
+                    jobs += [d for d in [json.load(open(f, encoding="utf-8"))] if isinstance(d, dict)]
+                except (OSError, ValueError):
+                    continue
+            return out({"since": a.since, "by_model": gen_rate(jobs, a.since),
+                        "note": "🤖 = attempts; 📝 = tries Fix reported in his caption ('รอบ 3'); unknown = 📝 shots "
+                                "with no count (not in gens)"})
         if a.cmd == "vofit":
             rows = vofit(a.line, parse_seconds(a.seconds, 0))
             bad = [r for r in rows if r["verdict"] != "ok"]
@@ -3979,7 +4089,7 @@ def main(argv=None):
                 if tag[0] != a.job:
                     raise Refused(f"reply belongs to job {tag[0]}, not {a.job}")
                 k = tag[1]
-            dst = ingest(j, k, a.file, a.credits)
+            dst = ingest(j, k, a.file, a.credits, a.tries or parse_tries(a.caption))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(a.file, dst)
             save(j)
