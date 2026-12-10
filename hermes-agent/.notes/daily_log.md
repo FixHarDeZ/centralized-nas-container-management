@@ -3422,3 +3422,38 @@ Fix: "Omni 1.1 ถูกยกเลิก เหลือ Omni 1.2 แพงม
   ass, pre-existing) — offered, not built. Watch: first real dead-tail cut (Lite multi-shot with a short VO), first
   family order on the face mover, first ✋ order on the sub mover. Scratch replays in
   `/opt/data/cache/scratch/replay1209/` (cg, sk, nx) can be deleted. Live `88cd230`, repo `f5cd50d`+notes.
+
+## 2026-12-10 🔎 Veo Lite "เพี้ยนไม่ตรง storyboard" review (12-09 pm → 12-10) + live edits ported — `bc351e2` live
+Fix: "พอเปลี่ยน Flow model จาก Omni เป็น Veo อัตรา gen แล้วคลิปเพี้ยนไม่ตรง storyboard บ่อยมาก ต้อง tune prompt เพิ่มไหม".
+- Pull first: 6 IU live edits (flow-driver: fresh project opens on Omni 30 cr even for a Lite board → read panel +
+  switch before typing, Model switch DOM recipe, upload script takes paths only, `plate --why`; router: two-mode cues
+  → ask Q1; hands ledger place-pattern order + `picks up`/`lifts` read as free; promo-hue residual scan; personal-use
+  hook openers skipped). Condensed under budgets (router 15,358 / 15,360, flow-driver 8,184 / 8,192; Q1 detail →
+  run-mode-gates "Mode cues"). 540 local / 568 container tests, pushed + synced `bc351e2` (no open job).
+- Jobs since 12-09 13:18: 911-keratin 📝, handlebox ✋ (cancelled), handlebox-p 📝, bathroom-brush 📝, anitech-a93 📝,
+  cuktech-ad653u 🤖, cuktech-ad1204u 🤖, escrewdriver-47pcs 🤖, zelda-totk 🎬. All Flow shots Lite (190 frames, ffprobe).
+- Regen rate (🤖 only — 📝 hides Fix's own tries in Flow): Omni 54 shots / 62 gens (1.15), Lite 4 shots / 8 gens (2.0).
+  n=4, so the evidence is about the ACTION, not the model.
+- Root cause from per-take prompts (state.db tool calls): both failed jobs wrote the board's RISKY beat as the action
+  even though the board's ⚠️ named the สำรอง "hold it still" and clip-prompt.md says "write the FALLBACK":
+  ad653 t1/t2 = plug the charger into a power strip + cable into the laptop → Lite routed the cable from the strip
+  (Fix: "สายไม่ได้เสียบเข้า laptop"); screwdriver t1/t2 = drive a screw into a shelf → wrong end / flipped (Fix: "ใช้สินค้า
+  ผิดฝั่ง … ปรับเป็นถือสินค้าให้ดูพอ"). Both t3 = static hold-and-show → gates pass, Fix approved. Every 📝 file Fix sent
+  (shampoo, handle, brush, presenter remote, fan) is hold-and-show too. So the clip "≠ storyboard" twice over: the
+  board promised an interaction Lite can't draw, then the rescue prompt dropped it.
+- Identity drift on Lite (separate from the action): ad1204 drawn as a phone-like slab (identity gate FAIL, Fix ✅
+  anyway); ad653 t3 also phone-shaped; screwdriver t3 reads as a black flask (orange buttons turned away; pixel idcheck
+  `no-match`, identity gate passed). Refs tiny: screwdriver 156×650, anitech 142×553. Flow help page: Lite =
+  "dependable, low-cost baseline", Omni = "higher visual quality and consistency"; Lite supports ingredients at 8 s.
+- Prompt hygiene: shotbuild prompts are ~5.1–5.3 k chars with ~35 negations (NO/NEVER/ห้าม); Google's Veo guide says
+  don't write "no"/"don't", describe what you want. Writer/gate notes leak into the Flow text ("(Flow still drew a
+  cartoon pointing-hand overlay …)", "(No link CTA gate: never write ลิงก์ …)"), "BEHIND her" on a male presenter,
+  "Use the attached product image(s)" twice. Take-2 negations ("NEVER plugs into the power strip", "NEVER … upside
+  down") did not fix the take — no proof they primed it either.
+- Proposals (not built, Fix decides): (1) Lite action gate: board for Lite plans rigid/tool/connector products as
+  hold-and-show (use beat → Omni or post); shotbuild/pack refuse operate/connect verbs (plug, insert, cable, screw,
+  drive, attach, pour…) on a Lite shot whose board has ⚠️ สำรอง; (2) prompt hygiene in owner files (strip writer notes,
+  neutral pronoun, one "attached images" line, positive set/prop phrasing; keep the ON-SCREEN block); (3) board offers
+  Omni for rigid products with screens/fine parts or ref < 500 px, Lite for soft/simple; (4) count Fix's own Flow tries
+  on 📝 (`ingest --tries N` or a pack button) so Lite vs Omni can be measured.
+- Scratch sheets `/opt/data/cache/scratch/review1210/` can be deleted.
