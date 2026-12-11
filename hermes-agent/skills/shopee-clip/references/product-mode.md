@@ -67,7 +67,9 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   the ass), but never point them at the workdir's own files: the prebuilt branch copies source→workdir and
   raises `SameFileError` on the same path. Copy to distinct names first (`vo_src.mp3`, `subs_src.ass`,
   `subs_src.timeline.json`) and point the plan at those.
-- The bed is Flow's ambient audio at 0.75, ducked under the VO with the gameplay sidechain. Subs use the
+- The bed is Flow's ambient audio at 0.75, ducked under the VO with the gameplay sidechain. Speech in it (whisper
+  small, VAD) mutes the bed with a note (shinchan-tissue 12-11: Lite spoke Chinese under a `no speech` prompt and it
+  shipped); plan `"bed_speech_ok": true` keeps it. Subs use the
   Itim house style from the VO timeline (known text, no ASR timing). Pills are drawn at y=210. A sub over the
   product moves off it (`subclear`, like 🧑; no person in frame, so it may climb above the band) when the plan has
   `"product"` or `ref1.jpg` sits beside it: `NOTE: sub … moved off the product` (nextool-w20-pro 2026-12-08: subs

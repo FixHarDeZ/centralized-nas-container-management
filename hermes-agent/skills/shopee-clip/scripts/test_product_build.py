@@ -152,3 +152,9 @@ def test_clear_subs_moves_a_sub_off_the_wrench(monkeypatch):
     assert len(rects) == 2 and all(r[3] <= 700 for r in rects)          # both drawn above the wrench
     moved = [l for l in out.splitlines() if l.startswith("Dialogue:")][1].split(",", 9)
     assert int(moved[7]) > 465                             # climbed above the band: no face in a ✋ shot
+
+
+def test_speech_segments_keep_real_words_and_drop_ambient():
+    segs = [("你好，这个纸巾盒很可爱", 0.1), ("...", 0.05), ("ฮืม", 0.2), ("Thank you.", 0.9), ("hello there", 0.3)]
+    assert pb.speech_segments(segs) == ["你好，这个纸巾盒很可爱", "hello there"]
+    assert pb.speech_segments([]) == []

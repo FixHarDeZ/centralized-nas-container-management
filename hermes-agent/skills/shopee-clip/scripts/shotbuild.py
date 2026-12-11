@@ -14,6 +14,8 @@ shots.json:
   "presenter": "The presenter is … (🧑: chip + look line; a man = his recorded look + outfit; omit for 📦/✋)",
   "set": "the shared set, one line (no location named in an action)",
   "product": ["Product structure (keep exact): …", "Physical counts …", "Stray-prop prohibition: …", "…"],
+  "size": "palm-sized: the whole charger fits inside her closed hand, shorter than her fingers",   # words, no digits
+
   "shots": [
     {"actions": ["(0-2 วิ) …", "(2-4 วิ) …"],
      "hands": ["left = …; right = …; products = …", "…"],          # one per action (🧑/✋)
@@ -21,6 +23,9 @@ shots.json:
      "extra": ["optional extra lines for this shot only"]}
   ]
 }
+`size` (every Flow mode, Fix 2026-12-11 "size สินค้าไม่ค่อยตรงกับของจริง"): the real size in WORDS against the
+hand / body (no digits: Flow paints numerals and size numbers never reach the clip). Lite drew small rigid products
+~1.4-2x too big and let them grow inside one shot when no prompt said how big they are.
 Family cast (references/kids-mode.md): the mother/child lines are added from the job; the spec writes none.
 """
 import json
@@ -48,6 +53,12 @@ ATTACHED = "use the attached product images so the product matches them exactly"
 ATTACHED_RE = re.compile(r"attached product images?\b", re.I)
 NO_SPEECH = "Audio: no speech, no voiceover, no music — natural ambient sound only."
 # words Flow turns into drawn graphics: allowed only inside the ON-SCREEN TEXT block (style-card.md → scan)
+SIZE_HEAD = "REAL SIZE (keep exact; the product stays this same size in every frame, first to last): "
+DIGIT_RE = re.compile(r"[0-9\u0E50-\u0E59]")
+# a listing title that sells N tiers / layers: the product lines must name them (zentor 2026-12-11: "2 ชั้น" in the
+# title and the pitch only -> Flow drew one deep box, the tray never shown)
+TIERS_RE = re.compile(r"\d+\s*(?:ชั้น|tiers?\b|layers?\b|levels?\b|decks?\b)", re.I)
+TIER_WORDS = re.compile(r"tier|layer|level|tray|shelf|shelves|deck|compartment|ชั้น|ถาด", re.I)
 STYLE_WORDS = re.compile(r"caption|label|pill|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
 
 
@@ -80,6 +91,13 @@ def spec_problems(spec, mode, n_shots):
     for key in ("pitch", "set"):
         if not str(spec.get(key) or "").strip():
             probs.append(f"spec needs `{key}`")
+    size = str(spec.get("size") or "").strip()
+    if not size:
+        probs.append("spec needs `size`: the real size in words against the hand / body (palm-sized, as long as her "
+                     "forearm, waist-high) from `clipjob.py size` — Lite draws an unsized product too big "
+                     "(templates/clip-prompt.md → Real size)")
+    elif DIGIT_RE.search(size):
+        probs.append("`size` has digits: Flow paints numerals on screen — say it against the hand / body in words")
     if mode == "presenter" and not str(spec.get("presenter") or "").strip():
         probs.append("🧑 spec needs `presenter` (the chip + look line)")
     for k, s in enumerate(shots, 1):
@@ -107,6 +125,8 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
         head += [f"The mother is the attached character chip. The child: {kid}.",
                  "The child does not speak; only the mother speaks the Thai voiceover."]
     product = [str(x).strip() for x in spec.get("product") or []]
+    if str(spec.get("size") or "").strip():
+        product.append(SIZE_HEAD + str(spec["size"]).strip().rstrip(".") + ".")
     if not ATTACHED_RE.search(" ".join(head + product)):     # presenter lines say "image … matches it": one is enough
         head.append(ATTACHED[0].upper() + ATTACHED[1:] + ".")
     seq = ["Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
@@ -122,6 +142,15 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
                 seq, hands, product, [str(x).strip() for x in s.get("extra") or []], [b["card"]],
                 [b["onscreen"], audio], [b["tail"][0], LOCATION, b["tail"][1]]]
     return "\n\n".join("\n".join(x) for x in sections if x) + "\n"
+
+
+def parts_problems(spec, title):
+    """The listing title sells tiers / layers the product lines never name -> one problem line, else []."""
+    m = TIERS_RE.search(title or "")
+    if not m or TIER_WORDS.search(" ".join(str(x) for x in spec.get("product") or [])):
+        return []
+    return [f"the title sells '{m.group(0)}' but no product line names the tiers / tray / layers — describe each part "
+            "in `Product structure` (zentor 12-11: Flow drew one deep box, the 2nd tier never shown)"]
 
 
 def style_word_hits(text, blocks=None):

@@ -1232,7 +1232,7 @@ def need_flow(j):
         raise Refused(f"mode {j['mode']} has no Flow shots")
 
 
-INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec")
+INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size")
 
 
 def intake_job(job, product, link="", mode=None, workdir=None):
@@ -1312,7 +1312,7 @@ def promote_intake(old, new):
     return new
 
 
-INTAKE_KEEPS = ("spec", "queued_behind", "plate")
+INTAKE_KEEPS = ("spec", "queued_behind", "plate", "real_size")
 
 
 def set_production(j, prod):
@@ -1565,6 +1565,74 @@ def parse_tries(text):
     m = TRIES_RE.search(text or "")
     n = int(m.group(1) or m.group(2)) if m else None
     return n if n and 1 <= n <= 20 else None
+
+
+TRIES_TAP_RE = re.compile(r"^🔢\s*(\d+)\+?\s*รอบ\s*·\s*ช็อต\s*(\d+)\s*·\s*(\S+)\s*$")
+
+
+def tries_keyboard(j, k):
+    """📝: one row 1 / 2 / 3 / 4+ under the 'รับแล้ว' note (Fix 2026-12-11: he never wrote 'รอบ N' in a caption,
+    0 of 5 files), above the takeover row (Telegram keeps only the newest reply keyboard)."""
+    row = [{"text": f"🔢 {n} รอบ · ช็อต {k} · {j['job']}"} for n in ("1", "2", "3", "4+")]
+    rest = (takeover_keyboard(j) or {}).get("keyboard") or []
+    return {"keyboard": [row, *rest], "one_time_keyboard": True, "resize_keyboard": True}
+
+
+def parse_tries_tap(text):
+    """'🔢 2 รอบ · ช็อต 1 · <job>' -> (job, k, 2); anything else -> None."""
+    m = TRIES_TAP_RE.match((text or "").strip())
+    return (m.group(3), int(m.group(2)), int(m.group(1))) if m else None
+
+
+def set_tries(j, k, n):
+    """Fix's tap: his Flow gens for shot k's newest file -> attempt tries + the credit estimate (est × n)."""
+    if not 1 <= n <= 20:
+        raise Refused("tries is 1-20")
+    s = shot(j, k)
+    at = next((a for a in reversed(s.get("attempts") or []) if a.get("via") == "prompt"), None)
+    if not at:
+        raise Refused(f"shot {k} has no file from Fix (tries count his own Flow gens for a 📝 file)")
+    at["tries"] = n
+    if at.get("credits_est", True):
+        at["credits"], at["credits_est"] = est_credits(s) * n, True
+    log(j, f"shot {k}: Fix's tries = {n}")
+    return {"shot": k, "tries": n, "credits": at.get("credits"),
+            **({"note": "already delivered: the clip-log row keeps its old credits"} if j["status"] != "open" else {})}
+
+
+SIZE_UNITS = {"mm": 0.1, "มม": 0.1, "มิลลิเมตร": 0.1, "cm": 1.0, "ซม": 1.0, "เซนติเมตร": 1.0, "เซน": 1.0,
+              "inch": 2.54, "inches": 2.54, "in": 2.54, "นิ้ว": 2.54, '"': 2.54, "″": 2.54, "m": 100.0, "เมตร": 100.0}
+SIZE_RE = re.compile(r"(\d+(?:\.\d+)?(?:\s*[x×*X]\s*\d+(?:\.\d+)?){0,2})\s*"
+                     r"(มิลลิเมตร|เซนติเมตร|inches|inch|mm|cm|มม\.?|ซม\.?|เซน|นิ้ว|in\b|\"|″|เมตร|m\b)", re.I)
+
+
+def parse_size(text):
+    """'4x3x2.5 นิ้ว' -> 10.2 (the longest side, cm); several sizes -> the longest; none -> None."""
+    best = None
+    for m in SIZE_RE.finditer(text or ""):
+        unit = SIZE_UNITS[m.group(2).lower().rstrip(".")]
+        for n in re.findall(r"\d+(?:\.\d+)?", m.group(1)):
+            v = float(n) * unit
+            if best is None or v > best:
+                best = v
+    return round(best, 1) if best else None
+
+
+def set_real_size(j, text, unknown=None):
+    """Fix 2026-12-11: Lite drew small rigid products ~1.4-2x too big — no prompt carried the size, and the photo
+    gate dropped the listing's dimensions with the size-number rule (that rule is for the CLIP, not the prompt).
+    -> j["real_size"] = {text, max_cm} (scalecheck compares against it) or {unknown: why}."""
+    if unknown:
+        j["real_size"] = {"unknown": unknown.strip(), "max_cm": None}
+        log(j, f"real size unknown: {unknown.strip()}")
+        return j["real_size"]
+    cm = parse_size(text)
+    if not cm:
+        raise Refused(f"no size with a unit in {text!r} — give the listing's size like '4x3x2.5 นิ้ว' / '12 x 8 x 5 cm', "
+                      "or --unknown '<why: no size in the title or the images>'")
+    j["real_size"] = {"text": text.strip(), "max_cm": cm}
+    log(j, f"real size: {text.strip()} (longest {cm} cm)")
+    return j["real_size"]
 
 
 def ingest(j, k, path, credits=None, tries=None):
@@ -2060,6 +2128,48 @@ def model_advice(j):
     refs = sorted(os.path.join(wd, f) for f in (os.listdir(wd) if os.path.isdir(wd) else [])
                   if re.match(r"ref\d+\.(?:jpe?g|png)$", f, re.I))
     return literule.advice(j.get("product") or "", refs or j.get("refs") or [])
+
+
+def model_question(j, adv=None):
+    """The model `clarify` options with (แนะนำ) where model_advice puts it (router step 6 used to hard-code it on Lite:
+    12-10/11 three omni-advised boards went out with Lite (แนะนำ) or no model question at all)."""
+    adv = adv or model_advice(j)
+    n = len(j.get("shots") or [])
+    if not n:                                    # intake: the board's 📊 line says how many 8 s shots
+        try:
+            with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+                m = re.search(r"📊[^\n]*?(\d+)\s*ช็อต", f.read())
+            n = int(m.group(1)) if m else 1
+        except OSError:
+            n = 1
+    lite, omni = 10 * n, 24 * n
+    rec = adv.get("recommend") == "omni"
+    return {"options": [f"Veo 3.1 Lite ≈{lite} เครดิต" + ("" if rec else " (แนะนำ)"),
+                        f"Omni 1.2 ≈{omni} เครดิต" + (" (แนะนำ)" if rec else "")],
+            **({"why": "; ".join(adv.get("why") or [])} if rec else {})}
+
+
+OMNI_REC_RE = re.compile(r"Omni[^\n]*แนะนำ|แนะนำ[^\n]*Omni")
+
+
+def model_advice_gate(j, model=None):
+    """Board stamp: model_advice says omni -> board.txt must show Omni as (แนะนำ) (Fix chooses with that in front of
+    him). -> "omni" / "lite" recorded on the board (`new` then needs an explicit --model), None for 🎬."""
+    if j.get("mode") not in FLOW_MODES:
+        return None
+    adv = model_advice(j)
+    if adv.get("recommend") != "omni" or model == "omni":
+        return adv.get("recommend")
+    try:
+        with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+            txt = f.read()
+    except OSError:
+        txt = ""
+    if not OMNI_REC_RE.search(txt) and not os.environ.get("CLIPJOB_MODEL_OK"):
+        raise Refused("model_advice = omni (" + "; ".join(adv.get("why") or []) + ") but board.txt does not mark Omni "
+                      "(แนะนำ): put it on the 💳 line with its reason, re-send the board, and ask the model with "
+                      "`board --check`'s model_question options (Fix 12-11: Lite drew ta1208 / ad653 ~2x too big)")
+    return "omni"
 
 
 def board_hands_check(j):
@@ -2906,7 +3016,10 @@ def cmd_shots(j, spec_path):
     import shotbuild
     spec = shotbuild.load_spec(spec_path)
     n = len(j["shots"])
-    probs = shotbuild.spec_problems(spec, j["mode"], n)
+    probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
+    if "real_size" not in j:
+        probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
+                     "infographic — the photo gate reads it) or --unknown \"<why>\"; the spec's `size` words come from it")
     if probs:
         raise Refused(f"{spec_path}: " + "; ".join(probs))
     # a submitted / approved shot keeps its file: the approved artifact is the prompt that rendered it
@@ -3140,9 +3253,11 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
     decide(j, k, "approve")
     log(j, f"shot {k} approved: {FIX_REVIEWED}")
     notes = [f"{n}: {g['note']}" for n, g in gates.items() if g.get("note") and g["note"] != FIX_REVIEWED]
-    if notes and not no_send:
-        notify(f"ℹ️ ช็อต {k} · {j['product']} รับแล้ว (ผ่านอัตโนมัติ)\n" + "\n".join(notes)[:900],
-               takeover_keyboard(j))
+    ask = (shot(j, k).get("attempts") or [{}])[-1].get("tries") is None
+    if (notes or ask) and not no_send:
+        notify(f"ℹ️ ช็อต {k} · {j['product']} รับแล้ว (ผ่านอัตโนมัติ)\n" + "\n".join(notes)[:900]
+               + ("\n🔢 ช็อตนี้ gen ใน Flow ไปกี่รอบคะ? (กดปุ่ม)" if ask else ""),
+               tries_keyboard(j, k) if ask else takeover_keyboard(j))
     left = [s["k"] for s in j["shots"] if s["state"] != "approved"]
     return {"shot": k, "pass": True, "auto_approved": True, "file": os.path.abspath(file), "gates": gates,
             "next": ("all shots approved -> post-production" if not left
@@ -3171,6 +3286,33 @@ def text_gate(raw):
     return {"ok": True, "warn": True, "note": n, "spans": v["flag"]} if n else None
 
 
+SCALE_CMD = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+             os.path.join(HERE, "scalecheck.py")]
+
+
+def scale_gate(j, raw, fix_review=False):
+    """scalecheck.py: product size vs the face (and vs j["real_size"]) + the in-shot jump. 🤖: a wrong size fails the
+    gate (Fix sees it in the review); 📝 (his file is his review): a warning in the 'รับแล้ว' note. None = fine or not
+    measurable (never blocks). CLIPJOB_NO_SCALE=1 skips it (tests)."""
+    if os.environ.get("CLIPJOB_NO_SCALE") or not j.get("refs"):
+        return None
+    cmd = [*SCALE_CMD, raw, "--ref", j["refs"][0]]
+    real = (j.get("real_size") or {}).get("max_cm")
+    if real:
+        cmd += ["--real-cm", str(real)]
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        v = json.loads(p.stdout.strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, ValueError, IndexError, OSError):
+        return None
+    if v.get("ok") is not False:
+        return None
+    size_wrong = v.get("ratio") is not None and "เท่า" in (v.get("note") or "")
+    if fix_review or not size_wrong:          # a jump alone / 📝 = a warning (the fix may be free: a crop in post)
+        return {"ok": True, "warn": True, "note": v["note"], "est_cm": v.get("est_cm"), "jump": v.get("jump")}
+    return {"ok": False, "note": v["note"], "est_cm": v.get("est_cm"), "ratio": v.get("ratio")}
+
+
 def auto_gates(j, k, raw):
     """The file checks that need no vision: probe, pinned on-screen text (Flow modes), and for a presenter the
     repeated-line cut + a spoken link line."""
@@ -3178,6 +3320,8 @@ def auto_gates(j, k, raw):
     gates = {"probe": probe_verdict(info)}
     if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw)):
         gates["text"] = tg_
+    if j["mode"] in FLOW_MODES and (sg := scale_gate(j, raw, fix_reviewed(j, k))):
+        gates["scale"] = sg
     file = raw
     if j["mode"] == "presenter":
         script = os.path.join(j["workdir"], f"shot{k}.txt")
@@ -3588,6 +3732,10 @@ def main(argv=None):
     s.add_argument("--link", default=""); s.add_argument("--mode", choices=MODES); s.add_argument("--workdir")
     s = sub.add_parser("idcheck"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("startframe"); s.add_argument("job"); s.add_argument("shot", type=int)
+    s = sub.add_parser("size"); s.add_argument("job"); s.add_argument("text", nargs="?", default="")
+    s.add_argument("--unknown", help="why no size exists (no unit in the title or any image)")
+    s = sub.add_parser("tries"); s.add_argument("job"); s.add_argument("shot", type=int, nargs="?")
+    s.add_argument("n", nargs="?"); s.add_argument("--tap", help="Fix's button text, verbatim: 🔢 2 รอบ · ช็อต 1 · <job>")
     s = sub.add_parser("genrate"); s.add_argument("--since", help="YYYY-MM-DD (job created on or after)")
     s = sub.add_parser("vofit"); s.add_argument("line", nargs="+"); s.add_argument("--seconds", required=True)
     s = sub.add_parser("shots"); s.add_argument("job"); s.add_argument("--spec", required=True)
@@ -3749,6 +3897,8 @@ def main(argv=None):
                 adv = res.get("model_advice") or {}
                 omni_q = ("; the model question puts (แนะนำ) on Omni with one reason line: " + "; ".join(adv["why"])
                           if adv.get("recommend") == "omni" and a.model != "omni" else "")
+                if j["mode"] in FLOW_MODES and a.model != "omni":
+                    res["model_question"] = model_question(j, adv)
                 return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
                             + omni_q + ", then clipjob.py board <job> --hook-id <id>"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
@@ -3759,9 +3909,10 @@ def main(argv=None):
             board_hands_check(j)
             lite_board_check(j, a.model)
             shade_board_check(j)
+            adv = model_advice_gate(j, a.model)
             t = iso()
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
-            j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks}
+            j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **({"advice": adv} if adv else {})}
             log(j, f"board sent (hook {a.hook_id})")
             spec_scan(j); save(j)
             nxt = ("NOW ask approval + Q3 (one clarify), then wait. "
@@ -3791,6 +3942,11 @@ def main(argv=None):
                         a.cast, a.kid, a.model)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
+            if ((board or {}).get("advice") == "omni" and not a.model and a.mode in FLOW_MODES
+                    and not os.environ.get("CLIPJOB_MODEL_OK")):
+                raise Refused("the board advised Omni (model_advice): pass the model Fix picked — --model omni, or "
+                              "--model lite when he tapped Lite / the question timed out. 12-10: ta1208 + ad653 were "
+                              "never asked and rendered on Lite at ~2x the real size")
             if old:
                 j = promote_intake(old, j)
                 log(j, "created (from intake)")
@@ -3849,6 +4005,27 @@ def main(argv=None):
                     nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
                             "different setting than those shot*.txt, said on the board")
             return out({"pick": pick, **info, **extra, "next": nxt})
+        if a.cmd == "size":
+            j = load(a.job); need_open(j)
+            rs = set_real_size(j, a.text, a.unknown); save(j)
+            return out({"job": a.job, "real_size": rs,
+                        "next": "shots.json `size` = this size in WORDS against the hand / body (palm-sized, as long "
+                                "as her forearm), no digits (templates/clip-prompt.md → Real size)"})
+        if a.cmd == "tries":
+            if a.tap:
+                tap = parse_tries_tap(a.tap)
+                if not tap:
+                    raise Refused("not a tries button text (🔢 N รอบ · ช็อต K · <job>)")
+                job_, k, n = tap
+                if job_ != a.job:
+                    raise Refused(f"the button belongs to job {job_}, not {a.job}")
+            else:
+                if a.shot is None or not (a.n or "").rstrip("+").isdigit():
+                    raise Refused("tries <job> <shot> <n> | tries <job> --tap '<button text>'")
+                k, n = a.shot, int(a.n.rstrip("+"))
+            j = load(a.job)
+            res = set_tries(j, k, n); save(j)
+            return out(res)
         if a.cmd == "genrate":
             jobs = []
             for f in sorted(glob.glob(os.path.join(DIR, "*.json"))):

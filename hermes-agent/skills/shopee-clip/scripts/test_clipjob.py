@@ -19,6 +19,7 @@ spec.loader.exec_module(cj)
 cj.FINALS_DIR = tempfile.mkdtemp(prefix="clipjob-finals-")
 cj.HERMES_DB = "/nonexistent/state.db"                          # no test reads the real Hermes sessions     # no test writes into the real kept-finals dir
 os.environ["CLIPJOB_NO_TEXTSWEEP"] = "1"                       # uv + RapidOCR per ready; tested on its own
+os.environ["CLIPJOB_NO_SCALE"] = "1"                            # uv + OpenCV + a vision call per ready; tested on its own
 os.environ["CLIPJOB_NO_TIMER"] = "1"                            # no test leaves a 5-minute close sleeper behind
 os.environ["CLIPJOB_NO_TG"] = "1"     # no unpatched send reaches the real bot: the container gate holds the token
 cj.DOWNLOADS = []                                               # nor deletes from the real Downloads dirs
@@ -1375,8 +1376,12 @@ def test_prompt_reply_is_fix_review_and_approves_at_once(tmp_path, monkeypatch, 
     assert res["auto_approved"] and "shot 2" in res["next"]
     j = cj.load("t-1")
     assert cj.shot(j, 1)["state"] == "approved" and cj.shot(j, 1)["gates"]["frame"]["note"] == cj.FIX_REVIEWED
-    assert not any((p or {}).get("reply_markup", {}).get("keyboard") for _, p in sent)   # no ✅/🔁 buttons
-    assert not sent                                               # clean shot: nothing to tell Fix
+    rows = [r for _, p in sent for r in ((p or {}).get("reply_markup") or {}).get("keyboard") or []]
+    texts = [b["text"] for r in rows for b in r]
+    assert not any(t.startswith((cj.APPROVE, cj.REGEN)) for t in texts)                 # no ✅/🔁 buttons
+    assert texts[:4] == [f"🔢 {n} รอบ · ช็อต 1 · t-1" for n in ("1", "2", "3", "4+")]    # his Flow tries (12-11)
+    (method, payload), = sent                    # clean shot: only the tries question (no caption count)
+    assert "กี่รอบ" in payload["text"]
 
 
 def test_prompt_reply_with_a_gate_note_informs_without_buttons(tmp_path, monkeypatch, capsys):
@@ -1389,7 +1394,8 @@ def test_prompt_reply_with_a_gate_note_informs_without_buttons(tmp_path, monkeyp
     (method, payload), = sent
     assert "ผ่านอัตโนมัติ" in payload["text"] and "720x1280" in payload["text"]
     # no ✅/🔁 (his file is his review); shot 2 still waits, so the 🤖 takeover button stays on screen
-    assert payload["reply_markup"]["keyboard"] == [[{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
+    assert payload["reply_markup"]["keyboard"] == [[{"text": f"🔢 {n} รอบ · ช็อต 1 · t-1"} for n in ("1", "2", "3", "4+")],
+                                                   [{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
 
 
 # ---------------------------------------------------------------- 🤖 takeover (Fix 2026-11-23)
@@ -1967,6 +1973,7 @@ SPEC_800 = json.dumps({"title": {"A": ["800"]}, "images": {"img1.jpg": {"A": ["3
 
 def test_a_spec_conflict_found_at_the_board_gates_the_prompt_until_fix_picks(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_SPEC_JSON", SPEC_800)
+    monkeypatch.setenv("CLIPJOB_MODEL_OK", "1")                   # pliers = omni advice; tested on its own
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i")
     assert cj.main(["intake", "keem", "--product", "คีมเชื่อมลวด 800A ด้ามจับถนัดมือ", "--workdir", str(wd)]) == 0
     capsys.readouterr()
@@ -2026,6 +2033,7 @@ def test_new_keeps_the_spec_record_and_fix_pick_from_the_board(tmp_path, monkeyp
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_SPEC_JSON", SPEC_800)
     monkeypatch.setattr(cj, "WORK", str(tmp_path / "work")); monkeypatch.setenv("CLIPJOB_NO_PORTRAIT_OK", "1")
     monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: {"message_id": 1})
+    monkeypatch.setenv("CLIPJOB_MODEL_OK", "1")
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i"); ref = wd / "ref1.jpg"; ref.write_bytes(b"r")
     assert cj.main(["intake", "first", "--product", "Cap"]) == 0
     assert cj.main(["intake", "keem", "--product", "คีมเชื่อมลวด 800A", "--workdir", str(wd)]) == 0
@@ -2072,7 +2080,7 @@ def test_intake_scans_photos_already_copied_by_intake_images(tmp_path, monkeypat
 
 
 def test_a_title_without_a_spec_number_runs_no_scan(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_MODEL_OK", "1")
     monkeypatch.setattr(cj, "run", lambda cmd: pytest.fail(f"no OCR expected: {cmd}"))
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i")
     assert cj.main(["intake", "drill", "--product", "สว่านไร้สาย 2/3 ระบบ", "--workdir", str(wd)]) == 0
@@ -2757,6 +2765,7 @@ SPEC = {
     "set": "a quiet roadside next to a white sedan, late-afternoon daylight",
     "product": ["Product structure (keep exact): a black handheld air pump with a small digital screen and one "
                 "coiled hose.", "Stray-prop prohibition: no other tools in frame."],
+    "size": "palm-sized: the whole pump fits in her one hand, about as long as her hand",
     "shots": [
         {"actions": ["(0-4 วิ) The presenter crouches by the flat front tyre and shows the pump to camera.",
                      "(4-8 วิ) She screws the hose onto the tyre valve and presses the start button."],
@@ -2810,6 +2819,9 @@ def test_cli_shots_writes_the_files_and_runs_every_prompt_gate(tmp_path, monkeyp
                    character="น้องมุก", seconds="8,6", model="omni")
     j["workdir"] = str(tmp_path)
     spec = tmp_path / "shots.json"; spec.write_text(json.dumps(SPEC, ensure_ascii=False), encoding="utf-8")
+    with pytest.raises(cj.Refused, match="no real size on the job"):
+        cj.cmd_shots(j, str(spec))
+    cj.set_real_size(j, "15 x 6 x 5 cm")
     r = cj.cmd_shots(j, str(spec))
     assert r["gates"] == {1: "ok", 2: "ok"}, r["gates"]
     assert (tmp_path / "shot2.txt").read_text(encoding="utf-8").startswith("ต่อจากฉากก่อนหน้า")
@@ -2938,3 +2950,116 @@ def test_ingest_records_fix_tries_and_genrate_counts_them(tmp_path):
     r = cj.gen_rate([j, k, a, {"job": "pacing"}])
     assert r["lite"] == {"shots": 1, "gens": 3, "unknown": 1, "per_shot": 3.0}
     assert r["omni"] == {"shots": 1, "gens": 2, "unknown": 0, "per_shot": 2.0}
+
+
+# ---------------------------------------------------------------- real size (Fix 2026-12-11: Lite draws it ~2x)
+def test_parse_size_takes_the_longest_side_in_cm():
+    assert cj.parse_size("บานพับผีเสื้อ สแตนเลส SUS304 ขนาด 4x3x2.5 นิ้ว") == 10.2
+    assert cj.parse_size("12 x 8 x 5 cm") == 12.0
+    assert cj.parse_size("กว้าง 250 มม. สูง 90 มม.") == 25.0
+    assert cj.parse_size("ยาว 1.2 เมตร") == 120.0
+    assert cj.parse_size("120W 2.8 นิ้ว จอ") == 7.1                  # the only size with a unit (a screen)
+    assert cj.parse_size("CUKTECH 120W PD3.2") is None
+
+
+def test_size_is_recorded_or_declared_unknown_and_kept_through_new():
+    j = lite_job(1)
+    assert cj.set_real_size(j, "4x3x2.5 นิ้ว") == {"text": "4x3x2.5 นิ้ว", "max_cm": 10.2}
+    with pytest.raises(cj.Refused, match="no size with a unit"):
+        cj.set_real_size(j, "ใหญ่มาก")
+    assert cj.set_real_size(j, "", unknown="no size in the title or images")["max_cm"] is None
+    assert "real_size" in cj.INTAKE_KEEPS and "size" in cj.INTAKE_CMDS
+
+
+def test_shotbuild_needs_a_size_in_words_and_writes_it_into_every_shot():
+    import shotbuild
+    b = shotbuild.fixed_blocks()
+    one = shotbuild.build(SPEC, 1, 2, "presenter", blocks=b)
+    assert shotbuild.SIZE_HEAD + "palm-sized: the whole pump fits in her one hand" in one
+    assert one.index("REAL SIZE") > one.index("Product structure")
+    no = {k: v for k, v in SPEC.items() if k != "size"}
+    assert any("spec needs `size`" in p for p in shotbuild.spec_problems(no, "presenter", 2))
+    digits = {**SPEC, "size": "about 10 cm tall"}
+    assert any("`size` has digits" in p for p in shotbuild.spec_problems(digits, "presenter", 2))
+    assert shotbuild.style_word_hits(one, b) == []
+
+
+def test_a_title_that_sells_tiers_needs_them_in_the_product_lines():
+    import shotbuild
+    zen = {**SPEC, "product": ["Product structure (keep exact): a grey see-through storage box with a lid."]}
+    assert shotbuild.parts_problems(zen, "Zentor กล่องเก็บของ 2ชั้น อเนกประสงค์ Tool Box")
+    ok = {**SPEC, "product": ["Product structure (keep exact): a grey box with a lift-out top tray (2 tiers)."]}
+    assert shotbuild.parts_problems(ok, "Zentor กล่องเก็บของ 2ชั้น") == []
+    assert shotbuild.parts_problems(zen, "หัวชาร์จ 90W") == []
+
+
+def test_scalecheck_verdict_flags_a_wrong_size_and_an_in_shot_jump():
+    import scalecheck as sc
+    rows = [{"t": t, "side": 345, "face": 220} for t in range(6)]           # hinge 12-10: ≈23.5 cm drawn
+    v = sc.verdict(rows, real_cm=10.2)
+    assert v["ok"] is False and v["ratio"] > sc.BIG and "ใหญ่กว่าของจริง" in v["note"]
+    assert sc.verdict(rows, real_cm=20)["ok"] is True
+    assert sc.verdict(rows)["ok"] is True and sc.verdict(rows)["est_cm"] == 23.5     # no real size: est only
+    grow = [{"t": t, "side": s, "face": None} for t, s in enumerate((300, 310, 320, 430, 440))]
+    g = sc.verdict(grow)
+    assert g["ok"] is False and "เปลี่ยนในช็อต" in g["note"] and g["est_cm"] is None   # ✋: jump only
+    assert sc.verdict(rows[:2])["ok"] is None
+
+
+def test_scale_gate_fails_a_robot_shot_and_only_warns_on_fix_file(monkeypatch):
+    j = lite_job(1); cj.set_real_size(j, "4 นิ้ว")
+    monkeypatch.delenv("CLIPJOB_NO_SCALE")
+    out = '{"ok": false, "ratio": 2.3, "est_cm": 23.5, "jump": 1.1, "note": "สินค้าใหญ่กว่าของจริง ~2.3 เท่า"}'
+    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, out, ""))
+    assert cj.scale_gate(j, "/x.mp4")["ok"] is False
+    assert cj.scale_gate(j, "/x.mp4", fix_review=True) == {"ok": True, "warn": True, "note": "สินค้าใหญ่กว่าของจริง ~2.3 เท่า",
+                                                           "est_cm": 23.5, "jump": 1.1}
+    jump = '{"ok": false, "ratio": null, "jump": 1.5, "note": "ขนาดสินค้าเปลี่ยนในช็อต ×1.50"}'
+    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, jump, ""))
+    assert cj.scale_gate(j, "/x.mp4")["warn"] is True                      # a jump alone never fails the shot
+    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, '{"ok": null}', ""))
+    assert cj.scale_gate(j, "/x.mp4") is None
+
+
+# ---------------------------------------------------------------- model advice binds (12-10: ta1208 / ad653 never asked)
+def test_omni_advice_needs_omni_recommended_on_the_board_and_an_explicit_model(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    wd = tmp_path / "w"; wd.mkdir()
+    assert cj.main(["intake", "ta", "--product", "CUKTECH TA1208 Desktop Charger 120W", "--workdir", str(wd)]) == 0
+    (wd / "board.txt").write_text("📊 สรุป: 2 ช็อต · รวม 16 วิ\n💳 Lite ≈20 เครดิต (แนะนำ)\n", encoding="utf-8")
+    t = cj.load("ta"); t["mode"] = "presenter"; cj.save(t)
+    with pytest.raises(cj.Refused, match="does not mark Omni"):
+        cj.model_advice_gate(cj.load("ta"))
+    q = cj.model_question(cj.load("ta"))
+    assert q["options"] == ["Veo 3.1 Lite ≈20 เครดิต", "Omni 1.2 ≈48 เครดิต (แนะนำ)"] and "Charger" in q["why"]
+    (wd / "board.txt").write_text("💳 Lite ≈10 · Omni 1.2 ≈24 เครดิต (แนะนำ: จอ+พอร์ต Lite วาดเพี้ยน)\n", encoding="utf-8")
+    assert cj.model_advice_gate(cj.load("ta")) == "omni"
+    assert cj.model_advice_gate(cj.load("ta"), model="omni") == "omni"
+    soft = cj.intake_job("cap", "หมวกแก๊ปผ้าฟอกสี", workdir=str(tmp_path / "c")); soft["mode"] = "presenter"
+    assert cj.model_advice_gate(soft) == "lite"
+    assert cj.model_question(soft)["options"][0].endswith("(แนะนำ)")
+
+
+def test_new_refuses_a_silent_lite_after_an_omni_advised_board(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_NO_PORTRAIT_OK", "1")
+    monkeypatch.setattr(cj, "board_gate", lambda old, mode: {"sent": "x", "hook_id": "h", "advice": "omni",
+                                                              "answer": "ok", "answer_at": "2026-12-11T10:00:00"})
+    ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"r")
+    args = ["new", "ta", "--mode", "presenter", "--product", "TA1208", "--shots", "1", "--character", "น้องมุก",
+            "--ref", str(ref), "--workdir", str(tmp_path / "w")]
+    assert cj.main(args) == 1 and "advised Omni" in capsys.readouterr().err
+    assert cj.main([*args, "--model", "lite"]) == 0
+
+
+# ---------------------------------------------------------------- 📝 tries buttons (0 of 5 captions said 'รอบ N')
+def test_tries_tap_sets_the_count_and_the_credit_estimate(tmp_path):
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    kb = cj.tries_keyboard(j, 1)["keyboard"]
+    assert [b["text"] for b in kb[0]] == [f"🔢 {n} รอบ · ช็อต 1 · l-1" for n in ("1", "2", "3", "4+")]
+    assert cj.parse_tries_tap(kb[0][3]["text"]) == ("l-1", 1, 4)
+    assert cj.parse_tries_tap("✅ ผ่าน ช็อต 1 · l-1") is None
+    with pytest.raises(cj.Refused, match="no file from Fix"):
+        cj.set_tries(j, 1, 2)
+    cj.ingest(j, 1, str(tmp_path / "a.mp4"))
+    r = cj.set_tries(j, 1, 3)
+    assert r["tries"] == 3 and r["credits"] == 30 and j["shots"][0]["attempts"][-1]["tries"] == 3

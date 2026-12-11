@@ -46,7 +46,8 @@ nothing to attach in Ingredients. `--shot` is a resend of prompts only — the r
 
 ## Taking the files back
 - **Tries:** the pack asks Fix to write how many gens the file took (`รอบ 3`) in its caption: pass the caption
-  verbatim, `ingest … --caption "<his caption>"` (or `--tries N`); no count = unknown, never 1. `clipjob.py genrate
+  verbatim, `ingest … --caption "<his caption>"` (or `--tries N`); no count = unknown, never 1. Fix never captions
+  (0/5, 12-10): the 📝 'รับแล้ว' note now carries `🔢 1/2/3/4+ รอบ` buttons; a tap → `clipjob.py tries <job> --tap "<text>"`. `clipjob.py genrate
   [--since D]` = gens per approved shot by model (🤖 attempts + 📝 tries) — the Lite vs Omni measure (2026-12-10).
 - **`ready --raw` takes the path `ingest` printed** (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent:
   `assemble-check` echoes what `ready` recorded, so a cache path hands back the file BEFORE any repair you do to it.

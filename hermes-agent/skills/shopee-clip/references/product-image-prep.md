@@ -297,7 +297,8 @@ remnants:
    sides), no vision round.** When a vision verdict later claims the product is cut off but the measured margins
    are ≥ 15 px, the margins are the answer — pad and re-measure instead of re-reading (vision completeness
    verdicts flip between runs; the row/column count does not).
-Name the dropped dimension values in the delivery — no size/dimension numbers may reach VO, pills or the cover
+Record the dimension values on the job (`clipjob.py size <job> "<value + unit>"`: the prompt's size words come
+from it) and name them in the delivery — no size/dimension numbers may reach VO, pills or the cover
 (`house-rules.md` → Claims, specs).
 
 ## Watermark sitting in the BACKGROUND beside the product

@@ -169,7 +169,7 @@ newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person).
 
 ## Claims, specs and references (always on)
 - **No size, dimension, capacity or load numbers**, spoken or on screen, unless Fix's brief supplies them for this clip.
-  Drop them even when a photo prints them, and name what you dropped in the delivery. Conflicting specs across listing,
+  Drop them even when a photo prints them (they go on the job: `clipjob.py size`). Conflicting specs across listing,
   ad and label are omitted until Fix picks one.
 - **Angles are specs** (`°`/`องศา`, scanned by `speccheck` since 2026-12-09): a conflict = a `🚫` board line with both
   values and "บอกได้ถ้าจะให้ใช้ค่าไหน"; the approval buttons never pick a spec.

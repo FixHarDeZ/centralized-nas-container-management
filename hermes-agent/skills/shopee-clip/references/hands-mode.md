@@ -45,8 +45,8 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 - **One simple action per beat, slow, with the product kept whole in frame.** Flow redraws a rigid product
   when it is rotated, opened or partly covered. Prefer the hand touching or pointing beside the product
   over gripping across it; never cover the logo or the part the beat is about.
-- Write the size cue into the prompt (the product against the hand: "fits in one palm", "taller than the
-  hand"). Scale drift is the common fault of this style.
+- The size cue is shots.json `size` (enforced; the product against the hand: "fits in one palm", "taller than
+  the hand"). Scale drift is the common fault of this style (zentor 12-11: the box grew ~20 % when lifted).
 - A rigid product (rack, shelf, device) has the same redraw risk as 🧑 (2 of 2 jobs, 2026-11-10/11): say it in
   the storyboard message so Fix can still switch to 📦 or 🎬 at zero spend.
 

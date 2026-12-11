@@ -18,7 +18,8 @@ plan.json:
   # or prebuilt: "vo_mp3": "vo.mp3", "vo_ass": "subs.ass"   (timeline = subs.timeline.json beside the ass)
   "from_take": "gemini_take.wav", # optional: rebuild the VO from a saved take (0 Gemini requests)
   "pills": [{"text": "Soft Tip", "start": 0.4, "end": 2.2}],   # FINAL-timeline seconds, EN <=2 words
-  "xfade": 0.25, "bed_gain": 0.75, "tail": 1.6
+  "xfade": 0.25, "bed_gain": 0.75, "tail": 1.6,
+  "bed_speech_ok": false          # true = keep Flow audio that has speech (default: speech found -> bed muted)
 }
 Outputs in workdir: vo.mp3, subs.ass, out.mp4 (mastered, faststart), report.json
   report.json: {flags, out, v_dur, a_dur, vo_end, engine, pills[(t0,t1,text)], subs[(t0,t1,text)]}
@@ -357,6 +358,41 @@ def set_marginv(ass_text, mv):
 
 
 # ---------------------------------------------------------------- main
+SPEECH_NOSPEECH_MAX = 0.5     # whisper's no_speech_prob under this + a real text = someone talks
+SPEECH_MIN_CHARS = 4
+
+
+def speech_segments(segs):
+    """[(text, no_speech_prob)] -> the texts that are real speech (ambient hiss transcribes as '' / '...' / 'ฮืม')."""
+    out = []
+    for text, nsp in segs:
+        t = re.sub(r"[\W_]+", "", text or "")
+        if len(t) >= SPEECH_MIN_CHARS and nsp < SPEECH_NOSPEECH_MAX:
+            out.append(text.strip())
+    return out
+
+
+def bed_speech(shots):
+    """Flow's own shot audio is the bed (ducked, not removed). shinchan-tissue 2026-12-11: Lite spoke CHINESE in a ✋
+    shot whose prompt said 'no speech', and it shipped under the Thai VO (Fix: "เสียงจีนเอาออก"). -> [(shot, lang,
+    text)] for every shot whose audio holds speech; [] = clean or not checkable (never blocks the build)."""
+    import numpy as np
+    from faster_whisper import WhisperModel
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    found = []
+    for s in shots:
+        if not has_audio(s):
+            continue
+        raw = subprocess.run(["ffmpeg", "-v", "error", "-i", s, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"],
+                             capture_output=True, check=True).stdout
+        segs, info = model.transcribe(np.frombuffer(raw, np.float32), vad_filter=True, beam_size=1)
+        said = speech_segments([(x.text, x.no_speech_prob) for x in segs])
+        if said:
+            found.append((os.path.basename(s), info.language, " ".join(said)[:60]))
+    del model
+    return found
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -477,6 +513,17 @@ def main():
                 f.write(moved)
     elif not ref:
         notes.append("subtitles not checked against the product: no plan `product` / ref1.jpg")
+
+    # ---- 2b. Flow speech in the bed -> mute the bed (plan "bed_speech_ok": true keeps it; NO_BED_SPEECH=1 skips)
+    if not plan.get("bed_speech_ok") and not os.environ.get("NO_BED_SPEECH"):
+        try:
+            spoken = bed_speech(shots)
+        except Exception as e:                       # a checking error never blocks the build
+            spoken = []
+            notes.append(f"Flow audio not checked for speech ({str(e)[:120]})")
+        if spoken:
+            plan["bed_gain"] = 0.0
+            notes.append("Flow audio had speech, bed muted: " + "; ".join(f"{n} [{lang}] '{t}'" for n, lang, t in spoken))
 
     # ---- 3. graph
     ins, fv, fa = [], [], []
