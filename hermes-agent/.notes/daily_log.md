@@ -3669,3 +3669,7 @@ Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`
 - **Unproven / open:** men with the chip on Lite (prior male-chip trouble: champion-trashbag 11-22, keem 11-27);
   aiiz's chip attach was never proven — nothing forces chipcheck before a 🤖 presenter submit (next proposal);
   regen of aiiz/airnub (~10 cr each) offered to Fix, not done.
+- Fashion control + final replay (scratch, then removed): polo + hoodie `sub_rects` = live (a first build moved the
+  worn hoodie's subs half-way up the garment, 100% → 61-73% — fixed: a big box moves a sub only fully clear of it);
+  backpack ±10 px, toolbag 2/3 + waistpouch sub 0 moved onto the chest (sheets checked). Pushed + **live `bc5714d`**
+  (`--pull` 0 edits, no open job, container 596 passed); NAS scratch `pp1212` removed.
