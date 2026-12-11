@@ -1391,11 +1391,21 @@
         target.appendChild(outLink(mdHref, document.createTextNode(md[1])));
         return;
       }
-      chunk.split(/((?<![\w./-])(?:\/work\/)?out\/[^/\\<>\s?#]+\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9]))/).forEach((bit) => {
-        const href = outHref(bit);
-        if (href) target.appendChild(outLink(href, document.createTextNode(bit)));
-        else if (bit) target.appendChild(document.createTextNode(bit));
-      });
+      // The leading group stands in for a lookbehind (a parse error on
+      // Safari before 16.4 would take the whole page down): about/x.html
+      // and a/out/x.html stay text.
+      const bare = /(^|[^\w./-])((?:\/work\/)?out\/[^/\\<>\s?#]+\.[A-Za-z0-9]{1,8})(?![A-Za-z0-9])/g;
+      let last = 0;
+      let m;
+      while ((m = bare.exec(chunk))) {
+        const start = m.index + m[1].length;
+        const href = outHref(m[2]);
+        if (!href) continue;
+        if (start > last) target.appendChild(document.createTextNode(chunk.slice(last, start)));
+        target.appendChild(outLink(href, document.createTextNode(m[2])));
+        last = start + m[2].length;
+      }
+      if (last < chunk.length) target.appendChild(document.createTextNode(chunk.slice(last)));
     });
   }
   function inline(target, text) {
