@@ -278,6 +278,7 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
 - The plan path is opened from the process CWD, NOT from `--workdir` (which only sets where the scene
   `video` paths and the outputs resolve): pass the plan ABSOLUTE, or `cd` into the workdir first — a bare
   `plan.json` dies with `FileNotFoundError` before any work runs.
+- **plan.json keys are exactly: `scenes[]` with `video` (the `scene_fx.mp4`), `script`, optional `pills[]` (`text`, `start`, `end`); top-level `trim` (`"auto"`), `product`.** Any other key (`file`, `out`, `report`) is ignored silently and the run then reads no script or pills; `--out` and `--workdir` are CLI flags, not plan keys. The shell command needs the pin quoted: `uv run --with 'opencv-python-headless<5'` — a bare `<5` redirects stdin and kills the run before python starts.
 - Read the FLAG lines and `report.json`.
 
 ### 3. `scripts/graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json`

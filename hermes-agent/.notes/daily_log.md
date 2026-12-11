@@ -3493,3 +3493,51 @@ Fix: "พอเปลี่ยน Flow model จาก Omni เป็น Veo อ
   removed. Pending: watch first gated board / first ✋ on Lite / Fix's `รอบ N` captions. Local `gh` active account
   is the work one (403 on push) — push via `gh auth switch -u FixHarDeZ`, then switch back. Other session's
   shopee-analyst notes + uv.lock left unstaged.
+
+## 2026-12-11 🔎 review of 12-10 12:50 → 12-11 11:00 + "ขนาดสินค้าไม่ตรงของจริงตั้งแต่ใช้ Veo" + review skill
+Fix: "ตรวจงานเมื่อวานและวันนี้ … enhance อะไรได้อีกไหม · ทำเป็นสกิลสำหรับสั่งงานนี้ได้ไหม · ตั้งแต่ปรับมาใช้ Veo
+คลิปสินค้าเพี้ยน size สินค้าไม่ค่อยตรงกับของจริง". `mkmk-t-wrench-20261211` OPEN (✋ Lite 🤖, submitted 11:01) →
+**no sync / no restart this session.**
+- Pull: 2 IU live edits (router step 7: VO lines inside `board --check`'s `fits` range; step 9: 🤖 exhausts the
+  driver's upload retries before FALLBACK — Fix 12-10 14:34 "ผมเลือกให้ไอยูทำเองได้เลยนี่นา" after butterfly-hinge
+  fell back on ONE `input[type=file]` nodeId 0; presenter-graphics: exact plan.json keys + quoted `'<5'` pin).
+  Ported + condensed (router 15,360 / 15,360; retry detail → flow-driver `references/pitfalls.md` → Upload retry,
+  the route = `DOM.setFileInputFiles` while Uploads is active, queue-mode.md). Budget test 8 passed. NOT live.
+- Jobs: 8 Flow + 5 🎬 delivered (ac-valhalla, sackboy, rayman, gt7, dmc5) + gustron cancelled (<15 s footage).
+  Sheets `/opt/data/cache/scratch/review1211/` (copied local, NAS copy removed).
+  | job | mode · model | min | verdict |
+  |---|---|---|---|
+  | vde-screwdriver-13pcs | 🧑 Omni 🤖 2 shots | 48 | ✅ case ≈2.0× face ≈30 cm (real size) |
+  | butterfly-hinge-304 | 🧑 Lite 📝 (🤖 fell back) | 82 | ⚠ bag 1.5–1.6× face ≈24 cm for a 4″ hinge pack; grows 0.22H→0.27H in-shot |
+  | bodyglove-uv-shirt / cap | 🧑 Lite 📝 | 25 / 17 | ✅ wearables, no size problem |
+  | cuktech-ta1208 | 🧑 Lite 📝 | 21 | ⚠ drawn ≈17×16 cm, screen ≈ face-wide (2.8″ ≈ 6 cm real) → ~2× too big; advice=omni not offered |
+  | cuktech-ad653 | 🧑 Lite 📝 | 19 | ⚠ ≈13 cm phone-length slab for a compact 3-port GaN; advice=omni not offered |
+  | shinchan-tissue | ✋ Lite 🤖 | 32 | ⚠ first delivery carried Flow's CHINESE speech under the VO (Fix 08:29, re-delivered 0 cr); shot1.txt had `Audio: no speech` — Lite ignored it |
+  | zentor-toolbox | ✋ Lite 🤖 | 33 | ⚠ proportion: ref = low wide ZT5010 parts box, small handle → deep box + big arch handle; box jumps 0.42H→0.50H when lifted; "2 ชั้น" never shown |
+- **Size = measured, not felt** (`scale.py`: product box ÷ Haar face, face ≈15 cm): Lite small rigid products
+  come out ~1.5–2× real (hinge, ta1208, ad653) and grow inside one shot; Omni vde case is right. Cause: no shot
+  spec carries real size — shots.json has no size field, presenter prompts have only `compact`; hands-mode.md
+  advises a palm cue but nothing writes it; house rule "no dimension numbers" (VO/screen) also made IU drop the
+  listing's dimensions entirely; frame-check.md:97 says wrong scale fails, but 📝 has no frame check and 🤖's
+  sheet read never measured it. Lite fills the "held up to camera" pose at tablet size.
+- **model_advice ignored 4/4:** `board --check` printed `recommend: omni` + "the model question puts (แนะนำ) on
+  Omni" for vde, ta1208, ad653, mkmk. vde went Omni (order); ta1208/ad653 got NO model question at all (approval =
+  Q3 only → Lite default), mkmk on Lite. Router step 6's template hard-codes `(แนะนำ)` on Lite.
+- Negation warning fires on every shot (7–9) and IU proceeds unchanged → warning has no effect.
+- Watch items from 12-10: contact-beat gate — no Lite refusal (boards were hold-and-show, the gate never had to
+  fire); first ✋ on Lite = 3 (shinchan, zentor, mkmk); zentor `shots` failed twice (style word `label` outside the
+  ON-SCREEN block, hand ledger floating box) then passed — gates work. `รอบ N`: Fix's files carry NO caption (0/5
+  📝) → tries unknown; genrate since 12-10: Lite 4 🤖 shots / 6 gens (1.5), Omni 2/2. Pixel idcheck = `no-match`
+  on 11 of 13 approved shots incl. Omni → noise.
+- Proposals (not built, Fix decides): (1) real size into every Flow prompt: record the listing size on the job,
+  shots.json `size` required (🧑/✋/📦) → a `Real size (keep exact)` line in words, no digits (palm-sized / as long
+  as her hand / as wide as her shoulders), same size first to last frame, grip matches size; (2) scale gate:
+  `scale.py` metric in 🤖 `ready` (ratio vs recorded size ±35 %, in-shot jump >15 %) + a warning on 📝 ingest;
+  (3) model advice binding: `board --check` prints the exact model clarify with (แนะนำ) per advice, the board
+  stamp refuses an omni-advised board without the model question; fix router step 6 template; (4) ✋/📦 bed speech
+  check: whisper/VAD on the Flow audio before deliver → speech = mute the bed; (5) ref variant check for
+  multi-variant listings (zentor "2 ชั้น" vs ZT5010 ref) on the board's 🔎 line; (6) `รอบ N`: a 1/2/3+ button after
+  ingest, or drop the feature.
+- New Claude Code skill `.claude/skills/hermes-clip-review/` (SKILL.md + `scripts/rv.sh` runner, `jobs.py`,
+  `msgs.py`, `sheets.sh`, `scale.py`, `mark.py`): Fix's daily "ตรวจงาน…" in one command; `mark.py` stamps
+  `/opt/data/cache/scratch/.last-clip-review` so the next run starts where this one ended (marked 12-11).

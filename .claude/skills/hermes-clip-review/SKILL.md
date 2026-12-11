@@ -1,0 +1,66 @@
+---
+name: hermes-clip-review
+description: Daily review of the Shopee clip jobs Hermes (IU) ran since the last review — verdict per clip, Fix's complaints, gate/watch-item results, enhancement proposals, live-edit port, daily_log entry. Use when Fix says ตรวจงานคลิป / ตรวจงานเมื่อวานกับวันนี้ / มีอะไร enhance ได้อีกไหม / /hermes-clip-review, or starts a hermes-agent clip-tuning session.
+---
+
+# Hermes clip review (hermes-agent, Shopee clips)
+
+Read-only on the NAS until Fix approves proposals. Output = one Thai reply (table + findings + proposals) and one
+`hermes-agent/.notes/daily_log.md` entry headed `## <date> 🔎 …`. Building proposals is a separate step that
+starts only when Fix says so (ทำได้เลย / ทำตามแนะ) — then follow the 🛠 pattern of earlier log entries.
+
+Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `hermes-gateway` through
+`$S/rv.sh <script> [args]` (pipes the file over ssh; no scp on DSM).
+
+## Steps
+
+1. **Context.** Read `hermes-agent/.notes/00_INDEX.md` Status line + the last 🔎 and 🛠 entries of
+   `daily_log.md` (`grep -n '^## ' … | tail`). List their **Watch / Unproven / Pending** items — every one gets an
+   answer in this review (proven / still unproven / broke).
+2. **Pull live edits first:** `make hermes-skills ARGS=--pull`. `PULLED:` lines = IU edited live files; get the diff
+   from the NAS clone (`ssh nas "sudo -n /usr/local/bin/docker exec -u hermes hermes-gateway bash -lc 'cd
+   /opt/data/centralized-nas-container-management && git diff -- hermes-agent/skills'" > $SCRATCH/live.diff`),
+   `git apply` it locally, condense under the budgets (`tests/test_hermes_skills.py` → `DOC_BUDGETS`: router
+   15,360 B; move detail into a reference, never drop a rule), run that test.
+3. **Jobs:** `$S/rv.sh jobs.py` (since the last `mark.py`; `--since <iso>` to override). Note **OPEN JOBS** — while
+   any is open: no sync, no restart, no gateway touch this session.
+4. **Fix's words:** `$S/rv.sh msgs.py <since-iso> [--assistant] [--until …]`. Every complaint, rejection, reroll,
+   "ใช้อันนี้เลย" and question is evidence; quote him exactly in the findings.
+5. **Look at every Flow clip** (🧑/📦/✋; 🎬 only when Fix remarked): `$S/rv.sh sheets.sh <job>…`, copy back
+   `ssh nas "sudo -n /usr/local/bin/docker exec -u hermes hermes-gateway tar cf - -C /opt/data/cache/scratch review<MMDD>" | tar xf - -C $SCRATCH`,
+   then Read each sheet + `_ref.jpg`. Check: product identity/shape vs ref, **size/proportion**, subs/pills on faces
+   or product, action vs board, audio (foreign speech, silent tail).
+6. **Measure, don't eyeball** what you will claim: size drift `$S/rv.sh scale.py <job>[:<file>]…` (product ÷ face,
+   ≈cm), gens per shot `docker exec … python3 /opt/data/skills/shopee-clip/scripts/clipjob.py genrate --since <date>`,
+   and re-run a gate's own function on the job (`sys.path` = live scripts dir) when a gate "should have" fired.
+   Read the job's `board.txt` / `shots.json` / `shot1.txt` to tie a defect to the prompt that caused it.
+7. **Root cause before proposal.** For each defect: was the rule live then (`.repo-synced` mtime vs job `created`),
+   did the gate fire, did IU ignore its output, or is there no gate? Docs that already say it but did not stop
+   it = propose a code gate (router rule: "a missed gate is fixed in code + a test").
+8. **Reply to Fix (Thai, phone-sized):** table `job | mode/model | นาที | ผล ✅/⚠/❌ + เหตุผลสั้น`, then
+   findings with numbers, watch-item results, then **ข้อเสนอ (ยังไม่ได้ทำ)** numbered, each = what changes +
+   which file/gate + what it would have caught today. End by asking which to build.
+9. **Log:** append the 🔎 entry to `hermes-agent/.notes/daily_log.md` (same shape as earlier ones: pull result,
+   table, findings, proposals "not built", scratch paths), update the Status line of `00_INDEX.md`.
+   Commit only `hermes-agent/` paths + this skill (other sessions leave unrelated changes — never `git add -A`).
+   Push: `git pull --ff-only origin main` first; a 403 = wrong `gh` account → `gh auth switch -u FixHarDeZ`, push,
+   switch back.
+10. **Close:** `$S/rv.sh mark.py` (next review starts here); delete NAS scratch
+    (`rm -rf /opt/data/cache/scratch/review<MMDD> /tmp/rv_*` in the container) unless Fix will want the sheets.
+    Pulled live edits sit in the NAS clone's working tree: the next sync's `git pull --ff-only` needs them gone —
+    after your port is pushed, `git checkout -- hermes-agent/skills` in the clone, then `make hermes-skills`
+    (only when no job is open).
+
+## Known signals (don't rediscover)
+- `pixel` idcheck = `no-match` on nearly every approved shot (Omni and Lite) → noise, not a defect signal.
+- 📝 jobs: Fix's Flow tries are unknown unless his file caption says `รอบ N` (`tries` None = not written).
+- ✋/📦 post keeps the Flow audio as a ducked bed (`product_build.py` `bed_gain`) — Flow speech leaks through.
+- `model_advice` (`board --check`) is advisory: check `board.txt` for `(แนะนำ)` on the advised model.
+- Haar face box ≈ 15 cm; `scale.py` repeating one box every second = a coarse vision box, trust the jump not the cm.
+
+## Gotchas
+- macOS has no `timeout`; `cut` dies on Thai bytes (`LC_ALL=C cut` or none); `rtk` may hide `git diff`
+  output → `rtk proxy git diff`.
+- Never `make hermes-skills` (sync) or restart while a job is open; `--pull` is always safe.
+- State DB = `/opt/data/state.db` (`messages`: role, content, timestamp); jobs `/opt/data/clips/jobs/*.json`;
+  workdirs `/opt/data/clips/work/<job>`; finals `/opt/data/clips/finals/<job>.mp4`.

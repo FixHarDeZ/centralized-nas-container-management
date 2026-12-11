@@ -26,22 +26,22 @@ metadata:
 - Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message from `deliver`, never fenced code.
 - EN pills ≤2 words. Flow must draw no on-screen text (the block in `references/presenter-post.md`).
 - One heavy job at a time (whisper, render, ffmpeg; 12 GB NAS, gateway fenced at 4 GB).
-- Details + reasons: `references/house-rules.md` (read once per session before the first order).
+- Details + reasons: `references/house-rules.md` (read once per session).
 
 ## Flow of an order
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix
-   (a clip with no caption is a shot coming back until `status` says otherwise, not a new order).
+   (a caption-less clip is a returning shot until `status` says otherwise).
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
    After a context loss continue from the row's `last` + the workdir, never `session_search`.
    Duplicate check: `grep -i "<most specific type noun>" /opt/data/clips/logs/clip-log.jsonl` (exit 1 = none, no
-   `2>/dev/null`), then the BRAND; a hit is confirmed with Fix before any spend (may ride on the ⚠️ line), what is
-   not a duplicate: `references/run-mode-gates.md` → Duplicate order.
+   `2>/dev/null`), then the BRAND; a hit is confirmed with Fix before any spend (may ride on the ⚠️ line); not a
+   duplicate: `references/run-mode-gates.md` → Duplicate order.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
    `clipjob.py note <job> "<done; next>"` after Q1, the photo gate and the board (🎬: `new` here instead).
 1. **Intake** (before any question that costs time). After step 0's `clipjob.py intake` (it makes the workdir):
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (never the shared
-   root `/opt/data/clips/work`), then do
-   one vision pass on the sheet (`question=` only; `prompt=` is ignored). Sheet = the printed `sheet` key (never a guessed path: it burns a slot). The gateway already described each
+   root `/opt/data/clips/work`), then one
+   vision pass on the printed `sheet` key (`question=` only, `prompt=` is ignored; a guessed path burns a slot). The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode** (`clarify`, one question, buttons, max 4):
@@ -55,8 +55,8 @@ metadata:
    Omni 1.2 on Fix's pick = 3–10 s shots (`--seconds`), 3 cr/s. Clip = sum of shots.
    A mode/length already named in the order is not asked again.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
-   `gameplay-clips` and follow it.** No shots; it holds the state across resets (`note` at each stage)
-   and ends with step 12's `deliver` (`--report` optional). Any other product reads its
+   `gameplay-clips` and follow it.** No shots; `note` at each stage (state across resets);
+   ends with step 12's `deliver`. Any other product reads its
    `references/product-footage.md` first (official brand video of the exact model only, gated by
    `source_check.py`). A revision of a delivered clip: `clipjob.py reopen <job> --reason …`, then
    `deliver` again (it logs a REVISED row). Stop reading here for 🎬.
@@ -72,7 +72,7 @@ metadata:
    Wait for approval (standing gate; "don't ask me" does not waive it). Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 + model
    (`["Veo 3.1 Lite ≈<total> เครดิต (แนะนำ)", "Omni 1.2 ≈<other> เครดิต"]` from `cost`) in ONE `clarify`; a question
    a `note` already answers is not asked (`references/run-mode-gates.md` → Board stamp, partial revision).
-   Stamp the id of the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
+   Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand); `new --character` refuses any other face unless
      `CLIPJOB_CHAR_OK=1`. A gender-only order (ตัวละครผู้ชาย) = `templates/storyboard.md` → Character pick, never a
      clarify. The Thai voiceover is spoken by the presenter inside Flow. Look line: storyboard → Character pick.
@@ -83,9 +83,9 @@ metadata:
      face ever shows. Read `references/hands-mode.md` first; step 10 needs `clipjob.py scan` before `ready`.
 7. **Prompts → files.** Write `<workdir>/shots.json` (schema: `scripts/shotbuild.py`); after `new` below,
    `clipjob.py shots <job> --spec <workdir>/shots.json` writes every `shot<K>.txt` with the fixed blocks + runs the pack
-   gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
-   (`templates/clip-prompt.md`). **Never write the character's
-   name (or any น้อง… name) outside the quoted voiceover** — Flow paints it on screen; `pack`/`reserve` refuse it. Order voice (dialect/persona) binds even when the board's VO omits it: `templates/clip-prompt.md` → Order voice. Then:
+   gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every line inside the `fits` range `board --check` prints (over max = refused: cut words BEFORE the board). A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
+   (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
+   quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Order voice (dialect/persona) binds even if the board's VO omits it (`templates/clip-prompt.md`). Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
    Credits: `clipjob.py cost --shots N` (Omni:
    `--model omni --seconds 8,6`); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
@@ -94,13 +94,13 @@ metadata:
    Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
    ให้ไอยูทำ/กดใน Flow เอง = auto, skip Q3 (cost still on the board). Record: `clipjob.py production <job>
    prompt|auto` right after `new` (refused at `intake`; never `fallback` for this — it locks out `auto`).
-   `new` THEN `production`: `still at intake: …` = wrong order, not a missing approval — never re-ask Fix.
+   `still at intake: …` = run `new` first (wrong order, never re-ask Fix).
    Credits short after his tap: `references/prompt-pack.md` → Credits.
    Fix switches to 🤖 after `pack`, or changes the shot plan: `references/prompt-pack.md` → Switch / reshape.
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
-     (the quote as received, even cut); no reply → ask which shot (buttons), `--shot K` (one waiting: no ask).
+     (quote as received, even cut); no reply → ask which shot (buttons) → `--shot K` (one waiting: no ask).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
      Fix's cache path. Rules: `references/prompt-pack.md`.
@@ -108,7 +108,7 @@ metadata:
      Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
      `file` null = character chip + refs only). 📝 gets the same pick from `ingest`/`pack`.
      🤖 download fails and Fix sends the mp4: save as `shotK_raw.mp4`, step 10's `ready` (no `ingest`).
-     `"FALLBACK": true` printed: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
+     Fix chose 🤖 → exhaust the driver's retries before `"FALLBACK": true` (flow-driver `references/pitfalls.md` → Upload retry). On FALLBACK: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.
 10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
     (idcheck → `ready --frame/--identity` → ✅/🔁; never hand-edit the job JSON).
