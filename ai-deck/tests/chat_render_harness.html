@@ -60,10 +60,31 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
       check(!answer.querySelector('b') && answer.textContent.includes('<b>not markup</b>'), 'agent text never becomes markup');
       check(answer.querySelector('pre code')?.textContent === 'const x = 1;\n', 'fenced block');
       check(answer.querySelectorAll('.md-gap').length <= 4, 'blank lines collapse to one gap each');
+      check(!answer.querySelector('a'), 'plain answer has no links');
       const gap = answer.querySelector('.md-gap');
       const line = parseFloat(win.getComputedStyle(answer).lineHeight);
       check(gap && gap.getBoundingClientRect().height < line / 2, 'a blank line is shorter than half a line');
     }
+    // ── out/ deliverables become drawer links ─────────────
+    win._chat.clear();
+    win._chat.feed({t: 'say_start'});
+    win._chat.feed({t: 'say', text: [
+      'ไฟล์อยู่ที่ `out/2026-12-11-plan.html` แล้ว',
+      '[เปิดหน้าสรุป](/work/out/2026-12-11-report.html)',
+      '- **out/2026-12-11-deck.pptx**, done',
+      'not these: about/x.html `out/sub/x.html` [x](https://example.com/out/y.html) `out/.hidden.html`',
+    ].join('\n')});
+    win._chat.feed({t: 'say_end'});
+    await pause(300);
+    const linked = doc.querySelector('.bubble.them.md');
+    const links = linked ? [...linked.querySelectorAll('a.md-file')] : [];
+    check(links.length === 3, 'three out/ links, got ' + links.length + ' ' + links.map(a => a.getAttribute('href')).join(' '));
+    check(links[0]?.getAttribute('href') === 'files/out/2026-12-11-plan.html' && links[0].querySelector('code'), 'code span links, keeps code look');
+    check(links[1]?.getAttribute('href') === 'files/out/2026-12-11-report.html' && links[1].textContent === 'เปิดหน้าสรุป', 'markdown link to /work/out keeps its label');
+    check(links[2]?.getAttribute('href') === 'files/out/2026-12-11-deck.pptx' && links[2].closest('strong'), 'bare path inside bold links');
+    check(links.every(a => a.target === '_blank' && a.rel === 'noopener'), 'links open a new tab without opener');
+    check(linked && linked.textContent.includes('[x](https://example.com/out/y.html)'), 'other links stay literal');
+
     // ── composer: input and send button sit level ─────────
     const box = doc.getElementById('chat-input').getBoundingClientRect();
     const send = doc.getElementById('chat-send').getBoundingClientRect();

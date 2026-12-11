@@ -48,6 +48,10 @@ services:
     # free and has been OOM-killed twice — this cap still means a runaway
     # deck kills this container, not the NAS. cpus: is a no-op on DSM.
     mem_limit: 3g
+    # archify's browser gate runs headless Chromium without
+    # --disable-dev-shm-usage; docker's 64 MB /dev/shm kills it quietly.
+    # tmpfs pages count against mem_limit only while in use.
+    shm_size: 512m
     # n8n (Desk Login Link webhook) over the host's published port 5678.
     extra_hosts:
       - "host.docker.internal:host-gateway"
@@ -91,6 +95,8 @@ services:
       - code-workspaces:/workspaces
     networks: [coding]
     mem_limit: 1536m
+    # archify's headless Chromium, as on the desk.
+    shm_size: 512m
     # Same check as the desk: upload.py, chat.py, both terminals.
     healthcheck:
       test: ["CMD", "python3", "/opt/ai-deck/healthcheck.py"]

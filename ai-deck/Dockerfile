@@ -48,6 +48,20 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
         fonts-liberation fonts-dejavu-core fonts-thai-tlwg fonts-noto-core \
     && rm -rf /var/lib/apt/lists/*
 
+# archify (HTML diagrams and Explainer pages, /opt/user-skills/archify): from
+# v3 its `finalize` for a native diagram ends in a real-browser gate, so
+# without a Chrome the agent can never deliver one. It drives the binary
+# headless over a DevTools pipe — no display server. Its own lookup finds
+# `chromium` on PATH. The desk runs as uid 1000 and the DSM kernel gives no
+# unprivileged user namespaces, so Chrome's sandbox cannot start: the env
+# below is archify's own opt-out (it adds --no-sandbox only as root
+# otherwise, which is why a build-time run as root proves nothing).
+# shm_size in docker-compose.yml is the other half: archify does not pass
+# --disable-dev-shm-usage and docker's 64 MB /dev/shm kills Chrome quietly.
+RUN apt-get update && apt-get install -y --no-install-recommends chromium \
+    && rm -rf /var/lib/apt/lists/*
+ENV ARCHIFY_CHROME_NO_SANDBOX=1
+
 COPY --chmod=0755 --from=node_source /usr/local/bin/node /usr/local/bin/
 COPY --from=node_source /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
 RUN ln -sf /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm && \
@@ -167,6 +181,7 @@ RUN soffice --version | head -1 \
     && codex --version \
     && mimo --version \
     && agy --version \
+    && chromium --version \
     && node -e "require('pptxgenjs'); require('docx')" \
     && python3 -c "import pptx, docx, openpyxl, markitdown, pypdf"
 

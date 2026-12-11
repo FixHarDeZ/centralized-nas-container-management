@@ -73,6 +73,7 @@
   --ico-docx: #60a5fa;
   --ico-pdf: #f87171;
   --ico-img: #c084fc;
+  --ico-html: #2dd4bf;
 }
 
 /* Light: amber-500 fails contrast on white, so the accent darkens to
@@ -109,6 +110,7 @@
   --ico-docx: #1d4ed8;
   --ico-pdf: #b91c1c;
   --ico-img: #7e22ce;
+  --ico-html: #0f766e;
 }
 
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -454,6 +456,9 @@ body.chat-view #terminal, body.chat-view #toolbar { display: none; }
   white-space: pre; overflow-x: auto;
 }
 .md-hr { border: 0; border-top: 1px solid var(--line); margin: 10px 0; }
+/* A file in out/ named in an answer: opens the same URL the drawer does. */
+.md-file { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.md-file code { color: inherit; }
 
 /* One line per tool call, the way the transcript shows it: what ran, and
    whether it came back clean. */
@@ -750,8 +755,10 @@ body.sessions-open #scrim { opacity: 1; pointer-events: auto; }
 .file-ico.docx { --ico: var(--ico-docx); }
 .file-ico.pdf { --ico: var(--ico-pdf); }
 .file-ico.png, .file-ico.jpg, .file-ico.jpeg, .file-ico.webp { --ico: var(--ico-img); }
+.file-ico.html, .file-ico.htm, .file-ico.svg { --ico: var(--ico-html); }
 .file-ico.pptx, .file-ico.xlsx, .file-ico.csv, .file-ico.docx,
-.file-ico.pdf, .file-ico.png, .file-ico.jpg, .file-ico.jpeg, .file-ico.webp {
+.file-ico.pdf, .file-ico.png, .file-ico.jpg, .file-ico.jpeg, .file-ico.webp,
+.file-ico.html, .file-ico.htm, .file-ico.svg {
   color: var(--ico);
   background: color-mix(in srgb, var(--ico) 14%, transparent);
   border-color: color-mix(in srgb, var(--ico) 30%, transparent);

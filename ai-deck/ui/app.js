@@ -1363,17 +1363,54 @@
   // Anything else stays literal: a full parser is a dependency and an escaping
   // bug, and a phone mostly needs lists that hang and blank lines that do not
   // cost a whole line.
+  // A deliverable the agent names — `out/x.html`, /work/out/x.pptx, or a
+  // markdown link to either (archify replies with one) — becomes a tap into
+  // the drawer's own URL, so an HTML page opens straight from the answer.
+  // Only a flat file name under out/: the drawer lists nothing deeper, and
+  // the href is built here, never taken from the agent's text. The document
+  // desk only; a coding workspace has no out/.
+  const OUT_FILE = /^<?(?:\/work\/)?out\/([^/\\<>\s?#]+\.[A-Za-z0-9]{1,8})>?$/;
+  function outHref(path) {
+    if (workspace.coding) return null;
+    const m = OUT_FILE.exec(path);
+    if (!m || m[1].startsWith('.')) return null;
+    return 'files/out/' + encodeURIComponent(m[1]);
+  }
+  function outLink(href, child) {
+    const a = el('a', 'md-file');
+    a.href = href; a.target = '_blank'; a.rel = 'noopener';
+    a.appendChild(child);
+    return a;
+  }
+  function plain(target, text) {
+    // [label](out/name) first, then bare out/name tokens in what is left.
+    text.split(/(\[[^\]\n]+\]\([^)\n]+\))/).forEach((chunk) => {
+      const md = chunk.match(/^\[([^\]\n]+)\]\(([^)\n]+)\)$/);
+      const mdHref = md && outHref(md[2].trim());
+      if (mdHref) {
+        target.appendChild(outLink(mdHref, document.createTextNode(md[1])));
+        return;
+      }
+      chunk.split(/((?<![\w./-])(?:\/work\/)?out\/[^/\\<>\s?#]+\.[A-Za-z0-9]{1,8}(?![A-Za-z0-9]))/).forEach((bit) => {
+        const href = outHref(bit);
+        if (href) target.appendChild(outLink(href, document.createTextNode(bit)));
+        else if (bit) target.appendChild(document.createTextNode(bit));
+      });
+    });
+  }
   function inline(target, text) {
     text.split(/(`[^`\n]+`)/).forEach((piece) => {
       if (piece.startsWith('`') && piece.endsWith('`') && piece.length > 2) {
-        target.appendChild(el('code', null, piece.slice(1, -1)));
+        const code = el('code', null, piece.slice(1, -1));
+        const href = outHref(piece.slice(1, -1).trim());
+        target.appendChild(href ? outLink(href, code) : code);
         return;
       }
       piece.split(/(\*\*[^*\n]+\*\*)/).forEach((bit) => {
         if (bit.length > 4 && bit.startsWith('**') && bit.endsWith('**')) {
-          target.appendChild(el('strong', null, bit.slice(2, -2)));
+          plain(target.appendChild(el('strong')), bit.slice(2, -2));
         } else if (bit) {
-          target.appendChild(document.createTextNode(bit));
+          plain(target, bit);
         }
       });
     });

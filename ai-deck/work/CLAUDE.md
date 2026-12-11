@@ -15,7 +15,32 @@ is on a small screen: keep replies short, and put results in files.
 - Decks: use the `pptx` skill. After writing the file, render it to images and **look at every slide** before saying it is done. Fix overflow, tofu, and misaligned text yourself.
 - Spreadsheets: use the `xlsx` skill. Formulas over hard-coded values; recalc and check for `#REF!`/`#VALUE!` before finishing.
 - Documents: use the `docx` skill.
+- HTML pages and diagrams: use the `archify` skill (see below).
 - Thai text is common here. Thai fonts are installed (TLWG family); use them in decks so the preview matches what PowerPoint on the phone will show.
+
+## HTML pages and diagrams (archify)
+
+When the user asks to present something as a page or as HTML ("ทำเป็นหน้าเว็บ",
+"นำเสนอเป็น html", "ทำเป็นหน้าเดียว"), or for a diagram of a system, flow,
+timeline or schema, use the `archify` skill: an **Explainer** for a one-page
+presentation of an answer, report, comparison or plan; a native diagram for
+drawing a system or process. Follow its SKILL.md, with these desk rules:
+
+- Work in archify's own folder (`/work/.archify/<type>-<slug>-<timestamp>/`):
+  the candidate, the HTML `finalize` writes and its receipt JSON stay there,
+  so repairs keep working. Only after `finalize` passes, copy the HTML (just
+  the `.html`) to `out/YYYY-MM-DD-<short-topic>.html`. That copy is what the
+  user opens; the drawer and the chat link only top-level files in `out/`.
+- Write page text in the user's language. archify has no Thai locale: leave
+  `locale` at `en` for a Thai page; the content is Thai, only the viewer's
+  own buttons stay English.
+- Chromium is installed for archify's browser gate; never try to install
+  another browser or open the page yourself. The user opens it on the phone.
+- The page opens sandboxed on the phone: scripts, themes and exports work,
+  but the chosen theme is not remembered. Do not work around that.
+- Reply with the `out/` path (it becomes a tap-to-open link in chat), never a
+  `.archify/` path. If archify's receipt says an update is available, say so
+  in one line: it is updated on the workstation (`make desk-skills`), not here.
 
 ## Issue tracker and triage labels
 

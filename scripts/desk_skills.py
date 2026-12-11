@@ -3,6 +3,7 @@
 
     make desk-skills          # copy every skill named in ai-deck/skills.list
     make desk-skills ARGS=-n  # report what would change, write nothing
+    make desk-skills ARGS=archify  # refresh only the named skills
 
 The desk gets its skills exactly the way it gets `work/CLAUDE.md`: a copy that
 travels in git and is baked into the image (`COPY skills/ /opt/user-skills/`,
@@ -129,9 +130,22 @@ def main() -> int:
     parser.add_argument(
         "-n", "--dry-run", action="store_true", help="report only, write nothing"
     )
+    parser.add_argument(
+        "names",
+        nargs="*",
+        help="only these skills (each must be in skills.list); stale ones are left alone",
+    )
     args = parser.parse_args()
 
-    names = wanted()
+    listed = wanted()
+    unlisted = [n for n in args.names if n not in listed]
+    if unlisted:
+        print(
+            f"not in {LIST.relative_to(ROOT)}: {', '.join(unlisted)}",
+            file=sys.stderr,
+        )
+        return 1
+    names = args.names or listed
     missing = [n for n in names if not (SOURCE / n).is_dir()]
     if missing:
         print(
@@ -149,7 +163,8 @@ def main() -> int:
         return 1
 
     stale = [d.name for d in DEST.iterdir() if d.is_dir()] if DEST.is_dir() else []
-    stale = sorted(set(stale) - set(names))
+    # A partial run names a subset on purpose: everything else is not stale.
+    stale = [] if args.names else sorted(set(stale) - set(names))
 
     if args.dry_run:
         for name in names:
