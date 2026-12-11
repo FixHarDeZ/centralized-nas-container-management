@@ -14,7 +14,7 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 
 ## Steps
 
-1. **Context.** Read `hermes-agent/.notes/00_INDEX.md` Status line + the last 🔎 and 🛠 entries of
+1. **Context.** `SCRATCH` = this session's scratchpad dir (absolute path; set it now, steps 2 and 5 use it). Read `hermes-agent/.notes/00_INDEX.md` Status line + the last 🔎 and 🛠 entries of
    `daily_log.md` (`grep -n '^## ' … | tail`). List their **Watch / Unproven / Pending** items — every one gets an
    answer in this review (proven / still unproven / broke).
 2. **Pull live edits first:** `make hermes-skills ARGS=--pull`. `PULLED:` lines = IU edited live files; get the diff
@@ -61,6 +61,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 ## Gotchas
 - macOS has no `timeout`; `cut` dies on Thai bytes (`LC_ALL=C cut` or none); `rtk` may hide `git diff`
   output → `rtk proxy git diff`.
+- Commit messages: no Co-Authored-By trailer (nas-rails hook refuses the commit).
+- Size claims: the cm figure is an estimate (Haar face ≈15 cm, depth); call a product N× too big only when its
+  real size is known (listing title/infographic), else say "visibly oversized".
 - Never `make hermes-skills` (sync) or restart while a job is open; `--pull` is always safe.
 - State DB = `/opt/data/state.db` (`messages`: role, content, timestamp); jobs `/opt/data/clips/jobs/*.json`;
   workdirs `/opt/data/clips/work/<job>`; finals `/opt/data/clips/finals/<job>.mp4`.

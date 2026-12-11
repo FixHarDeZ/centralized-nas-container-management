@@ -3507,22 +3507,23 @@ Fix: "ตรวจงานเมื่อวานและวันนี้ �
   Sheets `/opt/data/cache/scratch/review1211/` (copied local, NAS copy removed).
   | job | mode · model | min | verdict |
   |---|---|---|---|
-  | vde-screwdriver-13pcs | 🧑 Omni 🤖 2 shots | 48 | ✅ case ≈2.0× face ≈30 cm (real size) |
-  | butterfly-hinge-304 | 🧑 Lite 📝 (🤖 fell back) | 82 | ⚠ bag 1.5–1.6× face ≈24 cm for a 4″ hinge pack; grows 0.22H→0.27H in-shot |
+  | vde-screwdriver-13pcs | 🧑 Omni 🤖 2 shots | 48 | ✅ case ≈2.0× face (≈30 cm est., looks plausible; real size not looked up) |
+  | butterfly-hinge-304 | 🧑 Lite 📝 (🤖 fell back) | 82 | ⚠ bag 1.5–1.6× face ≈24 cm est. for a 4″ (10 cm) hinge pack ≈16–18 cm → ~1.4× (the one known-size case); grows 0.22H→0.27H in-shot |
   | bodyglove-uv-shirt / cap | 🧑 Lite 📝 | 25 / 17 | ✅ wearables, no size problem |
-  | cuktech-ta1208 | 🧑 Lite 📝 | 21 | ⚠ drawn ≈17×16 cm, screen ≈ face-wide (2.8″ ≈ 6 cm real) → ~2× too big; advice=omni not offered |
-  | cuktech-ad653 | 🧑 Lite 📝 | 19 | ⚠ ≈13 cm phone-length slab for a compact 3-port GaN; advice=omni not offered |
+  | cuktech-ta1208 | 🧑 Lite 📝 | 21 | ⚠ drawn ≈17×16 cm est., screen ≈ face-wide while a 2.8″ screen is ≈6 cm wide → visibly oversized (listing body size unknown: spec.json holds watts only); advice=omni not offered |
+  | cuktech-ad653 | 🧑 Lite 📝 | 19 | ⚠ ≈13 cm est. phone-length slab for a compact 3-port GaN (real size not looked up); advice=omni not offered |
   | shinchan-tissue | ✋ Lite 🤖 | 32 | ⚠ first delivery carried Flow's CHINESE speech under the VO (Fix 08:29, re-delivered 0 cr); shot1.txt had `Audio: no speech` — Lite ignored it |
-  | zentor-toolbox | ✋ Lite 🤖 | 33 | ⚠ proportion: ref = low wide ZT5010 parts box, small handle → deep box + big arch handle; box jumps 0.42H→0.50H when lifted; "2 ชั้น" never shown |
+  | zentor-toolbox | ✋ Lite 🤖 | 33 | ⚠ proportion: ref = low wide ZT5010 box with an inner tray, small handle → deep box + big arch handle; box jumps 0.42H→0.50H when lifted; tray (= the "2 ชั้น") never shown — shots.json product lines never name it (only the pitch says 2 ชั้น) |
 - **Size = measured, not felt** (`scale.py`: product box ÷ Haar face, face ≈15 cm): Lite small rigid products
-  come out ~1.5–2× real (hinge, ta1208, ad653) and grow inside one shot; Omni vde case is right. Cause: no shot
+  come out visibly oversized (one known-size case, the hinge, ≈1.4×; ta1208/ad653 cm are estimates — Haar face
+  ≈15 cm assumed, a product held toward the lens reads bigger) and grow inside one shot; Omni vde case looks plausible. Cause: no shot
   spec carries real size — shots.json has no size field, presenter prompts have only `compact`; hands-mode.md
   advises a palm cue but nothing writes it; house rule "no dimension numbers" (VO/screen) also made IU drop the
   listing's dimensions entirely; frame-check.md:97 says wrong scale fails, but 📝 has no frame check and 🤖's
   sheet read never measured it. Lite fills the "held up to camera" pose at tablet size.
-- **model_advice ignored 4/4:** `board --check` printed `recommend: omni` + "the model question puts (แนะนำ) on
-  Omni" for vde, ta1208, ad653, mkmk. vde went Omni (order); ta1208/ad653 got NO model question at all (approval =
-  Q3 only → Lite default), mkmk on Lite. Router step 6's template hard-codes `(แนะนำ)` on Lite.
+- **model_advice ignored 3/4:** `board --check` printed `recommend: omni` + "the model question puts (แนะนำ) on
+  Omni" for vde, ta1208, ad653, mkmk. vde went Omni (followed); ta1208/ad653 got NO model question at all (approval =
+  Q3 only → Lite default); mkmk on Lite with `(แนะนำ)` on the 🤖 button instead. Router step 6's template hard-codes `(แนะนำ)` on Lite.
 - Negation warning fires on every shot (7–9) and IU proceeds unchanged → warning has no effect.
 - Watch items from 12-10: contact-beat gate — no Lite refusal (boards were hold-and-show, the gate never had to
   fire); first ✋ on Lite = 3 (shinchan, zentor, mkmk); zentor `shots` failed twice (style word `label` outside the
@@ -3535,8 +3536,8 @@ Fix: "ตรวจงานเมื่อวานและวันนี้ �
   `scale.py` metric in 🤖 `ready` (ratio vs recorded size ±35 %, in-shot jump >15 %) + a warning on 📝 ingest;
   (3) model advice binding: `board --check` prints the exact model clarify with (แนะนำ) per advice, the board
   stamp refuses an omni-advised board without the model question; fix router step 6 template; (4) ✋/📦 bed speech
-  check: whisper/VAD on the Flow audio before deliver → speech = mute the bed; (5) ref variant check for
-  multi-variant listings (zentor "2 ชั้น" vs ZT5010 ref) on the board's 🔎 line; (6) `รอบ N`: a 1/2/3+ button after
+  check: whisper/VAD on the Flow audio before deliver → speech = mute the bed; (5) product structure names every part the listing title sells (zentor: the tray = "2 ชั้น" never in the
+  product lines) — folds into (1); (6) `รอบ N`: a 1/2/3+ button after
   ingest, or drop the feature.
 - New Claude Code skill `.claude/skills/hermes-clip-review/` (SKILL.md + `scripts/rv.sh` runner, `jobs.py`,
   `msgs.py`, `sheets.sh`, `scale.py`, `mark.py`): Fix's daily "ตรวจงาน…" in one command; `mark.py` stamps
