@@ -28,7 +28,7 @@ metadata:
   not a reason to refuse). Say in the delivery that the footage is cinematic/trailer, not gameplay.
 - House rules: `/opt/data/skills/shopee-clip/references/house-rules.md` + the router's hard rules (no price/currency/
   discount, EN caption ≤2 words per beat, no shop name/watermark, NO link CTA at all (no `Link below!`, no ลิงก์/ใต้คลิป line: Fix 2026-12-04),
-  hashtag gate). Delivery = `clipjob.py deliver` (clip + copy buttons: link, hashtags, hook).
+  hashtag gate). Delivery = `clipjob.py deliver` (clip + copy buttons: hashtags, hook, link, comment).
 - **Fix attached a reference clip = our audio must sound like it:** measure F0/band/loudness/music-under-VO first,
   then send 2 voice tones in one round (`references/audio-reference-matching.md`, `scripts/measure_audio.py`).
 - **Heavy work one at a time** (whisper, build, post): enforced by `heavylock.py` since 2026-11-12. A second heavy

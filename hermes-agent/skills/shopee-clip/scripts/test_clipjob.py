@@ -35,7 +35,8 @@ cj.prod_check = lambda raw, refs, out: {"verdict": "no-match"}  # no test runs O
 # a 🧑/✋ prompt passes handsrule only with its hand ledger (yuedpao-cardigan-2026); test_handsrule covers the rules
 LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
           "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
-BOARD_OK = "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ\n"
+BOARD_OK = ("😣 ปัญหาลูกค้า: อากาศเย็นแล้วไม่มีเสื้อคลุมบางๆ ใส่\n"
+            "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ\n")
 
 
 def job(shots=3, mode="presenter", prod=None):

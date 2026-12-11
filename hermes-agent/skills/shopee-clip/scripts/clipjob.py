@@ -1971,6 +1971,10 @@ def cta_order_check(j, k):
     import ctarule
     text = open(path, encoding="utf-8").read()
     why = ctarule.problem(ctarule.voiceover(text)) or ctarule.gesture_problem(text)
+    if not why and not os.environ.get("CLIPJOB_HOOK_OK"):
+        import hookrule
+        if hookrule.applies("", j.get("product") or "", j.get("mode") or ""):
+            why = hookrule.prompt_problem(ctarule.voiceover(text))
     if why:
         raise Refused(f"shot {k} ({path}): {why}. แก้ prompt แล้วสั่งใหม่ (CTA_OK=1 เฉพาะเมื่อฟิกสั่งให้มีประโยคลิงก์เอง "
                       "หรือคำที่โดนไม่ใช่การบอกลิงก์ เช่น สินค้าเป็นตะกร้า / บลิ้งค์ — บอกฟิกใน delivery)")
@@ -2188,6 +2192,23 @@ def board_hands_check(j):
                       "every 🧑/✋ shot line shows each hand per beat and where the product is at the end, never a "
                       "hand that holds AND points, never a product with no hand or surface under it "
                       "(templates/storyboard.md → Hand plan). Fix the board, re-send it, then run board again")
+
+
+def hook_board_check(j, hook_id=""):
+    """Product hooks open on the buyer's problem (hookrule.py, Fix 2026-12-12): a `😣 ปัญหาลูกค้า:` line on the board,
+    no personal-use claim in any พากย์, no retired stock opener. Game / 🎬 footage boards are skipped."""
+    if j.get("mode") not in FLOW_MODES or os.environ.get("CLIPJOB_HOOK_OK"):
+        return
+    path = os.path.join(j["workdir"], "board.txt")
+    if not os.path.exists(path):
+        return
+    import hookrule
+    with open(path, encoding="utf-8") as f:
+        probs = hookrule.problems(f.read(), hook_id or "", j.get("product") or "", j.get("mode") or "")
+    if probs:
+        raise Refused(f"{path}: " + "; ".join(probs) + ". Fix 2026-12-12: \"อยากให้ hook พูดถึงปัญหาของลูกค้าที่จะต้องการ"
+                      "สินค้าเรามากกว่า\". Fix the board, re-send it, then run "
+                      "board again (CLIPJOB_HOOK_OK=1 only when Fix wrote that line himself — say so in the job note)")
 
 
 # ---------------------------------------------------------------- mother + child cast (references/kids-mode.md)
@@ -2506,8 +2527,8 @@ def stock_hook_lines():
             text = f.read()
     except OSError:
         return []
-    a = text.find("ถ้อยคำที่เลิกใช้แล้ว")
-    retired = text[a:text.find("\n- ", a)] if a >= 0 else ""
+    # every retired block (games 2026-11-26, products 2026-12-12): from the marker to the next list item
+    retired = "\n".join(text[m.start():text.find("\n- ", m.start())] for m in re.finditer("ถ้อยคำที่เลิกใช้แล้ว", text))
     hook_rows = "\n".join(ln for ln in text.splitlines() if ln.startswith(("- `", "| `"))) + "\n" + retired
     return [q for q in re.findall(r'"([^"\n]{4,160})"', hook_rows) if THAI_RE.search(q)]
 
@@ -3879,6 +3900,7 @@ def main(argv=None):
                               "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
             if a.check:
                 board_hands_check(j)
+                hook_board_check(j, a.hook_id)
                 lite_board_check(j, a.model)
                 sh_next = shade_board_check(j)
                 if a.mode:
@@ -3907,6 +3929,7 @@ def main(argv=None):
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
             board_hands_check(j)
+            hook_board_check(j, a.hook_id)
             lite_board_check(j, a.model)
             shade_board_check(j)
             adv = model_advice_gate(j, a.model)

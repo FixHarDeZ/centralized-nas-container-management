@@ -166,6 +166,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ⚠️ ช็อตเสี่ยง: <n> (<why>) สำรอง: <alt>
 📌 แบรนด์เดียวกันวันนี้: <สินค้าพี่น้องจาก clip-log> (คนละ SKU — ไม่ใช่ของซ้ำ)   ← เฉพาะเมื่อมี (router step 0 brand grep)
 🔎 เช็คสินค้า: <ชั้น/ลิ้นชัก/ล้อ N> · <สี> · <สูงประมาณ เอว/อก/หัว>
+😣 ปัญหาลูกค้า: <ปัญหาของคนซื้อที่สินค้านี้ตอบ — hook ช็อต 1 เปิดด้วยเรื่องนี้>   ← ทุกบอร์ดสินค้า (hooks.md → Pain-point opener; ไม่มี = board refuses)
 🎨 เฉดสี (เทียบรูป shades.jpg): 01=<name> · 02=<name> · …   ← เฉพาะสินค้าเซตหลายเฉด (`shades.py board`)
 ```
 **A multi-shade SET (เซต 7 สี / 7 เฉด / numbered 01-07)**: before the board, `shades.py scan <set photo> --n N` → paste its 🎨 line

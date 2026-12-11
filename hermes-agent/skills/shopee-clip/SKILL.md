@@ -68,7 +68,7 @@ metadata:
    Under ~1000 px = drift risk on the board (product-filling lifestyle photo excepted: `product-image-prep.md`).
    References: `<workdir>/ref1.jpg …`; a photo passing AS IS is COPIED to `ref1.jpg` (post reads `refN.jpg` only).
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (`shots` needs it).
-6. **Storyboard** from `templates/storyboard.md`: N shots (Lite 8 s each; Omni from the speech, ≤10), the hook in shot 1 (`S/perf.py pick-hook --category <cat>`), the last shot ends on the product.
+6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it). Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 + model
    (`board --check`'s `model_question` options, (แนะนำ) where it puts it) in ONE `clarify`; a question

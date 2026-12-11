@@ -35,6 +35,9 @@ Never invent a section id for such a product, and never re-pick because the word
 and keep the id (next paragraph).
 Split classes go by what the product sells on: an accessory sold on STYLE (a plain eyewear frame, bag, hat) takes
 `fashion`; the same form with electronics inside (smart glasses, smartwatch) takes `gadget`.
+**Product sections (gadget / home / beauty / fashion / food / kids) are SLOT templates since 2026-12-12:** fill every
+`<…>` from the board's `😣 ปัญหาลูกค้า:` line (→ Pain-point opener); whatever fills the slots, the id stays. A problem
+that fits none of the six shapes = `custom-<slug>-N`, still problem-first. The swap rules below are for game / gph / pft.
 When the picked hook's subject does not fit the product (a desk line for a wearable), keep the returned
 `hook_id` and swap only the subject noun — the LRU tracks ids, not wording, so a rewritten line with the
 original id keeps the history intact; do not re-pick for a subject mismatch.
@@ -137,55 +140,94 @@ nobody used it, and never price/ถูก/คุ้ม/ลด. Placeholders: `<�
 | `pft-7` | "บ้านไหนยังใช้แบบเดิมอยู่ ลองดูอันนี้" | upgrade | `UPGRADE` |
 | `pft-8` | "หน้าตาของจริงเป็นแบบนี้ ไม่ใช่แค่ในรูป" | reveal | `REAL LOOK` |
 
-## อิเล็กทรอนิกส์ / แก็ดเจ็ต (`gadget`)
-- `gadget-1` — "ของชิ้นเล็กที่ทำให้โต๊ะทำงานดูแพงขึ้นทันที"
-- `gadget-2` — "ใช้มาสักพักแล้ว ขอยอมรับตรงๆ ว่าติด"
-- `gadget-3` — "สเปกเทียบกับรุ่นที่คนนิยม ตัวนี้ชนะขาด" *(rewritten 2026-11-05: old text "สเปกเทียบกันในราคาระดับเดียวกัน…" referenced price — house rule: no price/currency/discount spoken, on screen, or implied by the hook. Same id kept so the LRU history stays valid.)*
-- `gadget-4` — "อันนี้เล็กแค่ฝ่ามือ แต่ทำได้เยอะเกินคาด"
-- `gadget-5` — "ใครยังทำแบบเดิมอยู่ ดูอันนี้ก่อน"
-- `gadget-6` — "ของที่ซื้อมาแล้วใช้ทุกวันจริงๆ มีไม่กี่ชิ้น นี่คือหนึ่งในนั้น"
+## Pain-point opener — every PRODUCT hook (Fix 2026-12-12)
+Fix: "สังเกตหลายคลิปแล้วชอบใช้ hook ว่าของที่ใช้ทุกวันมีอยู่ไม่กี่ชิ้น, ใช้ชิ้นนี้แล้วบอกตรงๆว่าติด … hook ซ้ำซากมาก
+อยากให้ hook พูดถึงปัญหาของลูกค้าที่จะต้องการสินค้าเรามากกว่า" — his two examples: a bed → "เจอปัญหาปวดหลังกันไหม
+ปัญหาอาจจะเพราะเตียงที่ใช้อยู่"; a tool bag → "มีปัญหาพกอุปกรณ์ช่างลำบาก หาอุปกรณ์ไม่เจออยู่ไหม". The 2026-11 stock
+lines (feature boasts, "ใช้มาสักพัก…ติด", "…ใช้ทุกวัน มีไม่กี่ชิ้น") are retired; every section below is problem-first.
+1. **Problem first, on the board:** before writing the hook put `😣 ปัญหาลูกค้า: <ปัญหา>` on the board (under the
+   🔎 line) — ONE problem the buyer of THIS product has, that a feature the listing / ad / Fix's order confirms answers:
+   a situation + its pain (พกเครื่องมือลำบาก หาของไม่เจอ · ตื่นมาปวดหลัง · ห้องร้อนนอนไม่หลับ). Not a feature
+   ("ช่องเยอะ"), not a mood ("ชีวิตดีขึ้น"). Fix signs it with the board.
+2. **Shot 1's พากย์ opens ON that problem** — the template's `<…>` slots are filled from the 😣 line — and the product
+   comes in right after as the answer ("…อยู่ไหม กระเป๋าคาดเอวใบนี้ ช่องเยอะ…"). Hook part ≤ ~36 counted chars
+   (`len(re.findall(r'[ก-๙A-Za-z0-9]', hook))`; the `อาจเพราะ` shape ≤ ~40): it shares an 8 s shot with the selling points.
+3. **Hedge the cause, never promise a cure:** "อาจเพราะ<ของเดิม>" is fine; "แก้ปวดหลัง / หายขาด / รักษา / ปลอดภัย 100%"
+   never (house-rules → Claims; beauty / kids / bedding most of all).
+4. **No personal-use claim** (ใช้มาสักพัก, ขอยอมรับตรงๆ, ใช้ทุกวันจริงๆ, หยิบมาใส่บ่อย, ลองใช้มา): nobody on the team used it.
+5. **Rotate the SHAPE, not just the id:** each section has the same six shapes (ถามตรง / ทีไร…ทุกที / ใครเคย…บ้าง /
+   อาจเพราะ / ยัง…อยู่หรือเปล่า / คนกลุ่มนี้ ดูอันนี้) under its own ids; `perf.py pick-hook` LRU picks the id, the
+   example is only the shape — never speak an example verbatim for another product.
+6. **Bespoke line = `custom-<slug>-N`, still problem-first** (the 😣 line is required either way).
+**Gate:** `clipjob.py board` (stamp AND `--check`) refuses a product board with no `😣 ปัญหาลูกค้า:` line, a personal-use
+claim in any พากย์, or shot 1 opening on a retired stock line (`scripts/hookrule.py`; game / gph / pft / 🎬 footage boards
+are skipped). `CLIPJOB_HOOK_OK=1` only when Fix wrote the line himself — note it in the job.
+ถ้อยคำที่เลิกใช้แล้ว (สินค้า, id เดิมถูกลบ 2026-12-12 ห้ามพูด — gadget-1..6, home-1..6, beauty-1..6, fashion-1..6, food-1..6,
+kids-1..6): "ของชิ้นเล็กที่ทำให้โต๊ะทำงานดูแพงขึ้นทันที", "ใช้มาสักพักแล้ว ขอยอมรับตรงๆ ว่าติด",
+"สเปกเทียบกับรุ่นที่คนนิยม ตัวนี้ชนะขาด", "อันนี้เล็กแค่ฝ่ามือ แต่ทำได้เยอะเกินคาด", "ใครยังทำแบบเดิมอยู่ ดูอันนี้ก่อน",
+"ของที่ซื้อมาแล้วใช้ทุกวันจริงๆ มีไม่กี่ชิ้น นี่คือหนึ่งในนั้น", "งานบ้านที่เคยเหนื่อย ตอนนี้เหลือแค่กดปุ่มเดียว",
+"ลองใช้มาหนึ่งสัปดาห์ ผลลัพธ์คือ…", "มุมไหนของบ้านที่จัดการยากที่สุด? ตัวนี้จัดให้", "ห้องรกแค่ไหน ดูก่อนกับหลังใช้ตัวนี้",
+"ทริคเล็กๆ ที่ทำให้บ้านน่าอยู่ขึ้นแบบไม่ต้องรีโนเวท", "ใครขี้เกียจทำงานบ้านเหมือนกัน ยกมือ", "อยากหน้าดูสดใส ข้อแรกเลยคือ…",
+"ใช้แทนตัวที่เคยใช้มาหลายขวด สรุปคือเวิร์กกว่า", "เนื้อสัมผัสแบบนี้ ให้ฟีลแบบนี้ หายากนะ", "ทาไปครั้งเดียว เพื่อนทักว่าทำอะไรมา",
+"สายผิวแพ้ง่ายฟังทางนี้", "ขั้นตอนเดียวที่เพิ่มเข้ามา แล้วผิวเปลี่ยนเลย", "ชิ้นเดียวแมตช์ได้หลายลุค ลองดู",
+"หยิบมาใส่บ่อยที่สุดในสัปดาห์นี้", "ผ้าดีไซน์โดน แต่ที่สำคัญกว่าคือใส่สบาย", "ไม่รู้จะใส่อะไร หยิบตัวนี้ไม่เคยพลาด",
+"ลุคนี้ใส่ไปไหนก็มีคนถามว่าซื้อที่ไหน", "ใส่ทั้งวันยังไม่อยากถอด", "ของกินตุนไว้ที่บ้าน ไม่เคยเหลือ",
+"ครั้งแรกที่ลอง ครั้งที่สองสั่งซ้ำแล้ว", "ของกินเล่นที่ไม่ต้องรู้สึกผิด", "เปิดถุงแล้วหยุดไม่ได้ เตือนแล้วนะ",
+"หิวตอนดึกทีไร หยิบอันนี้ตลอด", "รสชาติที่ต้องลองเองถึงจะเข้าใจ", "ของใช้ลูกที่แม่บอกว่าซื้อแล้วไม่เสียดาย",
+"พาลูกออกไปข้างนอกทีไร ต้องมีตัวนี้ติดไปด้วย", "ลูกชอบ แม่ก็สบาย ดูกัน", "ตัวช่วยแม่มือใหม่ ที่อยากให้รู้จัก".
+
+## อิเล็กทรอนิกส์ / แก็ดเจ็ต / เครื่องมือช่าง (`gadget`)
+- `gadget-7` — "<ปัญหา>อยู่ไหม" · เช่น พกเครื่องมือลำบาก หาของไม่เจออยู่ไหม
+- `gadget-8` — "<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที" · เช่น ประกอบตู้เองทีไร เมื่อยข้อมือทุกที
+- `gadget-9` — "ใครเคย<ปัญหา>บ้าง" · เช่น ใครเคยแบตมือถือหมดกลางทางบ้าง
+- `gadget-10` — "<อาการ> อาจเพราะ<ของเดิม>" · เช่น ชาร์จช้า อาจเพราะหัวชาร์จที่ใช้อยู่
+- `gadget-11` — "ยัง<วิธีเดิมที่ลำบาก>อยู่หรือเปล่า" · เช่น ยังขันน็อตทีละตัวด้วยมืออยู่หรือเปล่า
+- `gadget-12` — "<คนกลุ่มนี้>ที่<ปัญหา> ดูอันนี้" · เช่น ช่างที่ต้องหยิบเครื่องมือบ่อย ดูอันนี้
 
 ## บ้าน / ครัว / ความสะอาด (`home`)
-- `home-1` — "งานบ้านที่เคยเหนื่อย ตอนนี้เหลือแค่กดปุ่มเดียว"
-- `home-2` — "ลองใช้มาหนึ่งสัปดาห์ ผลลัพธ์คือ…"
-- `home-3` — "มุมไหนของบ้านที่จัดการยากที่สุด? ตัวนี้จัดให้"
-- `home-4` — "ห้องรกแค่ไหน ดูก่อนกับหลังใช้ตัวนี้"
-- `home-5` — "ทริคเล็กๆ ที่ทำให้บ้านน่าอยู่ขึ้นแบบไม่ต้องรีโนเวท"
-- `home-6` — "ใครขี้เกียจทำงานบ้านเหมือนกัน ยกมือ"
+- `home-7` — "<ปัญหา>กันอยู่ไหม" · เช่น ของจุกจิกวางเกลื่อนโต๊ะกันอยู่ไหม
+- `home-8` — "<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที" · เช่น ขัดห้องน้ำทีไร ปวดหลังทุกที
+- `home-9` — "ใครเคย<ปัญหา>บ้าง" · เช่น ใครเคยหาของในตู้ไม่เจอบ้าง
+- `home-10` — "<อาการ> อาจเพราะ<ของเดิม>" · เช่น เปิดพัดลมยังร้อน อาจเพราะลมไม่ทั่วห้อง
+- `home-11` — "ยัง<วิธีเดิมที่ลำบาก>อยู่หรือเปล่า" · เช่น ยังก้มถูพื้นอยู่หรือเปล่า
+- `home-12` — "<บ้านแบบไหน>ที่<ปัญหา> ดูอันนี้" · เช่น บ้านไหนของเยอะจนไม่มีที่เก็บ ดูอันนี้
 
 ## ความงาม / ดูแลตัวเอง (`beauty`)
-- `beauty-1` — "อยากหน้าดูสดใส ข้อแรกเลยคือ…" *(rewritten 2026-11-05: old text "…ไม่ต้องพึ่งของแพง…" implied cheapness — price-free rule. Same id kept.)*
-- `beauty-2` — "ใช้แทนตัวที่เคยใช้มาหลายขวด สรุปคือเวิร์กกว่า"
-- `beauty-3` — "เนื้อสัมผัสแบบนี้ ให้ฟีลแบบนี้ หายากนะ" *(rewritten 2026-11-05: old text "ของในราคาระดับนี้…" referenced price — house rule: no price/currency/discount spoken, on screen, or implied. Same id kept so the LRU history stays valid.)*
-- `beauty-4` — "ทาไปครั้งเดียว เพื่อนทักว่าทำอะไรมา"
-- `beauty-5` — "สายผิวแพ้ง่ายฟังทางนี้"
-- `beauty-6` — "ขั้นตอนเดียวที่เพิ่มเข้ามา แล้วผิวเปลี่ยนเลย"
+No skin/medical result promised — the problem is what the buyer sees or feels, the product is "ตัวนี้" not a cure.
+- `beauty-7` — "<ปัญหา>กันไหม" · เช่น ผมชี้ฟูจัดทรงไม่อยู่กันไหม
+- `beauty-8` — "<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที" · เช่น แต่งหน้าทีไร บ่ายๆ หน้ามันทุกที
+- `beauty-9` — "ใครเคย<ปัญหา>บ้าง" · เช่น ใครเคยทากันแดดแล้วหน้าวอกบ้าง
+- `beauty-10` — "<อาการ> อาจเพราะ<ของเดิม>" · เช่น ผมแห้งชี้ฟู อาจเพราะแชมพูที่ใช้อยู่
+- `beauty-11` — "ยัง<วิธีเดิมที่ลำบาก>อยู่หรือเปล่า" · เช่น ยังล้างเครื่องสำอางหลายรอบอยู่หรือเปล่า
+- `beauty-12` — "สาย<สภาพผิว/ผม>ที่<ปัญหา> ฟังทางนี้" · เช่น สายผิวแพ้ง่ายที่หาครีมยาก ฟังทางนี้
 
 ## เสื้อผ้า / แฟชั่น (`fashion`)
-- `fashion-1` — "ชิ้นเดียวแมตช์ได้หลายลุค ลองดู"
-- `fashion-2` — "หยิบมาใส่บ่อยที่สุดในสัปดาห์นี้"
-- `fashion-3` — "ผ้าดีไซน์โดน แต่ที่สำคัญกว่าคือใส่สบาย"
-- `fashion-4` — "ไม่รู้จะใส่อะไร หยิบตัวนี้ไม่เคยพลาด"
-- `fashion-5` — "ลุคนี้ใส่ไปไหนก็มีคนถามว่าซื้อที่ไหน"
-- `fashion-6` — "ใส่ทั้งวันยังไม่อยากถอด"
+- `fashion-7` — "<ปัญหา>กันไหม" · เช่น เช้าๆ ยืนหน้าตู้ไม่รู้จะใส่อะไรกันไหม
+- `fashion-8` — "<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที" · เช่น ออกไปข้างนอกทีไร เหงื่อซึมเสื้อทุกที
+- `fashion-9` — "ใครเคย<ปัญหา>บ้าง" · เช่น ใครเคยใส่ฮู้ดแล้วร้อนอบบ้าง
+- `fashion-10` — "<อาการ> อาจเพราะ<ของเดิม>" · เช่น ใส่แล้วดูตัวใหญ่ อาจเพราะทรงเสื้อ
+- `fashion-11` — "ยัง<วิธีเดิมที่ลำบาก>อยู่หรือเปล่า" · เช่น ยังรีดเสื้อทุกเช้าอยู่หรือเปล่า
+- `fashion-12` — "<คนกลุ่มนี้>ที่<ปัญหา> ดูตัวนี้" · เช่น สาวตัวเล็กที่หากางเกงพอดียาก ดูตัวนี้
 
 ## อาหาร / ของกิน (`food`)
-- `food-1` — "ของกินตุนไว้ที่บ้าน ไม่เคยเหลือ"
-- `food-2` — "ครั้งแรกที่ลอง ครั้งที่สองสั่งซ้ำแล้ว"
-- `food-3` — "ของกินเล่นที่ไม่ต้องรู้สึกผิด"
-- `food-4` — "เปิดถุงแล้วหยุดไม่ได้ เตือนแล้วนะ"
-- `food-5` — "หิวตอนดึกทีไร หยิบอันนี้ตลอด"
-- `food-6` — "รสชาติที่ต้องลองเองถึงจะเข้าใจ"
+No health / diet claim (ลดน้ำหนัก, ดีต่อสุขภาพ) — the problem is hunger, time, taste.
+- `food-7` — "<ปัญหา>กันไหม" · เช่น หิวตอนดึกแต่ไม่อยากทำกับข้าวกันไหม
+- `food-8` — "<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที" · เช่น ทำงานทีไร บ่ายๆ ง่วงทุกที
+- `food-9` — "ใครเคย<ปัญหา>บ้าง" · เช่น ใครเคยหิวกลางดึกแต่ในตู้ไม่มีอะไรบ้าง
+- `food-10` — "<อาการ> อาจเพราะ<ของเดิม>" · เช่น กับข้าวจืด อาจเพราะยังไม่มีน้ำพริกดีๆ
+- `food-11` — "ยัง<วิธีเดิมที่ลำบาก>อยู่หรือเปล่า" · เช่น ยังขับรถไปซื้อกาแฟทุกเช้าอยู่หรือเปล่า
+- `food-12` — "<คนกลุ่มนี้>ที่<ปัญหา> ดูอันนี้" · เช่น สายทำงานดึกที่หิวบ่อย ดูอันนี้
 
 ## แม่และเด็ก / ของใช้เด็ก (`kids`, added 2026-12-08)
 Every product bought FOR a child (stroller, car seat, high chair, toys, kids' clothes, baby care), with or without
-the mother + child cast (`references/kids-mode.md`). No safety / health claim in the hook (house-rules → Claims).
-- `kids-1` — "แม่ๆ คนไหนเหนื่อยกับ<เรื่องที่สินค้าช่วย> ดูตัวนี้ก่อน"
-- `kids-2` — "ของใช้ลูกที่แม่บอกว่าซื้อแล้วไม่เสียดาย"
-- `kids-3` — "พาลูกออกไปข้างนอกทีไร ต้องมีตัวนี้ติดไปด้วย"
-- `kids-4` — "ลูกชอบ แม่ก็สบาย ดูกัน"
-- `kids-5` — "ใครกำลังหา<ประเภทสินค้า>ให้ลูก ดูคลิปนี้ก่อน"
-- `kids-6` — "ตัวช่วยแม่มือใหม่ ที่อยากให้รู้จัก"
+the mother + child cast (`references/kids-mode.md`). No safety / health claim in the hook (house-rules → Claims): the
+problem is the parent's day (เหนื่อย, งอแง, ของเยอะ), never the child's health.
+- `kids-7` — "แม่ๆ <ปัญหา>กันอยู่ไหม" · เช่น แม่ๆ พาลูกเดินห้างแล้วเหนื่อยกันอยู่ไหม
+- `kids-8` — "<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที" · เช่น พาลูกออกไปข้างนอกทีไร ลูกงอแงทุกที
+- `kids-9` — "แม่คนไหนเคย<ปัญหา>บ้าง" · เช่น แม่คนไหนเคยจัดของลูกไม่ลงกระเป๋าบ้าง
+- `kids-10` — "<อาการ> อาจเพราะ<ของเดิม>" · เช่น ลูกไม่ยอมนั่งรถเข็น อาจเพราะเบาะแข็ง
+- `kids-11` — "ยัง<วิธีเดิมที่ลำบาก>อยู่หรือเปล่า" · เช่น ยังอุ้มลูกเดินทั้งวันอยู่หรือเปล่า
+- `kids-12` — "แม่มือใหม่ที่<ปัญหา> ดูอันนี้" · เช่น แม่มือใหม่ที่จัดของลูกไม่ถูก ดูอันนี้
 
 ## hook_id selection with performance (when data exists)
 Perf numbers live in `/opt/data/clips/logs/perf-log.jsonl` (one row per stats reading, joined to `/opt/data/clips/logs/clip-log.jsonl` by `sha256`) — **never inside clip-log rows**. Details: `references/performance-tracking.md`.
@@ -205,6 +247,8 @@ Fix: "อยากได้ปุ่ม copy คำ hook ของคลิป�
 the Secretary copy); he pastes it as the first line of his post.
 - **Write it new for this clip at deliver time.** It is not a template above and need not be the spoken opener:
   one Thai line, ≤120 chars (aim 40–80), 1–2 emoji at most.
+- **Product clips: lead with the buyer's problem here too (Fix 2026-12-12)** — the same 😣 problem from a different
+  situation than the spoken opener ("ขึ้นนั่งร้านทีไร ต้องปีนลงมาหยิบไขควงทุกที"), then the one thing that answers it.
 - **Build it on something only this product has** — the facts the board already confirmed (the game's premise /
   hero / mechanic, the gadget's one spec, the cream's texture, the toy's sound) — as a scroll-stopper: a question,
   a POV, a surprising fact, a challenge.
