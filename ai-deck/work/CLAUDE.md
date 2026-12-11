@@ -31,9 +31,9 @@ drawing a system or process. Follow its SKILL.md, with these desk rules:
   so repairs keep working. Only after `finalize` passes, copy the HTML (just
   the `.html`) to `out/YYYY-MM-DD-<short-topic>.html`. That copy is what the
   user opens; the drawer and the chat link only top-level files in `out/`.
-- Write page text in the user's language. archify has no Thai locale: leave
-  `locale` at `en` for a Thai page; the content is Thai, only the viewer's
-  own buttons stay English.
+- Write page text in the user's language, and set `meta.locale` to match:
+  `th` for a Thai page (archify ≥ 3.3.5 ships a Thai viewer: diagram
+  controls in Thai), `en` for English.
 - Chromium is installed for archify's browser gate; never try to install
   another browser or open the page yourself. The user opens it on the phone.
 - The page opens sandboxed on the phone: scripts, themes and exports work,
