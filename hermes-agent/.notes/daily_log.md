@@ -3542,3 +3542,37 @@ Fix: "ตรวจงานเมื่อวานและวันนี้ �
 - New Claude Code skill `.claude/skills/hermes-clip-review/` (SKILL.md + `scripts/rv.sh` runner, `jobs.py`,
   `msgs.py`, `sheets.sh`, `scale.py`, `mark.py`): Fix's daily "ตรวจงาน…" in one command; `mark.py` stamps
   `/opt/data/cache/scratch/.last-clip-review` so the next run starts where this one ended (marked 12-11).
+
+## 2026-12-11 (2) 🛠 the 5 review proposals built — **live `b4983d1`**
+
+Fix: "ทำ 1-5 ได้เลย งานเดิมเสร็จแล้ว" (mkmk-t-wrench closed; `status` = no open job at sync).
+
+- (1) **Real size** — `clipjob.py size <job> "<listing size>"` (or `--unknown "<why>"`) stores
+  `real_size {text, max_cm}` (`parse_size`: longest side, cm/mm/m/นิ้ว/inch; `4x3x2.5 นิ้ว` → 10.2).
+  `shots` refuses without it. shots.json `size` is REQUIRED, words only (digits refused: Flow may paint them);
+  shotbuild writes `REAL SIZE (keep exact; … same size in every frame …): <size>.` into every shot.
+  `shotbuild.parts_problems`: a title selling tiers (`2 ชั้น`, `3 tiers`) needs a tier/tray word in the
+  product lines (zentor 12-11).
+- (2) **Scale gate** — `scripts/scalecheck.py` (8 frames, product box via `autogfx.cmd_boxes`, face via
+  `facecheck.detect`, est = median(box side / face side) × 15 cm). In `auto_gates` (`ready`, FLOW modes):
+  🤖 ratio > 1.7 (or < 0.55) = gate fail; 📝 or jump-only (×1.35 in-shot) = warn note. `CLIPJOB_NO_SCALE=1`
+  skips; < 3 measured frames = not measured (no block). Live smoke: butterfly-hinge shot1_a1 vs 10.2 cm →
+  est 22 cm, **ratio 2.18, jump 1.21 → would fail in 🤖** (session-1 estimate said ≈1.4×; this metric is
+  rougher — the 1.7 threshold needs checking against the first real flags).
+- (3) **Model advice binding** — `board --check` adds `model_question` (options with `(แนะนำ)` on the advised
+  model + `why`; shot count from jobs or board.txt `📊 … N ช็อต`). Board stamp stores `advice` and refuses an
+  omni-advised board unless one board line has Omni + แนะนำ; `new` refuses omni-advised without explicit
+  `--model`. `CLIPJOB_MODEL_OK=1` bypasses both. Router step 6 + storyboard.md use `model_question` verbatim.
+- (4) **Bed speech** — `product_build.py` 2b: faster-whisper small int8 + VAD over the shot beds; a segment
+  with ≥4 chars and no_speech ≤ 0.5 → `bed_gain = 0` + note. `bed_speech_ok: true` / `NO_BED_SPEECH=1` skip.
+- (5) **Tries buttons** — 📝 `ready` with unknown tries notifies `🔢 ช็อตนี้ gen ใน Flow ไปกี่รอบคะ?` with
+  `🔢 1/2/3/4+ รอบ · ช็อต K · <job>` buttons (+ takeover rows); tap → `clipjob.py tries <job> --tap "<text>"`
+  → sets tries + credits = est × n on the last attempt.
+- Docs: router SKILL.md 15,359 B (step 5 real size, step 6 model_question, step 9 tries tap), clip-prompt
+  (Real size section), storyboard, prompt-pack, frame-check, hands/product-mode, product-image-prep,
+  house-rules (20,467 B).
+- Tests: local 445 passed / 27 skipped; budget test 8 passed; container 584 passed / 9 skipped at sync.
+- Sync: `--pull` showed only the 2 live edits already ported in (1) → clone reset, commit `b4983d1` pushed,
+  `make hermes-skills` → shopee-clip 15 updated, flow-driver 1 (session-1 pitfall), **live = `b4983d1`**.
+- Watch: first `size` recorded by IU, first scale flag (🤖 fail vs 📝 note — false positive rate),
+  first omni-advised board (does IU put Omni (แนะนำ) / ask), first bed mute, first 🔢 tap.

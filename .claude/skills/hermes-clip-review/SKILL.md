@@ -53,7 +53,10 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 
 ## Known signals (don't rediscover)
 - `pixel` idcheck = `no-match` on nearly every approved shot (Omni and Lite) → noise, not a defect signal.
-- 📝 jobs: Fix's Flow tries are unknown unless his file caption says `รอบ N` (`tries` None = not written).
+- 📝 jobs: Fix's Flow tries come from the 🔢 1/2/3/4+ buttons after `ready` (since 12-11 (2)) or a `รอบ N` caption;
+  `tries` None = he did not tap.
+- Since 12-11 (2) the job has `real_size` and `auto_gates` carries a `scale` gate (`scalecheck.py`, same metric as
+  `scale.py`): count its flags vs what the frames show — the 1.7× threshold is unproven (hinge smoke = 2.18×).
 - ✋/📦 post keeps the Flow audio as a ducked bed (`product_build.py` `bed_gain`) — Flow speech leaks through.
 - `model_advice` (`board --check`) is advisory: check `board.txt` for `(แนะนำ)` on the advised model.
 - Haar face box ≈ 15 cm; `scale.py` repeating one box every second = a coarse vision box, trust the jump not the cm.
