@@ -3674,4 +3674,12 @@ Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`
   backpack ±10 px, toolbag 2/3 + waistpouch sub 0 moved onto the chest (sheets checked). Pushed + **live `bc5714d`**
   (`--pull` 0 edits, no open job, container 596 passed); NAS scratch `pp1212` removed.
 - Fix "เอาปุ่มนับจำนวน gen กลับมาให้หน่อย" → 🔢 1/2/3/4+ buttons restored in `ready_reviewed` (same text/keyboard as
-  12-11 (2); a `รอบ N` caption still skips the question), tests + prompt-pack back.
+  12-11 (2); a `รอบ N` caption still skips the question), tests + prompt-pack back. Pushed `b0666f3` + **live
+  `b0666f3`** (`--pull` 0 edits, no open job; live clipjob carries the question).
+- **Closed 12-12 (จบงาน):** repo pushed (`b0666f3` + this notes commit), live = repo skills, no open job, NAS scratch
+  `pp1212` removed, review mark set (`mark.py`). Live data changed outside git: `characters/female.txt` (new),
+  `male.txt` (+`.bak-20261212`), flow-state `notes` (+`.bak-20261212`), 5 job JSONs (`jobs-bak-20261212/`).
+  **Pending / watch:** first 🧑 job under `look_check` (IU must copy the look from `pick-character`; old women's
+  prompts all refuse = expected); first male job with chip + look (Lite refusal?); first 🔢 tap; first `--held`
+  vision re-read in a real post; proposal (not built) = chipcheck gate before a 🤖 presenter submit (aiiz attach
+  unproven); aiiz/airnub regen (~10 cr each) offered — Fix has not answered.
