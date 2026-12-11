@@ -3322,11 +3322,13 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
     decide(j, k, "approve")
     log(j, f"shot {k} approved: {FIX_REVIEWED}")
     notes = [f"{n}: {g['note']}" for n, g in gates.items() if g.get("note") and g["note"] != FIX_REVIEWED]
-    # the 🔢 1/2/3/4+ tries question went out 12-11 (2) and got 0 taps on 5 jobs (review 12-12) -> dropped; his
-    # count still comes from a 'รอบ N' caption or `clipjob.py tries`
-    if notes and not no_send:
-        notify(f"ℹ️ ช็อต {k} · {j['product']} รับแล้ว (ผ่านอัตโนมัติ)\n" + "\n".join(notes)[:900],
-               takeover_keyboard(j))
+    # 🔢 1/2/3/4+ tries buttons (12-11 (2)); removed 12-12 after 0 taps on 5 jobs, back the same day on Fix's word
+    # ("เอาปุ่มนับจำนวน gen กลับมาให้หน่อย"). A 'รอบ N' caption still records it and skips the question.
+    ask = (shot(j, k).get("attempts") or [{}])[-1].get("tries") is None
+    if (notes or ask) and not no_send:
+        notify(f"ℹ️ ช็อต {k} · {j['product']} รับแล้ว (ผ่านอัตโนมัติ)\n" + "\n".join(notes)[:900]
+               + ("\n🔢 ช็อตนี้ gen ใน Flow ไปกี่รอบคะ? (กดปุ่ม)" if ask else ""),
+               tries_keyboard(j, k) if ask else takeover_keyboard(j))
     left = [s["k"] for s in j["shots"] if s["state"] != "approved"]
     return {"shot": k, "pass": True, "auto_approved": True, "file": os.path.abspath(file), "gates": gates,
             "next": ("all shots approved -> post-production" if not left

@@ -3673,3 +3673,5 @@ Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`
   worn hoodie's subs half-way up the garment, 100% → 61-73% — fixed: a big box moves a sub only fully clear of it);
   backpack ±10 px, toolbag 2/3 + waistpouch sub 0 moved onto the chest (sheets checked). Pushed + **live `bc5714d`**
   (`--pull` 0 edits, no open job, container 596 passed); NAS scratch `pp1212` removed.
+- Fix "เอาปุ่มนับจำนวน gen กลับมาให้หน่อย" → 🔢 1/2/3/4+ buttons restored in `ready_reviewed` (same text/keyboard as
+  12-11 (2); a `รอบ N` caption still skips the question), tests + prompt-pack back.

@@ -1387,8 +1387,9 @@ def test_prompt_reply_is_fix_review_and_approves_at_once(tmp_path, monkeypatch, 
     rows = [r for _, p in sent for r in ((p or {}).get("reply_markup") or {}).get("keyboard") or []]
     texts = [b["text"] for r in rows for b in r]
     assert not any(t.startswith((cj.APPROVE, cj.REGEN)) for t in texts)                 # no ✅/🔁 buttons
-    assert not any(t.startswith("🔢") for t in texts)          # tries buttons dropped 12-12 (0 taps on 5 jobs)
-    assert sent == []                                            # clean shot: silent
+    assert texts[:4] == [f"🔢 {n} รอบ · ช็อต 1 · t-1" for n in ("1", "2", "3", "4+")]    # his Flow tries (12-11, back 12-12)
+    (method, payload), = sent                    # clean shot: only the tries question (no caption count)
+    assert "กี่รอบ" in payload["text"]
 
 
 def test_prompt_reply_with_a_gate_note_informs_without_buttons(tmp_path, monkeypatch, capsys):
@@ -1401,8 +1402,8 @@ def test_prompt_reply_with_a_gate_note_informs_without_buttons(tmp_path, monkeyp
     (method, payload), = sent
     assert "ผ่านอัตโนมัติ" in payload["text"] and "720x1280" in payload["text"]
     # no ✅/🔁 (his file is his review); shot 2 still waits, so the 🤖 takeover button stays on screen
-    assert "กี่รอบ" not in payload["text"]
-    assert payload["reply_markup"]["keyboard"] == [[{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
+    assert payload["reply_markup"]["keyboard"] == [[{"text": f"🔢 {n} รอบ · ช็อต 1 · t-1"} for n in ("1", "2", "3", "4+")],
+                                                   [{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
 
 
 # ---------------------------------------------------------------- 🤖 takeover (Fix 2026-11-23)
