@@ -20,6 +20,7 @@ cj.FINALS_DIR = tempfile.mkdtemp(prefix="clipjob-finals-")
 cj.HERMES_DB = "/nonexistent/state.db"                          # no test reads the real Hermes sessions     # no test writes into the real kept-finals dir
 os.environ["CLIPJOB_NO_TEXTSWEEP"] = "1"                       # uv + RapidOCR per ready; tested on its own
 os.environ["CLIPJOB_NO_SCALE"] = "1"                            # uv + OpenCV + a vision call per ready; tested on its own
+os.environ["CLIPJOB_LOOK_OK"] = "1"                             # fixture jobs have no looks file; test_look_gate_* unset it
 os.environ["CLIPJOB_NO_TIMER"] = "1"                            # no test leaves a 5-minute close sleeper behind
 os.environ["CLIPJOB_NO_TG"] = "1"     # no unpatched send reaches the real bot: the container gate holds the token
 cj.DOWNLOADS = []                                               # nor deletes from the real Downloads dirs
@@ -795,6 +796,12 @@ def test_ingest_reads_the_model_off_the_file(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "av_durations", lambda p: (7.916667, 7.936))
     n = len(j2["events"]); cj.ingest(j2, 1, str(f))
     assert cj.shot(j2, 1)["attempts"][-1]["credits"] == 10 and len(j2["events"]) == n + 1   # as planned: no extra line
+    monkeypatch.setattr(cj, "av_durations", lambda p: (8.0, 8.0))        # Lite since 12-11: 192 frames = 8.000 s
+    j3 = lite_job(1, prod="prompt"); j3["workdir"] = str(tmp_path)
+    n = len(j3["events"]); cj.ingest(j3, 1, str(f))
+    assert cj.shot(j3, 1)["model"] == "lite" and cj.shot(j3, 1)["attempts"][-1]["credits"] == 10
+    assert len(j3["events"]) == n + 1 and "rendered on" not in j3["events"][-1]["msg"]
+    assert cj.rendered_model(str(f), "omni") == ("omni", 8) and cj.rendered_model(str(f)) == ("omni", 8)
     monkeypatch.setattr(cj, "av_durations", lambda p: (None, None))
     assert cj.rendered_model(str(f)) is None and cj.rendered_model(str(tmp_path / "missing.mp4")) is None
 
@@ -1380,9 +1387,8 @@ def test_prompt_reply_is_fix_review_and_approves_at_once(tmp_path, monkeypatch, 
     rows = [r for _, p in sent for r in ((p or {}).get("reply_markup") or {}).get("keyboard") or []]
     texts = [b["text"] for r in rows for b in r]
     assert not any(t.startswith((cj.APPROVE, cj.REGEN)) for t in texts)                 # no ✅/🔁 buttons
-    assert texts[:4] == [f"🔢 {n} รอบ · ช็อต 1 · t-1" for n in ("1", "2", "3", "4+")]    # his Flow tries (12-11)
-    (method, payload), = sent                    # clean shot: only the tries question (no caption count)
-    assert "กี่รอบ" in payload["text"]
+    assert not any(t.startswith("🔢") for t in texts)          # tries buttons dropped 12-12 (0 taps on 5 jobs)
+    assert sent == []                                            # clean shot: silent
 
 
 def test_prompt_reply_with_a_gate_note_informs_without_buttons(tmp_path, monkeypatch, capsys):
@@ -1395,8 +1401,8 @@ def test_prompt_reply_with_a_gate_note_informs_without_buttons(tmp_path, monkeyp
     (method, payload), = sent
     assert "ผ่านอัตโนมัติ" in payload["text"] and "720x1280" in payload["text"]
     # no ✅/🔁 (his file is his review); shot 2 still waits, so the 🤖 takeover button stays on screen
-    assert payload["reply_markup"]["keyboard"] == [[{"text": f"🔢 {n} รอบ · ช็อต 1 · t-1"} for n in ("1", "2", "3", "4+")],
-                                                   [{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
+    assert "กี่รอบ" not in payload["text"]
+    assert payload["reply_markup"]["keyboard"] == [[{"text": "🤖 ไอยูกด Flow แทน · t-1"}]]
 
 
 # ---------------------------------------------------------------- 🤖 takeover (Fix 2026-11-23)
@@ -2545,6 +2551,55 @@ def test_pick_character_command(roster, monkeypatch, capsys):
     assert out["pick"] in out["pool"] and out["pick"] not in ("น้องมิรา", "น้องคิม")
 
 
+PLOY = "Thai woman in her early 20s, shoulder-length wavy dark-brown hair with soft side-swept bangs, small oval face"
+
+
+def look_job(tmp_path, roster_dir, character="น้องพลอย", presenter=None):
+    j = cj.new_job("lk-1", "presenter", "Thing", "", 1, ["/tmp/ref.jpg"], character=character)
+    j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text("Pitch 9:16.\n" + (presenter or "") + "\nSequence of actions:\n1. hold it\n",
+                                        encoding="utf-8")
+    return j
+
+
+def test_look_gate_refuses_a_generic_presenter_line(roster, tmp_path, monkeypatch):
+    """aiiz-jacket 2026-12-12: shots.json said 'long dark straight hair' for น้องพลอย (wavy shoulder-length) and
+    Flow drew a stranger; Fix: "ตัวละครไม่ตรง เป็นใครก็ไม่รู้"."""
+    monkeypatch.delenv("CLIPJOB_LOOK_OK")
+    ch = os.path.dirname(cj.character_image("น้องพลอย"))
+    with open(os.path.join(ch, "female.txt"), "w", encoding="utf-8") as f:
+        f.write(f"# women\nน้องพลอย | {PLOY}\n")
+    j = look_job(tmp_path, ch, presenter="The presenter is the attached character chip — a young Thai woman with "
+                                          "long dark straight hair, smiling.")
+    with pytest.raises(cj.Refused, match="lacks น้องพลอย's recorded look"):
+        cj.look_check(j, 1)
+    j = look_job(tmp_path, ch, presenter=f"The presenter is the attached character chip —  {PLOY.upper()}, "
+                                          "wearing the jacket.")                       # spacing / case do not matter
+    cj.look_check(j, 1)
+    with pytest.raises(cj.Refused, match="no recorded look in characters/female.txt"):
+        cj.look_check(look_job(tmp_path, ch, character="น้องมุก", presenter=PLOY), 1)
+    with pytest.raises(cj.Refused, match="no recorded look in characters/male.txt"):   # a man reads male.txt
+        cj.look_check(look_job(tmp_path, ch, character="น้องคิม", presenter=PLOY), 1)
+    fam = look_job(tmp_path, ch, presenter="the mother"); fam["cast"] = "family"
+    cj.look_check(fam, 1)                                                            # cast_check owns family
+    monkeypatch.setenv("CLIPJOB_LOOK_OK", "1")
+    cj.look_check(look_job(tmp_path, ch, presenter="a young Thai woman"), 1)
+
+
+def test_look_gate_runs_in_pack_and_pick_character_prints_the_look(roster, tmp_path, monkeypatch, capsys):
+    monkeypatch.delenv("CLIPJOB_LOOK_OK")
+    monkeypatch.setattr(cj, "now", lambda: roster)
+    ch = os.path.dirname(cj.character_image("น้องพลอย"))
+    with open(os.path.join(ch, "female.txt"), "w", encoding="utf-8") as f:
+        f.write("".join(f"{n} | look of {n}\n" for n in ("น้องมุก", "น้องเนย", "น้องพลอย", "น้องออม", "น้องพีช", "น้องบีม")))
+    assert cj.main(["pick-character", "--seed", "1"]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["look"] == f"look of {out['pick']}" and "word-for-word" in out["next"]
+    j = look_job(tmp_path, ch, presenter="a young Thai woman"); cj.set_production(j, "prompt")
+    with pytest.raises(cj.Refused, match="recorded look"):
+        cj.cmd_pack(j, None, True)
+
+
 def test_male_order_picks_by_rotation_and_new_takes_that_pool(roster, monkeypatch, capsys):
     """12-06: ratchet38's 'which man?' clarify timed out (~30 min) and inverter + deli both ran น้องเอิร์ธ under
     CLIPJOB_CHAR_OK, which skips the rotation."""
@@ -3001,9 +3056,13 @@ def test_scalecheck_verdict_flags_a_wrong_size_and_an_in_shot_jump():
     assert v["ok"] is False and v["ratio"] > sc.BIG and "ใหญ่กว่าของจริง" in v["note"]
     assert sc.verdict(rows, real_cm=20)["ok"] is True
     assert sc.verdict(rows)["ok"] is True and sc.verdict(rows)["est_cm"] == 23.5     # no real size: est only
-    grow = [{"t": t, "side": s, "face": None} for t, s in enumerate((300, 310, 320, 430, 440))]
+    grow = [{"t": t, "side": s, "face": None} for t, s in enumerate((300, 310, 320, 430, 440, 445, 450))]
     g = sc.verdict(grow)
     assert g["ok"] is False and "เปลี่ยนในช็อต" in g["note"] and g["est_cm"] is None   # ✋: jump only
+    # 12-12 live rows: a one-frame spike is not a jump (airnub raw ×1.65, waistpouch body turn raw ×2.11)
+    for sides in ((595, 595, 597, 754, 471, 458, 612, 464), (572, 975, 767, 1205, 862, 679, 654, 670)):
+        v = sc.verdict([{"t": t, "side": s, "face": None} for t, s in enumerate(sides)])
+        assert v["ok"] is True and v["jump"] < sc.JUMP < v["jump_raw"]
     assert sc.verdict(rows[:2])["ok"] is None
 
 

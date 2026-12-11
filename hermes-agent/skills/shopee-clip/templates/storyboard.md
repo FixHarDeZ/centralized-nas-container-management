@@ -197,9 +197,13 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
 5. [R/P 4s] flat bags stacked neatly in the wardrobe, presenter smiles - before/after card
 
 ## Character pick (🧑)
-- **The look line in shots.json's `presenter` = her RECORDED look**, never re-described from the portrait:
-  `grep -l "<name>" /opt/data/clips/work/*/shot1.txt` (clip-log notes carry it too); the portrait only for a face
-  never used (IU live edit 2026-12-08).
+- **The look line in shots.json's `presenter` = the RECORDED look**, never re-described from the portrait:
+  `pick-character` prints it as `look` (`characters/female.txt` for women, `male.txt` for men: `name | face, hair`).
+  Write `The presenter is the attached character chip — <look>, wearing <outfit>`; `shots`/`pack`/`reserve` refuse
+  a 🧑 prompt without the look word-for-word (aiiz-jacket 2026-12-12: "long dark straight hair" for พลอย's wavy
+  shoulder-length hair drew a stranger, Fix: "ตัวละครไม่ตรง เป็นใครก็ไม่รู้"). `look` null = describe the
+  portrait's face + hair in one line, append it to that file, use it (`CLIPJOB_LOOK_OK=1` only when Fix OKs
+  another face).
 - **A kids' product used with a child = mother + child** (`references/kids-mode.md`): the mother is this pick, the
   child is one `--kid` look line (no chip, no photo); name both on the board.
 - **`clipjob.py pick-character` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and
@@ -218,13 +222,13 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
   the product INSTEAD OF her usual <chip outfit>` — and require the frame verdict to name the garment she
   actually wears (wrong colour/style = `--frame flag:` -> regen, never a silent pass): that line is the only place
   a chip-wardrobe loss can show up. The create flow and its
-  click/page pitfalls: `flow-driver` `templates/character-prompt.md`. (When the presenter runs prompt-only — the
-male rule below — skip the create: the outfit goes into the prompt's look line.)
-- **A male presenter is prompt-described, not chip-backed:** every shot opens `The presenter is a MAN — <look>,
-  wearing <outfit>` and NO character chip is attached (a male chip image was ordered out after gens failed on both
-  Omni versions; the runs since shipped prompt-only and kept one man off the chained last frames). `--character`
-  still names the recorded face for the job record and the portrait grid, and the same look line repeats verbatim
-  in every shot so chained scenes keep one face. **An order that names only the GENDER (ตัวละครผู้ชาย) counts as
+  click/page pitfalls: `flow-driver` `templates/character-prompt.md`.
+- **A male presenter = his chip + his look, like a woman (2026-12-12):** attach his Characters tile and open every
+  shot `The presenter is a MAN, the attached character chip — <look>, wearing <outfit>`. The old prompt-only rule
+  (keem-herm-loud 11-27: a refusal on both Omni versions cleared once the chip was dropped; clip-log notes still
+  say "ไม่แนบ chip (บทเรียนงานคีม)") is RETIRED: airnub-screwdriver 12-12 ran ภูมิ prompt-only and Flow drew a
+  stranger. A refusal now follows `flow-driver` `references/pitfalls.md` (swap the chip, then drop it and tell
+  Fix in the delivery); a missing tile = prompt + look only, said on the board. **An order that names only the GENDER (ตัวละครผู้ชาย) counts as
   the ask, never a clarify: `clipjob.py pick-character --male` picks the man, by rotation (the one whose last
   clip is oldest; never shipped = first) — not by look fit — and `new` accepts THAT man only (6 h, no
   `CLIPJOB_CHAR_OK`; 12-07: pick น้องคิม, shipped ภูมิ, so คิม never ran while three men ran twice).**
@@ -237,8 +241,8 @@ male rule below — skip the create: the outfit goes into the prompt's look line
   (4 men, 6 tool orders on 12-07: วิน shipped the same navy mechanic shirt in the same workshop twice): a DIFFERENT
   outfit colour/type and a DIFFERENT setting than those jobs' `shot*.txt`, named on the board.
 - **Write the prompt's presenter line from that character's recorded look, never her NAME and never a generic
-  "young Thai woman"** (`references/house-rules-history.md`). Looks of all twelve: `flow-driver` `references/flow-steps.md`
-  step 2; flow-state `roster_note` = only the last three added. `pack`/`reserve` refuse a name in the prompt
+  "young Thai woman"** (`references/house-rules-history.md`). Looks: `characters/female.txt` / `male.txt` (the gate reads these;
+  `flow-steps.md` step 2 prose = outfits/backdrops only). `pack`/`reserve` refuse a name in the prompt
   outside the quoted voiceover.
 
 ## Quota line

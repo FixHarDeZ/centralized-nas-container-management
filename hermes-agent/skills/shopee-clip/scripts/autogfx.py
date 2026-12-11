@@ -488,7 +488,24 @@ def cmd_boxes(a):
         return {"model": {"vision": VISION_MODEL, "calls": calls, "s": secs}, "how": "vision",
                 "boxes": [[t, b] for t, b in zip(times, boxes)]}
     grab = lp().frame
-    return {"model": md, "boxes": [[t, product_box(grab(a.video, t), md)] for t in times]}
+    boxes = [[t, product_box(grab(a.video, t), md)] for t in times]
+    if getattr(a, "held", False) and hue_leaked([b for _, b in boxes]) and not os.environ.get("NO_VISION_BOXES"):
+        try:                                        # the hue found the backdrop / outfit, not the product
+            vb, calls, secs = vision_boxes(a.video, a.product, times)
+            return {"model": {"vision": VISION_MODEL, "calls": calls, "s": secs}, "how": "vision",
+                    "why": "the ref's hue also matched the backdrop / outfit (a box from the frame top)",
+                    "boxes": [[t, b] for t, b in zip(times, vb)]}
+        except Exception:                           # no key / network: the hue boxes, as before
+            pass
+    return {"model": md, "boxes": boxes}
+
+
+def hue_leaked(boxes):
+    """A product a person HOLDS never reaches the frame's top edge above her head: half or more of the found boxes
+    doing so = the ref's hue matched the backdrop / her clothes (zentor-toolbag 12-12: every box [0, 0, ~620,
+    ~900], 0.45-0.71 of the frame, read as a close-up so no sub moved)."""
+    found = [b for b in boxes if b]
+    return bool(found) and sum(1 for b in found if b[1] <= 2) * 2 >= len(found)
 
 
 # ---------------------------------------------------------------- product locator (OpenCV)
@@ -766,6 +783,8 @@ def main(argv=None):
     s.add_argument("video")
     s.add_argument("--product", required=True)
     s.add_argument("--at", required=True, metavar="T,T,…")
+    s.add_argument("--held", action="store_true",
+                   help="a presenter holds it: a hue box from the frame top = the backdrop -> one vision call")
     a = ap.parse_args(argv)
     if a.cmd == "boxes":
         print(json.dumps(cmd_boxes(a)))

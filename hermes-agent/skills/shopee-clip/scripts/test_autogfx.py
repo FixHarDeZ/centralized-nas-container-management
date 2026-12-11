@@ -351,3 +351,29 @@ def test_no_room_below_the_neck_falls_back_under_the_chin_with_a_note():
     subs, rects = [[0, 5, "s"]], [[100, 660, 560, 815]]
     entry, note = ag.place_headline("EASY GRIP", 1, 3, faces, [], subs, rect_fn, sub_rects=rects)
     assert entry is not None and "under the chin" in note
+
+
+def test_a_held_product_box_from_the_frame_top_is_a_leaked_hue():
+    """zentor-toolbag 2026-12-12: every hue box was [0, 0, ~620, ~900] (the backdrop matched the bag), 0.45-0.71 of
+    the frame, so post_presenter read a close-up and moved no sub; vision boxed the bag at 72-547 x 473-1062."""
+    leak = [[0, 0, 619, 886], [0, 0, 644, 1014], None, [0, 0, 465, 889], [72, 473, 547, 1062]]
+    assert ag.hue_leaked(leak)
+    assert not ag.hue_leaked([[63, 609, 633, 1143], [74, 758, 695, 1264], [0, 0, 300, 300]])   # 1 of 3
+    assert not ag.hue_leaked([None, None]) and not ag.hue_leaked([])
+
+
+def test_boxes_held_falls_back_to_vision_on_a_leak(monkeypatch):
+    import argparse
+    import sys
+    import types
+    monkeypatch.setitem(sys.modules, "cv2", types.SimpleNamespace(imread=lambda p: None))
+    monkeypatch.setattr(ag, "hue_model", lambda img: {"hue": 10})
+    monkeypatch.setattr(ag, "lp", lambda: types.SimpleNamespace(frame=lambda v, t: None))
+    monkeypatch.setattr(ag, "product_box", lambda img, md: [0, 0, 620, 900])
+    monkeypatch.setattr(ag, "vision_boxes", lambda v, r, ts: ([[72, 473, 547, 1062]] * len(ts), 1, 9.4))
+    monkeypatch.delenv("NO_VISION_BOXES", raising=False)
+    a = argparse.Namespace(video="v.mp4", product="r.jpg", at="0.5,1.5", held=True)
+    d = ag.cmd_boxes(a)
+    assert d["how"] == "vision" and "backdrop" in d["why"] and d["boxes"][0][1] == [72, 473, 547, 1062]
+    a.held = False                                              # ✋ / 📦 / scalecheck: hue boxes as before
+    assert "how" not in ag.cmd_boxes(a) and ag.cmd_boxes(a)["boxes"][0][1] == [0, 0, 620, 900]

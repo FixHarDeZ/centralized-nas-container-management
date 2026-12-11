@@ -10,7 +10,8 @@ and the head box (pillclear), and `choose()` picks where that event goes. The ov
 is the worst moment's max(share of the product it covers, share of the sub drawn on the product): a union of the
 boxes over a cut reads small against its own size while the one-line "แบตสองก้อน" sat right on the battery.
   * a moment whose product box fills > CLOSE_UP of the frame (an insert close-up: nothing can miss it) is left
-    out; no moment left -> kept;
+    out — except a held product up to HELD_MAX with her face in frame clear of it and the box above the frame
+    bottom (zentor-toolbag 12-12); no moment left -> kept;
   * overlap <= COVER_MAX -> kept where it is;
   * else the nearest rect (bottom y, centre x) inside the safe box (x 60-580, y 270-832: under the pill band,
     above the bottom-UI band) that misses the head and overlaps the least — moved when that brings it under
@@ -30,7 +31,12 @@ LINE_H = 58                   # Itim at 48 px: ascent 46 + descent 12
 OUTLINE = 6                   # Outline 5 + shadow
 COVER_MAX = 0.2               # overlap (see covered) a sub may have with the product and stay put
 GAIN = 0.25                   # an overlap cut by this much is worth the move
-CLOSE_UP = 0.3                # a product box over this share of the frame = an insert close-up, not avoidable
+CLOSE_UP = 0.3                # a product box over this share of the frame = an insert close-up, not avoidable ...
+HELD_MAX = 0.5                # ... unless her face is in frame clear of it and it stops above the frame bottom: a
+                              # big HELD product (zentor-toolbag 12-12: 0.30 of the frame at chest height, under the
+                              # sub every frame, left out as a "close-up"); over HELD_MAX / reaching the bottom
+                              # (worn: a waist pouch, a hoodie) / over her face stays a close-up
+BOTTOM_EDGE = 40
 FACE_PAD = 12
 ON_FACE = 0.1                 # share of a face (padded) the sub may cover before it has to move (family cast)
 STEP = 10
@@ -79,6 +85,16 @@ def on_faces(r, faces):
     return any(area(pad(f)) and inter(r, pad(f)) > ON_FACE * area(pad(f)) for f in faces or ())
 
 
+def close_up(b, face, faces=()):
+    """An insert close-up / a worn product / one with a face in it (the child in a stroller): nothing a moved sub
+    can miss, so the moment is left out."""
+    a = area(b)
+    if a <= CLOSE_UP * W * H:
+        return False
+    return (a > HELD_MAX * W * H or face is None or b[3] >= H - BOTTOM_EDGE
+            or any(inter(b, pad(f)) > 0 for f in (face, *(faces or ()))))
+
+
 def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
     """prods = the product box at each sampled moment (None = not found), face = her head, faces = every other
     head to keep clear of (mother + child cast) -> {"how": kept|moved|stuck, "cx", "yb", "cover", "cover0",
@@ -87,7 +103,7 @@ def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
     # one box = a flat list of numbers; a list of moments may lead with None (product not found then).
     # adjwrench-tap / deli-trekking-pole 2026-11-28/30: [None, None, None] was read as ONE box -> TypeError
     one = bool(prods) and isinstance(prods[0], (int, float))
-    prods = [b for b in ([prods] if one else prods or []) if b and area(b) <= CLOSE_UP * W * H]
+    prods = [b for b in ([prods] if one else prods or []) if b and not close_up(b, face, faces)]
     cx0, yb0 = (ml + W - mr) / 2, H - mv
     r0 = rect(cx0, yb0, w, h)
     c0 = covered(r0, prods)

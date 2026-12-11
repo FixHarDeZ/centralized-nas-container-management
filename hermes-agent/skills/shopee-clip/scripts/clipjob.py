@@ -107,8 +107,9 @@ WAIT_CAP_S = 150           # one `reserve --wait` sleeps at most this long: the 
 MODELS = {"lite": "Veo 3.1 Lite", "omni": "Omni 1.2 Flash"}
 DEFAULT_MODEL = "lite"
 FLOW_MODEL = MODELS["omni"]   # Omni 1.1 Flash and Veo 3.1 Fast/Quality left Flow on 2026-12-05
-LITE_SECONDS = 8           # a Lite render is 190 frames = 7.917 s whatever the plan said (create-go-16fan 2026-12-09,
-                           # planned 6 + 4 s); Omni renders whole seconds (24 x s frames on 107 shots 11-15..12-08)
+LITE_SECONDS = 8           # a Lite render is ~8 s whatever the plan said: 190 frames = 7.917 s (create-go-16fan 2026-12-09),
+                           # 192 frames = 8.000 s since 12-11 (= an 8 s Omni, so rendered_model trusts the plan);
+                           # Omni renders whole seconds (24 x s frames on 107 shots 11-15..12-08)
 LITE_CREDITS = 10          # per generation, Fix's figure 2026-12-09 (the Lite panel has no Length control)
 SHOT_SECONDS = 10          # Omni: default and cap of one generation: seconds 11-15 bill at double rate
 SHOT_MIN = 3
@@ -942,11 +943,11 @@ def roster_names():
     return out
 
 
-def male_lines():
-    """characters/male.txt: one man per line, `name` or `name | recorded look` (face / hair / build, copied
+def look_lines(fname):
+    """characters/<fname>: one person per line, `name` or `name | recorded look` (face / hair / build, copied
     word-for-word into every shot; the outfit and setting are written per clip)."""
     try:
-        with open(os.path.join(CHAR_DIR, "male.txt"), encoding="utf-8") as f:
+        with open(os.path.join(CHAR_DIR, fname), encoding="utf-8") as f:
             rows = [ln.strip() for ln in f if ln.strip() and not ln.startswith("#")]
     except OSError:
         return {}
@@ -955,6 +956,18 @@ def male_lines():
         name, _, look = ln.partition("|")
         out[name.strip()] = look.strip()
     return out
+
+
+def male_lines():
+    """characters/male.txt: the men (this file IS the male list) and their recorded looks."""
+    return look_lines("male.txt")
+
+
+def character_look(name):
+    """The recorded look of a roster face: male.txt for a man, female.txt for a woman ('' = none on file).
+    aiiz-jacket 2026-12-12: a generic 'long dark straight hair' line for น้องพลอย (wavy shoulder-length) drew a
+    stranger; the women had their looks only in flow-steps.md prose nobody copied."""
+    return (male_lines() if name in male_names() else look_lines("female.txt")).get(name) or ""
 
 
 def male_names():
@@ -1384,6 +1397,7 @@ def reserve(j, k, last_reserve, t=None):
         raise Refused(f"shot {k} is {s['state']}; a rendered or failed shot needs Fix's 🔁 first")
     cta_order_check(j, k)
     name_check(j, k)
+    look_check(j, k)
     cast_check(j, k)
     spec_check(j, k)
     shade_check(j, k)
@@ -1426,14 +1440,18 @@ def est_credits(s):
     return gen_credits(shot_model(s), shot_seconds(s))
 
 
-def rendered_model(path):
+def rendered_model(path, planned=None):
     """-> (model, seconds) read off a render, or None (no file / not a Flow length). Omni renders whole seconds
-    (24 fps x s frames, 107 shots 11-15..12-08); Veo 3.1 Lite renders 190 frames = 7.917 s (create-go-16fan)."""
+    (24 fps x s frames, 107 shots 11-15..12-08); Veo 3.1 Lite rendered 190 frames = 7.917 s (create-go-16fan) and
+    since 12-11 renders 192 frames = 8.000 s — the same as an 8 s Omni, so an ~8 s file on a shot PLANNED Lite is
+    Lite (12-11/12 all five 📝 Lite files were logged Omni, 24 credits instead of 10; Fix: "กด Lite")."""
     if not path or not os.path.exists(path):
         return None
     v, _ = av_durations(path)
     if not v:
         return None
+    if planned == "lite" and LITE_SECONDS - 0.5 <= v < LITE_SECONDS + 0.5:
+        return "lite", LITE_SECONDS
     if abs(v - round(v)) <= 0.02 and SHOT_MIN <= round(v) <= 15:
         return "omni", int(round(v))
     if LITE_SECONDS - 0.5 <= v < LITE_SECONDS + 0.5:
@@ -1651,7 +1669,7 @@ def ingest(j, k, path, credits=None, tries=None):
         raise Refused(f"shot {k} already has a file in review — Fix taps 🔁 first, then sends the new one")
     n = len(s["attempts"]) + 1
     dst = os.path.join(j["workdir"], f"shot{k}_a{n}{os.path.splitext(path)[1] or '.mp4'}")
-    got = rendered_model(path)
+    got = rendered_model(path, shot_model(s))
     if got and got != (shot_model(s), shot_seconds(s)):
         log(j, f"shot {k} rendered on {MODELS[got[0]]} ({got[1]} s); the plan said {MODELS[shot_model(s)]} "
                f"({shot_seconds(s)} s)")
@@ -2280,6 +2298,35 @@ def name_check(j, k):
                       "(champion-trashbag-roll: 'น้องเอิร์ธ' on the wall). Refer to her as 'the presenter (the attached "
                       "character chip)' and describe the look from the portrait; a name may appear only inside the "
                       "quoted voiceover line")
+
+
+def _squash(t):
+    return re.sub(r"\s+", " ", t).strip().lower()
+
+
+def look_check(j, k):
+    """🧑: the prompt carries the character's recorded look word-for-word (characters/female.txt / male.txt), so a
+    dropped / ignored chip still draws HER (aiiz-jacket + airnub-screwdriver 2026-12-12, Fix: "ตัวละครไม่ตรง
+    เป็นใครก็ไม่รู้"). Family cast is cast_check's. CLIPJOB_LOOK_OK=1 = Fix accepted another face."""
+    if os.environ.get("CLIPJOB_LOOK_OK") or j.get("mode") != "presenter" or not j.get("character") \
+            or j.get("cast") == "family":
+        return
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if not os.path.exists(path):
+        return
+    name = j["character"]
+    file = "male.txt" if name in male_names() else "female.txt"
+    look = character_look(name)
+    if not look:
+        raise Refused(f"{name} has no recorded look in characters/{file} — describe the portrait "
+                      f"({character_image(name) or f'characters/{name}.jpg'}) face + hair in one line (no outfit, no "
+                      f"name), append `{name} | <look>` to characters/{file}, then put it word-for-word in shots.json "
+                      "`presenter` and run `clipjob.py shots` again")
+    if _squash(look) not in _squash(open(path, encoding="utf-8").read()):
+        raise Refused(f"shot {k} ({path}) lacks {name}'s recorded look word-for-word: \"{look}\" — a generic line "
+                      "draws a stranger (aiiz 12-12: 'long dark straight hair' for a wavy shoulder-length bob). Put it "
+                      "in shots.json `presenter` right after 'the attached character chip' and run `clipjob.py shots` "
+                      "again (the outfit / setting stay per clip)")
 
 
 # ---------------------------------------------------------------- spec numbers (speccheck.py)
@@ -3052,7 +3099,7 @@ def cmd_shots(j, spec_path):
     gates = {}
     for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
-        for chk in (cta_order_check, name_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check,
+        for chk in (cta_order_check, name_check, look_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check,
                     lite_action_check):
             try:
                 chk(j, k)
@@ -3091,6 +3138,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
     for k in targets:
         cta_order_check(j, k)
         name_check(j, k)
+        look_check(j, k)
         cast_check(j, k)
         spec_check(j, k)
         shade_check(j, k)
@@ -3274,11 +3322,11 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
     decide(j, k, "approve")
     log(j, f"shot {k} approved: {FIX_REVIEWED}")
     notes = [f"{n}: {g['note']}" for n, g in gates.items() if g.get("note") and g["note"] != FIX_REVIEWED]
-    ask = (shot(j, k).get("attempts") or [{}])[-1].get("tries") is None
-    if (notes or ask) and not no_send:
-        notify(f"ℹ️ ช็อต {k} · {j['product']} รับแล้ว (ผ่านอัตโนมัติ)\n" + "\n".join(notes)[:900]
-               + ("\n🔢 ช็อตนี้ gen ใน Flow ไปกี่รอบคะ? (กดปุ่ม)" if ask else ""),
-               tries_keyboard(j, k) if ask else takeover_keyboard(j))
+    # the 🔢 1/2/3/4+ tries question went out 12-11 (2) and got 0 taps on 5 jobs (review 12-12) -> dropped; his
+    # count still comes from a 'รอบ N' caption or `clipjob.py tries`
+    if notes and not no_send:
+        notify(f"ℹ️ ช็อต {k} · {j['product']} รับแล้ว (ผ่านอัตโนมัติ)\n" + "\n".join(notes)[:900],
+               takeover_keyboard(j))
     left = [s["k"] for s in j["shots"] if s["state"] != "approved"]
     return {"shot": k, "pass": True, "auto_approved": True, "file": os.path.abspath(file), "gates": gates,
             "next": ("all shots approved -> post-production" if not left
@@ -4011,6 +4059,13 @@ def main(argv=None):
                 pick = rng.choice(info["pool"])
             nxt = f"name {pick} on the board; new ... --character {pick}"
             extra = {}
+            if not a.male:      # aiiz 12-12: her look stayed in prose nobody copied -> a stranger
+                look = character_look(pick)
+                extra["look"] = look or None
+                nxt += ("; shots.json `presenter` = 'The presenter is the attached character chip — <look>' with "
+                        "`look` word-for-word (pack/reserve refuse a prompt without it)" if look else
+                        f"; no recorded look: describe characters/{pick}.jpg face + hair in one line and append "
+                        f"`{pick} | <look>` to characters/female.txt")
             if a.male:          # the order said "a man": `new` takes this man only (no clarify, no CHAR_OK)
                 os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
                 with open(MALE_PICK, "w", encoding="utf-8") as f:

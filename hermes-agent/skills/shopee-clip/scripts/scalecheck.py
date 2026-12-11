@@ -2,7 +2,7 @@
 """scalecheck.py — is the product drawn at its real size, and does it keep that size through the shot?
 
   uv run --with 'opencv-python-headless<5' --with numpy python scalecheck.py shot.mp4 --ref ref1.jpg [--real-cm 10.2]
-  -> one JSON line: {"rows": [{"t", "side", "face"}], "est_cm", "real_cm", "ratio", "jump", "ok", "note"}
+  -> one JSON line: {"rows": [{"t", "side", "face"}], "est_cm", "real_cm", "ratio", "jump", "jump_raw", "ok", "note"}
      ok: True / False / None (not measurable: <3 frames with a product box)
 
 Why (Fix 2026-12-11: "ตั้งแต่ใช้ Veo … size สินค้าไม่ค่อยตรงกับของจริง"): measured on the 12-10/11 finals, Lite drew
@@ -24,8 +24,19 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 FACE_CM = 15.0
 BIG, SMALL = 1.7, 0.55       # est / real outside this band = wrong scale (12-11: hinge 2.3x vs its 4 in, vde case ok)
-JUMP = 1.35                  # longest side max / min inside one shot (zentor lift 1.19, hinge 1.23 = not flagged)
+JUMP = 1.35                  # sustained longest side high / low inside one shot (zentor lift 1.19, hinge 1.23 = not flagged)
+HOLD = 3                     # a size counts only when it holds this many sampled frames in a row (12-12: one-frame
+                             # spikes — airnub 754 among ~595, a waistpouch body turn 1205 — read ×1.65 / ×2.11)
 N = 8
+
+
+def sustained_jump(sides):
+    """max over HOLD-frame windows of the window's min ÷ min over windows of the window's max: a level the box keeps
+    for HOLD frames, so one misread / turned frame cannot make a jump. Fewer than HOLD frames: plain max / min."""
+    if len(sides) < HOLD:
+        return max(sides) / min(sides)
+    wins = [sides[i:i + HOLD] for i in range(len(sides) - HOLD + 1)]
+    return max(1.0, max(min(w) for w in wins) / min(max(w) for w in wins))
 
 
 def verdict(rows, real_cm=None):
@@ -35,7 +46,8 @@ def verdict(rows, real_cm=None):
     if len(sides) < 3:
         res["note"] = f"not measured ({len(sides)} frame(s) with a product box)"
         return res
-    res["jump"] = round(max(sides) / min(sides), 2)
+    res["jump"] = round(sustained_jump(sides), 2)
+    res["jump_raw"] = round(max(sides) / min(sides), 2)
     per = [r["side"] / r["face"] for r in rows if r.get("side") and r.get("face")]
     if len(per) >= 3:
         res["est_cm"] = round(statistics.median(per) * FACE_CM, 1)

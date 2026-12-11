@@ -546,7 +546,7 @@ def product_boxes(video, ref, times):
     """autogfx.py boxes in a uv subprocess (no cv2 here) -> ([box | None per time], None | "vision (…)") or
     (None, why). A ref with no hue is located by one vision call there (2026-11-30)."""
     cmd = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
-           os.path.join(HERE, "autogfx.py"), "boxes", video, "--product", ref, "--at", ",".join(f"{t:.2f}" for t in times)]
+           os.path.join(HERE, "autogfx.py"), "boxes", video, "--product", ref, "--at", ",".join(f"{t:.2f}" for t in times), "--held"]
     try:
         r = subprocess.run(cmd, capture_output=True, text=True, timeout=600, check=True)
         d = json.loads(r.stdout.strip().splitlines()[-1])
@@ -554,9 +554,10 @@ def product_boxes(video, ref, times):
         return None, f"not measured ({str(e)[:120]})"
     if d.get("model") is None:
         return None, d.get("why") or "no hue model"
-    if d.get("how") == "vision":                    # no hue in the ref: one vision call located it (autogfx boxes)
+    if d.get("how") == "vision":                    # no hue / a leaked hue: one vision call located it (autogfx boxes)
         m = d["model"]
-        return [b for _, b in d["boxes"]], f"vision ({m.get('calls')} call, {len(d['boxes'])} frames, {m.get('s')} s)"
+        return [b for _, b in d["boxes"]], (f"vision ({m.get('calls')} call, {len(d['boxes'])} frames, {m.get('s')} s)"
+                                            f" - {d.get('why') or 'the ref has no hue'}")
     return [b for _, b in d["boxes"]], None
 
 
@@ -801,7 +802,7 @@ def main():
                 report.setdefault("notes", []).append(f"scene {k+1}: subtitles not checked against the product - {why}")
                 continue
             if why:                                  # located by vision: say so, keep the boxes for autogfx gfx
-                report.setdefault("notes", []).append(f"scene {k+1}: product located by {why} - the ref has no hue")
+                report.setdefault("notes", []).append(f"scene {k+1}: product located by {why}")
                 report.setdefault("product_boxes", []).extend(
                     [round(g + tt - sc["_T"], 2), b] for tt, b in zip(times, boxes))
             measure(k, sc)

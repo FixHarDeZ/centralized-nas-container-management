@@ -11,7 +11,7 @@ always carries today's wording; the spec carries only what is new for this produ
 shots.json:
 {
   "pitch": "Thai pitch line: the pain, then the product as the fix",
-  "presenter": "The presenter is … (🧑: chip + look line; a man = his recorded look + outfit; omit for 📦/✋)",
+  "presenter": "The presenter is the attached character chip — <recorded look>, wearing … (🧑, a man too; omit for 📦/✋)",
   "set": "the shared set, one line (no location named in an action)",
   "product": ["Product structure (keep exact): …", "Physical counts …", "Stray-prop prohibition: …", "…"],
   "size": "palm-sized: the whole charger fits inside her closed hand, shorter than her fingers",   # words, no digits

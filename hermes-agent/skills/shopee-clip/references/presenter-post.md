@@ -201,7 +201,9 @@ only the post chain has to be rebuilt; nothing is re-timed.
   covers it moves the sub sideways or up between her chin and the product, never onto her head and never outside
   x 60–580 / y 270–832 (`NOTE: sub … moved off the product (covered 76% -> 34%) …`; `report.json` `sub_rects`,
   which `autogfx gfx` and `graphics_layer --check` read). An insert close-up the product fills is left out of the
-  decision; no spot that misses her face = the sub stays in the band with a note (not a flag) — the frame check
+  decision — but a big HELD product (≤ half the frame, her face in frame clear of it, not reaching the frame
+  bottom) counts (zentor-toolbag 12-12: the bag at 0.30 of the frame sat under every sub), and a hue box from the
+  frame top (the backdrop matched the ref's hue) is re-read by one vision call (`autogfx boxes --held`); no spot that misses her face = the sub stays in the band with a note (not a flag) — the frame check
   judges that frame. A black / white / grey ref has no hue: since 2026-11-30 `autogfx boxes` locates it with ONE
   vision call per scene (thinking off, ~10 s; note `product located by vision …`, boxes kept in `report.json`
   `product_boxes` for `autogfx gfx`); a failed call = the old "not checked" note. `NO_VISION_BOXES=1` skips the call,

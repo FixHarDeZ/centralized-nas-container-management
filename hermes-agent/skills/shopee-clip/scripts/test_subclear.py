@@ -48,6 +48,21 @@ def test_an_insert_close_up_moment_is_left_out():
     assert sc.choose(w, h, [[17, 159, 464, 1147]], None)["how"] == "kept"
 
 
+def test_a_big_held_product_under_her_face_counts_but_a_worn_one_does_not():
+    """zentor-toolbag 2026-12-12: the bag (vision box 72-547 x 473-1062, 0.30 of the frame) sat under the sub in
+    every frame and was left out as an insert close-up; her face was in frame above it the whole time."""
+    w, h = sc.size([458])                                       # 'จุของได้เยอะมาก กันน้ำ' (one line)
+    face = [304, 49, 565, 327]
+    bag = [72, 473, 547, 1062]
+    ch = sc.choose(w, h, [bag] * 3, face)
+    assert ch["how"] == "moved" and ch["cover0"] > 0.9 and ch["cover"] <= sc.COVER_MAX
+    assert ch["rect"][3] <= bag[1] and sc.inter(ch["rect"], sc.pad(face)) == 0
+    assert sc.choose(w, h, [bag] * 3, None)["how"] == "kept"                         # no face seen: as before
+    pouch = [63, 609, 633, 1270]                                                     # worn: reaches the bottom
+    assert sc.choose(w, h, [pouch] * 3, face)["how"] == "kept"
+    assert sc.choose(w, h, [[0, 400, 720, 1200]] * 3, face)["how"] == "kept"         # over HELD_MAX
+
+
 def test_with_no_head_measured_the_sub_never_climbs():
     prod = [60, 600, 660, 840]                                   # only clear spot is higher up
     assert sc.choose(W2, H2, prod, None)["how"] == "stuck"
