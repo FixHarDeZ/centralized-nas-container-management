@@ -3634,3 +3634,8 @@ vs sub_rects, same as ✋/📦) — would have moved toolbag/waistpouch/backpack
 ≥1.6 or ≥3 frames (2/2 false); (4) 🔢 tries: ask Fix if he wants it, else drop the buttons.
 
 Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`.
+- Follow-up `9184d63` (live, no open job): game check over 142 `game` clip-log rows found 1 custom game id
+  (`Tomb Raider … (SW-2 …)`) the gate would have demanded a 😣 line from → `SW-2` added to `GAME_PRODUCT`, re-check
+  0/142; hook length rule = ≤ ~40 counted (examples run 37–39). Watch also: IU writing a feature opener under a 😣
+  line (the gate does not test the opener's shape — Fix's eye on the board does), first `CLIPJOB_HOOK_OK` use.
+  Ask Fix: was the 📝 Flow model really Lite (proposal 1 / ≈70 cr overcount)?
