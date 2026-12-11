@@ -61,6 +61,9 @@ def test_a_big_held_product_under_her_face_counts_but_a_worn_one_does_not():
     pouch = [63, 609, 633, 1270]                                                     # worn: reaches the bottom
     assert sc.choose(w, h, [pouch] * 3, face)["how"] == "kept"
     assert sc.choose(w, h, [[0, 400, 720, 1200]] * 3, face)["how"] == "kept"         # over HELD_MAX
+    hoodie = [90, 330, 630, 1180]          # worn, 0.40 of the frame: a move that stays on it is no move (12-12)
+    ch = sc.choose(w, h, [hoodie] * 3, [250, 40, 470, 290])
+    assert ch["how"] == "stuck" and ch["rect"] == sc.rect(320, 815, w, h)
 
 
 def test_with_no_head_measured_the_sub_never_climbs():

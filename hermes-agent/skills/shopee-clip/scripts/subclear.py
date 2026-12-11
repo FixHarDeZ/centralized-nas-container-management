@@ -128,7 +128,10 @@ def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
             if best is None or cost < best[0]:
                 best = (cost, cx, yb, c, r)
     # off a face: any spot that touches no face and covers no more of the product than the band did (or <= COVER_MAX)
-    if best and (best[3] <= COVER_MAX or best[3] <= c0 / 2 or best[3] <= c0 - GAIN
+    # a big held box (over CLOSE_UP) moves the sub only clear of it: a half-way move up a worn hoodie just puts the
+    # sub on her neck still over the garment (gq-ed-oversized-hoodie replay 12-12: 100% -> 61-73%)
+    big = any(area(b) > CLOSE_UP * W * H for b in prods)
+    if best and (best[3] <= COVER_MAX or not big and (best[3] <= c0 / 2 or best[3] <= c0 - GAIN)
                  or hit0 and best[3] <= max(c0, COVER_MAX)):
         return {"how": "moved", "cx": best[1], "yb": best[2], "cover": round(best[3], 2), "cover0": round(c0, 2),
                 "rect": best[4], "on_face": False}

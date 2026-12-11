@@ -3639,3 +3639,33 @@ Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`
   0/142; hook length rule = ≤ ~40 counted (examples run 37–39). Watch also: IU writing a feature opener under a 😣
   line (the gate does not test the opener's shape — Fix's eye on the board does), first `CLIPJOB_HOOK_OK` use.
   Ask Fix: was the 📝 Flow model really Lite (proposal 1 / ≈70 cr overcount)?
+
+## 2026-12-12 (2) 🛠 — proposals 1-4 + character mismatch (Fix: "ใช่ กด Lite ทำ 1-4 ได้เลย" + "aiiz แจ็กเก็ต กับ airnub ไขควง … ตัวละครไม่ตรง เป็นใครก็ไม่รู้")
+- (1) `rendered_model(path, planned)`: an ~8 s file on a Lite-planned shot = Lite (192 frames = 8.000 s since 12-11);
+  other whole seconds = Omni. **Live data fixed:** 5 📝 jobs (gq-polo, gq-hoodie, zentor backpack/waistpouch/toolbag)
+  shot 1 + attempt → lite, 10 cr (was omni 24) + a `correction 2026-12-12` event; backups
+  `/opt/data/clips/jobs-bak-20261212/`. clip-log rows NOT edited (they say Omni/24 — read this entry instead).
+  IU's "Omni ตามที่อ่านจากไฟล์" to Fix was wrong.
+- (4) `ready_reviewed`: 🔢 tries buttons removed (0/5 taps); `clipjob.py tries` + `รอบ N` caption stay.
+- (3) `scalecheck` jump = sustained level (max of 3-frame-window mins ÷ min of window maxes, `HOLD=3`),
+  `jump_raw` kept. Live rows: airnub 1.65 → ~1.0, waistpouch 2.11 → 1.13; ratio check unchanged.
+- (2) 🧑 subs off the held product: root cause = the ref's hue matched the toolbag's backdrop (every hue box
+  `[0,0,~620,~900]`, 0.45-0.71 of the frame) and > CLOSE_UP 0.3 read as an insert close-up → nothing moved; the
+  vision box (72-547 × 473-1062) is 0.30 → also "close-up". Fix: `autogfx boxes --held` (post_presenter passes it)
+  re-reads by one vision call when ≥half the hue boxes start at the frame top (`hue_leaked`); `subclear.close_up`
+  counts a 0.3-0.5 box when her face is in frame clear of it, it stops above the frame bottom (worn = waist pouch,
+  hoodie) and holds no face (stroller child). E2E on scratch copies (`/opt/data/cache/scratch/pp1212`, new
+  scripts): toolbag 2/3 subs moved onto the chest above the bag (hook sub 0.36-2.39 stays: ~29 px between chin and
+  bag), waistpouch sub 0 → chest, backpack = live (unchanged); fashion controls polo/hoodie: see below.
+- (5) characters: **5a** `look_check` in shots/pack/reserve — a 🧑 prompt (not family) must carry the character's
+  recorded look word-for-word from live `characters/female.txt` (NEW, 16 women written from the portraits, face +
+  hair only) / `male.txt`; no entry = refuse with how to add; `CLIPJOB_LOOK_OK=1`. `pick-character` prints `look`.
+  Replayed over 12-08+ presenter jobs: aiiz ("young Thai woman with long dark straight hair" for พลอย) and airnub
+  refuse ✅; older women's prompts refuse too (new looks), family jobs skipped. **5b** men: storyboard male rule
+  rewritten — chip + look (`The presenter is a MAN, the attached character chip — <look>`); the 11-27 keem lesson
+  "ไม่แนบ chip" (clip-log notes, where IU copied it for airnub) retired in the `pick-character --male` `next` text
+  and a flow-state `notes` entry (backup `.bak-20261212`). **5c** `male.txt` backup `.bak-20261212`; ภูมิ line
+  rewritten from the portrait (slim oval face, side-swept fringe — the old "round face, tan skin" drew a stranger).
+- **Unproven / open:** men with the chip on Lite (prior male-chip trouble: champion-trashbag 11-22, keem 11-27);
+  aiiz's chip attach was never proven — nothing forces chipcheck before a 🤖 presenter submit (next proposal);
+  regen of aiiz/airnub (~10 cr each) offered to Fix, not done.

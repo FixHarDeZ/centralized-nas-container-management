@@ -2605,7 +2605,7 @@ def test_male_order_picks_by_rotation_and_new_takes_that_pool(roster, monkeypatc
     CLIPJOB_CHAR_OK, which skips the rotation."""
     ch = os.path.dirname(cj.character_image("น้องคิม"))
     with open(os.path.join(ch, "male.txt"), "w", encoding="utf-8") as f:
-        f.write("# men\nน้องคิม\nน้องเอิร์ธ\nน้องภูมิ\nน้องวิน\n")
+        f.write("# men\nน้องคิม | kim look\nน้องเอิร์ธ | earth look\nน้องภูมิ | poom look\nน้องวิน | win look\n")
     for n in ("น้องเอิร์ธ", "น้องภูมิ", "น้องวิน"):
         open(os.path.join(ch, f"{n}.jpg"), "wb").write(b"x")
     monkeypatch.setattr(cj, "MALE_PICK", os.path.join(ch, "male-pick.json"))
@@ -2621,6 +2621,7 @@ def test_male_order_picks_by_rotation_and_new_takes_that_pool(roster, monkeypatc
     assert cj.main(["pick-character", "--male", "--seed", "3"]) == 0
     out = json.loads(capsys.readouterr().out)
     assert out["pick"] in info["pool"] and "น้องมุก" not in out["pool"]
+    assert out["look"] and "Attach HIS Characters chip" in out["next"]          # airnub 12-12: chip lesson retired
     cj.character_check(out["pick"], roster)                    # the picked man, no CHAR_OK
     other = next(n for n in info["pool"] if n != out["pick"])
     with pytest.raises(cj.Refused, match=f"use the man it picks \\({out['pick']}\\)"):

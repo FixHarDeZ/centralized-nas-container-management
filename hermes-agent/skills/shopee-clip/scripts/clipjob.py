@@ -4072,8 +4072,11 @@ def main(argv=None):
                     json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
                 look = male_lines().get(pick) or ""
                 extra["look"] = look or None
-                nxt += (f" ({MALE_PICK_H} h). Copy `look` word-for-word into every shot (face / hair / build) and "
-                        "write the outfit + setting for THIS product" if look else
+                nxt += (f" ({MALE_PICK_H} h). Attach HIS Characters chip (🤖 and the 📝 pack alike: the 11-27 "
+                        "clip-log note 'ไม่แนบ chip (บทเรียนงานคีม)' is retired 12-12 - airnub ran ภูมิ prompt-only and "
+                        "Flow drew a stranger; a refusal follows flow-driver pitfalls.md) and copy `look` word-for-word "
+                        "into every shot (face / hair / build), then write the outfit + setting for THIS product"
+                        if look else
                         f" ({MALE_PICK_H} h). He has no recorded look: describe his portrait's face / hair / build in "
                         "one line, use it, and append it to characters/male.txt as `name | look`")
                 today = dt.date.fromtimestamp(now()).isoformat()
