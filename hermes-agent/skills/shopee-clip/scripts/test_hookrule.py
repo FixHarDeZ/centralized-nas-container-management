@@ -55,6 +55,7 @@ def test_games_and_footage_are_not_product_hooks():
     assert hr.problems(b, "custom-dmc5-1", "Devil May Cry 5 Devil Hunter Edition (Switch 2)") == []
     assert hr.problems(b, "custom-x-1", "PS5 MURAMASA REVENANT BLADES (GAME)") == []
     assert hr.problems(b, "", "x", mode="gameplay") == []
+    assert hr.problems(b, "custom-tomb-raider-atlantis2-1", "Tomb Raider: Legacy of Atlantis (SW-2, JP-EN, pre-order)") == []
     assert hr.problems(b, "custom-chair-1", "เก้าอี้เกมมิ่ง ปรับเอนได้")              # gaming chair = a product
 
 

@@ -40,7 +40,7 @@ VO = re.compile(r'พากย์[^"“\n]*["“]([^"”\n]+)["”]')
 THAI = re.compile(r"[ก-๙]")
 # boards whose opener sells a game / brand film, not a fix for a buyer's problem
 NOT_PRODUCT_ID = re.compile(r"^(?:game|gph|pft)-")
-GAME_PRODUCT = re.compile(r"\b(?:PS[3-5]|PS VITA|Xbox|NSW|Nintendo|Switch[- ]?2|GAME)\b|ตลับเกม|แผ่นเกม|เกม(?!มิ่ง)", re.I)
+GAME_PRODUCT = re.compile(r"\b(?:PS[3-5]|PS VITA|Xbox|NSW|Nintendo|Switch[- ]?2|SW[- ]?2|GAME)\b|ตลับเกม|แผ่นเกม|เกม(?!มิ่ง)", re.I)
 
 
 def vo_lines(board):

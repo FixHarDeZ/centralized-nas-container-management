@@ -150,8 +150,8 @@ lines (feature boasts, "ใช้มาสักพัก…ติด", "…ใ�
    a situation + its pain (พกเครื่องมือลำบาก หาของไม่เจอ · ตื่นมาปวดหลัง · ห้องร้อนนอนไม่หลับ). Not a feature
    ("ช่องเยอะ"), not a mood ("ชีวิตดีขึ้น"). Fix signs it with the board.
 2. **Shot 1's พากย์ opens ON that problem** — the template's `<…>` slots are filled from the 😣 line — and the product
-   comes in right after as the answer ("…อยู่ไหม กระเป๋าคาดเอวใบนี้ ช่องเยอะ…"). Hook part ≤ ~36 counted chars
-   (`len(re.findall(r'[ก-๙A-Za-z0-9]', hook))`; the `อาจเพราะ` shape ≤ ~40): it shares an 8 s shot with the selling points.
+   comes in right after as the answer ("…อยู่ไหม กระเป๋าคาดเอวใบนี้ ช่องเยอะ…"). Hook part ≤ ~40 counted chars
+   (`len(re.findall(r'[ก-๙A-Za-z0-9]', hook))`): it shares an 8 s shot with the selling points.
 3. **Hedge the cause, never promise a cure:** "อาจเพราะ<ของเดิม>" is fine; "แก้ปวดหลัง / หายขาด / รักษา / ปลอดภัย 100%"
    never (house-rules → Claims; beauty / kids / bedding most of all).
 4. **No personal-use claim** (ใช้มาสักพัก, ขอยอมรับตรงๆ, ใช้ทุกวันจริงๆ, หยิบมาใส่บ่อย, ลองใช้มา): nobody on the team used it.
