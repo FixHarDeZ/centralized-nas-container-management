@@ -3576,3 +3576,61 @@ Fix: "ทำ 1-5 ได้เลย งานเดิมเสร็จแล�
   `make hermes-skills` → shopee-clip 15 updated, flow-driver 1 (session-1 pitfall), **live = `b4983d1`**.
 - Watch: first `size` recorded by IU, first scale flag (🤖 fail vs 📝 note — false positive rate),
   first omni-advised board (does IU put Omni (แนะนำ) / ask), first bed mute, first 🔢 tap.
+
+## 2026-12-12 🔎🛠 review 12-11 (mkmk) → 12-12 01:45 + Fix: copy-button order + problem-first hooks
+
+Fix: "ตอนส่งคลิปอยากให้เรียงปุ่ม copy ใหม่ดังนี้ hashtags => hook => link => Comment" and "hook ซ้ำซากมาก … ของที่ใช้
+ทุกวันมีอยู่ไม่กี่ชิ้น, ใช้ชิ้นนี้แล้วบอกตรงๆว่าติด … อยากให้ hook พูดถึงปัญหาของลูกค้า" (bed → ปวดหลังกันไหม อาจเพราะเตียง;
+tool bag → พกอุปกรณ์ช่างลำบาก หาไม่เจออยู่ไหม). Both were direct orders → built (commit `8e90ef5`).
+
+- `--pull`: 0 live edits.
+- **Copy buttons** (`send_copy_buttons.py`): rows + text blocks now `#️⃣ hashtags → 🪝 hook → 🛒 link → 💬 comment`
+  (missing hook/comment skipped). Docs: flow-steps.md, gameplay-clips SKILL.md.
+- **Hooks** — root cause: Fix's two quotes are the SPOKEN template openers gadget-6 (waistpouch 12-12) and gadget-2
+  (mkmk 12-11; also 12-07) — gadget-2 shipped twice although hooks.md already said "skip personal-experience
+  openers" → doc rule did not stop it → code gate. Of 50 product boards 12-01..12-12, every template opener was a
+  feature boast / personal claim; the custom ones Fix liked are already problem-led ("ในรถมีฝุ่นซ่อนทุกซอก").
+  - `templates/hooks.md`: new **Pain-point opener** section; gadget/home/beauty/fashion/food/kids rewritten as six
+    problem-first SLOT shapes each (ถามตรง / ทีไร…ทุกที / ใครเคย…บ้าง / อาจเพราะ / ยัง…อยู่หรือเปล่า / คนกลุ่มนี้ ดูอันนี้),
+    **new ids `*-7..12`** (no perf-log exists → nothing lost), old 36 lines in a 2nd `ถ้อยคำที่เลิกใช้แล้ว` block
+    (`stock_hook_lines` now reads every such block → post hooks can't reuse them). Claims: hedge "อาจเพราะ", never
+    แก้/หาย/รักษา. Game / gph / pft untouched. Post hook doc: lead with the problem from another situation.
+  - `scripts/hookrule.py` (new) in `clipjob.py board` (stamp + `--check`): product board needs
+    `😣 ปัญหาลูกค้า: <problem>` (≥6 Thai chars), no personal-use claim in any พากย์, shot 1's first two phrases not a
+    retired stock fragment. Skips game/gph/pft ids, mode gameplay, game product titles (PS4/5, Switch 2, (GAME), เกม
+    but not เกมมิ่ง). Shot prompt (`cta_order_check`) refuses a personal-use claim. `CLIPJOB_HOOK_OK=1` = Fix's own line.
+    Regression over 152 historical boards: refuses only template openers; 0 custom problem lines refused after
+    narrowing (`ยกมือ`, `ไม่ต้องรู้สึกผิด` were too broad).
+  - storyboard.md format block has the 😣 line; router step 6 points at it (15,360 B).
+  - Tests: local 563 passed / 27 skipped (+`test_hookrule.py` 7, copy-button order).
+
+| job | mode/model | นาที | ผล |
+|---|---|---|---|
+| mkmk-t-wrench | ✋ 🤖 Lite | 90 | ⚠ hook gadget-2 "ใช้มาสักพัก ขอยอมรับตรงๆ ว่าติด" (personal claim, Fix's complaint) |
+| aiiz-puffer-jacket | 🧑 🤖 Lite | 32 | ✅ (hook fashion-2 personal "หยิบมาใส่บ่อย") |
+| happybaby-balance-bike | 🧑👩‍👧 🤖 Lite | 28 | ✅ family drawn; ⚠ hook kids-3 "ต้องมีตัวนี้ติดไปด้วย" = a bike you don't carry |
+| airnub-screwdriver-2 | 🧑 🤖 Lite (advice omni) | 53 | ✅ scale jump note ×1.65 = pose/zoom noise |
+| nextool-w20-pro-2 | 🎬 | 37 | — not looked (no remark) |
+| gq-minimal-polo-women | 🧑 📝 | 27 | ✅ (hook fashion-4) · ⚠ logged Omni 24 cr |
+| gq-ed-oversized-hoodie | 🧑 📝 | 19 | ✅ (hook fashion-5 personal) · ⚠ logged Omni 24 cr |
+| zentor-toolbackpack | 🧑 📝 | 40 | ⚠ subs over the held bag (top) · logged Omni 24 cr |
+| zentor-waistpouch | 🧑 📝 | 19 | ⚠ subs on the pouch most frames; hook gadget-6 (Fix's complaint) · scale jump ×2.11 = body turn |
+| zentor-toolbag | 🧑 📝 | 20 | ⚠ subs across the bag front EVERY frame · logged Omni 24 cr |
+
+Findings:
+- **📝 model misread (bug):** `rendered_model` reads whole-second files as Omni; today's Lite renders are **192 frames
+  = 8.000 s** (🤖 raws mkmk/aiiz/happybaby/airnub/toolbox all 192, not the 190 of create-go-16fan) → all 5 📝 ingests
+  logged "rendered on Omni 1.2 Flash, plan said Lite" + 24 cr instead of 10 (≈70 cr overstated), and IU told Fix
+  "โมเดล Omni 1.2 ตามที่อ่านจากไฟล์".
+- **Subs over the held product in 🧑** (3/3 zentor clips): 12-09 (2) moved subs off the product only for ✋/📦.
+- Watch items: `size` recorded on 8/8 jobs after `b4983d1` (3 real sizes, 5 unknown with reason) ✅ · scale gate:
+  0 ratio fails, 2 jump notes, both noise (body turn / framing) — jump ×1.35 trigger looks too eager · omni advice:
+  airnub board carried it, Fix took the 🤖 Lite option ✅ · bed mute: no ✋/📦 post since sync — unproven ·
+  🔢 tries: 5 📝 jobs, buttons sent in the ready note, **0 taps** — still unproven / Fix ignores them.
+
+ข้อเสนอ (not built): (1) `rendered_model`: an 8.000 s file on a job planned Lite = Lite (Omni is only "plan said
+omni" or ≠8 s) + fix the 5 credit rows; (2) presenter subs off the held product (post_presenter, autogfx product box
+vs sub_rects, same as ✋/📦) — would have moved toolbag/waistpouch/backpack subs; (3) scale jump-only note needs
+≥1.6 or ≥3 frames (2/2 false); (4) 🔢 tries: ask Fix if he wants it, else drop the buttons.
+
+Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`.
