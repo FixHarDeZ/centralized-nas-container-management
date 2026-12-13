@@ -3683,3 +3683,63 @@ Scratch: sheets `$SCRATCH/review1212/`, NAS `/opt/data/cache/scratch/review1212`
   prompts all refuse = expected); first male job with chip + look (Lite refusal?); first 🔢 tap; first `--held`
   vision re-read in a real post; proposal (not built) = chipcheck gate before a 🤖 presenter submit (aiiz attach
   unproven); aiiz/airnub regen (~10 cr each) offered — Fix has not answered.
+
+## 2026-12-13 🔎 — review 12-12 am → 12-13 + Fix "ปกของคลิปบางทีเหมือนแค่ cap คลิปไม่เป็น template ตามที่ทำไว้"
+Pull: 0 live edits. Window = jobs after the 12-12 (2) sync (14 delivered, 1 cancelled, `rayban-rw4011` OPEN = no sync).
+
+| job | mode/model | นาที | ผล |
+|---|---|---|---|
+| zentor-screwdriver-18 | 🧑 🤖 Omni | 25 | ✅ product/char ok · ⚠ subs over the case every frame · poster hero cuts the head |
+| hyundai-keem-6-9 | 🧑 📝 Lite (advice omni) | 36 | ✅ · ❌ cover = old `make_cover` (pill sits on the pliers) |
+| hyundai-ratchet-wrench | 🧑 📝 Lite (advice omni) | 18 | ⚠ wrench ≈33 cm vs listing 12.9 cm (6 mm size), scale note 2.5× fired · ❌ old cover |
+| pumpkin-easyclick-belt | 🧑 📝 Omni | 22 | ✅ subs all moved off the belt |
+| zfold8-slimcase-duo | 🧑 🤖 Lite | 40 | ✅ after 1 regen · ⚠ 2/3 subs over the phone |
+| iphone-duo-slimcase-standout | 🧑 🤖 Lite | 35 | ✅ after 1 regen · take 1 was the WRONG phone all clip (see below) |
+| iphone-duo-slimcase-hybrid | 🧑 🤖 Lite | 29 | ⚠ subs over the phone 3/3 · ❌ cover = bare frame |
+| luna-ultra, instax-41, snap-inspo, polar-loop, f30-pro, viture ×2 | 🎬 | 18-35 | not looked at (no remark); posters ok |
+| anessa-mild-milk-na | 🎬 | 13 | cancelled by Fix (1.0 s clean footage) |
+
+**Covers (Fix's complaint — confirmed, measured on all 75 kept in `finals/`, 12-06 → 12-13):**
+- 11/75 are not the poster: 7 old `make_cover.py` (avent, ad653u, vde, mkmk, aiiz, keem-6-9, ratchet) + 3 bare frames
+  (saker-stroller [burned sub on it], bodyglove-cap, slimcase-hybrid) + 1 raw box art (remothered-sw2). First one 12-08.
+- Why: every session that read `poster-cover.md` built the poster; **all 11 came from sessions that never opened it**.
+  keem: `ls scripts | grep cover` → took `make_cover.py`. hybrid: guessed `make_poster_cover.py --hero … --hero-only`
+  (flags the script does not have), no poster came out → `cp hero.jpg cover.jpg`. `presenter-graphics.md` §3b still prints the full old recipe under
+  its SUPERSEDED line. **`deliver` only checks that the cover file exists.** Size alone (≠1080×1920) would catch 4/11.
+- Second defect, 10 posters: the presenter's head is cut at the eyes or above (disc, sickle, sprayer, hand-saw,
+  keem-pump, handlebox, solomon, screwdriver10, zentor-sd18, toolbackpack) + 4 cut at the forehead. Cause: a detail
+  slot makes the hero box wide and short, `hero_focus` default (0.5, 0.42) is blind to the face.
+
+**Other findings**
+- **idcheck false pass (standout take 1):** vision answered tiles 0.4–6.8 s "consistently show the reference … correct
+  horizontal pill-shaped camera cutout"; the frames show an ordinary phone with VERTICAL cameras from the first frame, and
+  she pulls the ring off in her hand at ~5 s. IU told Fix it matched 0.4–6.8 s and drifted only at 7.9 s; he tapped 🔁
+  (why is not stated — maybe only for the 7.9 s note). Likely cause
+  (not tested): the product is a small part of each shot tile and the question invites "match".
+- **`parse_size` takes thickness as size, 3/3 phone cases:** "บาง 1.0 มม." → max 0.1 cm → "ใหญ่กว่าของจริง ~135 เท่า"
+  / 92×; the gate failed on noise and IU explained it away to Fix (2 re-typed as 15 / 15.5 cm by IU itself).
+- Subs over the held product: still in the band for zentor-sd18 (all), keem 2/4, ratchet 2/3, zfold8 2/3, standout 2/4,
+  hybrid 3/3. 5/5 shots.json on disk for a hand-held product say "at chest height" (3-4× each) though
+  `clip-prompt.md` line 51 forbids it (the sub band is the chest) — no code gate. Whether Flow obeys a higher hold is
+  open: `presenter-post.md` (11-27) says it goes to the chest whatever the prompt says.
+- Lite: 4 shots, 🤖 phone cases 5 gens for 3 shots; `model_advice` says nothing for a phone case.
+
+**Watch items:** `look_check` + male chip ✅ 7/7 presenters match their portrait, 4 men with chip + look (2 on Lite,
+no refusal) · 🔢 taps ✅ first two (keem 1, pumpkin 1; ratchet none) · 😣 line on every board read, openers are
+problem-first, no `CLIPJOB_HOOK_OK` · `size` recorded on every Flow job ✅ but see thickness · Omni advice gate fired
+twice (zentor-sd18, keem), Fix chose Omni / Lite · `--held` leak re-read: no case in this window, unproven · bed mute
+✋/📦: no job, unproven · aiiz/airnub regen: no answer · chipcheck gate before 🤖 submit (open proposal): no
+`chipcheck.py` run in this window, but the chip was attached on zfold8 (`Character ingredient image` in the composer) and
+standout (`CHIPS: 3`), implied by the face on zentor-sd18 + hybrid → less urgent.
+
+ข้อเสนอ (NOT built): (1) **cover gate** — `make_poster_cover` writes a marker + job id into the JPEG comment, `deliver`
+refuses a cover without it in EVERY mode (11/11 above; env escape + test); the refusal prints the exact command + a spec
+skeleton (hybrid guessed flags); router names the script; `make_cover.py` recipe removed from `presenter-graphics.md` §3b
+(first move its live hero rules — pre-subtitle source, no product defect on the cover — into `poster-cover.md`),
+`presenter-graphics-lessons.md` Cover, `gameplay-clips/references/short-clip-ffmpeg.md:58`; (2) idcheck — product crop per
+tile + describe camera/parts per tile BEFORE comparing; validate on standout take 1
+(`work/iphone-duo-slimcase-standout/shot1_raw.mp4`) as known-bad; (3) `size`: a text whose only dimension is a thickness
+(บาง / หนา / thin / thick) is refused with "give height/width" — by the words, not a < 2 cm cutoff; tests = the 3 strings of
+this window; (4) ASK Fix: face-aware poster hero (hero_pick prefers less face on purpose, so this may be fine with him);
+(5) low confidence: `shots` refuses "chest height" for a hand-held product (11-27 evidence says Flow ignores the height);
+(6) ASK Fix: rebuild the 3 covers of this window (keem, ratchet, hybrid), 0 credits — only if not posted yet.
