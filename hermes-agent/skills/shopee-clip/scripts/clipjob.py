@@ -425,6 +425,14 @@ def fix_text(txt):
 # rows Hermes stores as role=user that Fix never typed: background-process results, gateway notices, the
 # max-iterations line. Counted as "his reply" they approved a board nobody answered (found 2026-11-30)
 SYSTEM_RE = re.compile(r"^\[(?:IMPORTANT:|INTERNAL NOTIFICATION|SYSTEM)|^You've reached the maximum")
+
+
+def by_system(text):
+    """A role=user row (after fix_text) Fix did not write: a gateway notice, or the turn gate's nudge wherever the
+    gateway puts its own wrapper."""
+    return bool(SYSTEM_RE.match(text)) or turngate.MARK in text
+
+
 NEW_ORDER_RE = re.compile(r"^\[The user sent an image|shopee\.co\.th/")
 QUESTION_RE = re.compile(r"(?:\?|？|ไหม|มั้ย|ม้าย|เหรอ|หรอ|เปล่า|ป่าว|หรือยัง|รึยัง|ยัง|เนอะ|ยังไง|อะไร|เท่าไหร่|ตรงไหน|"  # noqa: RUF001 (full-width forms are real input)
                          r"ที่ไหน|เมื่อไหร่|ไง)\s*(?:ครับ|คับ|ค่ะ|คะ|นะ|จ้ะ|จ๊ะ|ไอยู)?[\s?？!.~]*$")  # noqa: RUF001
@@ -456,7 +464,7 @@ def board_replies(since, db=None):
         try:
             out = [(ts, t[:120]) for ts, txt in c.execute(
                 "SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? ORDER BY timestamp", (since,))
-                   if (t := fix_text(txt)) and not SYSTEM_RE.match(t)]
+                   if (t := fix_text(txt)) and not by_system(t)]
             for ts, txt in c.execute("SELECT timestamp, content FROM messages WHERE role='tool' AND tool_name='clarify' "
                                      "AND timestamp > ? ORDER BY timestamp", (since,)):
                 try:
@@ -826,7 +834,7 @@ def fix_said(words, since, db=None):
     except sqlite3.Error:
         return False
     said = (fix_text(r[0]) for r in rows)       # never a gateway row (the turn gate's own text, process results)
-    return any(key in re.sub(r"\s+", "", t) for t in said if not SYSTEM_RE.match(t))
+    return any(key in re.sub(r"\s+", "", t) for t in said if not by_system(t))
 
 
 def vision_more(j, words, t=None, db=None):
@@ -1199,8 +1207,8 @@ def turn_state(session, db=None):
             if text.startswith(MAX_CALLS):                      # Hermes' own row, in the middle of a turn
                 continue
             if inside:
-                inside, turn["nudged"] = False, text.startswith(turngate.MARK)
-            if SYSTEM_RE.match(text):
+                inside, turn["nudged"] = False, turngate.MARK in text
+            if by_system(text):
                 text = None
         if text and text.strip():
             turn["said"].append((ts, text.strip()))

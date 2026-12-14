@@ -120,9 +120,11 @@ def _on_turn_end(ctx, session_id="", completed=False, failed=False, interrupted=
     try:
         # a turn that used up its tool calls is completed=False and still a plain stop (ps2-hdd-175, 2026-11-24)
         done = completed or str(turn_exit_reason or "").startswith("max_iterations_reached(")
-        if (platform or "") != "telegram" or not done or failed or interrupted or not _job_open():
+        if not _job_open() or ctx.in_delegated_child() or ctx.fork_origin():
             return None
-        if ctx.in_delegated_child() or ctx.fork_origin():
+        if (platform or "") != "telegram" or not done or failed or interrupted:
+            log.info("turn gate: session=%s not asked: platform=%s completed=%s failed=%s interrupted=%s reason=%s",
+                     session_id, platform, completed, failed, interrupted, turn_exit_reason)
             return None
         key = _session_key()
         if not key:

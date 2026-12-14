@@ -3822,8 +3822,8 @@ Dell r1 also has a big "DELL" sign and broken Thai signs behind her although the
 render, each with "ถ้าฟิกพิมพ์ต่ออีกครั้ง ไอยูจะทำขั้นนี้ต่อได้เลย" = 33 idle min (a 5th at 12:24, "รอคลิปเรนเดอร์"). 12-09 … 12-14 Fix
 typed "ต่อ" 10 times, 7 of them after a stop that was still IU's move. Nothing in the system noticed; every rule was text.
 
-1. **Fallback order** mimo → Gemini → Haiku last (`fallback_providers`; an entry equal to the failing primary is skipped, so a Gemini
-   session falls to mimo first).
+1. **Fallback order** Gemini → mimo → Haiku last. `fallback_providers` lists mimo, Gemini, Haiku; an entry equal to the failing primary is
+   skipped, so a Gemini session falls to mimo, a mimo session to Gemini, both to Haiku last.
 2. **Turn gate** (`scripts/turngate.py`, `clipjob.py turn-gate / turn-count / turn-tell`, plugin `clip-vision-gate` 0.4.0
    `on_session_end`): a Telegram turn that ends by itself (also one out of tool calls: Hermes reports that as `completed=False`) while an
    open 🧑/📦/✋ job is IU's move → 12 s later the next step is queued as the session's next turn (`[SYSTEM: clip-continue n/3 · job]`) and
