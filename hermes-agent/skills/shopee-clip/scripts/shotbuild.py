@@ -53,6 +53,10 @@ LOCATION = ("Never move to another location in any beat: every action happens in
             "lighting.")     # the clip-prompt.md paragraph of that name is advice to the writer, not prompt text
 ATTACHED = "use the attached product images so the product matches them exactly"
 ATTACHED_RE = re.compile(r"attached product images?\b", re.I)
+# the reference is the shop's ad card (clipjob.py photo): two cards used with this kind of line (amd-5500gt, mat-xpe-mom-2
+# 2026-12-14) gave the product and none of the card's text
+REF_GRAPHICS = ("The attached reference image is an advertising picture: copy only the product itself from it. Its headline, "
+                "badges, icons, logo bar, background and any people or hands in it stay out of the video.")
 NO_SPEECH = "Audio: no speech, no voiceover, no music — natural ambient sound only."
 # words Flow turns into drawn graphics: allowed only inside the ON-SCREEN TEXT block (style-card.md → scan)
 SIZE_HEAD = "REAL SIZE (keep exact; the product stays this same size in every frame, first to last): "
@@ -148,7 +152,7 @@ def spec_problems(spec, mode, n_shots):
     return probs
 
 
-def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
+def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     """-> the text of shot k (1-based) of n."""
     b = blocks or fixed_blocks()
     s = spec["shots"][k - 1]
@@ -162,6 +166,8 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None):
     product = [str(x).strip() for x in spec.get("product") or []]
     if str(spec.get("size") or "").strip():
         product.append(SIZE_HEAD + str(spec["size"]).strip().rstrip(".") + ".")
+    if card:
+        product.append(REF_GRAPHICS)
     if not ATTACHED_RE.search(" ".join(head + product)):     # presenter lines say "image … matches it": one is enough
         head.append(ATTACHED[0].upper() + ATTACHED[1:] + ".")
     seq = ["Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
@@ -212,12 +218,12 @@ def negation_warnings(spec, threshold=6):
     return res
 
 
-def write_all(spec, workdir, mode, n, cast=None, kid=None, only=None):
+def write_all(spec, workdir, mode, n, cast=None, kid=None, only=None, card=False):
     """Write shot<K>.txt for each K in `only` (default 1..n); -> {k: [style-word hits]} (empty = clean)."""
     blocks = fixed_blocks()
     hits = {}
     for k in only or range(1, n + 1):
-        txt = build(spec, k, n, mode, cast, kid, blocks)
+        txt = build(spec, k, n, mode, cast, kid, blocks, card)
         with open(os.path.join(workdir, f"shot{k}.txt"), "w", encoding="utf-8") as f:
             f.write(txt)
         hits[k] = style_word_hits(txt, blocks)

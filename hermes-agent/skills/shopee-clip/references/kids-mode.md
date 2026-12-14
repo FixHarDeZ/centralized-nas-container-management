@@ -29,6 +29,8 @@ presenter alone. **Unproven on a real order: Flow has never been asked to draw a
 The mother is the attached character chip. The child: <the --kid line, word for word>.
 The child does not speak; only the mother speaks the Thai voiceover.
 ```
+- Flow refuses the shot: first look for Thai outside the quoted VO in `shot<K>.txt` (it was the cause once), then the child.
+- Fix drops the child after the board = a new job `<job>-2` with a fresh board (same mother, same ref1), `cancel` the old one.
 - No name for either of them outside the quoted voiceover (`name_check`; "ลูก" / "น้อง" inside the VO is spoken, fine).
 - Hand ledger (`handsrule.py`) = the MOTHER's hands. Header: `HANDS AND LIMBS: the mother has exactly TWO arms and TWO
   hands, the child exactly two arms and two hands; nothing floats in mid-air.` The board's `มือ:` = hers too; say what

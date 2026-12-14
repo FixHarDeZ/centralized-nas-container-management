@@ -29,8 +29,37 @@ GO_RE = re.compile(r"ต่อ|ลุย|เริ่ม|ผ่าน|ทำเ�
 TAKE_RE = re.compile(r"(?<!ไอยู)(?:gen|เจน|กด|รัน)\s*(?:ใน\s*)?(?:flow\s*)?เอง|เดี๋ยว\s*(?:ผม|ฟิก)\s*(?:gen|เจน|กด|รัน)|"
                      r"(?:ขอ|(?<!ไอยู)ส่ง)\s*(?:แค่\s*)?prompt(?!.{0,20}(?:ตัวละคร|หรือยัง|flow|ดู|เช็[คก]|ตรวจ))", re.I)
 GIVE_RE = re.compile(r"ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)|🤖", re.I)
-# a `wait` that names no need of Fix: the turn's own budget, or work still running
-NOT_FIX_WAIT_RE = re.compile(r"budget|in progress|next turn|รอบถัดไป|รอบหน้า|(?:พิมพ์|ตอบ|สั่ง)\W{0,3}(?:ทำ|ไป)?ต่อ", re.I)
+# a `wait` that names no need of Fix: the turn's own budget, work still running, or "shall I go on?" about work he
+# approved (cear-wipes 12-14 19:58: "ให้ทำซับ/กราฟิก/ปก/แคปชันต่อไหม หรือ deliver ตามนี้เลย" held the job as a wait on him)
+NOT_FIX_WAIT_RE = re.compile(r"budget|in progress|next turn|รอบถัดไป|รอบหน้า|(?:พิมพ์|ตอบ|สั่ง)\W{0,3}(?:ทำ|ไป)?ต่อ|"
+                             r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้ย|มั๊ย|หรือ)|deliver\s*(?:ตาม|เลย|ไหม|ได้)", re.I)
+# his words mean the open job even when they do not name it ("ใช่ทำต่อให้จบเลย" 12-14 was read as another subject)
+ABOUT_RE = re.compile(r"(?:ทำ|ไป|เดินหน้า|งาน)\s*ต่อ|^\s*(?:(?:ใช่|โอเค|ได้|ok|เอา|ครับ|เลย)\s*)*ต่อ|(?:ทำ|เอา)?ให้(?:จบ|เสร็จ)|ลุย", re.I)
+REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")            # clipjob.REVISE_RE: a board answer that is not a go
+
+
+def intake_step(j, said, epoch, open_names=()):
+    """(label, order) for a Flow order that has no shots yet, else None. amd-5500gt 2026-12-14 17:54: the turn ended
+    before the board with "พิมพ์ว่า ต่อเลย", and the gate only knew jobs past it. Fix's move = the board is out and he
+    has not answered it, or he asked for a change."""
+    if (j.get("status") != "open" or j.get("stage") != "intake" or j.get("shots")
+            or j.get("mode") not in (None, *FLOW_MODES)):
+        return None
+    if any(n in open_names for n in j.get("queued_behind") or []):
+        return None
+    job, sent = j["job"], (j.get("board") or {}).get("sent")
+    if not sent:
+        pic = "" if j.get("photo") else f"`clipjob.py photo {job} --use <the picture that shows it best>` (any picture will do), "
+        mode = "" if j.get("mode") else "the mode (his order names none: one `clarify` with the Q1 buttons), "
+        return ("ยังไม่ได้ส่งบอร์ดให้ฟิก",
+                f"the order is in and no board went out: {mode}{pic}board.txt (templates/storyboard.md), `clipjob.py board "
+                f"{job} --check`, send it, `clipjob.py board {job} --hook-id <id>`, then ONE `clarify` with its "
+                "`approval_question`")
+    said = [t for ts, t in said if ts > epoch(sent)]
+    if not said or REVISE_RE.search(said[0]):
+        return None
+    return ("ฟิกตอบบอร์ดแล้ว ยังไม่ได้เริ่มงาน",
+            f"Fix answered the board ({said[0][:60]!r}): `clipjob.py new {job} …` now, then what its `next` says")
 
 
 def iu_step(j):
@@ -78,7 +107,9 @@ def iu_step(j):
 def signature(j):
     """What must move for a stop to count as progress. Notes do not count: a model can write those forever."""
     return json.dumps([[s["state"], len(s.get("attempts") or [])] for s in j.get("shots") or []]
-                      + [j.get("stage"), j.get("production"), j.get("revision")], ensure_ascii=False)
+                      + [j.get("stage"), j.get("production"), j.get("revision")]
+                      + ([bool(j.get("photo")), (j.get("board") or {}).get("sent")] if not j.get("shots") else []),
+                      ensure_ascii=False)
 
 
 def on_hold(texts):
@@ -139,11 +170,11 @@ def decide(jobs, turn, told, epoch):
         return {"allow": True, "why": "Fix said stop"}
     last = turn["said"][0][1] if turn["said"] else ""
     if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last for j in jobs)
-            or re.match(r"\s*(?:ทำ|ไป)?ต่อ", last)):
+            or ABOUT_RE.search(last)):
         return {"allow": True, "why": "the turn was not about a clip job"}
     why = "no open Flow job is IU's move"
     for j in jobs:
-        step = iu_step(j)
+        step = iu_step(j) or intake_step(j, turn["said"], epoch, {x["job"] for x in jobs if x.get("status") == "open"})
         if j.get("status") == "open" and j.get("mode") in FLOW_MODES and fix_gens(j, turn["said"], epoch):
             step = hand_over(j)
         if not step:
@@ -162,8 +193,9 @@ def decide(jobs, turn, told, epoch):
             return out
         return {"continue": f"{MARK} {n + 1}/{SAME_MAX} · {job}] Automatic gate, not a message from Fix; it approves "
                             f"nothing new. The turn ended while job {job} is still YOUR move: {order}.\n"
-                            "Do it now, in this turn, with tool calls, and keep going until a shot is in review, its "
-                            "prompt is packed to Fix, or the clip is delivered. No status summary, no \"พิมพ์ต่อ\", no reply to this message. Only when you "
+                            "Do it now, in this turn, with tool calls, and keep going until the board is with Fix, a shot "
+                            "is in review, its prompt is packed to him, or the clip is delivered. No status summary, no "
+                            "\"พิมพ์ต่อ\", no reply to this message. Only when you "
                             f"need something only Fix can give: ask him in ONE line, run `clipjob.py wait {job} \"<what>\"`, "
                             "end the turn. If his latest message says stop, stop.",
                 "job": job, "sig": sig, "n": n + 1,

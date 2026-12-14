@@ -142,6 +142,49 @@ def test_a_wait_that_needs_nothing_from_fix_is_no_wait(what):
     assert ask(rec("pending", events=[{"ts": "150", "msg": f"wait: {what}"}])).get("continue")
 
 
+def test_shall_i_go_on_is_no_wait_on_fix():
+    """cear-wipes 12-14 19:58, word for word; a real choice (sleep-lace 14:30) still holds."""
+    asks = "wait: ส่งคลิปตัดโฆษณาแล้ว (trimmed_8s.mp4, 8 วิ) — ให้ทำซับ/กราฟิก/ปก/แคปชันต่อไหม หรือ deliver ตามนี้เลย"
+    assert ask(rec("approved", events=[{"ts": "150", "msg": asks}])).get("continue")
+    real = "wait: ไม่มี render ขึ้นในโปรเจกต์: รอต่อ / ถือว่าไม่ผ่านแล้ว gen ใหม่ (+10 เครดิต) / ฟิกเช็คใน Flow เอง"
+    assert ask(rec("pending", events=[{"ts": "150", "msg": real}]))["allow"]
+
+
+@pytest.mark.parametrize("text,about", [("ใช่ทำต่อให้จบเลย", True), ("โอเค ต่อ", True), ("ลุยเลย", True), ("ทำให้เสร็จ", True),
+                                        ("ต่อ", True), ("ต่อเน็ตบ้านยังไง", True), ("วันนี้อากาศเป็นไง", False),
+                                        ("ขอรูปแมวหน่อย", False)])
+def test_his_go_names_the_open_job(text, about):
+    assert bool(ask(rec("pending"), turn(text)).get("continue")) is about
+
+
+# ---------------------------------------------------------------- before the board
+def intake(**kw):
+    return {"job": "amd", "status": "open", "stage": "intake", "mode": "presenter", "production": None, "events": [],
+            "shots": [], **kw}
+
+
+def test_a_stop_before_the_board_is_ius_move():
+    res = ask(intake(), turn("", calls="clipjob.py photo amd", said=[(100.0, "ลองดู … ทำคลิป shopee")]))
+    assert "board amd --check" in res["continue"] and "photo amd" in res["continue"] and "บอร์ด" in res["tell"]
+    assert "photo amd" not in ask(intake(photo={"verdict": "card"}))["continue"]
+    assert "Q1" in ask(intake(mode=None))["continue"]
+    assert ask(intake(mode="gameplay"))["allow"] and ask(intake(status="cancelled"))["allow"]
+
+
+def test_the_board_is_his_until_he_answers_it():
+    j = intake(board={"sent": "150"})
+    assert ask(j)["allow"]                                                  # his last word is older than the board
+    res = ask(j, turn(said=[(160.0, "ผ่าน + ฟิกกดเอง 📝")], fix_at=160.0, calls="amd"))
+    assert "new amd" in res["continue"]
+    assert ask(j, turn(said=[(160.0, "แก้ storyboard")], fix_at=160.0, calls="amd"))["allow"]
+
+
+def test_a_queued_order_waits_for_the_one_ahead():
+    ahead, mine = rec("in_review"), intake(queued_behind=["al14"])
+    assert tg.decide([ahead, mine], turn(), {}, float)["allow"]
+    assert tg.decide([mine], turn(), {}, float).get("continue")
+
+
 # ---------------------------------------------------------------- the cap
 def test_three_nudges_on_one_state_then_one_line_to_fix():
     j, told, at = rec("pending"), {}, 101.0

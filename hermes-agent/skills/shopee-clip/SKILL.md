@@ -1,6 +1,6 @@
 ---
 name: shopee-clip
-description: Use for EVERY Shopee clip order from Fix (ทำคลิป shopee, ทำคลิปจากลิงก์นี้, a product link or product photos with a clip request, gen ใหม่อีกคลิป). Also a clipjob button tap (✅/🔁 ช็อต, 🤖 ไอยูกด Flow แทน, 🏁 จบงาน). Asks the mode first, then routes to gameplay-clips or runs the Flow modes.
+description: Use for EVERY Shopee clip order from Fix (ทำคลิป shopee, ทำคลิปจากลิงก์นี้, a product link or product photos with a clip request, gen ใหม่อีกคลิป). Also a clipjob button tap (✅/🔁 ช็อต, 🤖 ไอยูกด Flow แทน, 🏁 จบงาน). Reads the mode off the order, then routes to gameplay-clips or runs the Flow modes.
 version: 2.0.0
 author: Hermes (IU) + Fix
 license: MIT
@@ -20,7 +20,8 @@ metadata:
 - File names are unique across the 3 clip skills (not here = flow-driver/gameplay-clips).
 
 ## Hard rules (every mode)
-- No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags. A price-angle brief is no
+- No price, currency, discount or % anywhere: voiceover, subs, pills, cover, hashtags; คุ้ม / ถูก / ประหยัด /
+  ราคาดี in a voiceover count too: say the spec or the use instead. A price-angle brief is no
   waiver (`references/run-mode-gates.md` → Price-angle brief).
 - No link CTA anywhere (ลิงก์ / ใต้คลิป / `Link below!`, Fix 12-04): house-rules → No link CTA.
 - Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message from `deliver`, never fenced code.
@@ -28,6 +29,12 @@ metadata:
 - **Garment fit: never a body part or a sexy word** (Flow refuses): `templates/clip-prompt.md` → Garment fit.
 - One heavy job at a time (whisper, render, ffmpeg; 12 GB NAS, gateway fenced at 4 GB).
 - Reasons: `references/house-rules.md` (once a session).
+
+## Questions to Fix: two per Flow job at most
+Mode (only when `intake` prints "ask Q1") and the ONE board question (step 6). Length, model, who runs Flow, a cleaner
+picture, an ASR note, "ทำต่อไหม" / "deliver ไหม" are settled in code: the gateway refuses such a `clarify` and prints the
+command that answers it; run that and go on. Still his: a regen (credits), a wrong product, a script Flow changed, a sub
+on a face, short 🎬 footage.
 
 ## Flow of an order
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix
@@ -38,43 +45,40 @@ metadata:
    `2>/dev/null`), then the BRAND; a hit is confirmed with Fix before any spend (may ride on the ⚠️ line); not a
    duplicate: `references/run-mode-gates.md` → Duplicate order.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
-   `clipjob.py note <job> "<done; next>"` after Q1, the photo gate and the board (🎬: `new` here instead).
+   `clipjob.py note <job> "<done; next>"` after the photo and the board (🎬: `new` here instead). `intake` reads his own
+   order message and prints the mode and length it settles.
 1. **Intake** (before any question that costs time). After step 0's `clipjob.py intake` (it makes the workdir):
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (never the shared
    root `/opt/data/clips/work`), then one
    vision pass on the printed `sheet` key (`question=` only, `prompt=` is ignored; a guessed path burns a slot). The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
-2. **Q1 — mode** (`clarify`, one question, buttons, max 4):
+2. **Q1 — mode, only when `intake` says so** (`clarify`, buttons, max 4):
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
-   Kids' product used with a child: swap ✋ (🎬 for a non-game) for `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` (`references/kids-mode.md`).
-   Never guess from the product type. **One mode word → skip Q1:** `gameplay`/`ฟุตเตจ`/`footage` = 🎬, `presenter`
-   = 🧑; `+ graphic` = no mode. Cues for two modes → ask (`references/run-mode-gates.md` → Mode cues). Rigid product: add one line (Flow redrew its parts 3 of 3).
-3. **Q2 — length, 🧑/📦/✋ only** (`clarify`): `["8 วิ (แนะนำ)", "16 วิ", "24 วิ", "32 วิ"]`
-   (order says `omni`: 10/20/30/40 วิ). **🎬 skips Q2** (15–50 s from footage).
-   **Model** (`house-rules.md` → Credits): Veo 3.1 Lite default = ~8 s shots, 10 cr each, N = round(length / 8);
-   on Fix's pick Omni 1.2 = 3–10 s shots (`--seconds`), 3 cr/s, or 1 cr/s at 360p
-   (`--model omni360`, `prompt-pack.md` → Omni 360p). Clip = sum of shots.
-   A mode/length named in the order is not asked.
+   Kids' product used with a child: put `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` in place of 🎬, keep 🧑 / 📦 / ✋ (`references/kids-mode.md`).
+   Never guess from the product type (`references/run-mode-gates.md` → Mode cues).
+3. **Length and model are never asked.** Length = the order's, else 8 s. Model follows who runs Flow: 📝 = Omni 360p,
+   🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names wins (`new --model …`).
+   Costs: `house-rules.md` → Credits; `prompt-pack.md` → Omni 360p.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; `note` at each stage (state across resets);
    ends with step 12's `deliver`. Any other product reads its
    `references/product-footage.md` first (official brand video of the exact model only, gated by
    `source_check.py`). A revision of a delivered clip: `clipjob.py reopen <job> --reason …`, then
    `deliver` again (logs REVISED). Stop reading here for 🎬.
-5. **Photo gate (🧑/📦/✋; 🎬 product needs one clean photo for the sticker)** — `references/product-image-prep.md`
-   (box/case: `scripts/box_crop.py` first; packshots, crops, cutouts). Clean = no price, promo,
-   rating, UI, person, hands; styled room ok. Ad graphics are storyboard input only.
-   **Crop budget: 2 vision checks**, all candidates on ONE sheet; every candidate clean AS IS = no question,
-   `note` it and go to the board. Sheet build, the ask, no-clean-photo: `product-image-prep.md` → Photo gate.
-   Under ~1000 px = drift risk on the board (product-filling lifestyle photo excepted: `product-image-prep.md`).
-   References: `<workdir>/ref1.jpg …`; a photo passing AS IS is COPIED to `ref1.jpg` (post reads `refN.jpg` only).
-   **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (before step 7).
+5. **Photo — the best picture there is, never a stop.** Pick the one that shows the product best, then
+   `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg` and, for an ad card or a small
+   picture, the 📎 line for the board. An ad card works: the prompt tells Flow the graphics are not on the product.
+   Ask him only when NO picture shows the product or it is another product (`--none "<why>"` first).
+   Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
+   More refs: `<workdir>/ref2.jpg …`.
+   **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (only one figure = unknown); `shots` refuses without it.
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
-   Wait for approval (standing gate; "don't ask me" does not waive it). Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 + model
-   (`board --check`'s `model_question` options, (แนะนำ) where it puts it) in ONE `clarify`; a question
-   a `note` already answers is not asked (`references/run-mode-gates.md` → Board stamp, partial revision).
+   Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
+   refuses, add its `photo_line`), send the board as its own message (`S/send_status.py`), `clipjob.py board <job>
+   --hook-id <id>` (EVERY board sent), then ONE `clarify` = its `approval_question`, word for word: approve + who runs Flow
+   in one tap (`references/run-mode-gates.md` → Board stamp, partial revision).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** settle the name
      BEFORE the board; a swap later = a new job (`<job>-2`) + a new board. `new --character` refuses any other face unless
@@ -89,20 +93,19 @@ metadata:
    `clipjob.py shots <job> --spec <workdir>/shots.json` writes every `shot<K>.txt` with the fixed blocks + runs the pack
    gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every line inside the `fits` range `board --check` prints (over max = refused: cut words BEFORE the board). A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
-   quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Order voice (dialect/persona) binds even if the board's VO omits it. Then:
+   quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Hands ledger: one product name, the same string in every beat, each holder named. Order voice (dialect/persona) binds even if the board's VO omits it. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
    Credits: `clipjob.py cost --shots N` (+ model flags); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
-8. **Q3 — who drives Flow** (`clarify`, one question, cost in the text):
-   `["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈<cost> เครดิต ถ้าติดจะสลับเป็นโหมด prompt ให้เอง)"]`.
-   Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
-   ให้ไอยูทำ/กดใน Flow เอง = auto, skip Q3 (cost still on the board). Record: `clipjob.py production <job>
-   prompt|auto` in its own call after `new` succeeded, no `&&` chain (`still at intake` = run `new` first, never re-ask; no `fallback` here: it locks out `auto`).
+8. **Who runs Flow = his tap on the board.** `new` reads it, sets production + model and prints `next`; do that now.
+   No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`
+   (no `fallback` here: it locks out `auto`).
    "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
    Credits short / 📝→🤖 / new plan: `references/prompt-pack.md` → Credits, Switch / reshape.
 9. **Shots.**
-   - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
+   - 📝 (he runs Omni 360p, upscales in CapCut): `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
-     (quote as received, even cut); no reply → ask which shot (buttons) → `--shot K` (one waiting: no ask).
+     (quote as received, even cut); no tag in the quote or no reply → `--shot K` (several waiting: ask which, buttons).
+     `ingest` cuts CapCut's ad card off the end itself: no manual trim, no question about it.
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
      Fix's cache path. A `🔢 N รอบ · ช็อต K · <job>` tap → `clipjob.py tries <job> --tap "<text>"`. Rules: `references/prompt-pack.md`.
@@ -115,21 +118,20 @@ metadata:
 10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
     (idcheck → `ready` → ✅/🔁; never hand-edit the job JSON).
 11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order — copy exactly those (leftover `shotK_raw.mp4` may be a rejected take).
-    - 🧑: `references/presenter-rules.md` + `references/presenter-graphics.md`:
+    - 🧑 one scene: `references/presenter-single-scene-post.md`, the whole chain. More: `references/presenter-rules.md` + `references/presenter-graphics.md`:
       `autogfx.py fx` → `presenter_fx` → `post_presenter` → `autogfx.py gfx` → `graphics_layer --report … --check`,
       then render. `autogfx` measures every coordinate (never by hand).
     - 📦/✋: `references/product-mode.md`: `product_build.py` (gameplay VO recipe), then
       `graphics_layer --report <workdir>/report.json`.
     - Read `report.json` + every `FLAG:`, then ONE sheet `S/postsheet.py --out <s>.jpg` with every burned
       element at `--at <start+0.3>=<label>` (`references/frame-check.md`), then the cover:
-      only `S/make_poster_cover.py` (`references/poster-cover.md`).
+      `S/hero_pick.py <raw shot>` + `S/make_poster_cover.py` (`references/poster-cover.md`; a hero cut from the finished clip is refused).
 12. **Deliver — one command, nothing else sends the final clip:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
-    It refuses on any failed gate or a report flag Fix has not decided (one he passed: put it in `--notes`).
+    It refuses on any failed gate, a black tail, or an open report flag. `notes` in the report are no flags: nothing to ask.
     `--identity` is required with refs; 📝 = one `postsheet.py --ref` read (`references/frame-check.md` → Product identity).
     `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (a rephrasing is refused).
-    Undecided flag: ask with its frame time; as-is = `--ack "<flag>=<his call>"` each (`references/prompt-pack.md`
-    → Deliver acks). Never edit `report.json`. Run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`).
+    Open flag: ask once with its frame time; as-is = `--ack "<flag>=<his call>"` (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`. Run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`).
     No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end the turn (🤖: close
     Chrome first). A 🏁 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
 12b. **Close-out with no clip** (Fix orders the skip, no shot file; never imply a clip) or 12c. **re-send of a delivered
@@ -145,6 +147,6 @@ Fix's message → ask Fix one line, end the turn (house-rules).
 - **A long silent stretch needs a line** at each stage transition (post, 🤖 drive, frame review):
   `references/house-rules.md` → Status lines.
 - Phone reader: buttons over typing, short text; never ask him to check a UI.
-- **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
+- **An open `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).
 - `S/send_status.py` posts its FIRST argument as is (no flags, never `--help`).

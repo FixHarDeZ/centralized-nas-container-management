@@ -172,7 +172,7 @@ def test_one_check_sheet_carries_the_cover_and_every_slot(spec, capsys):
 def test_the_jpg_carries_the_mark_deliver_reads(spec, capsys):
     tmp, s = spec
     assert run(tmp, s) == 0
-    assert (mp.MARK + str(tmp)).encode() in (tmp / "cover.jpg").read_bytes()[:4096]
+    assert f"{mp.MARK}{tmp}|hero=file:".encode() in (tmp / "cover.jpg").read_bytes()[:4096]
     assert mp.main([str(tmp / "spec.json"), "--out", str(tmp / "cover.png")]) == 1
 
 

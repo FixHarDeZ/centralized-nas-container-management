@@ -5,7 +5,7 @@
 
 Fix: *"แนวคิดของช่องผมยังเป็นแนวเดียวอยู่คือตัวละครพูดอธิบายสินค้า สามารถทำให้มีแนวอื่นด้วยได้ไหมแล้วเรามี Option เลือกในตอนทำคลิป"*
 
-> **SUPERSEDED 2026-11-10:** the router asks Q1 mode (🎬/🧑/📦), Q2 length, Q3 📝/🤖; this style menu is not offered any more. The presets below are prompt-writing material only.
+> **SUPERSEDED 2026-11-10:** the router asks the mode and the board only; this style menu is not offered any more. The presets below are prompt-writing material only.
 
 Originally every clip order asked TWO things in one clarify call: **กี่วิ?** and **แนวไหน?**. Each preset below is a drop-in variant of `templates/clip-prompt.md`: same house rules (no price, EN-only on-screen captions, no link CTA (Fix 2026-12-04), 9:16, Thai voiceover), different sequence + whether the character chip is attached.
 

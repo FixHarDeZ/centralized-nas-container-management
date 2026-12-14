@@ -30,6 +30,7 @@ TIE = 0.85          # within 85 % of the sharpest = tied on sharpness
 DARK = 25.0
 WASH_MEAN, WASH_STD = 225.0, 12.0
 EDGE = 0.3
+MARK = "hero-src="                  # make_poster_cover.hero_source() reads it: keep both in step
 
 
 def probe_dur(src):
@@ -128,7 +129,10 @@ def main(argv=None):
     if win is None:
         print(json.dumps({"hero": None, "why": "every candidate dark / flash", "rows": rows}))
         return 1
-    ims[win].save(a.out, quality=95)
+    if a.out.lower().endswith((".jpg", ".jpeg")):       # the poster copies this mark; deliver reads which video it is from
+        ims[win].save(a.out, quality=95, comment=(MARK + os.path.realpath(a.src)).encode())
+    else:
+        ims[win].save(a.out)
     print(json.dumps({"hero": a.out, "t": rows[win]["t"], "rows": rows}))
     return 0
 

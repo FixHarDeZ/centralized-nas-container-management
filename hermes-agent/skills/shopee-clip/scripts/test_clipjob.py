@@ -36,7 +36,7 @@ cj.has_face = lambda img: True                                  # no test runs O
 cj.PLATE_TRIAL = False                                          # the plate tests switch it back on
 cj.prod_check = lambda raw, refs, out: {"verdict": "no-match"}  # no test runs OpenCV; prodcheck tests override it
 os.environ["CLIPJOB_NO_PARTS"] = "1"                            # uv + OpenCV + vision per idcheck; tested on its own
-POSTER = b"\xff\xd8\xff\xfe\x00\x30poster-cover v1 spec=/elsewhere\xff\xdbCOVER"   # what make_poster_cover writes
+POSTER = b"\xff\xd8\xff\xfe\x00\x40poster-cover v2 spec=/elsewhere|hero=file:ref1.jpg\xff\xdbCOVER"   # what make_poster_cover writes
 # a 🧑/✋ prompt passes handsrule only with its hand ledger (yuedpao-cardigan-2026); test_handsrule covers the rules
 LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
           "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
@@ -788,6 +788,8 @@ def test_ingest_reads_the_model_off_the_file(tmp_path, monkeypatch):
     cj.shot(j, 1)["seconds"], cj.shot(j, 2)["seconds"] = 6, 4
     f = tmp_path / "in.mp4"; f.write_bytes(b"x")
     monkeypatch.setattr(cj, "av_durations", lambda p: (7.916667, 7.936))
+    for s in j["shots"]:
+        s["model"] = "omni"
     cj.ingest(j, 1, str(f))
     s1 = cj.shot(j, 1)
     assert (s1["model"], s1["seconds"]) == ("lite", 8) and s1["attempts"][-1]["credits"] == 10
@@ -796,12 +798,12 @@ def test_ingest_reads_the_model_off_the_file(tmp_path, monkeypatch):
     cj.ingest(j, 2, str(f))
     s2 = cj.shot(j, 2)
     assert (s2["model"], s2["seconds"]) == ("omni", 6) and s2["attempts"][-1]["credits"] == 18
-    j2 = lite_job(1, prod="prompt"); j2["workdir"] = str(tmp_path)
+    j2 = pinned_lite(1); j2["workdir"] = str(tmp_path)
     monkeypatch.setattr(cj, "av_durations", lambda p: (7.916667, 7.936))
     n = len(j2["events"]); cj.ingest(j2, 1, str(f))
     assert cj.shot(j2, 1)["attempts"][-1]["credits"] == 10 and len(j2["events"]) == n + 1   # as planned: no extra line
     monkeypatch.setattr(cj, "av_durations", lambda p: (8.0, 8.0))        # Lite since 12-11: 192 frames = 8.000 s
-    j3 = lite_job(1, prod="prompt"); j3["workdir"] = str(tmp_path)
+    j3 = pinned_lite(1); j3["workdir"] = str(tmp_path)
     n = len(j3["events"]); cj.ingest(j3, 1, str(f))
     assert cj.shot(j3, 1)["model"] == "lite" and cj.shot(j3, 1)["attempts"][-1]["credits"] == 10
     assert len(j3["events"]) == n + 1 and "rendered on" not in j3["events"][-1]["msg"]
@@ -810,11 +812,19 @@ def test_ingest_reads_the_model_off_the_file(tmp_path, monkeypatch):
     assert cj.rendered_model(str(f)) is None and cj.rendered_model(str(tmp_path / "missing.mp4")) is None
 
 
+def pinned_lite(shots):
+    """A 📝 job he told to use Lite: without his word 📝 is Omni 360p."""
+    j = lite_job(shots, prod="auto")
+    cj.set_model(j, "lite")
+    cj.set_production(j, "prompt")
+    return j
+
+
 def test_lite_pack_names_the_model_and_has_no_seconds_setting(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d, files)) or {"message_id": 1})
     monkeypatch.setattr(cj, "CHAR_DIR", str(tmp_path / "none"))
-    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text(LEDGER, encoding="utf-8")
+    j = pinned_lite(1); j["workdir"] = str(tmp_path); (tmp_path / "shot1.txt").write_text(LEDGER, encoding="utf-8")
     cj.cmd_pack(j, None, False)
     assert "Veo 3.1 Lite" in calls[0][1]["text"] and "ไม่มีช่องตั้งวินาที" in calls[0][1]["text"]
     shot_msg = next(d["text"] for m, d, _ in calls if m == "sendMessage" and "[ช็อต 1 · l-1]" in d.get("text", ""))
@@ -3134,7 +3144,7 @@ def test_literule_flags_contact_moves_and_passes_hold_and_show():
 
 
 def test_lite_shot_with_a_contact_beat_is_refused_until_omni_or_override(tmp_path, monkeypatch):
-    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    j = lite_job(1); j["workdir"] = str(tmp_path)
     (tmp_path / "shot1.txt").write_text(_seq(PLUG_BEAT), encoding="utf-8")
     with pytest.raises(cj.Refused, match="Veo 3.1 Lite.*hold-and-show"):
         cj.lite_action_check(j, 1)
@@ -3187,12 +3197,12 @@ def test_shotbuild_says_attached_once_and_warns_on_negations():
 def test_ingest_records_fix_tries_and_genrate_counts_them(tmp_path):
     assert [cj.parse_tries(t) for t in ("รอบ 3", "3 รอบ", "gen 2", "ได้แล้ว", "รอบที่ 4", "99 รอบ")] == [
         3, 3, 2, None, 4, None]
-    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    j = pinned_lite(1); j["workdir"] = str(tmp_path)
     cj.ingest(j, 1, str(tmp_path / "a.mp4"), tries=3)
     at = j["shots"][0]["attempts"][-1]
     assert at["tries"] == 3 and at["credits"] == 30 and at["credits_est"]
     j["shots"][0]["state"] = "approved"
-    k = lite_job(1, prod="prompt"); k["workdir"] = str(tmp_path)
+    k = pinned_lite(1); k["workdir"] = str(tmp_path)
     cj.ingest(k, 1, str(tmp_path / "b.mp4"))                         # no count: unknown, never 1
     k["shots"][0]["state"] = "approved"
     a = job(shots=1, prod="auto")
@@ -3277,41 +3287,144 @@ def test_scale_gate_fails_a_robot_shot_and_only_warns_on_fix_file(monkeypatch):
     assert cj.scale_gate(j, "/x.mp4") is None
 
 
-# ---------------------------------------------------------------- model advice binds (12-10: ta1208 / ad653 never asked)
-def test_omni_advice_needs_omni_recommended_on_the_board_and_an_explicit_model(tmp_path, monkeypatch, capsys):
+# ---------------------------------------------------------------- one question before Flow (Fix 2026-12-14)
+def test_the_board_question_approves_and_names_the_driver_in_one_tap(tmp_path, monkeypatch, capsys):
+    """Three confirms (board, model, who runs Flow) are one; a board whose advice is Omni no longer blocks `new`."""
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
     wd = tmp_path / "w"; wd.mkdir()
     assert cj.main(["intake", "ta", "--product", "CUKTECH TA1208 Desktop Charger 120W", "--workdir", str(wd)]) == 0
-    (wd / "board.txt").write_text("📊 สรุป: 2 ช็อต · รวม 16 วิ\n💳 Lite ≈20 เครดิต (แนะนำ)\n", encoding="utf-8")
-    t = cj.load("ta"); t["mode"] = "presenter"; cj.save(t)
-    with pytest.raises(cj.Refused, match="does not mark Omni"):
-        cj.model_advice_gate(cj.load("ta"))
-    q = cj.model_question(cj.load("ta"))
-    assert q["options"] == ["Veo 3.1 Lite ≈20 เครดิต", "Omni 360p ≈16 เครดิต", "Omni 1.2 720p ≈48 เครดิต (แนะนำ)"]
-    assert "Charger" in q["why"] and "small print" in q["note"]
-    (wd / "board.txt").write_text("💳 Lite ≈10 · Omni 1.2 ≈24 เครดิต (แนะนำ: จอ+พอร์ต Lite วาดเพี้ยน)\n", encoding="utf-8")
-    assert cj.model_advice_gate(cj.load("ta")) == "omni"
-    assert cj.model_advice_gate(cj.load("ta"), model="omni") == "omni"
-    soft = cj.intake_job("cap", "หมวกแก๊ปผ้าฟอกสี", workdir=str(tmp_path / "c")); soft["mode"] = "presenter"
-    assert cj.model_advice_gate(soft) == "lite"
-    q = cj.model_question(soft)                                   # plain product: 360p advised, unanswered is still Lite
-    assert [o.endswith("(แนะนำ)") for o in q["options"]] == [False, True, False] and "note" not in q
-    book = cj.intake_job("bk", "วิตามินซี 1000 mg", workdir=str(tmp_path / "b")); book["mode"] = "presenter"
-    import literule
-    assert [literule.small_print(x) for x in ("เสื้อคาร์ดิแกน สีครีม", "ชั้นวางของหลังประตู", "โน้ตบุ๊ก Acer", "โน๊ตบุ๊ค", "ครีมกันแดด", "CUKTECH AD653U GaN AVS 65W")] == [
-        False, False, True, True, True, True]
-    assert cj.model_question(book)["options"][0].endswith("(แนะนำ)")   # printed label: 360p would garble it
+    (wd / "board.txt").write_text("📊 สรุป: 2 ช็อต · รวม 16 วิ\n", encoding="utf-8")
+    t = cj.load("ta")
+    q = cj.approval_question(t, adv=cj.model_advice(t))
+    assert q["choices"] == ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈16 เครดิต)", "ผ่าน + ให้ไอยูกด 🤖 (Lite ≈20 เครดิต)",
+                            "แก้ storyboard", "ยกเลิก"]
+    assert "2 ช็อต 16 วิ" in q["question"] and "Lite อาจวาดเพี้ยน" in q["question"]
+    q = cj.approval_question(cj.intake_job("cap", "หมวกแก๊ป", workdir=str(tmp_path / "c")), model="omni")
+    assert "อาจวาดเพี้ยน" not in q["question"] and all("Omni 720p ≈24" in c for c in q["choices"][:2])
 
 
-def test_new_refuses_a_silent_lite_after_an_omni_advised_board(tmp_path, monkeypatch, capsys):
+@pytest.mark.parametrize("answer,prod", [
+    ("ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈16 เครดิต)", "prompt"), ("ผ่าน + ให้ไอยูกด 🤖 (Lite ≈20 เครดิต)", "auto"),
+    ("clarify: ผ่าน เดี๋ยวผม gen เอง", "prompt"), ("ผ่าน", None), ("แก้ storyboard", None), ("", None)])
+def test_driver_is_read_from_his_board_answer(answer, prod):
+    assert cj.driver_of(answer) == prod
+
+
+def test_new_takes_the_driver_from_the_board_answer_whatever_the_advice(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_NO_PORTRAIT_OK", "1")
+    said = {"answer": "ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈8 เครดิต)"}
     monkeypatch.setattr(cj, "board_gate", lambda old, mode: {"sent": "x", "hook_id": "h", "advice": "omni",
-                                                              "answer": "ok", "answer_at": "2026-12-11T10:00:00"})
+                                                              "answer_at": "2026-12-11T10:00:00", **said})
     ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"r")
-    args = ["new", "ta", "--mode", "presenter", "--product", "TA1208", "--shots", "1", "--character", "น้องมุก",
-            "--ref", str(ref), "--workdir", str(tmp_path / "w")]
-    assert cj.main(args) == 1 and "advised Omni" in capsys.readouterr().err
-    assert cj.main([*args, "--model", "lite"]) == 0
+    args = ["--mode", "presenter", "--product", "TA1208", "--shots", "1", "--character", "น้องมุก", "--ref", str(ref)]
+    assert cj.main(["new", "ta", *args, "--workdir", str(tmp_path / "w")]) == 0
+    j = cj.load("ta")
+    assert j["production"] == "prompt" and cj.shot_model(j["shots"][0]) == "omni360"
+    assert cj.job_cost(j)["credits"] == [8] and j["shots"][0]["seconds"] == 8
+    said["answer"] = "ผ่าน + ให้ไอยูกด 🤖 (Lite ≈10 เครดิต)"
+    assert cj.main(["new", "tb", *args, "--workdir", str(tmp_path / "x")]) == 0
+    j = cj.load("tb")
+    assert j["production"] == "auto" and cj.shot_model(j["shots"][0]) == "lite" and cj.job_cost(j)["credits"] == [10]
+
+
+def test_the_model_follows_who_runs_flow_unless_fix_named_one():
+    j = lite_job(2)
+    cj.set_production(j, "prompt")
+    assert [cj.shot_model(s) for s in j["shots"]] == ["omni360"] * 2 and j["model"] == "omni360"
+    cj.set_production(j, "auto")
+    assert [cj.shot_model(s) for s in j["shots"]] == ["lite"] * 2
+    cj.set_model(j, "omni", 1)
+    cj.fallback(j, "unusual activity")
+    assert [cj.shot_model(s) for s in j["shots"]] == ["omni", "omni360"]
+    j = lite_job(2); j["shots"][0]["state"] = "approved"                 # a rendered shot keeps what it was rendered on
+    cj.set_production(j, "prompt")
+    assert [cj.shot_model(s) for s in j["shots"]] == ["lite", "omni360"]
+
+
+# ---------------------------------------------------------------- what the order already says (orderread.py)
+@pytest.mark.parametrize("text,mode", [("https://s.shopee.co.th/x ทำ presenter ให้หน่อย", "presenter"),
+                                       ("ทำคลิป gameplay https://s.shopee.co.th/x", "gameplay"),
+                                       ("https://s.shopee.co.th/x", None)])
+def test_intake_reads_the_mode_off_his_order(tmp_path, monkeypatch, capsys, text, mode):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    assert cj.main(["intake", "a", "--product", "ที่ตัดฟักทอง", "--workdir", str(tmp_path / "w"), "--order", text]) == 0
+    out = capsys.readouterr().out
+    assert cj.load("a")["mode"] == mode and ("do NOT ask mode" in out) is bool(mode) and ("ask Q1" in out) is (not mode)
+
+
+# ---------------------------------------------------------------- the picture never stops a job (photopick.py)
+def _pic(path, size=(700, 700)):
+    from PIL import Image
+    Image.new("RGB", size, (230, 230, 230)).save(path)
+    return str(path)
+
+
+def test_any_picture_goes_on_with_one_line_on_the_board(tmp_path, monkeypatch):
+    j = cj.intake_job("p", "ที่ตัดฟักทอง", workdir=str(tmp_path)); j["mode"] = "presenter"
+    _pic(tmp_path / "img0.jpg"); small = _pic(tmp_path / "img1.jpg", (300, 300))
+    with pytest.raises(cj.Refused, match="--use"):
+        cj.photo_pick(j)                                              # two pictures: the choice is IU's, never Fix's
+    monkeypatch.setattr(cj.subprocess, "run", lambda cmd, **k: subprocess.CompletedProcess(
+        cmd, 0, json.dumps({"file": str(tmp_path / "ref1.jpg"), "verdict": "card", "px": [300, 300], "left": ["1 pc"]}), ""))
+    cj.photo_pick(j, use=small)
+    assert "รูปเล็ก 300×300" in j["photo"]["line"]
+    (tmp_path / "board.txt").write_text("บอร์ด", encoding="utf-8")
+    res = {}; cj.photo_board_check(j, res)
+    assert res["photo_line"] == j["photo"]["line"] and "photo_line" in res["warning"]
+    (tmp_path / "board.txt").write_text(j["photo"]["line"], encoding="utf-8")
+    res = {}; cj.photo_board_check(j, res)
+    assert res == {}
+    assert j["photo"]["verdict"] == "card" and "photo" in cj.INTAKE_KEEPS and "photo" in cj.INTAKE_CMDS
+
+
+def test_a_card_prompt_tells_flow_the_graphics_are_no_part_of_the_product():
+    import shotbuild
+    b = shotbuild.fixed_blocks()
+    assert shotbuild.REF_GRAPHICS in shotbuild.build(SPEC, 1, 2, "presenter", blocks=b, card=True)
+    assert shotbuild.REF_GRAPHICS not in shotbuild.build(SPEC, 1, 2, "presenter", blocks=b)
+
+
+# ---------------------------------------------------------------- CapCut's ad card (adtail.py)
+def _clip(path, pic, snd, extra=()):
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", snd, *extra,
+                    "-pix_fmt", "yuv420p", "-shortest", str(path)], check=True)
+
+
+@pytest.fixture
+def capcut(tmp_path):
+    """8 s of footage with sound + 2 s of white text on black in silence (cear-wipes 2026-12-14, 10.0 s)."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    f = tmp_path / "capcut.mp4"
+    _clip(f, "testsrc=s=720x1280:r=24:d=8,tpad=stop_duration=2:color=black,drawbox=x=260:y=600:w=200:h=60:color=white:t=fill:enable='gte(t,8)'",
+          "sine=d=8,apad=pad_dur=2")
+    return f
+
+
+def test_ingest_cuts_the_ad_card_before_it_reads_seconds_and_credits(tmp_path, capcut):
+    j = lite_job(1); j["workdir"] = str(tmp_path / "w"); os.makedirs(j["workdir"])
+    cj.set_production(j, "prompt")
+    cj.ingest(j, 1, str(capcut))
+    s = j["shots"][0]; at = s["attempts"][-1]
+    assert (cj.shot_model(s), s["seconds"], at["credits"]) == ("omni360", 8, 8) and at["ad_cut"]
+    assert abs(cj.ffprobe(cj.shot_file(s))["dur"] - 8) < 0.1 and abs(cj.ffprobe(str(capcut))["dur"] - 10) < 0.1
+    assert cj.ad_card_gate(j, 1, cj.shot_file(s)) is None
+
+
+def test_a_clean_take_is_not_cut(tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    import adtail
+    f = tmp_path / "ok.mp4"; _clip(f, "testsrc=s=360x640:r=24:d=10", "sine=d=10")
+    assert adtail.find(str(f)) is None
+    g = tmp_path / "dark_talk.mp4"; _clip(g, "color=black:s=360x640:r=24:d=6", "sine=d=6")      # dark but she still talks
+    assert adtail.find(str(g)) is None
+    h = tmp_path / "quiet.mp4"; _clip(h, "testsrc=s=360x640:r=24:d=6", "anullsrc=d=6")           # silent but a picture
+    assert adtail.find(str(h)) is None
+
+
+def test_deliver_names_a_black_tail(capcut):
+    assert "8." in " ".join(cj.black_tail_problems(str(capcut)))
 
 
 # ---------------------------------------------------------------- 📝 tries buttons (0 of 5 captions said 'รอบ N')
@@ -3325,12 +3438,10 @@ def test_omni_360p_costs_one_credit_a_second_and_keeps_its_name():
     assert cj.model_line("omni360", 8) == "Omni 1.2 Flash 360p · 8 วิ · 8 เครดิต"
 
 
-def test_one_shot_can_move_to_360p_and_a_gan_charger_gets_omni_720p(tmp_path):
-    j = lite_job(2, prod="prompt")
+def test_one_shot_can_move_to_360p():
+    j = pinned_lite(2)
     assert cj.set_model(j, "omni360", 2) == [2] and cj.job_cost(j)["credits"] == [10, 8]
     assert "ช็อตที่เขียน 360p" in cj.pack_model_text(j, [1, 2])
-    c = cj.intake_job("gan", "CUKTECH AD653U GaN AVS 65W", workdir=str(tmp_path / "g")); c["mode"] = "presenter"
-    assert cj.model_question(c)["options"][2].endswith("(แนะนำ)")   # Lite and 360p both draw its ports wrong
 
 
 def test_a_360p_file_is_named_and_scaled_up(tmp_path):
@@ -3360,7 +3471,7 @@ def test_a_same_day_reading_already_holds_the_jobs_before_it(tmp_path, monkeypat
 
 
 def test_tries_tap_sets_the_count_and_the_credit_estimate(tmp_path):
-    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
+    j = pinned_lite(1); j["workdir"] = str(tmp_path)
     kb = cj.tries_keyboard(j, 1)["keyboard"]
     assert [b["text"] for b in kb[0]] == [f"🔢 {n} รอบ · ช็อต 1 · l-1" for n in ("1", "2", "3", "4+")]
     assert cj.parse_tries_tap(kb[0][3]["text"]) == ("l-1", 1, 4)
@@ -3436,11 +3547,17 @@ def test_deliver_takes_only_the_poster_template(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
     j = job(shots=1); j["workdir"] = str(tmp_path / "work" / "t-1")
     c = tmp_path / "c.jpg"
-    def mark(d):
-        c.write_bytes(b"\xff\xd8\xff\xfe\x00\x30poster-cover v1 spec=" + d.encode() + b"\xff\xdb\x00")
+    def mark(d, hero="file:ref1.jpg"):
+        c.write_bytes(b"\xff\xd8\xff\xfe\x00\x30poster-cover v2 spec=" + d.encode() + b"|hero=" + hero.encode() + b"\xff\xdb\x00")
         return cj.cover_problem(j, str(c))
     assert mark(j["workdir"]) is None and mark(j["workdir"] + "/cover") is None and mark("/opt/data/cache/x") is None
     assert "another job" in mark(str(tmp_path / "work" / "t-2"))
+    raw = tmp_path / "work" / "t-1" / "shot1_a1.mp4"
+    cj.shot(j, 1)["attempts"].append({"file_in": str(raw)})
+    assert mark(j["workdir"], str(raw)) is None and mark(j["workdir"], "file:img2.jpg") is None
+    for bad in (str(raw.with_name("final.mp4")), "file:hero.jpg", ""):             # cear-wipes / amd-5500gt 12-14
+        assert "hero_pick.py" in mark(j["workdir"], bad) and str(raw) in mark(j["workdir"], bad)
+    assert cj.cover_problem({**j, "mode": "gameplay"}, str(c)) is None
     c.write_bytes(b"\xff\xd8\xff\xe0 a bare frame")
     p = cj.cover_problem(j, str(c))
     assert "not the poster template" in p and f"{j['workdir']}/cover_spec.json --out" in p
@@ -3450,7 +3567,7 @@ def test_deliver_takes_only_the_poster_template(tmp_path, monkeypatch):
 
 def test_the_cover_mark_is_the_one_the_poster_writes():
     src = pathlib.Path(HERE, "make_poster_cover.py").read_text(encoding="utf-8")
-    assert f'MARK = "{cj.COVER_MARK.decode()}1 spec="' in src
+    assert f'MARK = "{cj.COVER_MARK.decode()}2 spec="' in src
 
 
 def test_a_thickness_is_not_the_products_size():

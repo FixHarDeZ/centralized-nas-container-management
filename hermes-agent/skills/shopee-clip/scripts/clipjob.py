@@ -249,7 +249,7 @@ def gen_credits(model, sec, res="720p"):
 
 def cost(secs, res="720p", model="omni", models=None):
     """Estimated credits for the given shot lengths (models: one per shot, for a job that mixes them) plus what
-    the same shots cost on the other model, so the board can put both in Fix's model question. An estimate: the
+    the same shots cost on the other model, so the board can quote both. An estimate: the
     Flow panel line is the truth."""
     models = list(models) if models else [need_model(model)] * len(secs)
     per = [gen_credits(m, s, res) for m, s in zip(models, secs)]
@@ -297,7 +297,8 @@ def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, charact
     if mode == "presenter" and not character:
         raise Refused("presenter needs --character (the roster pick; the prompt pack tells Fix which one to attach)")
     if mode in FLOW_MODES and not refs:
-        raise Refused("Flow modes need at least one clean product photo (--ref) — run the photo gate first")
+        raise Refused(f"no reference picture: clipjob.py photo {job} --use <the picture that shows the product best> makes "
+                      "ref1.jpg out of what Fix sent, an ad card included. Never ask him for a cleaner one")
     cast_new_check(mode, product, cast, kid)
     model = need_model(model or DEFAULT_MODEL)
     secs = parse_seconds(seconds, shots, model) if mode in FLOW_MODES else []
@@ -313,8 +314,10 @@ def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, charact
 
 
 def fresh_shots(secs, model="omni"):
+    """A job opened on an Omni model = he named it: pinned, the driver does not change it (driver_model)."""
     return [{"k": k, "seconds": sec, "model": model, "state": "pending", "attempts": [], "raw": None, "file": None,
-             "gates": None, "pack_msg": None} for k, sec in enumerate(secs, 1)]
+             "gates": None, "pack_msg": None, **({"model_pin": True} if model != DEFAULT_MODEL else {})}
+            for k, sec in enumerate(secs, 1)]
 
 
 def reshape(j, shots, seconds=None):
@@ -330,7 +333,12 @@ def reshape(j, shots, seconds=None):
     model = j.get("model") or "omni"
     secs = parse_seconds(seconds, shots, model)
     old = [shot_seconds(s) for s in j["shots"]]
+    pinned = any(s.get("model_pin") for s in j["shots"])
     j["shots"] = fresh_shots(secs, model)
+    for s in j["shots"]:
+        s.pop("model_pin", None)
+        if pinned:
+            s["model_pin"] = True
     log(j, f"reshaped: {old} -> {secs}")
     return secs
 
@@ -353,7 +361,7 @@ def set_model(j, model, k=None, seconds=None):
     secs = (parse_seconds(seconds, len(moving), model) if seconds or model == "lite"
             else [shot_seconds(s) for s in moving])   # Lite -> Omni keeps the 8 s plan unless --seconds
     for s, sec in zip(moving, secs):
-        s["model"], s["seconds"] = model, sec
+        s["model"], s["seconds"], s["model_pin"] = model, sec, True      # his word beats the driver's default
     if not k:
         j["model"] = model
     log(j, f"model {MODELS[model]} for shot(s) {[s['k'] for s in moving]} ({secs} s)")
@@ -1243,12 +1251,7 @@ def open_jobs(t=None):
 
 
 def turn_log():
-    try:
-        with open(TURN_LOG, encoding="utf-8") as f:
-            told = json.load(f)
-        return told if isinstance(told, dict) else {}
-    except (OSError, ValueError):
-        return {}
+    return read_dict(TURN_LOG)
 
 
 def turn_gate(session, t=None, db=None):
@@ -1262,6 +1265,68 @@ def turn_gate(session, t=None, db=None):
     for j in jobs:
         j["_repack"] = [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)]
     return turngate.decide(jobs, turn, turn_log(), _epoch)
+
+
+ASK_LOG = os.environ.get("CLIPJOB_ASK_LOG", "/opt/data/clips/ask-gate.json")             # outside DIR
+BASKET_RE = re.compile(r"https?://\S*shopee", re.I)
+
+
+def ask_gate(session, args, db=None, t=None):
+    """The plugin's question before a `clarify`: is this already settled (askgate.py)? -> the refusal text or None. Works with
+    no job yet (the mode question comes first): his last order in the chat is read, not the model's memory of it."""
+    import askgate
+    import orderread
+    if not askgate.questions(args):
+        return None
+    jobs = open_jobs(t)
+    text = json.dumps(args, ensure_ascii=False)
+    j = next((x for x in jobs if x["job"] in text), jobs[0] if jobs else None)
+    said = (turn_state(session, db) or {}).get("said") or []
+    last = next((x for _, x in said if BASKET_RE.search(x)), None)
+    if not j and not last:
+        return None                                              # not about a clip: every other skill asks freely
+    named = orderread.read(last) if last else (j.get("order") or {})
+    ctx = {"job": j["job"] if j else None, "mode": named.get("mode"), "secs": named.get("seconds")}
+    if j:
+        ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
+    key = j["job"] if j else session or "-"
+    log_ = read_dict(ASK_LOG)
+    msg, kinds = askgate.gate(args, ctx, log_.get(key) or ())
+    if msg:
+        log_[key] = (log_.get(key) or []) + kinds
+        write_json(ASK_LOG, dict(list(log_.items())[-40:]))
+        if j and "board question" in msg:
+            q = approval_question(j, (j.get("order") or {}).get("model"), model_advice(j))
+            msg += " — " + json.dumps(q, ensure_ascii=False)
+    return msg
+
+
+def newest_flags(wd):
+    """Open flags of the newest report.json under the workdir, [] = checked and clean, None = no report."""
+    found = [os.path.join(d, f) for d, _, fs in os.walk(wd or "") for f in fs if re.match(r"report.*\.json$", f)]
+    if not found:
+        return None
+    try:
+        with open(max(found, key=os.path.getmtime), encoding="utf-8") as f:
+            return open_flags(json.load(f).get("flags") or [], ())
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def read_dict(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            d = json.load(f)
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def write_json(path, obj):
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False)
+    os.replace(path + ".tmp", path)
 
 
 def edited_since_pack(j, s):
@@ -1282,11 +1347,7 @@ def turn_count(verdict, t=None):
     capped = verdict.get("capped")
     job = capped or verdict["job"]
     told = turngate.record(turn_log(), job, t, verdict.get("sig"), verdict.get("n", 0), capped=bool(capped))
-    os.makedirs(os.path.dirname(TURN_LOG) or ".", exist_ok=True)
-    tmp = TURN_LOG + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(told, f, ensure_ascii=False)
-    os.replace(tmp, TURN_LOG)
+    write_json(TURN_LOG, told)
     if not capped:
         j = load(job)
         log(j, f"auto-continue {verdict['n']}/{turngate.SAME_MAX}"); save(j)
@@ -1377,7 +1438,7 @@ def need_flow(j):
         raise Refused(f"mode {j['mode']} has no Flow shots")
 
 
-INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size")
+INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo")
 
 
 def intake_job(job, product, link="", mode=None, workdir=None):
@@ -1393,6 +1454,46 @@ def intake_job(job, product, link="", mode=None, workdir=None):
             "production": None, "character": None, "refs": [], "workdir": workdir or os.path.join(WORK, job),
             "created": iso(t), "updated": iso(t), "fallback": None, "trouble": {}, "shots": [],
             "events": [], "delivery": None}
+
+
+ORDER_LOOKBACK_S = 24 * 3600
+
+
+def order_text(link, t=None, db=None):
+    """Fix's own message that ordered this link (state.db, newest first), or "". Read, not retyped: the mode he wrote
+    was lost whenever the model summarised the order."""
+    db = db or HERMES_DB
+    m = re.search(r"shopee\.[a-z.]+/(?:\S*/)?([A-Za-z0-9._-]{6,})", link or "")
+    if not m or not os.path.exists(db):
+        return ""
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT content FROM messages WHERE role='user' AND timestamp>=? AND instr(content, ?)>0 "
+                             "ORDER BY id DESC LIMIT 20", ((now() if t is None else t) - ORDER_LOOKBACK_S, m.group(1)[:10])).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return ""
+    return next((x for x in (fix_text(r[0]) for r in rows) if not by_system(x)), "")
+
+
+MODE_TH = {"gameplay": "🎬 footage", "presenter": "🧑 presenter", "product": "📦 graphic ล้วน", "hands": "✋ มือ+สินค้า"}
+
+
+def read_order(j, text=None):
+    """What his order already names goes on the job (orderread.py): nobody asks it again. -> the `next` line."""
+    import orderread
+    got = orderread.read(text or order_text(j.get("link")))
+    j["order"] = got
+    if got.get("mode") and not j.get("mode"):
+        j["mode"] = got["mode"]
+    if not got.get("mode"):
+        return ("his order names no mode" if not got.get("conflict") else
+                f"his order names two modes ({' + '.join(MODE_TH[m] for m in got['conflict'])})") + ": ask Q1 once"
+    say = MODE_TH[got["mode"]] + (" แม่+ลูก (--cast family, references/kids-mode.md)" if got.get("cast") else "")
+    length = "" if got["mode"] == "gameplay" else f", {got['seconds']} s" if got.get("seconds") else ", 8 s (his default)"
+    return (f"his order settles the mode{' and length' if length else ''}: {say}{length} — do NOT ask mode or length")
 
 
 QUEUE_FRESH_H = 12   # = clip_heartbeat FRESH_H: an open job untouched this long is abandoned, not ahead in the queue
@@ -1457,7 +1558,27 @@ def promote_intake(old, new):
     return new
 
 
-INTAKE_KEEPS = ("spec", "queued_behind", "plate", "real_size")
+INTAKE_KEEPS = ("spec", "queued_behind", "plate", "real_size", "order", "photo")
+
+
+def driver_model(s, prod):
+    """The model a shot renders on when `prod` drives Flow. Fix 2026-12-14: "ถ้าเจนเองผมจะเซ็ตเป็น Omni 360p" — 📝 is
+    always Omni 360p, 🤖 is Lite; a model he named for this job (`model`, `new --model omni…`) stays."""
+    m = shot_model(s)
+    if s.get("model_pin") or s["state"] not in SWITCHABLE:
+        return m
+    return "omni360" if prod == "prompt" and m == "lite" else "lite" if prod == "auto" and m == "omni360" else m
+
+
+def follow_driver(j, prod):
+    for s in j["shots"]:
+        m = driver_model(s, prod)
+        if m != shot_model(s):
+            log(j, f"shot {s['k']}: {MODELS[m]} ({'Fix runs Flow' if prod == 'prompt' else 'IU runs Flow'})")
+            s["model"], s["seconds"] = m, LITE_SECONDS if m == "lite" else shot_seconds(s)
+    left = {shot_model(s) for s in j["shots"]}
+    if len(left) == 1:
+        j["model"] = left.pop()
 
 
 def set_production(j, prod):
@@ -1477,6 +1598,7 @@ def set_production(j, prod):
     elif j["production"] == "auto":
         hand_to_fix(j)
     j["production"] = prod
+    follow_driver(j, prod)
     log(j, f"production={prod}")
 
 
@@ -1691,6 +1813,7 @@ def fallback(j, reason):
     j["fallback"] = {"at": iso(), "reason": reason, "pack_shots": todo,
                      "credits_spent_shots": spent_shots(j),
                      "in_flight": [s["k"] for s in j["shots"] if s["state"] == "submitted"]}
+    follow_driver(j, "prompt")
     log(j, f"fallback to prompt pack: {reason}")
     return todo
 
@@ -1727,7 +1850,8 @@ def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
     return out
 
 
-UPSCALE_TIP = "360p: ตอนโหลดเลือก 720p Upscaled (ฟรี รอ ~1 นาที) ถ้าส่งไฟล์ 360p มาเลย ไอยูขยายให้ แต่จะคมน้อยกว่า"
+UPSCALE_TIP = ("ขยายใน CapCut แล้วส่งกลับมาได้เลย โฆษณาท้ายคลิปไอยูตัดให้เองค่ะ "
+               "(โหลดจาก Flow แบบ 720p Upscaled ก็ได้ อันนั้นไม่มีโฆษณา)")
 
 
 def pack_model_text(j, targets):
@@ -1856,9 +1980,25 @@ def set_real_size(j, text, unknown=None):
     return j["real_size"]
 
 
+def take_file(path, dst):
+    """Fix's file -> the job's own copy, without the ad card his phone editor appended (adtail.py). His file is never
+    touched. -> [start, end] of the cut, or None. A card that cannot be measured never blocks his clip: `deliver`
+    still refuses a final that ends on black."""
+    import adtail
+    os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
+    shutil.copy2(path, dst)
+    try:
+        return adtail.cut(dst)
+    except (OSError, ValueError, RuntimeError) as e:
+        print(f"ad card check failed on {dst}: {e}", file=sys.stderr)
+        return None
+
+
 def ingest(j, k, path, credits=None, tries=None):
     """Record Fix's file for shot k. -> the durable copy's path inside the job workdir (inbound media
     caches are pruned by age; a 📝 job can wait a day for Fix). credits: the real figure when Fix says it.
+    The copy is made here and loses the editor's ad card before its length is read (cear-wipes 2026-12-14: 10 s with
+    the card = logged as a 30-credit Omni render).
     Fix picks the model in his own Flow, so the file decides: its length tells Lite (7.917 s) from Omni (whole
     seconds), and the shot + its estimate follow the render (create-go-16fan 2026-12-09: planned Omni 6 + 4 s,
     rendered on Lite, logged 30 credits for a 20-credit spend)."""
@@ -1877,7 +2017,10 @@ def ingest(j, k, path, credits=None, tries=None):
         raise Refused(f"shot {k} already has a file in review — Fix taps 🔁 first, then sends the new one")
     n = len(s["attempts"]) + 1
     dst = os.path.join(j["workdir"], f"shot{k}_a{n}{os.path.splitext(path)[1] or '.mp4'}")
-    got = rendered_model(path, shot_model(s))
+    tail = take_file(path, dst) if os.path.exists(path) else None
+    if tail:
+        log(j, f"shot {k}: ad card cut from Fix's file, {tail[0]:.2f}-{tail[1]:.2f} s")
+    got = rendered_model(dst, shot_model(s))
     if got and got != (shot_model(s), shot_seconds(s)):
         log(j, f"shot {k} rendered on {MODELS[got[0]]} ({got[1]} s); the plan said {MODELS[shot_model(s)]} "
                f"({shot_seconds(s)} s)")
@@ -1888,7 +2031,7 @@ def ingest(j, k, path, credits=None, tries=None):
     # tries: how many gens Fix ran in his own Flow for this file (12-10: 📝 hid every retry, so Lite vs Omni could
     # only be compared on 🤖 jobs); None = he did not say
     s["attempts"].append({"via": "prompt", "submitted_at": iso(), "file_in": dst, "source": os.path.abspath(path),
-                          "model": shot_model(s), "tries": tries,
+                          "model": shot_model(s), "tries": tries, **({"ad_cut": tail} if tail else {}),
                           **({"credits": credits} if credits is not None
                              else {"credits": est_credits(s) * (tries or 1), "credits_est": True})})
     log(j, f"ingest shot {k}: {os.path.basename(path)} -> {os.path.basename(dst)}")
@@ -2002,7 +2145,9 @@ def takeover_keyboard(j):
 
 
 def takeover_cost(j, todo):
-    return sum(est_credits(shot(j, k)) for k in todo)
+    """What 🤖 spends on these shots: his 360p plan goes back to IU's Lite on the tap (driver_model)."""
+    rows = [(driver_model(shot(j, k), "auto"), shot_seconds(shot(j, k))) for k in todo]
+    return sum(gen_credits(m, LITE_SECONDS if m == "lite" else sec) for m, sec in rows)
 
 
 def takeover_offer_text(j):
@@ -2348,8 +2493,8 @@ def lite_board_check(j, model=None):
         raise Refused(f"{path}: shot line(s) " + "; ".join(f"{n}: {', '.join(w)}" for n, w in h)
                       + " — a contact move (เสียบ / ต่อสาย / ขันสกรู / ติดตั้ง / ประกอบ …) that Veo 3.1 Lite (the "
                       "default) draws wrong. Write each shot line as the hold-and-show beat Lite renders, and put the "
-                      "use beat on the ⚠️ line as the Omni option (`ถ้าเลือก Omni: <ท่าใช้งาน>`) with the model question "
-                      "recommending Omni; the order named Omni = board --model omni (templates/storyboard.md → Lite)")
+                      "use beat on the ⚠️ line as the Omni option (`ถ้าเลือก Omni: <ท่าใช้งาน>`; 📝 renders on Omni 360p and "
+                      "takes it); the order named Omni = board --model omni (templates/storyboard.md → Lite)")
 
 
 def model_advice(j):
@@ -2360,51 +2505,44 @@ def model_advice(j):
     return literule.advice(j.get("product") or "", refs or j.get("refs") or [])
 
 
-def model_question(j, adv=None):
-    """The model `clarify` options with (แนะนำ) where model_advice puts it (router step 6 used to hard-code it on Lite:
-    12-10/11 three omni-advised boards went out with Lite (แนะนำ) or no model question at all)."""
-    adv = adv or model_advice(j)
-    n = len(j.get("shots") or [])
-    if not n:                                    # intake: the board's 📊 line says how many 8 s shots
-        try:
-            with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
-                m = re.search(r"📊[^\n]*?(\d+)\s*ช็อต", f.read())
-            n = int(m.group(1)) if m else 1
-        except OSError:
-            n = 1
-    import literule
-    rec = adv.get("recommend") == "omni"
-    cheap = not rec and not literule.small_print(j.get("product") or "")
-    pick = "omni" if rec else "omni360" if cheap else "lite"
-    opts = {"lite": "Veo 3.1 Lite", "omni360": "Omni 360p", "omni": "Omni 1.2 720p"}
-    return {"options": [f"{name} ≈{gen_credits(m, LITE_SECONDS) * n} เครดิต" + (" (แนะนำ)" if m == pick else "")
-                        for m, name in opts.items()],
-            "models": {name: f"--model {m}" for m, name in opts.items()},
-            **({} if cheap else {"note": "360p draws small print / keys wrong: tell Fix so if he picks it"}),
-            **({"why": "; ".join(adv.get("why") or [])} if rec else {})}
-
-
-OMNI_REC_RE = re.compile(r"Omni[^\n]*แนะนำ|แนะนำ[^\n]*Omni")
-
-
-def model_advice_gate(j, model=None):
-    """Board stamp: model_advice says omni -> board.txt must show Omni as (แนะนำ) (Fix chooses with that in front of
-    him). -> "omni" / "lite" recorded on the board (`new` then needs an explicit --model), None for 🎬."""
-    if j.get("mode") not in FLOW_MODES:
-        return None
-    adv = model_advice(j)
-    if adv.get("recommend") != "omni" or model in OMNI:
-        return adv.get("recommend")
+def board_shots(j):
+    """How many shots the board sells: the job's, else the count on its 📊 line."""
+    if j.get("shots"):
+        return len(j["shots"])
     try:
         with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
-            txt = f.read()
+            m = re.search(r"📊[^\n]*?(\d+)\s*ช็อต", f.read())
+        return int(m.group(1)) if m else 1
     except OSError:
-        txt = ""
-    if not OMNI_REC_RE.search(txt) and not os.environ.get("CLIPJOB_MODEL_OK"):
-        raise Refused("model_advice = omni (" + "; ".join(adv.get("why") or []) + ") but board.txt does not mark Omni "
-                      "(แนะนำ): put it on the 💳 line with its reason, re-send the board, and ask the model with "
-                      "`board --check`'s model_question options (Fix 12-11: Lite drew ta1208 / ad653 ~2x too big)")
-    return "omni"
+        return 1
+
+
+DRIVER_FIX, DRIVER_IU = "ฟิกกดเอง 📝", "ให้ไอยูกด 🤖"
+
+
+def approval_question(j, model=None, adv=None):
+    """THE question of a Flow job (Fix 2026-12-14: "ด่านตรวจให้ confirm หลายรอบเกินไป งานไม่ flow"): approve + who runs
+    Flow, in one tap. The model is never asked: he runs Omni 360p himself, IU runs Lite (14 of 14 evening answers took
+    the default; on 7 boards that advised Omni he tapped Lite 5 times). `model` = one he named in the order."""
+    n = board_shots(j)
+    his, ius = model or "omni360", model or DEFAULT_MODEL
+    name = {"lite": "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
+    cr = lambda m: gen_credits(m, LITE_SECONDS) * n                                         # noqa: E731
+    warn = ""
+    if (adv or {}).get("recommend") == "omni" and ius == "lite":
+        warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
+    title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
+    return {"question": f"บอร์ด {title} · {n} ช็อต {n * LITE_SECONDS} วิ ผ่านไหมคะ{warn}",
+            "choices": [f"ผ่าน + {DRIVER_FIX} ({name[his]} ≈{cr(his)} เครดิต)",
+                        f"ผ่าน + {DRIVER_IU} ({name[ius]} ≈{cr(ius)} เครดิต)", "แก้ storyboard", "ยกเลิก"]}
+
+
+def driver_of(answer):
+    """Who runs Flow, read from his answer to the board. -> "prompt" / "auto" / None (he did not say)."""
+    t = (answer or "").removeprefix("clarify: ")
+    his = "📝" in t or bool(turngate.TAKE_RE.search(t))
+    ius = "🤖" in t or (not his and bool(turngate.GIVE_RE.search(t)))
+    return "prompt" if his and not ius else "auto" if ius and not his else None
 
 
 def board_hands_check(j):
@@ -2573,6 +2711,66 @@ def order_images(j):
         return []
     got = [(int(m.group(1)), f) for f in os.listdir(d) if (m := ORDER_IMG_RE.match(f))]
     return [os.path.join(d, f) for _, f in sorted(got)]
+
+
+PHOTO_CMD = ["uv", "run", "-q", "--no-project", "--with", "rapidocr-onnxruntime", "--with", "opencv-python-headless<5",
+             "--with", "numpy", "python", os.path.join(HERE, "photopick.py")]
+PHOTO_SMALL = 600          # long side under this: said on the board
+
+
+def photo_pick(j, use=None, none=None):
+    """`clipjob.py photo`: the picture IU chose becomes <workdir>/ref1.jpg, whatever it is (photopick.py), and the job
+    says what it is. Fix 2026-12-14: the photo gate stopped orders over pictures that were all he could find."""
+    need_open(j)
+    if none:
+        j["photo"] = {"at": iso(), "verdict": "none", "why": none}
+        log(j, f"photo: none of the pictures shows the product ({none})")
+        return j["photo"]
+    imgs = order_images(j)
+    if not use:
+        if len(imgs) != 1:
+            raise Refused(f"{len(imgs)} pictures in {j['workdir']}: name the one that shows the WHOLE product best, off the "
+                          "intake sheet you already read: --use img1.jpg (a crop you made works too). An ad card is fine. "
+                          "Only when no picture shows this product: --none \"<why>\"")
+        use = imgs[0]
+    src = use if os.path.isabs(use) else os.path.join(j["workdir"], use)
+    if not os.path.exists(src):
+        raise Refused(f"no picture {src}")
+    out = os.path.join(j["workdir"], "ref1.jpg")
+    rc, o, err = run([*PHOTO_CMD, src, "--out", out])
+    try:
+        res = json.loads(o.strip().splitlines()[-1])
+    except (ValueError, IndexError):
+        res = {"error": f"rc {rc}: {(o + err)[-160:]}"}
+    if res.get("error"):                        # the check broke, the picture did not: use it as it is
+        if os.path.realpath(src) != os.path.realpath(out):
+            shutil.copy2(src, out)
+        res = {"verdict": "card", "px": [], "painted": [], "unchecked": res["error"]}
+    row = {"at": iso(), "file": out, "src": os.path.basename(src), **{k: res[k] for k in ("verdict", "px", "painted", "left", "unchecked")
+                                                                     if res.get(k)}}
+    small = bool(row.get("px")) and max(row["px"]) < PHOTO_SMALL
+    what = {"card": "ใช้การ์ดโฆษณาเป็นรูปอ้างอิง", "painted": "ใช้การ์ดโฆษณา ลบราคา/โปรออกแล้ว"}.get(row["verdict"])
+    if what or small:
+        bits = [b for b in (what, f"รูปเล็ก {row['px'][0]}×{row['px'][1]}" if small else "") if b]
+        row["line"] = f"📎 {' · '.join(bits)} (ทรงอาจเพี้ยนนิดหน่อย มีรูปโล่งๆ ส่งมาแทนได้)"
+    j["photo"] = row
+    log(j, f"photo: {row['src']} -> ref1.jpg ({row['verdict']})")
+    return row
+
+
+def photo_board_check(j, res):
+    """`board --check`: the 📎 line of an ad-card / small reference goes on the board; it is a note, not a question."""
+    line = (j.get("photo") or {}).get("line")
+    if not line:
+        return
+    try:
+        with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+            if "📎" in f.read():
+                return
+    except OSError:
+        return
+    res["photo_line"] = line
+    res["warning"] = "; ".join(x for x in (res.get("warning"), "add `photo_line` to board.txt before you send it") if x)
 
 
 def spec_scan(j):
@@ -3359,7 +3557,8 @@ def cmd_shots(j, spec_path):
     if not ks:
         raise Refused("no shot takes a new prompt: each one is submitted, in review or approved, and its shot<K>.txt "
                       "is the prompt Flow rendered (a regen Fix approves reopens that shot)")
-    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks)
+    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks,
+                               card=(j.get("photo") or {}).get("verdict") in ("card", "painted"))
     gates = {}
     for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
@@ -3508,6 +3707,21 @@ def send_review(j, k):
     s["review_sent"] = iso()
 
 
+def ad_card_gate(j, k, raw):
+    """His file reached `ready` without the copy `ingest` trimmed (his own path, or a 🤖 download he did for IU)."""
+    import adtail
+    try:
+        tail = adtail.find(raw)
+    except (OSError, ValueError):
+        return
+    if tail:
+        mine = (shot(j, k).get("attempts") or [{}])[-1].get("file_in")
+        raise Refused(f"{raw} ends on an editor's ad card ({tail[0]:.2f}-{tail[1]:.2f} s, dark and silent): "
+                      + (f"use the trimmed copy, --raw {mine}" if mine and os.path.exists(mine) and mine != raw else
+                         f"cut it first: ffmpeg -i {raw} -t {tail[0]:.3f} -c:v libx264 -crf 14 -pix_fmt yuv420p -c:a aac "
+                         "<workdir>/shotK_raw.mp4"))
+
+
 def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pixel_ok=None, parts_ok=None):
     if resend:
         if shot(j, k)["state"] != "in_review":
@@ -3522,6 +3736,7 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
         raise Refused(f"no such file: {raw}")
     if shot(j, k)["state"] != "submitted":
         raise Refused(f"shot {k} is {shot(j, k)['state']}, not submitted")
+    ad_card_gate(j, k, raw)
     if reviewed:
         return ready_reviewed(j, k, raw, frame, identity_arg, no_send)
     if j["mode"] == "hands" and (shot(j, k).get("scan") or {}).get("sig") != file_sig(raw):
@@ -3887,6 +4102,17 @@ def endcard_problems(final, rect=None):
             "endcard file; rebuild. ENDCARD_OK=1 only when that text is HUD / gameplay, not the title"]
 
 
+def black_tail_problems(final):
+    """A Flow clip that ends on black: the editor's ad card came through the post (its white logo would show too)."""
+    import adtail
+    try:
+        b = adtail.black_end(final)
+    except (OSError, ValueError):
+        return []
+    return [f"the final ends on black from {b:.2f} s (an editor's ad card left in): cut the raw shot there "
+            f"(`python3 {HERE}/adtail.py <raw>`), rerun the post"] if b is not None else []
+
+
 def job_paths(j, a, names=("final", "report", "gfx", "cover")):
     """A relative file arg that is not there from the shell's cwd is read from the job workdir: Hermes runs from
     /opt/data, so a bare `--cover cover.jpg` was refused as missing (live note, 2026-11-29)."""
@@ -3914,12 +4140,31 @@ def cover_problem(j, path):
     if i < 0:
         return (f"{path} is not the poster template (a frame, box art, or a poster that was re-saved / resized). Every "
                 f"mode uses the poster: {how}")
-    made = re.match(rb"poster-cover v\d+ spec=([^\x00\xff]*)", head[i:])
+    made = re.match(rb"poster-cover v\d+ spec=([^\x00\xff|]*)(?:\|hero=([^\x00\xff]*))?", head[i:])
+    hero = (made.group(2) or b"").decode("utf-8", "replace") if made else ""
     made = os.path.realpath(made.group(1).decode("utf-8", "replace")) if made else ""
     work, mine = os.path.realpath(WORK), os.path.realpath(j["workdir"])
     if made.startswith(work + os.sep) and made != mine and not made.startswith(mine + os.sep):
         return f"{path} was made from another job's spec ({made}): {how}"
-    return None
+    return hero_problem(j, path, hero) if j.get("mode") in FLOW_MODES else None
+
+
+LISTING_PIC_RE = re.compile(r"^file:(?:ref|img|off|listing|cut|plate|card)", re.I)      # a listing photo keeps its own name
+
+
+def hero_problem(j, path, hero):
+    """The cover's hero is a RAW frame. amd-5500gt and cear-wipes 2026-12-14: the hero was cut out of the finished clip,
+    so the poster carried half a subtitle and a pill under its own headline. `hero` = what the poster's mark says."""
+    raws = {os.path.realpath(f) for s in j.get("shots") or []
+            for f in [s.get("file"), *(at.get("file_in") for at in s.get("attempts") or [])] if f}
+    if LISTING_PIC_RE.match(hero) or os.path.realpath(hero) in raws:
+        return None
+    files = [f for f in (shot_file(s) for s in j.get("shots") or []) if f]
+    return (f"{path}: the hero is {'of unknown origin (' + hero[5:] + ')' if hero.startswith('file:') else hero or 'unmarked'}, "
+            "not a raw shot: a frame of the finished clip carries its subtitle and pills. Take it with `uv run --with numpy "
+            f"--with pillow python {HERE}/hero_pick.py {files[0] if files else '<raw shot>'} --times <3 moments> --out "
+            f"{j['workdir']}/hero.jpg` (crop with `hero_box` in the spec), or use a listing photo under its "
+            "own name (ref*/img*); then run make_poster_cover.py again")
 
 
 def cmd_deliver(j, a):
@@ -3947,6 +4192,8 @@ def cmd_deliver(j, a):
         probs.append(f"no cover {a.cover}")
     elif cover_problem(j, a.cover):
         probs.append("cover: " + cover_problem(j, a.cover))
+    if j["mode"] in FLOW_MODES and os.path.exists(a.final):
+        probs += black_tail_problems(a.final)
     if j["mode"] == "gameplay" and os.path.exists(a.final) and not os.environ.get("ENDCARD_OK"):
         probs += endcard_problems(a.final, endcard_rect(j, a.final))
     if a.style == "footage" and gfx and os.path.exists(a.final) and not endcard_rect(j, a.final):
@@ -4120,8 +4367,12 @@ def main(argv=None):
     s.add_argument("--rescan", action="store_true")
     s = sub.add_parser("intake"); s.add_argument("job"); s.add_argument("--product", required=True)
     s.add_argument("--link", default=""); s.add_argument("--mode", choices=MODES); s.add_argument("--workdir")
+    s.add_argument("--order", help="his order text, only when state.db does not hold it")
     s = sub.add_parser("idcheck"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("startframe"); s.add_argument("job"); s.add_argument("shot", type=int)
+    s = sub.add_parser("photo"); s.add_argument("job")
+    s.add_argument("--use", help="the picture that shows the whole product best (img2.jpg, or a crop in the workdir)")
+    s.add_argument("--none", help="why no picture shows this product (the only case Fix is asked)")
     s = sub.add_parser("size"); s.add_argument("job"); s.add_argument("text", nargs="?", default="")
     s.add_argument("--unknown", help="why no size exists (no unit in the title or any image)")
     s = sub.add_parser("tries"); s.add_argument("job"); s.add_argument("shot", type=int, nargs="?")
@@ -4179,6 +4430,8 @@ def main(argv=None):
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
     s = sub.add_parser("tool-gate", help=argparse.SUPPRESS); s.add_argument("--tool", default="")   # the plugin's
     s = sub.add_parser("turn-gate", help=argparse.SUPPRESS); s.add_argument("--session", default="")    # the plugin's
+    s = sub.add_parser("ask-gate", help=argparse.SUPPRESS); s.add_argument("--session", default="")     # the plugin's
+    s.add_argument("--args", required=True)
     s = sub.add_parser("turn-count", help=argparse.SUPPRESS); s.add_argument("--verdict", required=True)
     s = sub.add_parser("turn-tell", help=argparse.SUPPRESS); s.add_argument("--verdict", required=True)
     s = sub.add_parser("vision-more"); s.add_argument("job")
@@ -4207,6 +4460,14 @@ def main(argv=None):
             msg = timebox_gate(a.tool)
         except Exception as e:      # fail open
             print(json.dumps({"allow": True, "error": str(e)[:200]}))
+            return 0
+        print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
+        return 0
+    if a.cmd == "ask-gate":          # the plugin, before a clarify: never an error
+        try:
+            msg = ask_gate(a.session, json.loads(a.args))
+        except Exception as e:      # fail open: the question goes out, as before the gate
+            print(json.dumps({"allow": True, "error": f"{type(e).__name__}: {e}"[:200]}))
             return 0
         print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
         return 0
@@ -4253,6 +4514,7 @@ def main(argv=None):
             os.makedirs(j["workdir"], exist_ok=True)
             j["started"] = iso(workdir_started(j["workdir"], now(), lookback=INTAKE_LOOKBACK_S))
             log(j, "intake")
+            settled = read_order(j, a.order)
             ahead = jobs_ahead(j["job"])
             if ahead:
                 names = ", ".join(x["job"] for x in ahead)
@@ -4267,8 +4529,10 @@ def main(argv=None):
             if order_images(j):
                 spec_scan(j)
             save(j)
-            nxt = ("clipjob.py note <job> \"<done; next>\" after each stage (Q1, photo gate, board sent/approved); "
-                   "clipjob.py new <job> … after the board")
+            nxt = (f"{settled}. " + ("" if j.get("mode") == "gameplay" else
+                                     f"Pick the product picture with `clipjob.py photo {j['job']}` (never ask him for one). ")
+                   + "clipjob.py note <job> \"<done; next>\" after each stage (photo, board sent/approved); "
+                     "clipjob.py new <job> … after the board")
             sn = spec_next(j) if j.get("spec") else None
             if sn:
                 nxt = f"{sn}. Then: {nxt}"
@@ -4302,13 +4566,13 @@ def main(argv=None):
                         has = True
                     if not has:
                         res["warning"] = "board.txt's 💳 line does not quote credits_line — paste it verbatim"
-                adv = res.get("model_advice") or {}
-                omni_q = ("; the model question puts (แนะนำ) on Omni with one reason line: " + "; ".join(adv["why"])
-                          if adv.get("recommend") == "omni" and a.model not in OMNI else "")
-                if j["mode"] in FLOW_MODES and a.model not in OMNI:
-                    res["model_question"] = model_question(j, adv)
+                if j["mode"] in FLOW_MODES:
+                    res["approval_question"] = approval_question(j, a.model or (j.get("order") or {}).get("model"),
+                                                                 res.get("model_advice"))
+                    photo_board_check(j, res)
                 return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
-                            + omni_q + ", then clipjob.py board <job> --hook-id <id>"})
+                            + ", then clipjob.py board <job> --hook-id <id>, then ONE clarify = `approval_question` as "
+                              "printed (no model question, no driver question, no photo question)"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
                 raise Refused("board needs --hook-id: the hooks.md id of the hook on this board (`perf.py pick-hook`), "
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "
@@ -4319,18 +4583,23 @@ def main(argv=None):
             hook_board_check(j, a.hook_id)
             lite_board_check(j, a.model)
             shade_board_check(j)
-            adv = model_advice_gate(j, a.model)
+            adv = model_advice(j).get("recommend") if j["mode"] in FLOW_MODES else None
             t = iso()
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
             j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **({"advice": adv} if adv else {})}
             log(j, f"board sent (hook {a.hook_id})")
             spec_scan(j); save(j)
-            nxt = ("NOW ask approval + Q3 (one clarify), then wait. "
+            nxt = ("NOW one clarify with `approval_question` as printed, then wait. "
                    "`new` refuses until Fix replies after this moment (stamped after his answer = refused)")
             sn = spec_next(j)
-            return out({"job": a.job, "board": j["board"], **({"spec": j["spec"]} if sn else {}),
+            aq = ({"approval_question": approval_question(j, a.model or (j.get("order") or {}).get("model"), model_advice(j))}
+                  if j["mode"] in FLOW_MODES else {})
+            return out({"job": a.job, "board": j["board"], **aq, **({"spec": j["spec"]} if sn else {}),
                         "next": nxt + (f". {sn}" if sn else "")})
         if a.cmd == "new":
+            if not a.ref and os.path.exists(path_of(a.job)):
+                pic = (load(a.job).get("photo") or {}).get("file")
+                a.ref = [pic] if pic else []
             missing = [r for r in a.ref if not os.path.exists(r)]
             if missing:
                 d = os.path.dirname(missing[0]) or "."
@@ -4352,11 +4621,6 @@ def main(argv=None):
                         a.cast, a.kid, a.model)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
-            if ((board or {}).get("advice") == "omni" and not a.model and a.mode in FLOW_MODES
-                    and not os.environ.get("CLIPJOB_MODEL_OK")):
-                raise Refused("the board advised Omni (model_advice): pass the model Fix picked — --model omni / omni360, or "
-                              "--model lite when he tapped Lite / the question timed out. 12-10: ta1208 + ad653 were "
-                              "never asked and rendered on Lite at ~2x the real size")
             if old:
                 j = promote_intake(old, j)
                 log(j, "created (from intake)")
@@ -4368,9 +4632,20 @@ def main(argv=None):
                                              else f"unverified ({board.get('unverified')})"))
             os.makedirs(j["workdir"], exist_ok=True)
             j.setdefault("started", iso(workdir_started(j["workdir"], now())))
+            drv = driver_of((board or {}).get("answer")) if j.get("shots") else None
+            if drv:
+                set_production(j, drv)                   # his tap named it: no `production` call, no second question
             save(j)
             rates = {k: vo_rate(j, k) for k in range(1, len(j["shots"]) + 1)}
-            return out({**summary(j), **({"board": j["board"]} if j.get("board") else {}),
+            nxt = {}
+            if j.get("shots"):
+                todo = "" if j.get("real_size") else f"clipjob.py size {a.job} \"<listing size>\" | --unknown \"<why>\", then "
+                nxt = {"next": (f"{todo}write shots.json, clipjob.py shots {a.job} --spec <workdir>/shots.json, then "
+                                + (f"clipjob.py pack {a.job}" if drv == "prompt" else "skill flow-driver from shot 1"
+                                   if drv == "auto" else f"clipjob.py production {a.job} prompt (he named no driver: zero "
+                                                         f"spend), clipjob.py pack {a.job}")
+                                + ". Do it in this turn, without asking")}
+            return out({**summary(j), **nxt, **({"board": j["board"]} if j.get("board") else {}),
                         "vo_rate": {k: f"{r[0]} chars / {r[1]} s = {r[2]}/s" for k, r in rates.items() if r}})
         if a.cmd == "vision-more":
             j = load(a.job); res = vision_more(j, a.fix); save(j)
@@ -4425,6 +4700,14 @@ def main(argv=None):
                     nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
                             "different setting than those shot*.txt, said on the board")
             return out({"pick": pick, **info, **extra, "next": nxt})
+        if a.cmd == "photo":
+            j = load(a.job); row = photo_pick(j, a.use, a.none); save(j)
+            return out({"job": a.job, "photo": row,
+                        "next": ("ONE clarify: no picture shows this product — ask him for one (say what is missing)"
+                                 if row["verdict"] == "none" else
+                                 "the photo is settled: no question about it, no more crops. "
+                                 + (f"Put this line on the board: {row['line']} " if row.get("line") else "")
+                                 + "Go on with the board; `new` takes ref1.jpg by itself")})
         if a.cmd == "size":
             j = load(a.job); need_open(j)
             rs = set_real_size(j, a.text, a.unknown); save(j)
@@ -4548,7 +4831,7 @@ def main(argv=None):
             return out({**summary(j), "moved": moved, "cost": job_cost(j),
                         "next": (f"clipjob.py pack {a.job} --shot K for shot(s) {packed}: the prompt Fix holds names "
                                  "the old model" if packed and j["production"] == "prompt" else
-                                 "board / Q3 / pack quote the new cost")})
+                                 "board and pack quote the new cost")})
         if a.cmd == "reshape":
             secs = reshape(j, a.shots, a.seconds); save(j)
             return out({**summary(j), "seconds": secs, "cost": job_cost(j),
@@ -4688,9 +4971,10 @@ def main(argv=None):
                 if tag[0] != a.job:
                     raise Refused(f"reply belongs to job {tag[0]}, not {a.job}")
                 k = tag[1]
+            if not os.path.exists(a.file):
+                raise Refused(f"no file {a.file}")
             dst = ingest(j, k, a.file, a.credits, a.tries or parse_tries(a.caption))
-            os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copy2(a.file, dst)
+            cut = shot(j, k)["attempts"][-1].get("ad_cut")
             if upscale_360(dst):
                 log(j, f"shot {k}: 360p file scaled up to {MIN_W}x{MIN_H}")
             save(j)
@@ -4708,7 +4992,10 @@ def main(argv=None):
                     sent_sf = k + 1
                 except (Refused, OSError, ValueError) as e:
                     print(f"start frame for shot {k + 1} not sent: {e}", file=sys.stderr)
-            return out({**summary(j), "file": dst, "start_frame_sent": sent_sf if sf and sf["file"] else None,
+            return out({**summary(j), "file": dst,
+                        **({"ad_cut": f"{cut[0]:.2f}-{cut[1]:.2f} s of editor ad card removed from the job's copy; use "
+                                      "`file`, never the original"} if cut else {}),
+                        "start_frame_sent": sent_sf if sf and sf["file"] else None,
                         **({"start_frame": {kk: sf[kk] for kk in ("from", "faceless", "unchecked")}} if sf else {}),
                         "next": (f"clipjob.py ready {a.job} {k} --raw {dst} — Fix's reply is his review: no vision, no "
                                  "idcheck, the shot is approved at once" if fix_reviewed(j, k) else

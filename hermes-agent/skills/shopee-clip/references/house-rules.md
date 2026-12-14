@@ -7,13 +7,12 @@
 > (known edit ids, roster, last character), `/opt/data/clips/work/<job>` (job workdirs).
 
 ## Credits
-- **Model = Veo 3.1 Lite by default** (Fix 2026-12-09: Omni 1.2 costs ~3×, 1.1 is gone): 10 credits per
+- **Model = who runs Flow (Fix 2026-12-14): 📝 Omni 360p, 🤖 Veo 3.1 Lite.** Lite: 10 credits per
   generation, no Length control, every render ~8 s (190 frames = 7.917 s). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
   --seconds 8,8`), no `--seconds` on `new`. 50 credits/day = 5 Lite shots.
-- **Omni 1.2 Flash = Fix's pick, per job or per shot:** 3–10 s, 720p 3 credits/s, 360p 1 credit/s
-  (8 s = 24 / 8; `prompt-pack.md` → Omni 360p; 11–15 s bill double: never). Order word `omni` → `new --model omni --seconds …` (speech-sized); otherwise the model question at
-  the board (timeout = Lite; Omni tap → `new --model omni|omni360 --seconds` = the board's 8 s; later: `clipjob.py model`). Quote both
-  totals (`cost` → `total` + `other`). A refusal on one model → that shot on the other (`prompt-pack.md`).
+- **Omni 1.2 Flash:** 3–10 s, 720p 3 credits/s, 360p 1 credit/s (8 s = 24 / 8; `prompt-pack.md` → Omni 360p; 11–15 s bill
+  double: never). Never a question: an order word (`omni`, `lite`) → `new --model …`, later `clipjob.py model`. A refusal
+  on one model → that shot on the other (`prompt-pack.md`).
 - 📝: Fix sets the model in his Flow; `ingest` reads it off the file (7.917 s = Lite, whole seconds = Omni) and fixes
   the shot's model + estimate — a Lite file is 8 s by design, never a defect (post cuts its dead tail). Unproven on
   Lite (⚠️ on the board): chip + product ingredients together. Shot ≥2 never opens ON the start frame (same room,
@@ -72,8 +71,8 @@
 ## Talking to Fix
 - **An unanswered, timed-out or cancelled question = the zero-spend option**, re-asked at most once per silence.
   A reply that carries images or prose but no chosen option is input, not an answer: use the material, re-ask once,
-  hold at zero spend. New input (re-sent order, prose) re-opens the SAME ask once (approval+Q3, zero
-  spend till a tap; prose never approves) — no new intake/job, no Q1/Q2 already answered.
+  hold at zero spend. New input (re-sent order, prose) re-opens the SAME ask once (the board question, zero
+  spend till a tap; prose never approves) — no new intake/job, nothing already answered.
   **The answered questions of a partly answered clarify are his answers:** `note` each at once (driver, model,
   count/spec pick) so a timeout or resume never re-asks them; only the unanswered one is re-asked, once.
   A FLAG question follows the same rule (after the one re-ask times out, run `deliver` with
@@ -183,13 +182,13 @@ newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person).
   คงเจตนา แล้วบอกใน delivery — ห้ามพูดคำที่ label ปฏิเสธ ห้ามเปลี่ยนเงียบ.
 - **Shopee listing links usually hit a login wall.** Build the brief from Fix's text and images; never take price, stock
   or spec from an unreadable listing.
-- **Ad screenshots are storyboard input, not attachable references.** Vision-check every image for price, QR,
+- **A product-only photo beats an ad screenshot.** Vision-check every image for price, QR,
   watermark, claim text and the product's full silhouette; crop only inside clean product area. A reference under
-  ~1000 px is a drift risk: say so, and accept it only when Fix does (router step 5,
-  `references/product-image-prep.md` → Small-source crops).
+  ~1000 px is a drift risk: `clipjob.py photo` writes the 📎 board line, no question (router step 5); an ad card is used when
+  nothing better exists.
 - **An image with a real child or other person is not a salvage source.** If the product touches or sits beside a body,
-  drop the image and ask for a product-only photo: Flow refuses person-bearing references, and a child's pixels must
-  not reach the model.
+  crop to the product alone; no such crop in any picture = `clipjob.py photo <job> --none`, ask for a product-only
+  photo: Flow refuses person-bearing references, and a child's pixels must not reach the model.
 
 ## Encoding (delivery)
 - Every delivered clip is High / yuv420p / L4.0 with faststart; a multi-scene stitch must set

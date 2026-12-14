@@ -1,0 +1,144 @@
+"""A question that is already settled does not reach Fix (2026-12-14: "ด่านตรวจให้ confirm หลายรอบเกินไปงานไม่ flow"). Every question
+below is one IU really asked between 12-08 and 12-14."""
+import importlib.util
+import json
+import os
+import sqlite3
+
+import askgate as ag
+import pytest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+_spec = importlib.util.spec_from_file_location("clipjob_ask", os.path.join(HERE, "clipjob.py"))
+cj = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(cj)
+
+BOARD = ("บอร์ดนี้ผ่านไหมคะ? (1 ช็อต 8 วิ)", ["ผ่าน ลุยเลย", "แก้ storyboard", "ยกเลิก"])
+DRIVER = ("ให้ใครกด Flow คะ?", ["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈10 เครดิต)"])
+MODEL = ("เลือกโมเดลสำหรับคลิปนี้ค่ะ", ["Veo 3.1 Lite ≈10 เครดิต (แนะนำ)", "Omni 1.2 ≈24 เครดิต"])
+MODE = ("ออเดอร์ C-EAR ทิชชู่เปียก 120 แผ่น (8 วิ ตัวละครผู้หญิง) — เลือกโหมดไหนคะ",
+        ["🧑 presenter + graphic", "🎬 footage จากวิดีโอทางการ (0 เครดิต)", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)"])
+PHOTO = ("รูปการ์ดโปรโมตทั้ง 3 ใบยังไม่สะอาดพอเป็นรูปอ้างอิงสินค้าค่ะ ฟิกจะให้ทำยังไงต่อดี?",
+         ["ส่งรูปเคสกับคอมจริงที่ไม่มีโลโก้/ตัวหนังสือ/ราคา (แนะนำ)", "ใช้การ์ดโปรโมตเป็นแค่ storyboard"])
+FLAG = ("ตอนทำซับเจอ ASR flag 1 จุดที่ช่วง 4.98-5.24 วิ ระบบได้ยินเสียงสั้นๆ ว่า 'ร์ท' — ให้ส่งคลิปนี้เลยไหมคะ?",
+        ["ส่งคลิปนี้เลย (0 เครดิต)", "ยกเลิกงาน"])
+GO = ("ตัดโฆษณาแล้ว 8 วิ ให้ทำซับ/กราฟิก/ปก/แคปชันต่อไหม หรือ deliver ตามนี้เลย", [])
+
+
+@pytest.mark.parametrize("q,kind", [
+    (BOARD, "board"), (DRIVER, "driver"), (MODEL, "model"), (MODE, "mode"), (PHOTO, "photo"), (FLAG, "flag"), (GO, "go"),
+    (("cear-wipes: บอร์ดอนุมัติไว้เป็น Lite — ตอนฟิก gen ใน Flow เลือกโมเดลไหนคะ", []), "model"),
+    (("อยากได้คลิปยาวประมาณกี่วิคะ?", ["8 วิ (แนะนำ)", "16 วิ", "24 วิ"]), "length"),
+    (("บอร์ดส่งแล้วค่ะ", list('["ผ่าน + ให้ไอยูกด 🤖"]')), "letters"),
+    (("รูปสินค้าเป็นรูปเล็กประมาณ 142×553 px ทำ ref ได้ความละเอียดต่ำ ใช้ต่อได้ไหมคะ", ["1 ใช้ต่อได้", "2 ส่งรูปใหม่มาก่อน"]), "photo"),
+    # his: the board in one tap, a render that went wrong, credits, short footage, facts of the product, a covered face
+    (("บอร์ดส่งแล้วค่ะ", ["ผ่าน + ฟิกกดเอง 📝", "ผ่าน + ให้ไอยูกด 🤖", "แก้ storyboard", "ยกเลิก"]), "board"),
+    (("ช็อต 1 เสร็จแล้วค่ะ แต่ตัวเครื่องไม่ตรงกับรูปอ้างอิง", ["🔁 gen ใหม่ช็อต 1 (≈10 เครดิต)", "✅ ผ่าน", "ยกเลิก"]), None),
+    (("Flow แจ้ง Audio generation failed ซ้ำ 2 รอบ จะให้ทำต่อแบบไหนดีคะ?",
+      ["gen ภาพเงียบบน Veo 3.1 Lite", "เปลี่ยนไปใช้ Omni 1.2 Flash ≈24 เครดิต", "ส่ง prompt ให้ฟิกไป gen เอง"]), None),
+    (("เช็กคลิปทางการครบ 3 คลิปแล้ว เหลือช่วงสะอาดรวมแค่ 1.0 วิ (ไม่พอขั้นต่ำ 15 วิ) ให้ไปทางไหนต่อดีคะ?",
+      ["🧑 สลับเป็น presenter", "📦 สลับเป็น graphic ล้วน", "📹 เดี๋ยวส่งฟุตเทจให้เอง"]), None),
+    (("ชื่อสินค้าลง 65W แต่ในรูปโฆษณาเขียน 100W ให้ใช้เลขไหนคะ?", ["ไม่ใส่ตัวเลข", "ใช้ 65W", "ใช้ 100W"]), None),
+    (("ระบบขึ้น FLAG 1 จุด: ซับช่วง 0.11 วิ อาจบังหน้าเด็ก ส่งคลิปเลยไหมคะ?", ["ส่งคลิปเลย", "ขยับซับใหม่"]), None),
+    (("เสียงที่ Flow พูดจริงต่างจากบอร์ดค่ะ (ASR: สวัสดีค่ะ) ทำแบบไหนคะ?", ["ปรับซับตามเสียงจริง", "ส่งไฟล์ช็อต 1 ใหม่"]), None),
+    (("ออเดอร์ระบุ \"ตัวละครผู้หญิง\" แต่โหมด ✋ มือ+สินค้า ไม่เห็นหน้าเลย — จะเอายังไงดี", []), None)])
+def test_kinds(q, kind):
+    assert ag.kind(*q) == kind
+
+
+def call(*qs):
+    return {"questions": [{"question": q, "choices": c} for q, c in qs]}
+
+
+def test_board_model_and_driver_in_one_call_come_back_as_one_question():
+    msg, kinds = ag.gate(call(BOARD, DRIVER, MODEL), {"job": "a"})
+    assert kinds == ["driver", "model"] and "approval_question" in msg and "Q2" in msg and "Q1" not in msg
+    assert ag.gate(call(BOARD), {"job": "a"}) == (None, [])
+
+
+@pytest.mark.parametrize("q,ctx,blocked", [
+    (MODE, {"mode": "presenter"}, True), (MODE, {"mode": None}, False),
+    (PHOTO, {}, True), (PHOTO, {"photo": {"verdict": "card"}}, True), (PHOTO, {"photo": {"verdict": "none"}}, False),
+    (FLAG, {"flags": []}, True), (FLAG, {"flags": ["scene1: she says a price"]}, False), (FLAG, {"flags": None}, False),
+    (GO, {"flags": None}, True), (GO, {"flags": ["x"]}, False)])
+def test_a_settled_question_only(q, ctx, blocked):
+    assert bool(ag.gate(call(q), {"job": "a", **ctx})[0]) is blocked
+
+
+def test_the_third_ask_goes_through():
+    assert ag.gate(call(PHOTO), {}, ["photo"])[0] and not ag.gate(call(PHOTO), {}, ["photo", "photo"])[0]
+    assert ag.gate(call(PHOTO), {}, ["model", "model"])[0]
+
+
+def test_both_argument_shapes_are_read():
+    assert ag.questions({"question": "a", "choices": ["b"]}) == [("a", ["b"])]
+    assert ag.questions({"questions": ["a"]}) == [("a", [])] and ag.questions(None) == [] and ag.questions({}) == []
+
+
+# ---------------------------------------------------------------- clipjob.py ask-gate
+def chat(tmp_path, *rows):
+    p = str(tmp_path / "state.db"); c = sqlite3.connect(p)
+    c.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, tool_calls TEXT, "
+              "tool_name TEXT, timestamp REAL)")
+    for i, text in enumerate(rows):
+        c.execute("INSERT INTO messages (session_id, role, content, timestamp) VALUES ('s', 'user', ?, ?)", (text, 100.0 + i))
+    c.commit(); c.close()
+    return p
+
+
+ORDER = "ลองดู ทิชชู่เปียก ในราคา ฿99 ที่ Shopee https://s.shopee.co.th/AbCdEf ทำคลิป shopee 8 วิ ตัวละครผู้หญิง"
+
+
+@pytest.fixture
+def desk(tmp_path, monkeypatch):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
+    monkeypatch.setattr(cj, "ASK_LOG", str(tmp_path / "ask.json"))
+    return tmp_path
+
+
+def test_the_mode_he_wrote_is_not_asked_even_before_a_job_exists(desk):
+    db = chat(desk, ORDER)
+    assert "presenter" in cj.ask_gate("s", call(MODE), db=db)
+    assert cj.ask_gate("s", call(("เอาแบบไหนคะ", ["ก", "ข"])), db=db) is None
+    other = desk / "x"; other.mkdir()
+    assert cj.ask_gate("s", call(MODE), db=chat(other, "https://s.shopee.co.th/AbCdEf")) is None     # he named none
+    talk = desk / "y"; talk.mkdir()
+    assert cj.ask_gate("s", call(MODEL), db=chat(talk, "ช่วยเลือกโมเดลรถหน่อย")) is None                # not a clip at all
+
+
+def test_the_refusal_hands_over_the_one_board_question_and_counts(desk):
+    j = cj.intake_job("wipes", "ทิชชู่เปียก", workdir=str(desk / "w")); j["mode"] = "presenter"; os.makedirs(j["workdir"])
+    cj.save(j); db = chat(desk, ORDER)
+    msg = cj.ask_gate("s", call(BOARD, DRIVER, MODEL), db=db)
+    assert "ฟิกกดเอง 📝 (Omni 360p ≈8 เครดิต)" in msg
+    assert cj.ask_gate("s", call(DRIVER), db=db) and cj.ask_gate("s", call(DRIVER), db=db) is None
+    assert json.load(open(cj.ASK_LOG))["wipes"].count("driver") == 2
+
+
+def test_flags_come_from_the_newest_report(desk):
+    w = desk / "w" / "post"; w.mkdir(parents=True)
+    assert cj.newest_flags(str(desk / "w")) is None
+    (w / "report_old.json").write_text('{"flags": ["scene1: she says a price"]}'); os.utime(w / "report_old.json", (1, 1))
+    (w / "report.json").write_text('{"flags": []}')
+    assert cj.newest_flags(str(desk / "w")) == []
+
+
+def test_the_cli_fails_open(desk, capsys):
+    assert cj.main(["ask-gate", "--session", "s", "--args", "not json"]) == 0
+    assert json.loads(capsys.readouterr().out)["allow"] is True
+
+
+def test_the_plugin_refuses_a_settled_clarify(monkeypatch):
+    path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
+    if not os.path.exists(path):
+        pytest.skip("plugin source lives in the repo, not in the synced skills dir")
+    spec = importlib.util.spec_from_file_location("cvg_ask", path)
+    shim = importlib.util.module_from_spec(spec); spec.loader.exec_module(shim)
+    calls = []
+
+    class R:
+        stdout, returncode, stderr = json.dumps({"block": "no"}) + "\n", 0, ""
+    monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
+    assert shim._pre_tool_call("clarify", call(MODEL), session_id="s") == {"action": "block", "message": "no"}
+    assert calls[0][2:5] == ["ask-gate", "--session", "s"] and json.loads(calls[0][-1]) == call(MODEL)
+    R.stdout = '{"allow": true}\n'
+    assert shim._pre_tool_call("clarify", call(MODEL)) is None

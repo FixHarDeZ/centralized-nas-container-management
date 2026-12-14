@@ -1,6 +1,6 @@
 # Prompt pack (📝): Fix runs Flow, IU does everything else
 
-Use this when Fix picks 📝 at Q3, or when 🤖 falls back. Evidence for preferring it: one 2026-11-09 run passed
+Use this when Fix taps 📝 on the board, or when 🤖 falls back. Evidence for preferring it: one 2026-11-09 run passed
 when Fix submitted the same prompt and reference from his own browser. The bot-driven submits were
 flagged `unusual activity`. That is one run and the cause is unconfirmed, so 📝 is the safe default,
 not proof that 🤖 cannot work.
@@ -122,22 +122,23 @@ does not say — the ≥5 min gap between submits, the per-shot credit estimate,
 Fix's own submits spend his Flow credits like 🤖. `ingest` reads the model off his file (Lite = 7.917 s → 10;
 Omni = whole seconds → 3/s, at 360p 1/s) and records that estimate with `credits_est`, so the clip-log row has a number (it was
 `null` on six 📝 jobs of 11-19..22). A different real figure from Fix: `ingest --credits N`.
-Credits short after his Q3 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
+Credits short after his 🤖 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
 
-## Omni 360p (`--model omni360`, Fix 2026-12-14)
-Omni 1.2 rendered at 360p (1 credit/s: 8 s = 8), then Flow's own `720p Upscaled` download (0 credits, ~40 s). Measured
-on two shots next to their Lite originals (one take each): it followed the beats better and kept face, hair and Thai
-speech; small print came out wrong (the laptop's bezel logo read "ANAS", its numpad was gone) and the door rack lost a
-thin rod the prompt had not named. The upscale sharpens a wrong detail, it does not repair it.
-- **Fix picks it** from the model question at the board. `board --check` puts `(แนะนำ)` on it only for a product without
-  keys / a screen / a printed label; with its `note` present and Fix still choosing 360p, say the small-print risk in one
-  line. Clothes and bags as the product: not tried yet, so read the first shot's fabric pattern before the next gen.
+## Omni 360p = the model of every 📝 job (Fix 2026-12-14)
+Fix: "ถ้าเจนเองผมจะเซ็ตเป็น Omni 360p แล้ว upscale ในมือถือเองด้วย CapCut". `new` / `production … prompt` sets it by itself
+(1 credit/s: 8 s = 8) unless his order named a model; 🤖 goes back to Lite. It follows beats better than Lite and keeps
+face, hair and Thai speech; small print comes out wrong (a bezel logo read "ANAS") and a thin rod the prompt had not
+named was lost. An upscale sharpens a wrong detail, it does not repair it.
+- **CapCut adds a ~2 s ad card (black, text, silent) at the end.** `ingest` finds it, cuts it and only then reads model,
+  seconds and credits (`ad_cut` in its output, `scripts/adtail.py`); `ready` refuses a take that still ends on one, `deliver`
+  a black tail. Never trim by hand, never ask him about it. An ad card it missed (it has sound or a picture): cut the file at
+  the last real frame with ffmpeg, `ingest` the cut file, and note the job: the rule gets a test.
 - Name every thin part (rod, strap, hook) in the prompt's structure block.
-- 📝: the pack tells Fix to set `360p` and to download `720p Upscaled`. A raw 360x640 file is taken too: `ingest` scales
-  it to 720x1280 (softer than Flow's upscale).
+- 📝: the pack tells Fix to set `360p`. His CapCut file, Flow's `720p Upscaled` and a raw 360x640 are all taken (`ingest`
+  scales the raw one to 720x1280).
 - 🤖: `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
-- An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: when Fix says he used it on a
-  720p-planned shot, run `clipjob.py model <job> omni360 --shot K` before `ingest`, or the estimate is 3× too high.
+- An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →
+  `clipjob.py model <job> omni|lite --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
 - **Read the error dialog yourself with a vision call before telling Fix anything about credits.** The gateway's
@@ -168,8 +169,10 @@ thin rod the prompt had not named. The upscale sharpens a wrong detail, it does 
   the frame again (pack prints a `warn` for it), so that round would not test what you think it tests.
 
 ## Deliver acks (moved from the router, 2026-11-22)
-`deliver` refuses while the report has a flag Fix has not decided. Tell him each flag with its frame time; he
-picks "ส่งแบบนี้" or regen. As-is = `--ack "<flag text>=<his call>"` (logged), ONE `--ack` per flag: they append
+Since 2026-12-14 post settles ASR noise itself (`scripts/voiceflags.py`): a word Whisper misheard, an interpolated time, a
+number spelled out = a line in the report's `notes`, no flag; a line Flow never said loses its sub. What is left as a flag is
+his: a spoken price or link, a mostly different script, a sub over a face. `deliver` refuses while such a flag is open. Tell him
+each flag with its frame time; he picks "ส่งแบบนี้" or regen. As-is = `--ack "<flag text>=<his call>"` (logged), ONE `--ack` per flag: they append
 and each splits on its first `=`, so `|`-joining two flags in one `--ack` leaves the second undecided and the
 refusal repeats. Flags matching `auto-added` (an old report's auto pill) are informational — `deliver` skips them, so
 never spend a question on one. Each ack's KEY is matched as a SUBSTRING of the flag text, not as a paraphrase: a

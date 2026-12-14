@@ -31,6 +31,11 @@ Outputs: `subs.ass`, `pills.txt`, `out.mp4` (mastered, FB-safe High/yuv420p, fas
   - **Set `w_est` to the cutout's REAL width, `round(src_aspect × h)` — the figure `cutout_png` actually renders — never leave the default `h*0.8`.** The gate box and the rendered sticker are computed from different numbers, so for any product wider than 0.8× its height the box you check is narrower than the sticker you draw: `--check` passes and the sticker still lands on her. Take the aspect from the reference file before writing the plan.
 
 ## Run gate (read before any send)
+- One scene only: the whole chain in order is `presenter-single-scene-post.md`.
+- **ASR flags are settled in code since 2026-12-14 (`scripts/voiceflags.py`).** `notes` in report.json = known noise (misheard word,
+  interpolated time, a digit heard as its reading, a stray syllable under 0.3 s): no probe, no clarify, no `--ack`. A phrase
+  Flow never said: its sub is already removed. A flag that is still there = a spoken price / link, a script that is mostly
+  different, or a sub over a face: ask him once. The probe recipes below are for such a flag, or for a sub that looks wrong.
 - **Diff `subs.ass` against the plan's script FIRST (free, one grep) — the burned line is DERIVED, not copied.**
   Phrase text runs through `glue_numbers` → `thainum.display_numbers`, which rewrites Thai number words into
   digits, so a reading glued inside a longer word (the `ห้า` of `ห้าม` with the `มล` unit lookahead behind it)

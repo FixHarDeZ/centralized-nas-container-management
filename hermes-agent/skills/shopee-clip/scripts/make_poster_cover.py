@@ -70,7 +70,18 @@ BANNED = [
 ]
 
 
-MARK = "poster-cover v1 spec="                # clipjob.cover_problem() reads it: keep both in step
+MARK = "poster-cover v2 spec="                # clipjob.cover_problem() reads it: keep both in step
+HERO_MARK = b"hero-src="                      # hero_pick.MARK
+
+
+def hero_source(path):
+    """Where the hero picture came from: the video hero_pick.py took it out of, else `file:<name>`."""
+    with Image.open(path) as im:
+        note = im.info.get("comment") or b""
+    note = note if isinstance(note, bytes) else str(note).encode()
+    return note[len(HERO_MARK):].decode("utf-8", "replace") if note.startswith(HERO_MARK) else "file:" + os.path.basename(path)
+
+
 FACE_MIN = 120                                # px on a 720-wide frame; palms are boxed at 94-140, hence the next line
 FACE_SURE = 150                               # below this a hit counts only in the upper half of the picture
 INSET_R = {1: 135, 2: 120}                    # detail slots on a hero with a face
@@ -528,7 +539,9 @@ def main(argv=None):
     except (Bad, OSError, ValueError, KeyError, TypeError) as e:
         print(f"make_poster_cover: {e}", file=sys.stderr)
         return 1
-    img.save(a.out, quality=92, comment=(MARK + os.path.dirname(os.path.abspath(a.spec))).encode())
+    here = os.path.dirname(os.path.abspath(a.spec))
+    hero = hero_source(os.path.join(here, spec["hero"]))
+    img.save(a.out, quality=92, comment=f"{MARK}{here}|hero={hero}".encode())
     sheet, q = check_sheet(img, pics, os.path.splitext(a.out)[0] + "_sheet.jpg")
     labels = [c.get("label") for c in spec.get("circles") or []]
     print(json.dumps({"ok": True, "out": os.path.abspath(a.out), "size": list(img.size), "head": img.info.get("head"),

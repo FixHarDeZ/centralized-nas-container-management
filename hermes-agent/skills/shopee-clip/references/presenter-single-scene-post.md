@@ -1,0 +1,23 @@
+# 🧑 one scene (8 s): post-production chain
+For a job with ONE rendered scene. Several scenes: `presenter-post.md` → Two-scene recipe. `W` = `/opt/data/clips/work/<job>/post`,
+`S` = the scripts dir. Run every script under `uv run` as written: the base python has no numpy / cv2, and opencv 5 dropped the
+face cascade.
+
+1. **Layout.** `clipjob.py assemble-check <job>` prints the approved file (CapCut's ad card is already off): copy it to
+   `W/scene1_raw.mp4`, the product picture to `W/ref1.jpg`, write `W/plan.json`:
+   `{"scenes":[{"video":"scene1_raw.mp4","script":"<VO line exactly as on the board>","pills":[{"text":"<EN ≤2 words>","start":0.4,"end":2.2}]}],"xfade":0,"seam_whoosh":false,"model":"auto","trim":"auto","product":"ref1.jpg"}`
+2. **Subs + pills** (1–2 min, background it and poll):
+   `uv run -q --with faster-whisper --with numpy --with pillow --with pythainlp python S/post_presenter.py W/plan.json --workdir W --out W/out.mp4`
+   `notes` in `W/report.json` are settled, only `flags` are open. `NOTE: pill … moved` is fine.
+3. **Graphics:** `uv run -q --with numpy --with pillow --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/autogfx.py gfx W/out.mp4 --report W/report.json --out W/gfx.json --product W/ref1.jpg`
+   One sparkle sticker and no headline is a valid plan. Empty plan (`deliver` refuses it): `--headline "<EN ≤2 words>@<t0>-<t1>"` on a
+   clear window, or the hand element of `presenter-graphics.md` step 0b.
+4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
+   first with `--check` (writes no file), then without.
+5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <approved raw file> --times <3 product moments> --out W/hero.jpg`,
+   `W/cover_spec.json`, `uv run --with pillow python S/make_poster_cover.py W/cover_spec.json --out W/cover.jpg` (`poster-cover.md`).
+   Never a frame of `final.mp4`: it carries the sub and the pill, `deliver` refuses it.
+6. **Identity:** `uv run --with pillow python S/postsheet.py W/final.mp4 --out W/postsheet.jpg --ref W/ref1.jpg --every 1.5`, one vision
+   read: does the product match REF in every tile. A person at a tile's edge is the presenter.
+7. **Deliver** (router step 12). `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
+   repeat the spoken opener; a render on another model than the board's goes in `--notes`.

@@ -1,4 +1,4 @@
-"""Hermes plugin: the Shopee clip gates (vision budget + 🎬 time box + 🧑/📦/✋ post box + turn gate).
+"""Hermes plugin: the Shopee clip gates (vision budget + 🎬 time box + 🧑/📦/✋ post box + turn gate + question gate).
 
 Fix 2026-12-05: wallshelf-304 spent 1 h 53 min and 14 vision reads on one question; the job's budget of 6 was a
 printed warning only. Before every ``vision_analyze`` this shim asks the repo-owned skill script
@@ -20,6 +20,9 @@ into /opt/data/plugins/ + config ``plugins.enabled`` (hermes-agent/plugins/READM
 next turn with ``ctx.inject_message`` (config ``plugins.entries.clip-vision-gate.allow_gateway_injection: true``).
 ``clipjob.py turn-count`` counts it first (uncounted = not sent, so the cap always holds), ``turn-tell`` sends Fix one
 line after. One log line per turn end says what was decided.
+
+2026-12-14 (2): Fix: "ด่านตรวจให้ confirm หลายรอบเกินไปงานไม่ flow". Before a ``clarify`` the shim asks ``clipjob.py ask-gate``; a
+question his order, the board or a check already settled is refused with the command that answers it.
 """
 import glob
 import json
@@ -84,6 +87,11 @@ def _pre_tool_call(tool_name=None, args=None, session_id="", tool_call_id="", **
             url = str((args or {}).get("image_url") or "") if isinstance(args, dict) else ""
             return _ask(["vision-gate", "--session", session_id or "", "--call", tool_call_id or "", "--url", url],
                         TIMEOUT_S)
+        if tool_name == "clarify":
+            res = _ask(["ask-gate", "--session", session_id or "", "--args", json.dumps(args or {}, ensure_ascii=False)],
+                       TIMEOUT_S)
+            log.info("ask gate: session=%s %s", session_id, "refused: " + res["message"][:300] if res else "asked")
+            return res
         if tool_name in WORK_TOOLS and _job_open():
             return _ask(["tool-gate", "--tool", tool_name], TOOL_TIMEOUT_S)
     except Exception as e:  # fail open

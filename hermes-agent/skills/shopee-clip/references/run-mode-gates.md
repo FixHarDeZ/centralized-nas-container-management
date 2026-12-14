@@ -37,7 +37,7 @@ asked for.
 ## Board stamp
 - **Partial revision** (one concrete edit named, the rest of the clarify timed out): apply it, re-send + re-stamp the
   board, ask approval once; never wait for a fuller edit order that may not come. A question a `note` already
-  answers (Q3 driver, model) is left out of the re-ask.
+  answers is left out of the re-ask.
 - Run `clipjob.py board <job> --hook-id <id>` right after the board message goes out and BEFORE the approval
   clarify — every board sent, a revised board too (the newest stamp counts). `<id>` = the hook on THAT board
   (`hooks.md` id, or `custom-<slug>-N` for Fix's own line); every stamped id counts as used in `perf.py pick-hook`.
@@ -64,9 +64,9 @@ asked for.
   - Is the product installed in the position the shot needs (for example, on the microwave)?
     If the crop shows the part lying on cardboard, the generated product will be guessed, not copied.
   - Does it contain price, rating, UI chrome, a person or hands? Any of those disqualifies the crop.
-- When the crop shows the product in a different state from the shot, say so in the question
-  text with the credit cost, and ask once. An approval given with that risk stated is valid.
-- Never fill a missing reference with a guessed product. If the user declines, hold at zero spend.
+- When the crop shows the product in a different state from the shot, say so on the board's ⚠️ line; his approval covers it.
+- Text, a logo or a price on the picture is no reason to stop (`clipjob.py photo`, `product-image-prep.md` top). Only a missing
+  or wrong product is: never fill it with a guessed one.
 
 ## Close-out with no clip (router step 12b)
 Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปักตะกร้า จบงาน") while
@@ -78,7 +78,7 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
    re-order. His explicit skip waives the pipeline, not the honesty gates — do not re-ask for the videos.
 
 ## Talking to Fix: detail
-- **A real `FLAG` needs his call: one `clarify` carrying the flag with its frame time and the probe verdict, then
+- **An open `FLAG` (never a `notes` line: those are settled) needs his call: one `clarify` carrying the flag with its frame time and the probe verdict, then
   end the turn and wait** — never pass `--ack` while that clarify is live. When it times out, re-ask ONCE as ONE
   merged question (every pending flag plus any other open decision, ≤4 buttons; `house-rules.md` → Talking to
   Fix). If that re-ask also times out, run `deliver` with one `--ack "<flag>=zero-spend default (clarify timed

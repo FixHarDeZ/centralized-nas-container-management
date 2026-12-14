@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""What Fix's order already says: the mode, the cast, the length, the model, who runs Flow. Stdlib only.
+
+12-14: "ทำคลิป shopee 8 วิ ตัวละครผู้หญิง ฉากร้านขายคอม" was answered with "โหมดไหนดี?" on 3 of 4 evening orders, 5-10 min
+each. His order = "ลองดู <title> ในราคา ฿… ที่ Shopee <link> ทำคลิป shopee <what he wants>": only the words after the
+link are his; the title sells "gameplay mouse" and "มีดมือ" too.
+
+  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict"} with only the keys he named
+"""
+import json
+import re
+import sys
+
+LINK_RE = re.compile(r"https?://\S*?shopee\S*?(?=ทำคลิป|\s|$)", re.I)
+IMG_RE = re.compile(r"@image:\S+|\[The user sent an image[^\]]*\]?|\[If you need a closer look[^\]]*\]?")
+MODES = {
+    "gameplay": re.compile(r"gameplay|footage|ฟุตเ[ทต][จซ]?|คลิปทางการ", re.I),
+    "presenter": re.compile(r"presenter|พรีเซ[็]?น(?:เตอร์|ต์)|ตัวละคร|\bpresent\b", re.I),
+    "hands": re.compile(r"คลิปมือ|โหมดมือ|มือ\s*\+\s*สินค้า|(?:เห็น)?(?:แค่|แต่)มือ|ไม่เห็นหน้า", re.I),
+    "product": re.compile(r"graphic\s*ล้วน|ไม่มีคน|ภาพสินค้าล้วน", re.I),
+}
+FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
+CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
+SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
+MODEL = (("omni360", re.compile(r"omni\s*360|360\s*p", re.I)), ("omni", re.compile(r"omni", re.I)),
+         ("lite", re.compile(r"\blite\b|veo", re.I)))
+
+
+def tail(text):
+    """Fix's own words: after the basket link, else after "ทำคลิป", else the whole message."""
+    t = IMG_RE.sub(" ", text or "")
+    hits = list(LINK_RE.finditer(t))
+    if hits and t[hits[-1].end():].strip():
+        return t[hits[-1].end():].strip()
+    i = t.find("ทำคลิป")
+    return t[i:].strip() if i >= 0 else ("" if hits else t.strip())
+
+
+def read(text):
+    t = tail(text)
+    out = {}
+    got = [m for m, rx in MODES.items() if rx.search(t)]
+    if FAMILY_RE.search(t) and not set(got) - {"presenter"}:
+        out.update(mode="presenter", cast="family")
+    elif len(got) > 1:
+        out["conflict"] = got
+    elif got and not (got != ["gameplay"] and CHILD_RE.search(t)):     # a child in the clip is a cast he must name
+        out["mode"] = got[0]
+    m = SECS_RE.search(t)
+    if m and 3 <= int(m.group(1)) <= 60:
+        out["seconds"] = int(m.group(1))
+    for name, rx in MODEL:
+        if rx.search(t):
+            out["model"] = name
+            break
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps(read(sys.stdin.read()), ensure_ascii=False))

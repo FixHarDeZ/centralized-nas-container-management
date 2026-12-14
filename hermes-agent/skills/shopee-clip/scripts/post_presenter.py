@@ -40,6 +40,7 @@ import argparse, json, math, os, re, shutil, subprocess, sys, unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import thainum  # noqa: E402
+import voiceflags  # noqa: E402
 GP = os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips"))
 FONTS = os.path.join(GP, "fonts")
 MASTER = os.path.join(GP, "scripts", "master.sh")
@@ -668,6 +669,9 @@ def main():
             p["free_status"] = f["status"]
             if f["status"] == "SKIPPED" and p["status"] != "matched":
                 p["status"] = "SKIPPED"
+        raw_phr = [dict(p) for p in phr]             # the report keeps the script's own phrases
+        phr, vnotes = voiceflags.settle(phr, sil)
+        report.setdefault("notes", []).extend(f"scene{k+1}: {n}" for n in vnotes)
         terr, onset = timing_error(A, sil, D)
         D0 = D
         if plan.get("tail_trim", True):
@@ -721,35 +725,20 @@ def main():
               "cer": best["cer"], "cer_prompted": rp["cer"], "asr_text_prompted": rp["text"],
               "timing_from": "prompted" if A is rp["chars"] else "unprompted", "align_mode": mode, "char_match": round(sim, 3),
               "phrases_total": len(phrases),
-              "phrases_matched": sum(p["status"] == "matched" for p in phr),
-              "phrases_partial": sum(p["status"] == "partial" for p in phr),
-              "phrases_matched_unprompted": sum(p["free_status"] == "matched" for p in phr),
+              "phrases_matched": sum(p["status"] == "matched" for p in raw_phr),
+              "phrases_partial": sum(p["status"] == "partial" for p in raw_phr),
+              "phrases_matched_unprompted": sum(p["free_status"] == "matched" for p in raw_phr),
               "phrases": [{"text": p["text"], "status": p["status"], "free": p["free_status"],
                            "ratio": round(p["ratio"], 2),
-                           "t0": round(p["t0"], 2), "t1": round(p["t1"], 2)} for p in phr],
+                           "t0": round(p["t0"], 2), "t1": round(p["t1"], 2)} for p in raw_phr],
               "inserted_by_flow": ins, "speech_onset_err_s": onset, "pause_errors": terr,
               "boundaries_snapped": nsnap, "events": len(evs)}
         okp, oki, oknotes = auto_ok(phr, ins)
         report.setdefault("notes", []).extend(f"scene{k+1}: {n}" for n in oknotes)
-        for n_, p in enumerate(phr):
-            if n_ in okp:
-                continue
-            if p["status"] == "SKIPPED":
-                report["flags"].append(f"scene{k+1}: script phrase '{p['text']}' SKIPPED - no audio "
-                                       f"left for it between its neighbours; subtitle dropped")
-            elif p["status"] == "partial":
-                report["flags"].append(f"scene{k+1}: script phrase '{p['text']}' only {p['ratio']:.0%} heard "
-                                       f"@{p['t0']:.2f}-{p['t1']:.2f}s - Flow probably dropped part of it; the "
-                                       f"subtitle still shows the full phrase -> listen, reroll or edit")
-            elif p["status"] == "fallback":
-                report["flags"].append(f"scene{k+1}: script phrase '{p['text']}' timing interpolated "
-                                       f"{p['t0']:.2f}-{p['t1']:.2f}s (ASR spelled it differently, e.g. "
-                                       f"Latin brand name, or Flow garbled it) - listen to confirm")
-        for n_, i in enumerate(ins):
-            if n_ in oki:
-                continue
-            report["flags"].append(f"scene{k+1}: Flow said '{i['asr']}' @{i['t0']}-{i['t1']}s "
-                                   f"(ASR) - not in script, no subtitle shown")
+        vf, vn = voiceflags.judge(phr, ins, best["cer"], best["text"], script, okp, oki)
+        report["notes"].extend(f"scene{k+1}: {n}" for n in vn)
+        linked = any(f"scene{k+1}: she says a link line" in f for f in report["flags"])
+        report["flags"].extend(f"scene{k+1}: {f}" for f in vf if not (linked and "link line" in f))
         report["scenes"].append(st)
         gstart += D - (xf if k < len(scenes) - 1 else 0.0)
         sc["_T"], sc["_D"] = T, D

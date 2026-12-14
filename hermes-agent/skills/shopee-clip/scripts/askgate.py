@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Which questions to Fix are already settled (Fix 2026-12-14: "ด่านตรวจให้ confirm หลายรอบเกินไปงานไม่ flow เลย", "บางทีรูปผมหา
+ได้แค่นี้แต่ไม่ยอมให้ไปต่อ"). The Hermes plugin clip-vision-gate asks `clipjob.py ask-gate` before every `clarify`; a settled
+question is refused with the command that answers it. Pure functions, stdlib only.
+
+Always his: the board (approve / revise / cancel), mode when his order names none, where a 🎬 clip goes when clean
+footage is short, what to do with a render he saw go wrong, anything that spends credits again, price / variant facts.
+Unknown wording = let it through: a missed block costs one tap, a wrong one costs an order.
+"""
+import re
+
+BLOCK_MAX = 2                 # refusals per job and kind; the third ask goes through (the gate may be wrong)
+
+BOARD_RE = re.compile(r"ผ่าน|อนุมัติ")
+REVISE_RE = re.compile(r"แก้|ปรับ|ยกเลิก")
+MODEL_RE = re.compile(r"^\W*(?:\d+[.)]?)?\W*(?:\(?แนะนำ\)?\s*)?(?:google\s*)?(?:veo|omni|lite)\b", re.I)
+MODEL_Q_RE = re.compile(r"(?:เลือก|ใช้)?โมเดล\s*(?:ไหน|อะไร|ตัวไหน)|เลือกโมเดล", re.I)
+DRIVER_RE = re.compile(r"📝|🤖|ฟิก(?:ไป)?\s*(?:กด|gen|เจน)|ไอยู(?:ลอง)?\s*(?:กด|ทำใน|ขับ)", re.I)
+MODE_RE = {"presenter": re.compile(r"🧑|👩|presenter", re.I), "product": re.compile(r"📦|graphic\s*ล้วน", re.I),
+           "hands": re.compile(r"✋|มือ\s*\+"), "gameplay": re.compile(r"🎬|footage|ฟุตเ", re.I)}
+MODE_Q_RE = re.compile(r"โหมด|แบบไหน")
+SHORT_RE = re.compile(r"คลีน|สะอาด(?:รวม|จริง)|ต่ำกว่า|ไม่พอ|ไม่ถึง|สลับ|เปลี่ยนเป็น|ส่งฟุต|ยกเลิก")
+SECS_RE = re.compile(r"^\W*\d{1,2}\s*(?:วิ|s\b)", re.I)
+FLAG_RE = re.compile(r"\bASR\b|whisper|\bFLAG\b|ถอดเสียง|ได้ยิน|ตรวจเสียง|ตรวจจับได้|เสียงสั้น|แจ้งเตือน|ซับ(?:ขาด)?คำว่า|ไม่มีเสียงให้จับ|"
+                     r"เสียงพูดว่า", re.I)
+FACE_RE = re.compile(r"(?:บัง|ใกล้|ทับ)\s*(?:หน้า|ใบหน้า|สินค้า)")
+SCRIPT_RE = re.compile(r"ต่างจาก(?:บอร์ด|บท|สคริปต์)|ราคา|ลิงก์|ลิงค์|฿")
+PHOTO_RE = re.compile(r"(?:ส่ง|ขอ|ใช้|หา)\s*รูป|รูป(?:สินค้า|อ้างอิง|โฆษณา|การ์ด)|การ์ดโปร|ภาพอ้างอิง")
+PHOTO_BAD_RE = re.compile(r"สะอาด|ลายน้ำ|โปรโม|ราคา|ตัวหนังสือ|ข้อความ|ความละเอียด|รูปเล็ก|\d{2,4}\s*[x×]\s*\d{2,4}|โลโก้|ชัด")
+GO_RE = re.compile(r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้ย|มั๊ย|หรือ)|(?:ส่ง|deliver)\S*(?:\s\S+)?\s*(?:ไหม|มั้ย|ได้ไหม)|หรือ\s*deliver", re.I)
+GEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen|ไม่ตรงกับ|เพี้ยน|failed|error|เครดิตอีก", re.I)
+
+
+def questions(args):
+    """The clarify call's questions as [(text, [choices])], whichever shape the model wrote."""
+    args = args if isinstance(args, dict) else {}
+    rows = args.get("questions")
+    if not isinstance(rows, list):
+        rows = [args]
+    out = []
+    for r in rows:
+        if isinstance(r, str):
+            out.append((r, []))
+        elif isinstance(r, dict):
+            c = r.get("choices") or r.get("options") or []
+            c = [c] if isinstance(c, str) else [x.get("label", "") if isinstance(x, dict) else str(x) for x in c]
+            out.append((str(r.get("question") or r.get("text") or ""), c))
+    return [q for q in out if q[0] or q[1]]
+
+
+def kind(text, choices):
+    """board / letters / model / driver / length / mode / flag / photo / go, or None = not a settled kind."""
+    both = text + " " + " ".join(choices)
+    if len(choices) >= 8 and sum(len(c) <= 1 for c in choices) > len(choices) / 2:
+        return "letters"
+    if any(BOARD_RE.search(c) for c in choices) and any(REVISE_RE.search(c) for c in choices) and not GEN_RE.search(both) \
+            and not FLAG_RE.search(text):
+        return "board"
+    if len(choices) >= 2 and all(MODEL_RE.search(c) for c in choices) or not choices and MODEL_Q_RE.search(text):
+        return "model"
+    if len(choices) >= 2 and all(DRIVER_RE.search(c) for c in choices):
+        return "driver"
+    if len(choices) >= 2 and all(SECS_RE.search(c) for c in choices):
+        return "length"
+    modes = {m for c in choices for m, rx in MODE_RE.items() if rx.search(c)}
+    if len(modes) >= 2 and MODE_Q_RE.search(text) and not SHORT_RE.search(both):
+        return "mode"
+    if FLAG_RE.search(text) and not FACE_RE.search(text) and not SCRIPT_RE.search(text) and not re.search(r"prompt|error", text, re.I):
+        return "flag"
+    if not modes and PHOTO_RE.search(both) and PHOTO_BAD_RE.search(both) and not GEN_RE.search(text):
+        return "photo"
+    if GO_RE.search(text) and not GEN_RE.search(both) and not FACE_RE.search(text) and not modes:
+        return "go"
+    return None
+
+
+def verdict(k, ctx):
+    """The refusal for one question of kind `k`, or None. ctx: {job, photo, secs, mode, flags, production}: `mode` = named by
+    his order; `flags` = the open flags of the newest report.json (None = no report)."""
+    job = ctx.get("job") or "<job>"
+    if k == "letters":
+        return "the choices came out as single letters: pass `choices` as a JSON list of strings, not one string"
+    if k == "model":
+        return ("the model is never asked: 📝 = Omni 360p, 🤖 = Lite, or the one his order names. After a file is in, "
+                f"`clipjob.py status {job}` shows the model read off it")
+    if k == "driver":
+        if ctx.get("production"):
+            return f"who runs Flow is on the job already: {ctx['production']}. Go on with that"
+        return ("who runs Flow is part of the ONE board question: send a single `clarify` with exactly the "
+                f"`approval_question` of `clipjob.py board {job} --check` (question + its 4 choices)")
+    if k == "length":
+        return f"length is settled: {ctx.get('secs') or 8} s. Write it on the board; he can tap แก้ there"
+    if k == "mode" and ctx.get("mode"):
+        return f"his order already names the mode: {ctx['mode']}. Use it (`clipjob.py intake` / `new --mode {ctx['mode']}`)"
+    if k == "photo" and (ctx.get("photo") or {}).get("verdict") != "none":
+        if ctx.get("photo"):
+            return ("the picture is settled: use `ref1.jpg` and put the job's 📎 line on the board; never ask for a cleaner "
+                    "one (no clean cutout for a sticker = build without the sticker)")
+        return (f"a missing clean picture never stops a job: run `clipjob.py photo {job} --use <the picture that shows the "
+                "product best>` (price boxes are painted out) and go on. Only when NO picture shows the product, or it is a "
+                f"different product: `clipjob.py photo {job} --none \"<why>\"`, then ask him")
+    if k == "flag" and ctx.get("flags") == []:
+        return ("report.json has no open flag: a note is not a question. Deliver now and put it on deliver's --notes when "
+                "he should know")
+    if k == "go" and not ctx.get("flags"):
+        return ("he approved this job: do not ask whether to go on or deliver. Do the next step now "
+                f"(`clipjob.py status {job}`); deliver asks him nothing")
+    return None
+
+
+def gate(args, ctx, blocked=()):
+    """-> (message | None, [kinds refused]). One settled question refuses the whole call: he sees one clarify, not two."""
+    msgs, kinds = [], []
+    for i, (text, choices) in enumerate(questions(args), 1):
+        k = kind(text, choices)
+        why = verdict(k, ctx) if k else None
+        if why and list(blocked).count(k) < BLOCK_MAX:
+            msgs.append(f"Q{i} ({k}): {why}")
+            kinds.append(k)
+    if not msgs:
+        return None, []
+    return ("clarify refused, Fix was not asked. " + " | ".join(msgs) + ". Ask only what is left, in one `clarify`; "
+            "nothing left = go on in this turn"), kinds

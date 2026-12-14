@@ -28,3 +28,9 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
 
   Every turn end with an open job logs one `turn gate:` line (`grep "turn gate" /opt/data/logs/agent.log`).
   Off switch: set `allow_gateway_injection: false` + restart, or write `clipjob.py wait <job> "<why>"` for one job.
+
+  0.5.0 (2026-12-14) adds the **question gate**: before a `clarify` it asks `clipjob.py ask-gate`, which refuses a question
+  that is already settled (mode named in his order, length, model, a separate "who runs Flow", a cleaner picture, an ASR
+  note, "ทำต่อไหม" / "deliver ไหม") and returns the command that answers it. Rules: `skills/shopee-clip/scripts/askgate.py`; two
+  refusals per job and kind, the third ask goes out (`/opt/data/clips/ask-gate.json`). Every clarify logs one `ask gate:`
+  line (`grep "ask gate" /opt/data/logs/agent.log`).
