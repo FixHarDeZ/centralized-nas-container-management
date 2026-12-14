@@ -4110,3 +4110,15 @@ Tests 795 Mac / 817 container; synced ~00:00, no open job, IU idle, no restart. 
 - Sent to Telegram: a left/right picture + three finished clips (`work/rework-<job>/ai720/<job>_ai720.mp4`, same subs + graphics).
 - **Waiting for Fix's "ใส่เลย".** Then: only for a raw 360p file at `ingest` / `post_presenter`, in the background, fall back to today's scaling on failure or timeout, a "เอาเร็ว" skip, and one full clip timed on the
   NAS first (memory too: the box has 12 GB).
+
+## 2026-12-15 (2) 🛠 — Fix: "ใส่เลย ติดตั้งตัวขยาย AI บน NAS ให้ด้วย" · pushed `17f6b345`, **NOT synced yet** (job advice-aira-5060ti open)
+- **`scripts/ai_upscale.py` + `models/realesr-general-x4v3.onnx`:** `clipjob.py ingest` of a raw 360x640 file puts the plain 720p in place at once, tells Fix the minutes and sharpens the same file in the
+  background (nice 19, first to be killed on low memory, one clip at a time). Any failure leaves the plain file. 🤖 shots and 720p files never use it.
+- **Waiting:** `clipjob.py ai-wait JOB` (background + notify) wakes IU; `assemble-check` refuses while it runs; the turn gate lets her stop only with an `ai-wait` alive; `clip_heartbeat.py` tells Fix once when it
+  ended and nobody went on. "เอาเร็ว" in the caption = not started, later = `clipjob.py ai-skip JOB`. A repeated-line cut is made again from the AI file. AI minutes are their own line in the timing, not post work.
+- **Full clip on the NAS (cear-leather-car raw):** 192 frames in 27.8 min (8.7 s/frame, two post runs beside it), worker 502 MB, 720x1280 with sound, face and hair sharper, small print not repaired.
+- **Extra:** advice-a298 (น้องมุก) rebuilt from Flow's own `720p Upscaled` copy (`work/advice-a298/flow720/`), same subs + graphics, sent (message 21782); sharper than the AI, so the AI was not used there.
+Tests 812 Mac. **To do when the job is closed and IU is idle:** `make hermes-skills`; then check the live model's sha256 (`90c2d9f4…`), run the LIVE `ai_upscale.py start` on a 1 s 360p sample (the tests fake `spawn`,
+the full run used a scratch copy), tail `logs/ai-upscale.log`, set the Status line to live, tell Fix.
+**Watch:** first 📝 360p job: AI `done`? `took_min`? any "did not start / failed" in its events? Did `ai-wait` wake IU? Fix's word on the sharpness.
+**Seen:** advice-aira-5060ti has waited for Fix since 01:27: `deliver` refuses an empty graphics plan when the frame has no free wall. A rework may go out without graphics, a job may not. Proposal: let it deliver with a note.
