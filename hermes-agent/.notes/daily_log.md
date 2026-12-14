@@ -3763,7 +3763,7 @@ Blocked twice: both `gh` logins on the Mac answer 401 (Fix: `gh auth login -h gi
    reference AND the shot makes vision describe one from the other — MATCH even on big crops. So: quiz written from the
    reference alone, answered from the shot crops alone, answered again from the reference (self-check), compared in code;
    flagged only when 3 independent quizzes name the same part. Measured: standout take 1 6/6 flagged; swapped references
-   6/6 flagged; 8 takes that shipped/passed + msi (unseen) 0 flags in 46 runs. (2 quizzes: 3 false flags in 35 → 3 quizzes +
+   6/6 flagged; 7 good takes ×6 + msi (unseen, Fix approved it) ×4 = 0 flags in 46 runs. (2 quizzes: 3 false flags in 35 → 3 quizzes +
    no "which is larger / thin pattern" questions.) Only ONE real bad take exists to test on. `ready --identity match` over a
    flag needs `--parts-ok "<blind read's answer>"`; the follow-up read uses `shot<K>_parts.jpg` (shot crops only).
 4. **Size:** thickness (บาง / หนา / thin / thick + number) is not a size; only a thickness = refused. Replayed on all jobs: only
