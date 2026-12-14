@@ -3874,3 +3874,7 @@ is clean: one laptop, right wallpaper, two hands.
   low and `genrate` counts it as a 1-try Lite approve. Live record left alone.
 - Ported IU's live edit of SKILL.md (12:39-12:43): exact minimal post commands → `presenter-graphics.md` step 4.0; its "a video for a submitted shot is
   refused, run idcheck" workaround is dropped (no longer true); the comment rule was already in `hooks.md`.
+- **LIVE 12:52 (entries (3) + (4) together, one restart):** synced `b7f6079a` (container 703 passed), plugin 0.4.0, 4 config edits + injection permission
+  (`config.yaml.bak-20261214`), loader check OK, Telegram connected, `turn-gate` answers "no open job". Live edits stashed in the clone
+  (`pulled-live-edits-20261214`, all ported). **Not proven yet:** a real auto-continue and a real 🤖 → 📝 hand-over; first job:
+  `grep "turn gate" /opt/data/logs/agent.log`, no "injection denied".
