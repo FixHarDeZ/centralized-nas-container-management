@@ -18,7 +18,7 @@ face cascade.
    Each candidate is one `gfx` + one `--check` run; run them in sequence within one terminal call, not in parallel.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
-5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <approved raw file> --times <3 product moments> --out W/hero.jpg`,
+5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <approved raw file> --times 2.0,4.0,6.5 --out W/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),
    where `<approved raw file>` is the job's own shot file (`<workdir>/shotK_aN.mp4`, the `ready` source), NEVER `W/scene1_raw.mp4`
    (the post copy): `deliver` refuses a cover whose hero comes from that copy, and the cover then needs a second run.
    Give `cover_spec.json` the same absolute hero path,
@@ -27,4 +27,4 @@ face cascade.
 6. **Identity:** `uv run --with pillow python S/postsheet.py W/final.mp4 --out W/postsheet.jpg --ref W/ref1.jpg --every 1.5`, one vision
    read: does the product match REF in every tile. A person at a tile's edge is the presenter.
 7. **Deliver** (router step 12). `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
-   repeat the spoken opener; a render on another model than the board's goes in `--notes`.
+   repeat the spoken opener (a refusal names the earlier line it matched: write another angle, rerun with the same other flags); a render on another model than the board's goes in `--notes`.

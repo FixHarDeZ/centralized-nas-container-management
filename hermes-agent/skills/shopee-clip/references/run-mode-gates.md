@@ -78,6 +78,7 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
    re-order. His explicit skip waives the pipeline, not the honesty gates — do not re-ask for the videos.
 
 ## Talking to Fix: detail
+- His 🏁 tap goes in whole: `clipjob.py decide --text "🏁 จบงาน · <job>"`; without the job name it is refused.
 - **An open `FLAG` (never a `notes` line: those are settled) needs his call: one `clarify` carrying the flag with its frame time and the probe verdict, then
   end the turn and wait** — never pass `--ack` while that clarify is live. When it times out, re-ask ONCE as ONE
   merged question (every pending flag plus any other open decision, ≤4 buttons; `house-rules.md` → Talking to
