@@ -4062,3 +4062,10 @@ So 66–75 chars is a gamble, not a sure short clip (5.8 s once, 7.4–7.9 s fou
 Live skills `8fa5499f`, plugin 0.5.0, everything pushed; only notes commits after it. Nothing waits for a sync.
 **Next session:** `/hermes-clip-review` (mark 12-14 20:15) → the Watch lines of (11) and (12). **Open:** price badges with only ฿ / Thai / a bare number stay on the ref picture;
 🤖 Omni 360p never run in a real job; ✋ / 📦 voice length not enforced (one report on record); IU's stashes in the NAS clone can go after a good review.
+
+## 2026-12-14 (13) 🔎 — Fix: "upscale ผ่าน capcut แล้วได้ 720p จริง แต่ 360p ชัดกว่าอีก" (measured, nothing built)
+- **CapCut repeats frames:** Flow is 24 fps; his files came back 30 fps (cear-leather-car, i7: 45–46 of 234 frames are copies, 234 − 46 = 188 = the 24 fps count) and 25 fps (cear-wipes, 6 copies).
+  Our post then goes 30 → 24 fps blindly, so the delivered clip keeps copies and loses real frames: 31 of 140 (cear-leather-car) and 46 of 188 (i7) frames are copies. Clips he sent as raw 360p (amd, mat): 0.
+- Sharpness of CapCut vs raw cannot be compared on one clip: he never sent the 360p original of a CapCut clip. On frames, `ingest`'s own scale (amd) looks a little crisper than the raw one stretched.
+- **Proposed:** pack tip = send the 360p file as it is (or Flow's `720p Upscaled`), no CapCut; `ingest` drops repeated frames back to 24 fps when a CapCut file still comes; re-post of the 2 clips is free.
+  `advice-a298` (first real 🤖 Omni 360p) was open, at `submitting`, 23:07.
