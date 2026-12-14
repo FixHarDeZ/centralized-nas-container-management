@@ -3835,7 +3835,8 @@ typed "ต่อ" 10 times, 7 of them after a stop that was still IU's move. Not
 Config also gets `plugins.entries.clip-vision-gate.allow_gateway_injection: true`.
 
 **Backtest** on all 382 Telegram turn ends since 11-21: 23 nudges; every real stop caught (Butterbear ×5, MSI 12-14 09:32, create-go-16fan 12-09,
-ps2-hdd-175 11-24). About 10 of the rest are turn ends with an empty reply right before Fix's ✅ tap: not verified one by one.
+ps2-hdd-175 11-24). The other 12 are no turn ends: an empty assistant row written in the same instant as Fix's next message
+(context compaction rewrites rows), where Hermes fires no hook. No false positive among real turn ends.
 **Caught by the live job while building:** 12:25 Fix wrote "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง"; the record still said auto / submitted,
 so the gate would have pushed IU to keep going → `turngate.fix_gens`, checked against the live rows.
 
