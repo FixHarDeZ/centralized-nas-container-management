@@ -3996,3 +3996,26 @@ changes the 12-09 Lite default; small print / screens were worse at 360p in the 
 - Other 📝 files still on disk since 12-01 (9 more): no black tail.
 - **Proposal 4, sharpened (NOT built):** `ingest` finds a dark + silent tail (length past the plan as the second sign), cuts it in the job's own file BEFORE model / seconds / credits are read, logs it;
   📝 plan = `omni360`, pack text says so; `deliver` refuses a final with a black tail. Tests: this file (8.00 cut), the 9 clean ones (untouched). Replaces IU's paragraph.
+
+## 2026-12-14 (10) 🛠 — Fix: "ทำทั้งหมดตามที่ปรับได้เลย แล้วขึ้นระบบให้ด้วย" — all 7 proposals of (8)+(9) built, synced, plugin 0.5.0, gateway restarted 20:58 · live `0d2a930a`
+**What a Flow job asks him now: the board, once** (+ the mode, only when his order names none).
+1. **Photo never stops a job** — `clipjob.py photo <job> [--use img] [--none why]` → `ref1.jpg` (`scripts/photopick.py`), 📎 line for the board, `new` takes it without `--ref`;
+   ad card → `shotbuild.REF_GRAPHICS` line in every prompt. IU names the picture (auto-choice by least text was wrong on 4 of 6 real jobs). Price badges are painted out whole;
+   rapidocr reads neither ฿ nor Thai, so a badge with only those stays (0 of 121 pictures he sent lately had a price it could read).
+2. **Voice flags in code** — `scripts/voiceflags.py` (post_presenter): ASR noise / interpolated time = `notes`; a line Flow never said = sub removed; a number joins its unit.
+   Still a flag: spoken price / link, mostly different script, sub on a face. `product_build.py` (📦/✋, TTS) flags unchanged.
+3. **One question** — `board --check` → `approval_question`: ผ่าน + 📝 (Omni 360p) / ผ่าน + 🤖 (Lite) / แก้ / ยกเลิก. `new` reads the driver off his tap, sets production + model, prints `next`.
+   📝 = Omni 360p, 🤖 = Lite, a model he names wins (`model_pin`), switches follow. `intake` reads the order from state.db (`scripts/orderread.py`: 212 of 214 orders = the mode the job really had).
+   Gone: `model_question`, `model_advice_gate`, `new`'s "advised Omni" refusal. Length: the order's, else 8 s, never asked.
+4. **Ad tail** — `ingest` copies, cuts (`scripts/adtail.py`: dark AND silent to the end), then reads model / seconds / credits; `ready` refuses an uncut file, `deliver` a black tail.
+   Real files: cear-wipes 10.0 → 8.0 s; 9 others untouched.
+5. **Turn gate** — stop before the board / after his board answer = IU's move (`intake_step`); "ทำต่อไหม / หรือ deliver" is no wait on Fix; "ใช่ทำต่อให้จบเลย" counts.
+6. **Question gate** — plugin 0.5.0 `clarify` → `clipjob.py ask-gate` (`scripts/askgate.py`); 2 refusals per job + kind, then it goes out; log `ask gate:`.
+   Backtest on the 191 real questions since 12-08: 59 board + 21 of his own kinds pass, 45 driver + 40 model + 10 flag + 7 mode + 6 photo + 2 length + 1 broken choices are the settled kinds.
+7. **Cover hero** — `hero_pick.py` stamps its source, the poster carries it, `deliver` refuses a hero that is not a raw shot or a ref*/img* picture.
+**IU's live edits ported** (value words, kids button, hand ledger, uv lines, right-column sticker); `presenter-single-scene-post.md` kept, corrected (no manual trim, hero from raw, no clarify per ASR note). NOT ported: Thai pitch = refusal, hero from the final.
+IU's originals: `git stash` ×2 in the NAS clone.
+**Checked:** 770 tests on the Mac, 792 in the container; dry run in a scratch dir on the real amd order (intake → photo → board): mode + length read, ad card accepted, one question printed;
+the installed plugin asked through Hermes' own hook dispatch: the mode question refused, the board question let through. Telegram back 20:58:40.
+**Unproven until the first real job:** a whole job with one tap; ingest of a CapCut file sent by him; 🤖 after the new question; a real clip where a sub is removed. Watch `grep -E "ask gate|turn gate" /opt/data/logs/agent.log`.
+cear-wipes' clip-log row still says 30 cr (real 8); left as it is.
