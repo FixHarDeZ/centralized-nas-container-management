@@ -6,6 +6,9 @@ middle, no sound (cear-wipes 2026-12-14: an 8 s clip came back as 10.0 s, black 
 He asked that the card is always removed. The file's length decides its model and credits, so the card has to go
 before anything reads the file: it was logged as a 10 s Omni render, 30 credits for an 8-credit spend.
 
+The card comes in two shapes: silence to the end (cear-wipes), or an audio track that simply stops with the clip
+(cear-leather-car 2026-12-14: sound 8.02 s, picture 10.0 s; silencedetect sees nothing there and the card went through).
+
 A tail is cut only when the picture is dark AND the sound is gone from the same moment to the very end of the file.
 A clip that only fades out, or only goes quiet, stays as it is.
 
@@ -39,6 +42,14 @@ def duration(path):
     return float((v and v[0]) or (d.get("format") or {}).get("duration") or 0), audio
 
 
+def audio_len(path):
+    """Seconds the sound track really lasts (last packet), or None."""
+    p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "packet=pts_time,duration_time",
+                        "-of", "json", path], capture_output=True, text=True)
+    pk = [x for x in json.loads(p.stdout or "{}").get("packets") or [] if x.get("pts_time")]
+    return float(pk[-1]["pts_time"]) + float(pk[-1].get("duration_time") or 0) if pk else None
+
+
 def black_end(path, dur=None, min_s=0.2):
     """Start (s) of the dark stretch the video ends on, or None."""
     dur = dur or duration(path)[0]
@@ -50,15 +61,19 @@ def black_end(path, dur=None, min_s=0.2):
 
 
 def quiet_end(path):
-    """Start (s) of the silence the file ends on, or None."""
+    """Start (s) of the silence the file ends on (a track that stops early is silent from there), or None."""
+    dur, heard = duration(path)[0], audio_len(path)
+    if heard is None:
+        return 0.0
+    stops = heard if dur - heard > END_SLACK else None
     p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", path, "-vn", "-af",
                         f"silencedetect=noise={QUIET_DB}dB:d=0.3", "-f", "null", "-"], capture_output=True, text=True)
     starts, ends = QUIET_RE.findall(p.stderr), [float(x) for x in QUIET_END_RE.findall(p.stderr)]
     if not starts:
-        return None
+        return stops
     # ffmpeg 5+ closes the last silence at the end of the file, older ones leave it open
-    if len(ends) >= len(starts) and duration(path)[0] - ends[-1] > END_SLACK:
-        return None
+    if len(ends) >= len(starts) and min(dur, heard) - ends[-1] > END_SLACK:
+        return stops
     return max(0.0, float(starts[-1]))
 
 

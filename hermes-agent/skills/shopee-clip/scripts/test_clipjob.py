@@ -3422,19 +3422,20 @@ def test_a_card_prompt_tells_flow_the_graphics_are_no_part_of_the_product():
 
 
 # ---------------------------------------------------------------- CapCut's ad card (adtail.py)
-def _clip(path, pic, snd, extra=()):
+def _clip(path, pic, snd, extra=("-shortest",)):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", snd, *extra,
-                    "-pix_fmt", "yuv420p", "-shortest", str(path)], check=True)
+                    "-pix_fmt", "yuv420p", str(path)], check=True)
 
 
-@pytest.fixture
-def capcut(tmp_path):
-    """8 s of footage with sound + 2 s of white text on black in silence (cear-wipes 2026-12-14, 10.0 s)."""
+@pytest.fixture(params=["silence", "track stops"])
+def capcut(tmp_path, request):
+    """8 s of footage with sound + 2 s of white text on black: in silence (cear-wipes 2026-12-14) or with the sound
+    track over at 8 s (cear-leather-car the same evening: the card went through)."""
     if not shutil.which("ffmpeg"):
         pytest.skip("no ffmpeg")
     f = tmp_path / "capcut.mp4"
     _clip(f, "testsrc=s=720x1280:r=24:d=8,tpad=stop_duration=2:color=black,drawbox=x=260:y=600:w=200:h=60:color=white:t=fill:enable='gte(t,8)'",
-          "sine=d=8,apad=pad_dur=2")
+          *(("sine=d=8,apad=pad_dur=2",) if request.param == "silence" else ("sine=d=8", ())))
     return f
 
 
@@ -3456,6 +3457,8 @@ def test_a_clean_take_is_not_cut(tmp_path):
     assert adtail.find(str(f)) is None
     g = tmp_path / "dark_talk.mp4"; _clip(g, "color=black:s=360x640:r=24:d=6", "sine=d=6")      # dark but she still talks
     assert adtail.find(str(g)) is None
+    e = tmp_path / "short_track.mp4"; _clip(e, "testsrc=s=360x640:r=24:d=8", "sine=d=6", ())       # track over, picture goes on
+    assert adtail.find(str(e)) is None
     h = tmp_path / "quiet.mp4"; _clip(h, "testsrc=s=360x640:r=24:d=6", "anullsrc=d=6")           # silent but a picture
     assert adtail.find(str(h)) is None
 

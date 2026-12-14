@@ -12,9 +12,16 @@ face cascade.
 3. **Graphics:** `uv run -q --with numpy --with pillow --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/autogfx.py gfx W/out.mp4 --report W/report.json --out W/gfx.json --product W/ref1.jpg`
    One sparkle sticker and no headline is a valid plan. Empty plan (`deliver` refuses it): `--headline "<EN ≤2 words>@<t0>-<t1>"` on a
    clear window, or the hand element of `presenter-graphics.md` step 0b.
+   A pill the post script reports as `DROPPED` (her face fills its band) is placed as a headline here, never left out. Close-up
+   clips leave few clear windows: try a headline on a short window (≈0.8 s) at the clip's start first, then candidate windows
+   in turn, keeping the first `graphics_layer.py --check` that prints `layout OK` (a headline over the face is refused there).
+   Each candidate is one `gfx` + one `--check` run; run them in sequence within one terminal call, not in parallel.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
 5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <approved raw file> --times <3 product moments> --out W/hero.jpg`,
+   where `<approved raw file>` is the job's own shot file (`<workdir>/shotK_aN.mp4`, the `ready` source), NEVER `W/scene1_raw.mp4`
+   (the post copy): `deliver` refuses a cover whose hero comes from that copy, and the cover then needs a second run.
+   Give `cover_spec.json` the same absolute hero path,
    `W/cover_spec.json`, `uv run --with pillow python S/make_poster_cover.py W/cover_spec.json --out W/cover.jpg` (`poster-cover.md`).
    Never a frame of `final.mp4`: it carries the sub and the pill, `deliver` refuses it.
 6. **Identity:** `uv run --with pillow python S/postsheet.py W/final.mp4 --out W/postsheet.jpg --ref W/ref1.jpg --every 1.5`, one vision

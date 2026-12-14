@@ -22,8 +22,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   job has none — `intake --mode …` sets it there) → send the board → `clipjob.py board <job> --hook-id <id>`.** A 🧑/✋
   shot line without `มือ:` is refused there, before Fix sees the board — and `มือ:` must sit ON the shot line
   itself (the same physical line as `1. [P …]`, the only one `BOARD_SHOT_RE` matches): a hand plan written as
-  its own line underneath is invisible to the check and the row still refuses. The shot prompt then carries the same plan
-  as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check. The ledger walks item by item: the
+  its own line underneath is invisible to the check and the row still refuses.  The shot prompt then carries the same plan
+  as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check. The ledger row names the product in a
+  `products = <item name>` field (`left = …; right = …; products = <item> in left hand`) in every beat: a row without it is
+  refused by `shots`, and the word `label` in a spec is a refused style word (write `printed side` / `front side`). The ledger walks item by item: the
   product must be named in EVERY beat under the same item name until its close, so a beat that drops the item from the
   list (the item sits on a shelf, then appears in a hand with no transition) is refused even when the story is right.
   **The product is in her hand from the first frame; no หยิบขึ้นมา beat in a set full of its kind (Fix 2026-12-14).**
