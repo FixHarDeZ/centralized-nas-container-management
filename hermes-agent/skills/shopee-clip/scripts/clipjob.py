@@ -45,7 +45,11 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py ready JOB K --resend                   # the review message failed to send: send it again (no re-check)
   clipjob.py decide (--text "<Fix's button text>" | JOB K approve|regen)
                                                     # also 🤖 ไอยูกด Flow แทน · JOB (📝 -> 🤖) and 🏁
-  clipjob.py assemble-check JOB                     # approved files in shot order, exit 0 only when all approved
+  clipjob.py assemble-check JOB                     # approved files in shot order, exit 0 only when all approved and no AI
+                                                    # upscale is running
+  clipjob.py ai-wait JOB                            # returns when the AI upscale of his 360p file(s) is over: background +
+                                                    # notify_on_complete, then end the turn
+  clipjob.py ai-skip JOB                            # Fix says "เอาเร็ว": stop it, the plain 720p is used
   clipjob.py deliver JOB --final F.mp4 --report report.json --gfx gfx.json --hashtags "..." --cover C.jpg \
                          --caption "..." --post-hook "..." --comment "..." [--hook-id ID] [--category C] [--notes "..."] [--ack "<flag text>=<Fix's call>" ...]
                          # --post-hook = a NEW Thai hook for Fix's post (3rd copy button); refused when it repeats an
@@ -97,6 +101,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ai_upscale  # noqa: E402
 import turngate  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1180,6 +1185,7 @@ def post_work(j, t=None):
     start = max(decides)
     ev = [(_epoch(e["ts"]), e["msg"]) for e in j["events"]]
     spans = [(a, b) for a, b in job_asks(j, t)]
+    spans += [(st["asked"], st.get("ended") or t) for st in ai_states(j).values() if st.get("asked")]    # the machine's minutes
     for (et, m), nxt in zip(ev, [x for x, _ in ev[1:]] + [t]):
         if m.startswith("wait:"):
             spans.append((et, max(et, nxt)))
@@ -1344,6 +1350,7 @@ def turn_gate(session, t=None, db=None):
         return {"allow": True, "why": "session rows unreadable"}
     for j in jobs:
         j["_repack"] = [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)]
+        j["_ai"] = {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None
     return turngate.decide(jobs, turn, turn_log(), _epoch)
 
 
@@ -1820,6 +1827,107 @@ def upscale_360(path):
         raise Refused(f"360p file {path} could not be scaled up: {p.stderr.strip()[-200:]}")
     os.replace(tmp, path)
     return True
+
+
+# ---------------------------------------------------------------- AI upscale of a raw 360p file from Fix (ai_upscale.py)
+# Fix 2026-12-15: "ใส่เลย ติดตั้งตัวขยาย AI บน NAS ให้ด้วย". ~25 min per 8 s in the background; the plain 720p is in place from the
+# first second, so a failure or his "เอาเร็ว" costs nothing.
+FAST_RE = re.compile(r"เอาเร็ว|(?<!ไม่)(?<!ไม่ต้อง)(?:ด่วน|รีบ)")
+
+
+def ai_files(j):
+    """[(shot, file)] of the newest file of every shot whose AI upscale was started."""
+    files = [(s["k"], next((a["file_in"] for a in reversed(s.get("attempts") or []) if a.get("file_in")), None))
+             for s in j.get("shots") or []]
+    return [(k, f) for k, f in files if f and os.path.exists(ai_upscale.sidecar(f))]
+
+
+def ai_states(j):
+    return {k: ai_upscale.state(f) or {} for k, f in ai_files(j)}
+
+
+def ai_left(j):
+    """Minutes of AI work left on the job; they run one after another. 0 = nothing is running."""
+    return sum(st["left_min"] for st in ai_states(j).values() if st.get("state") in ai_upscale.OPEN)
+
+
+def ai_start(j, k, dst, caption=""):
+    """The file `ingest` just took, still 360x640: plain 720p now, the AI one in the background. -> its state, or None (not
+    started: he is in a hurry, or the switch is off)."""
+    if FAST_RE.search(caption or ""):
+        j["ai_off"] = True
+    raw = os.path.splitext(dst)[0] + "_360.mp4"
+    shutil.copy2(dst, raw)
+    upscale_360(dst)
+    log(j, f"shot {k}: 360p file scaled up to {MIN_W}x{MIN_H}")
+    if j.get("ai_off") or os.environ.get("CLIPJOB_NO_AI"):
+        return None
+    st = ai_upscale.spawn(raw, dst)
+    if st["state"] not in ai_upscale.OPEN:
+        log(j, f"shot {k}: AI upscale did not start ({st.get('why')}), the plain 720p is used")
+        return st
+    log(j, f"shot {k}: AI upscale started, ~{ai_left(j)} min")
+    notify(f"🔍 ช็อต {k} · {j['product']}\nกำลังขยายไฟล์ 360p ให้ชัดขึ้นด้วย AI ประมาณ {ai_left(j)} นาที เสร็จแล้วไอยูทำคลิปต่อเองค่ะ\n"
+           "ถ้ารีบ พิมพ์ว่า \"เอาเร็ว\" จะใช้แบบขยายธรรมดาแล้วทำต่อทันที", takeover_keyboard(j))
+    return st
+
+
+def ai_stop(j, why, keep_newest=False):
+    """Stop the AI work of this job (keep_newest: only the files a newer one replaced). -> shots that were running."""
+    newest, hit = dict(ai_files(j)), []
+    for s in j.get("shots") or []:
+        for f in {a["file_in"] for a in s.get("attempts") or [] if a.get("file_in")}:
+            if not (keep_newest and f == newest.get(s["k"])) and ai_upscale.skip(f, why):
+                hit.append(s["k"])
+    return sorted(set(hit))
+
+
+def ai_marker(j):
+    return os.path.join(j["workdir"], ".ai-wait")
+
+
+def ai_waiter(j):
+    """Is an `ai-wait` of this job running? It wakes IU when the work is over, so her turn may end."""
+    try:
+        return time.time() - os.path.getmtime(ai_marker(j)) < 60
+    except OSError:
+        return False
+
+
+def ai_wait(j):
+    while ai_left(j):
+        with open(ai_marker(j), "w"):
+            pass
+        time.sleep(5)
+    if os.path.exists(ai_marker(j)):
+        os.remove(ai_marker(j))
+
+
+def ai_settle(j):
+    """assemble-check: refuse while the AI still works; afterwards an approved file that `ready` cut a repeated line out of is
+    cut again from the sharper copy (the cut was made from the plain one)."""
+    left = ai_left(j)
+    if left:
+        raise Refused(f"the AI upscale still runs, ~{left} min. Run `clipjob.py ai-wait {j['job']}` in the background with "
+                      "notify_on_complete and end the turn: it wakes you. Fix is in a hurry (\"เอาเร็ว\") = "
+                      f"`clipjob.py ai-skip {j['job']}`, then this again")
+    for k, f in ai_files(j):
+        s, st = shot(j, k), ai_upscale.read(f) or {}
+        if st.get("settled"):
+            continue
+        if st.get("state") == "done":
+            if s.get("file") and os.path.abspath(s["file"]) != os.path.abspath(f):
+                gate, cut, _ = repeats_gate(f, os.path.join(j["workdir"], f"shot{k}.txt"))
+                if gate["ok"]:
+                    s["file"] = os.path.abspath(cut)
+                else:
+                    log(j, f"shot {k}: the repeat cut could not be redone on the AI file, the plain cut stays ({gate['note']})")
+            log(j, f"shot {k}: AI upscale done in {st.get('took_min')} min")
+        else:
+            log(j, f"shot {k}: plain 720p used, AI upscale {st.get('state')} ({st.get('why')})")
+            print(f"NOTE: shot {k} is the plain 720p, the AI upscale {st.get('state')}: {st.get('why')}. Go on with it.",
+                  file=sys.stderr)
+        ai_upscale.write(f, settled=True)
 
 
 def rendered_model(path, planned=None):
@@ -4434,6 +4542,8 @@ def summary(j):
         out["model"] = {s["k"]: MODELS[shot_model(s)] for s in j["shots"]}
     if j.get("stage"):
         out["stage"] = j["stage"]
+    if left := ai_left(j):
+        out["ai_upscale_min_left"] = left
     if j.get("fallback"):
         out["fallback"] = j["fallback"]
     if j.get("close"):
@@ -4512,6 +4622,8 @@ def main(argv=None):
     s = sub.add_parser("decide"); s.add_argument("job", nargs="?"); s.add_argument("shot", nargs="?", type=int)
     s.add_argument("decision", nargs="?", choices=["approve", "regen"]); s.add_argument("--text")
     s = sub.add_parser("assemble-check"); s.add_argument("job")
+    s = sub.add_parser("ai-wait"); s.add_argument("job")
+    s = sub.add_parser("ai-skip"); s.add_argument("job")
     s = sub.add_parser("deliver"); s.add_argument("job")
     for k in ("--final", "--hashtags", "--cover", "--caption"):
         s.add_argument(k, required=True)
@@ -5088,8 +5200,8 @@ def main(argv=None):
                 raise Refused(f"no file {a.file}")
             dst = ingest(j, k, a.file, a.credits, a.tries or parse_tries(a.caption))
             cut, copies = (shot(j, k)["attempts"][-1].get(x) for x in ("ad_cut", "copies_cut"))
-            if upscale_360(dst):
-                log(j, f"shot {k}: 360p file scaled up to {MIN_W}x{MIN_H}")
+            ai_stop(j, "a newer file replaced it", keep_newest=True)
+            ai = ai_start(j, k, dst, a.caption) if is_360(dst) else None
             save(j)
             sf = next_start_frame(j, k, dst)
             sent_sf = None
@@ -5110,6 +5222,10 @@ def main(argv=None):
                                       "`file`, never the original"} if cut else {}),
                         **({"copies_cut": f"{copies} frames the editor's export showed twice are out of the job's copy "
                                           "(24 fps again); use `file`, never the original"} if copies else {}),
+                        **({"ai_upscale": f"running, ~{ai_left(j)} min for the job, Fix was told. `file` is usable now (plain "
+                                          "720p) and turns sharper in place. Go on with `next`; when every shot is approved "
+                                          f"run `clipjob.py ai-wait {a.job}` in the background (notify_on_complete) and end "
+                                          "the turn"} if ai and ai["state"] in ai_upscale.OPEN else {}),
                         "start_frame_sent": sent_sf if sf and sf["file"] else None,
                         **({"start_frame": {kk: sf[kk] for kk in ("from", "faceless", "unchecked")}} if sf else {}),
                         "next": (f"clipjob.py ready {a.job} {k} --raw {dst} — Fix's reply is his review: no vision, no "
@@ -5131,9 +5247,22 @@ def main(argv=None):
             res = cmd_ready(j, a.shot, a.raw, a.frame, a.no_send, a.resend, a.identity, a.pixel_ok, a.parts_ok); save(j)
             return out(res)
         if a.cmd == "assemble-check":
-            files = assemble_files(j)
-            print("\n".join(files))
+            assemble_files(j)
+            ai_settle(j); save(j)
+            print("\n".join(assemble_files(j)))
             return 0
+        if a.cmd == "ai-wait":
+            ai_wait(j)
+            return out({"job": a.job, "ai_upscale": {k: {x: st.get(x) for x in ("state", "took_min", "why") if st.get(x)}
+                                                     for k, st in ai_states(j).items()},
+                        "next": (f"clipjob.py assemble-check {a.job}, then the post, through to deliver"
+                                 if all(s["state"] == "approved" for s in j["shots"]) else f"clipjob.py status {a.job}")})
+        if a.cmd == "ai-skip":
+            need_open(j)
+            j["ai_off"] = True
+            hit = ai_stop(j, "Fix is in a hurry")
+            log(j, f"AI upscale off for this job (stopped on shots {hit or '-'}): the plain 720p is used"); save(j)
+            return out({"job": a.job, "stopped_shots": hit, "next": f"clipjob.py assemble-check {a.job}, then the post"})
         if a.cmd == "deliver":
             d = cmd_deliver(j, a); save(j)
             try:
@@ -5157,6 +5286,7 @@ def main(argv=None):
                                 + f": Fix's {CLOSE_BTN} tap or the timer runs clipjob.py close in {CLOSE_S // 60} min"})
         if a.cmd == "cancel":
             need_open(j)
+            ai_stop(j, "job cancelled")
             j["status"] = "cancelled"; log(j, f"cancelled: {a.reason}"); save(j)
             notify(f"ยกเลิกงาน {a.job} แล้วค่ะ")
             return out({**summary(j), "spent_shots": spent_shots(j)})

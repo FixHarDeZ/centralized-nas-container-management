@@ -144,8 +144,9 @@ brand/model of the same type (note it).
 
 ## Rework of a delivered clip from a new file (2026-12-14, three clips)
 Only when Fix asks for it. Find the job by a frame (product + presenter; unclear = ask which, before any work), take the VO line from its
-`shots.json` (`vo`) and its `ref1.jpg`, run `presenter-single-scene-post.md` steps 2–4 on the file as `scene1_raw.mp4` (`post_presenter.py` scales 360p;
-`send_clip.py` refuses a file under 540p, Shopee does too). His sharper option: the clip again from Flow as `720p Upscaled`.
+`shots.json` (`vo`) and its `ref1.jpg`, run `presenter-single-scene-post.md` steps 2–4 on the file as `scene1_raw.mp4`. A raw 360x640 file first: `S/ai_upscale.py start <raw360> W/scene1_raw.mp4`,
+one line to Fix (~25 min, "เอาเร็ว" = `… skip W/scene1_raw.mp4`), then `… wait W/scene1_raw.mp4` in the background with notify_on_complete (a failure leaves the plain 720p:
+go on). `send_clip.py` refuses a file under 540p, Shopee does too. His sharper option: the clip again from Flow as `720p Upscaled`.
 No graphic fits (pill DROPPED, headline gives `events=0`) = send it and say so. Deliver with `send_clip.py`, one-line caption: no job row is open.
 
 ## Mode cues (router Q1, IU live edit 2026-12-10)

@@ -23,6 +23,7 @@ os.environ["CLIPJOB_NO_TEXTSWEEP"] = "1"                       # uv + RapidOCR p
 os.environ["CLIPJOB_NO_SCALE"] = "1"                            # uv + OpenCV + a vision call per ready; tested on its own
 os.environ["CLIPJOB_LOOK_OK"] = "1"                             # fixture jobs have no looks file; test_look_gate_* unset it
 os.environ["CLIPJOB_NO_TIMER"] = "1"                            # no test leaves a 5-minute close sleeper behind
+os.environ["CLIPJOB_NO_AI"] = "1"     # no background AI upscale of a fixture clip; tested in test_ai_upscale.py
 os.environ["CLIPJOB_NO_TG"] = "1"     # no unpatched send reaches the real bot: the container gate holds the token
 cj.DOWNLOADS = []                                               # nor deletes from the real Downloads dirs
 cj.DIR = tempfile.mkdtemp(prefix="clipjob-jobs-")               # main() sweeps DIR: never the real jobs dir

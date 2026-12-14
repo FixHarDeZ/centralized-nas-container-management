@@ -76,6 +76,12 @@ def iu_step(j):
     if any(s["state"] in FIX_STATES for s in shots):
         return None
     s = next((s for s in shots if s["state"] != "approved"), None)
+    if s is None and j.get("_ai"):
+        if j["_ai"]["waiter"]:
+            return None
+        return ("กำลังขยายภาพด้วย AI ยังไม่ได้ตั้งตัวรอ",
+                f"the AI upscale runs ~{j['_ai']['left']} more min and nothing will wake you: start `clipjob.py ai-wait {job}` "
+                "with terminal(background=true, notify_on_complete=true), then you MAY end the turn")
     if s is None:
         return ("เหลือทำ post กับส่งคลิป",
                 f"every shot is approved and nothing is delivered: `clipjob.py status {job}`, then finish the post "

@@ -131,12 +131,19 @@ face, hair and Thai speech; small print comes out wrong (a bezel logo read "ANAS
 named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **CapCut is out of the flow** (Fix: "capcut เลิกใช้ใน flow เราไปเลยนะ"): never name it, offer it or ask for it. Measured on three clips, its
   export lost about half of the fine detail and showed frames twice. The 720p file comes from Flow's free `720p Upscaled` download
-  (same frame of advice-a298: far sharper than `ingest`'s own scaling), else he sends the 360p file as it is and `ingest` scales it.
+  (same frame of advice-a298: far sharper than `ingest`'s own scaling), else he sends the 360p file as it is and `ingest` scales it (next bullet).
+- **AI upscale of his raw 360p file** (Fix 2026-12-15, `scripts/ai_upscale.py`, 0 credits, ~25 min per 8 s clip, several shots one after
+  another). `ingest` puts a plain 720p in place at once, starts the AI in the background and tells Fix the minutes itself; the same
+  file turns sharper in place when it is done. Go on with `ready` and the next shot's start frame. Every shot approved → `clipjob.py ai-wait <job>` with
+  `terminal(background=true, notify_on_complete=true)`, end the turn, and it wakes you: `assemble-check`, post, deliver in that turn.
+  "เอาเร็ว" / "ด่วน" in his caption = never started; said later = `clipjob.py ai-skip <job>` and go on with the plain file. A failure does the
+  same by itself (`assemble-check` prints a NOTE): no second try, no question to him. It sharpens faces, hair and edges, it does not
+  repair small print. A 720p file and a 🤖 shot never use it.
 - A file that went through an editing app anyway is repaired without a word: `ingest` cuts a dark silent ad card at the end (`ad_cut`) and
   drops repeated frames (`copies_cut`, back to 24 fps) before it reads model, seconds and credits (`scripts/adtail.py`); `ready` refuses a take that
   still ends on the card, `deliver` a black tail. A card it missed: cut the file at the last real frame with ffmpeg, `ingest` that, note the job.
 - Name every thin part (rod, strap, hook) in the prompt's structure block.
-- 📝: the pack tells Fix to set `360p`. A raw 360x640 (`ingest` scales it to 720x1280) and Flow's `720p Upscaled` are both taken.
+- 📝: the pack tells Fix to set `360p`. A raw 360x640 (`ingest` scales it) and Flow's `720p Upscaled` are both taken.
 - 🤖: IU sets 360p and saves Flow's free `720p Upscaled` copy herself (0 credits): `submitted` prints the
   command; `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
 - An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →
