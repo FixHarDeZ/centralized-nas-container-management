@@ -24,7 +24,8 @@ shots.json:
   ]
 }
 `size` (every Flow mode, Fix 2026-12-11 "size สินค้าไม่ค่อยตรงกับของจริง"): the real size in WORDS against the
-hand / body (no digits: Flow paints numerals and size numbers never reach the clip). Lite drew small rigid products
+hand / body (no digits, a model number like `16-inch` included: write `a big-screen laptop`; Flow paints numerals and
+size numbers never reach the clip). Lite drew small rigid products
 ~1.4-2x too big and let them grow inside one shot when no prompt said how big they are.
 Family cast (references/kids-mode.md): the mother/child lines are added from the job; the spec writes none.
 """

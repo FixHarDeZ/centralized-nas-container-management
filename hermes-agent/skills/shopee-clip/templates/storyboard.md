@@ -23,7 +23,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   shot line without `มือ:` is refused there, before Fix sees the board — and `มือ:` must sit ON the shot line
   itself (the same physical line as `1. [P …]`, the only one `BOARD_SHOT_RE` matches): a hand plan written as
   its own line underneath is invisible to the check and the row still refuses. The shot prompt then carries the same plan
-  as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check.
+  as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check. The ledger walks item by item: the
+  product must be named in EVERY beat under the same item name until its close, so a beat that drops the item from the
+  list (the item sits on a shelf, then appears in a hand with no transition) is refused even when the story is right.
+  Name the item's resting place in beat 1 ("rests on the shelf in front of her") so the first hand has something to pick up.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
 - Shot length (Fix 2026-12-09): **Veo 3.1 Lite (default) renders every shot ~8 s for 10 credits, no seconds

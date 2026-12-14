@@ -336,7 +336,13 @@ The poster template and nothing else: `references/poster-cover.md` → `S/make_p
 2. Make a frame sheet at each element's start + 0.3 s.
    **An element the sheet cannot make out is settled by a WINDOW DIFFERENTIAL, not a zoom read:** sample the
    element's own rect at one time INSIDE its window and one time just OUTSIDE it — content present inside and
-   absent outside (or the reverse) proves it rendered, in one PIL pass over two ffmpeg frames. The zoom read is
+   absent outside (or the reverse) proves it rendered, in one PIL pass over two ffmpeg frames. **Name the
+   element's ACTUAL rendered colour in the sheet question: a vector sticker defaults to `color: yellow`
+   (`sticker_ev`), so a question that pre-describes it as white makes the reader answer about a sticker that
+   does not exist and report your own yellow shape as "not the sticker". When the read comes back ambiguous
+   anyway, the differential settles it free — count that hue over the element's rect at one time inside its
+   window and one outside (yellow: `r>190 and g>160 and b<130 and (r−b)>90`); a spike inside only = rendered.**
+   The zoom read is
    for what pixels cannot answer (is that cut-out the RIGHT product, is a face under it), so spend it only when
    the differential is inconclusive.
 3. Vision-check the sheet:
@@ -461,6 +467,12 @@ Practical slots:
 - **Never guess coordinates.** Guessed coordinates put headlines on faces and rings on empty space.
   - Faces and empty sides come from `layout_probe.py`.
   - A callout TARGET (pump, cap, label part) still needs a point on the real frame at the element's time — but **budget exactly ONE coordinate ask** (gridded frame, cyan lines every 100 px, labels carrying parent-frame coords). To cover several points inside that one ask (a callout target AND a CTA-hand sticker), `vstack` the frames into a single image with the grid and y-labels drawn per panel — each panel's labels restart from its own top — and name the panels A/B in the question: multiple points, one round. Vision replying with prose instead of numbers happens often enough that a second rephrasing burns the run: when the answer carries no `(x,y)`, drop the geometry-dependent element (callout ring, endcard) and keep headlines + stickers + pills + subs. **And REJECT any coordinate that falls outside the 720×1280 frame** — a box edge past x720 or a point at x850 means the read invented geometry, which is the prose failure in numeric clothing: drop the element rather than trusting a number that cannot exist. That is still a complete graphics pass; a ring on a guessed point is a defect Fix sends back.
+  - **When the only legal text slot is a strip that may hold the product (face_bottom → sub_top), fold the
+    PROPOSED TEXT BOX into that same coordinate ask:** one gridded frame question then returns the product's
+    bbox AND a YES/NO for the box, so the drop decision costs no extra round. A box whose rect lands on the
+    product is a DROP, never a placement — centred text over the screen or cover hides the very thing the shot
+    exists to show — and the ladder ends on the board-promised vector sticker (which keeps the plan non-empty
+    for `deliver`), with the text promise named in the delivery.
   - **Consult `report.json`'s sub timeline BEFORE spending the ask:** a callout target below the sub band (y > 835) can only show its leader line in a sub-free gap, so when the beat it labels sits inside a long sub the element never renders — drop it from the plan first, or the one ask is spent on a dead element.
 - **Free-rect map — the fallback when `layout_probe` reports `no empty side big enough`.** Sample 6–7 frames across the scene (`ffmpeg -ss <t> -i <scene> -frames:v 1 -f rawvideo -pix_fmt rgb24 -`, 720×1280), take each frame's wall as the median of the outermost 8 px of the left and right edge columns over rows 100–1200, mark a 20×20 cell busy when the median per-pixel `|px − wall|` summed over RGB exceeds ~26, and print the grid as ASCII with x labelled every 100 px (`.` <20 free, `:` <45, `*` <90, `#` busy). The largest `.`/`:` block that lies outside y186–262 and y700–835 is your overlay/insert rect — then vision-check one frame of the render as usual. The recipe is implemented as `scripts/freerect.py` — `uv run --with numpy python <skill>/scripts/freerect.py <scene.mp4> <t1,t2,…>` prints this grid directly (`.` free, `#` busy; numpy is not in the `execute_code` kernel). Freerect also shows wall the probe structurally cannot see: `layout_probe` scans side columns only inside y260–640, so free space above her head (rows 0–200) appears only here — check the hair at the frame edge before using a top strip.
 - **The `--report` timeline moves when a scene's trim changes** (e.g. hook overlay → `trim: 0`). Re-read `report.json` pills/subs and shift every gfx time after each post_presenter re-run, before `--check`.

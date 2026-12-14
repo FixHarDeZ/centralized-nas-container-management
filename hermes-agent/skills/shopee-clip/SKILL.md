@@ -68,7 +68,7 @@ metadata:
    Under ~1000 px = drift risk on the board (product-filling lifestyle photo excepted: `product-image-prep.md`).
    References: `<workdir>/ref1.jpg …`; a photo passing AS IS is COPIED to `ref1.jpg` (post reads `refN.jpg` only).
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (`shots` needs it).
-6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook`, hooks.md), last shot ends on the product.
+6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it). Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 + model
    (`board --check`'s `model_question` options, (แนะนำ) where it puts it) in ONE `clarify`; a question
@@ -86,7 +86,7 @@ metadata:
    `clipjob.py shots <job> --spec <workdir>/shots.json` writes every `shot<K>.txt` with the fixed blocks + runs the pack
    gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every line inside the `fits` range `board --check` prints (over max = refused: cut words BEFORE the board). A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
-   quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Order voice (dialect/persona) binds even if the board's VO omits it (`templates/clip-prompt.md`). Then:
+   quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Order voice (dialect/persona) binds even if the board's VO omits it. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
    Credits: `clipjob.py cost --shots N` (Omni:
    `--model omni --seconds 8,6`); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
@@ -94,8 +94,8 @@ metadata:
    `["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈<cost> เครดิต ถ้าติดจะสลับเป็นโหมด prompt ให้เอง)"]`.
    Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
    ให้ไอยูทำ/กดใน Flow เอง = auto, skip Q3 (cost still on the board). Record: `clipjob.py production <job>
-   prompt|auto` right after `new` (refused at `intake`; never `fallback` for this — it locks out `auto`).
-   `still at intake: …` = run `new` first (wrong order, never re-ask Fix).
+   prompt|auto` in its own call after `new` succeeded, no `&&` chain (refused at `intake`; no `fallback` here: it locks out `auto`).
+   `still at intake: …` = run `new` first (never re-ask Fix).
    Credits short after his tap: `references/prompt-pack.md` → Credits.
    Fix switches to 🤖 after `pack`, or changes the shot plan: `references/prompt-pack.md` → Switch / reshape.
 9. **Shots.**
