@@ -89,10 +89,31 @@ def test_nothing_measured_free_means_no_sticker_and_a_warning():
     wins = [{"scene": 0, "t0": 0.1, "t1": 2.5, "face": FACE, "busy": wall([0, 0, 0, 0])},
             {"scene": 0, "t0": 2.5, "t1": 5.0, "face": FACE, "busy": wall([0, 0, 0, 0])}]
     plan, skipped = ag.plan_gfx(wins)
-    assert plan["stickers"] == [] and "NO sticker placed" in skipped[-1]
+    assert plan["stickers"] == [] and "NO sticker on free wall" in skipped[-1]
     plan, _ = ag.plan_gfx([{"scene": 0, "t0": 0.1, "t1": 2.5, "face": [100, 300, 320, 560], "busy": None}])
     assert plan["stickers"][0]["x"] > 360                               # unmeasured: beside the face
 
+
+
+def test_no_free_spot_forces_one_sticker_over_the_frame_never_on_the_face():
+    # advice-aira-5060ti 2026-12-15: the product filled the frame, the plan came back empty and the job waited 5 h
+    # on a question; Fix: overlap is fine in that case, do not ask
+    face = [200, 280, 520, 620]
+    wins = [{"scene": 0, "t0": 0.1, "t1": 2.5, "face": face, "busy": wall([0, 0, 0, 0])},
+            {"scene": 0, "t0": 2.5, "t1": 6.0, "face": face, "busy": wall([0, 0, 0, 0])}]
+    st, note = ag.forced_sticker(wins)
+    assert st["forced"] and "FORCED sticker" in note and "do not ask" in note
+    assert 2.5 <= st["start"] < st["end"] <= 6.0                       # the longest window
+    r = (st["x"] - 28, st["y"] - 28, st["x"] + 28, st["y"] + 28)
+    assert not ag.overlap(r, ag.pad(face, 30)) and not ag.overlap(r, ag.RAIL)
+    assert st["y"] == ag.ZONE[1] + 10                                   # top rows first
+    hook = {"end": 9.0, "rect": [0, 0, 720, 400]}
+    st2, _ = ag.forced_sticker(wins, hook)
+    assert st2["y"] - 28 >= 400                                         # off the hook card
+    assert ag.forced_sticker([]) == (None, "forced sticker: no window")
+    big = [{"scene": 0, "t0": 0, "t1": 3, "face": [0, 0, 720, 1280], "busy": None}]
+    st3, note3 = ag.forced_sticker(big)
+    assert st3 and "check the frame" in note3                           # a face over everything: still one, flagged
 
 # ---- board-named beats / elements (huawei-watchfit5 2026-11-23: 73 min of hand geometry)
 def test_parse_span_and_spread():

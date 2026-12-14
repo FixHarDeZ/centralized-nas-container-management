@@ -86,6 +86,9 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   `image_stickers` — the `cover` (watermark) element does NOT count. So "that shot ships without a headline"
   still leaves ≥1 element owed across the clip: when no measured window in ANY shot is clear, put a `sticker`
   in a spot you measured clear yourself rather than shipping an empty plan into `deliver`.
+- **No free spot anywhere is not a question for Fix** (Fix 2026-12-15: overlap is fine, do not ask). `autogfx.py gfx`
+  forces one sticker over the frame when nothing else landed (`FORCED sticker` in its notes: top rows first, may
+  cover the product, never a face) — keep it, run `--check`, render, deliver. Never offer regen / cancel for this.
 - **`--check` gives plain `stickers` no safety net**: `layout_check` builds its item list from headlines,
   callouts, badges and image_stickers only, so a sticker is never tested against `avoid`, the sub band or the
   pill band — verify its rect by hand from the same measurements before rendering. To decide whether a

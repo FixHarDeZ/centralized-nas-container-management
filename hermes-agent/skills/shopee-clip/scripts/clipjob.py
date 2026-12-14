@@ -3365,7 +3365,9 @@ def deliver_problems(j, report, gfx, tags, acks=()):
             probs.append("shot(s) " + ", ".join(stale) + " start on a frame that was regenerated — Fix has not "
                          "chosen keep/regen for them yet")
         if gfx_elements(gfx) == 0:
-            probs.append("graphics plan is empty — graphics are mandatory on Flow-mode clips")
+            probs.append("graphics plan is empty — graphics are mandatory on Flow-mode clips: rerun `autogfx.py gfx` "
+                         "(it forces one sticker over the frame when no wall is free) — no free spot is NOT a "
+                         "question for Fix: overlap is fine there (Fix 2026-12-15)")
     if j.get("cast") == "family" and report.get("cast") != "family":
         probs.append("family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
                      "plan and rerun post (pills and subs must stay off the child's face too)")

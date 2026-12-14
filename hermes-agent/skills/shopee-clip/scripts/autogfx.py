@@ -191,9 +191,40 @@ def plan_gfx(windows, hook=None, subs=()):
     for w in windows:
         w.pop("_face", None)
     if not stickers:
-        skipped.append("NO sticker placed: `deliver` refuses an empty graphics plan — add one element by hand "
-                       "(a callout on the product close-up, or a headline) and run --check")
+        skipped.append("NO sticker on free wall (the gfx command forces one over the frame if nothing else lands)")
     return {"stickers": stickers, "avoid": avoid, "auto_sfx": True, "sfx_gain": 0.35}, skipped
+
+
+def forced_sticker(windows, hook=None, subs=()):
+    """No element landed anywhere (product or person fills every frame) -> one sticker OVER the frame, the top
+    rows first (just under the pill band), edge columns before the middle, so it may cover the product or the
+    background but never a face, the hook card, a moved sub or the right rail. Fix 2026-12-15 (advice-aira-5060ti
+    sat 5 h on an 'overlap the top edge / regen / cancel' question): in this case overlap it, do not ask him.
+    -> (sticker, note); None only when there is no window at all."""
+    if not windows:
+        return None, "forced sticker: no window"
+    w = max(windows, key=lambda x: (x["t1"] - x["t0"], -x["t0"]))
+    face = w.get("face")
+    blocked = [RAIL] + ([pad(face, 30)] if face else [])
+    if hook and w["t0"] < hook["end"]:
+        blocked.append(hook["rect"])
+    blocked += [r for s0, s1, r in subs if s0 < w["t1"] and w["t0"] < s1]
+    xs = sorted(range(ZONE[0] + 30, ZONE[2] - 30 + 1, 20), key=lambda x: min(x - ZONE[0], ZONE[2] - x))
+    spot, why = None, ""
+    for cy in range(ZONE[1] + 10, ZONE[3] + 1, 20):
+        for cx in xs:
+            if not any(overlap((cx - 30, cy - 30, cx + 30, cy + 30), b) for b in blocked):
+                spot = (cx, cy)
+                break
+        if spot:
+            break
+    if not spot:                                 # the face fills the zone: the top-left corner, under the pill band
+        spot, why = (ZONE[0] + 30, ZONE[1] + 10), " - no spot clear of the face either, check the frame"
+    start = round(w["t0"] + 0.3, 2)
+    st = {"kind": "sparkle", "x": spot[0], "y": spot[1], "size": STICKER, "start": start,
+          "end": round(min(w["t1"], start + 2.0), 2), "color": "yellow", "anim": "twinkle", "forced": True}
+    return st, (f"FORCED sticker {st['start']}-{st['end']}s at {spot[0]},{spot[1]} over the frame (no free wall; "
+                f"Fix 2026-12-15: overlap is fine here, do not ask him){why}")
 
 
 # ---------------------------------------------------------------- board-named beats and elements
@@ -744,6 +775,11 @@ def cmd_gfx(a):
             if entry:
                 plan.setdefault("headlines", []).append(entry)
                 placed.append((t0, t1, rect_fn(text, entry["size"], entry["y"])))
+    if not (plan["stickers"] or plan.get("image_stickers") or plan.get("headlines")):
+        st, note = forced_sticker(wins, hook, moved)
+        skipped.append(note)
+        if st:
+            plan["stickers"] = [st]
     return plan, skipped
 
 
