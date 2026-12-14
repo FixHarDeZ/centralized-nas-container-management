@@ -136,7 +136,7 @@ def find_face(im):
         f = os.path.join(d, "hero.jpg")
         pad.save(f, quality=95)
         try:
-            p = subprocess.run(["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+            p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
                                 os.path.join(os.path.dirname(os.path.abspath(__file__)), "facecheck.py"),
                                 "--min", str(FACE_MIN), f], capture_output=True, text=True, timeout=180)
             found = json.loads(p.stdout)["frames"][0] or []

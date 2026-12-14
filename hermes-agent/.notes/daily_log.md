@@ -3743,3 +3743,36 @@ tile + describe camera/parts per tile BEFORE comparing; validate on standout tak
 this window; (4) ASK Fix: face-aware poster hero (hero_pick prefers less face on purpose, so this may be fine with him);
 (5) low confidence: `shots` refuses "chest height" for a hand-held product (11-27 evidence says Flow ignores the height);
 (6) ASK Fix: rebuild the 3 covers of this window (keem, ratchet, hybrid), 0 credits — only if not posted yet.
+
+## 2026-12-13 (2) → 12-14 🛠 — proposals 1-5 built ("ทำ 1-4 ได้เลย ปกอยากให้เห็นหน้าเต็ม") · committed locally, **NOT pushed, NOT synced**
+Blocked twice: both `gh` logins on the Mac answer 401 (Fix: `gh auth login -h github.com`, account FixHarDeZ), and
+`msi-crosshair-a16-hx` was open (no sync while a job is open). Live skills are still `b0666f3` + 5 live edits.
+**To finish:** push → `make hermes-skills ARGS=--pull` (port anything new) → no open job → in the NAS clone
+`git checkout -- hermes-agent/skills` (the 5 edits are ported) → `make hermes-skills`.
+
+1. **Cover gate.** `make_poster_cover.py` writes a JPEG comment `poster-cover v1 spec=<dir>`; `clipjob.cover_problem()`
+   reads it in `deliver`, every mode: no mark (frame, box art, re-saved poster) or another job's workdir = refused with the
+   exact command + spec skeleton. Escape `CLIPJOB_COVER_OK=1`. `make_cover.py` = a stub that exits 1 with that command; the
+   old recipe is out of presenter-graphics §3b, lessons, short-clip-ffmpeg, cover-sticker and **flow-steps.md** (a 5th copy,
+   still ordering `make_cover.py` for every clip). Old unmarked covers of a reopened job need one rebuild.
+2. **Whole face on posters.** `find_face` (facecheck.py through uv, hero padded to 9:16) → the crop keeps the whole head;
+   with a face the detail slots are insets in the hero's bottom corners, max 2 (3rd refused); badge moves off the face;
+   `hero_box` that cuts the head refused; `"hero_face": "none"` = escape. 11 real specs re-rendered old vs new: heads whole on
+   cutter-12133, easyclick-belt, zper; the covers without a face unchanged.
+3. **Parts check** `partcheck.py` (in `idcheck`, 🤖 only, 20-60 s, mimo). **Cause of the false pass found:** a picture with the
+   reference AND the shot makes vision describe one from the other — MATCH even on big crops. So: quiz written from the
+   reference alone, answered from the shot crops alone, answered again from the reference (self-check), compared in code;
+   flagged only when 3 independent quizzes name the same part. Measured: standout take 1 6/6 flagged; swapped references
+   6/6 flagged; 8 takes that shipped/passed + msi (unseen) 0 flags in 46 runs. (2 quizzes: 3 false flags in 35 → 3 quizzes +
+   no "which is larger / thin pattern" questions.) Only ONE real bad take exists to test on. `ready --identity match` over a
+   flag needs `--parts-ok "<blind read's answer>"`; the follow-up read uses `shot<K>_parts.jpg` (shot crops only).
+4. **Size:** thickness (บาง / หนา / thin / thick + number) is not a size; only a thickness = refused. Replayed on all jobs: only
+   hybrid's "บาง 1.0 มม." changes. Not covered: a blade size as product size (cutter-12133 "ใบมีดขนาด 18 มม." = 1.8 cm).
+5. **Chest height** refused in a 🧑 `shots.json` (would have hit 7 of 12 specs on disk). Escape `CLIPJOB_CHEST_OK=1` (PC case,
+   open laptop). Whether Flow obeys the higher hold = unproven.
+
+Ported 5 live edits of 12-14 (ledger names, reaction beat = own beat, sticker's real colour in the sheet question, text box over
+the product = drop, prune `/edit/` tabs); router condensed back to 15,359 B. Container: 595 passed, 11 skipped.
+**Watch:** first `deliver` under the cover gate; first 🧑 poster with insets; first parts flag on a new job (true or false?);
+idcheck run time; sub over product after the chest rule. **Open question to Fix:** rebuild the 3 non-poster covers
+(keem-6-9, ratchet, slimcase-hybrid), 0 credits, only if not posted yet.

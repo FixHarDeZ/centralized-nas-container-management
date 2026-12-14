@@ -3036,8 +3036,8 @@ def parts_check(raw, refs, out):
     if not args:
         return {"verdict": "no-ref", "flags": []}
     try:
-        p = subprocess.run(["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
-                            os.path.join(HERE, "partcheck.py"), raw, *args, "--sheet", out],
+        p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "opencv-python-headless<5", "--with", "numpy",
+                            "python", os.path.join(HERE, "partcheck.py"), raw, *args, "--sheet", out],
                            capture_output=True, text=True, timeout=420)
         r = json.loads(p.stdout.strip().splitlines()[-1])
         return {"verdict": r.get("verdict", "unread"), "flags": r.get("flags") or [],
