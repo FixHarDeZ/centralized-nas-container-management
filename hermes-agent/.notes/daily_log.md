@@ -3984,3 +3984,15 @@ or a sub on a face. (3) **one question before Flow**: the board, buttons 📝 / 
 changes the 12-09 Lite default; small print / screens were worse at 360p in the A/B). (4) **`ingest` settles his file**: cut a black tail, model + credits without a question, pack line "send the 360p file as it is".
 (5) turn gate holes a-c. (6) **question gate in the plugin** (`pre_tool_call` on `clarify`): refuses the kinds settled by 1-4 with the next command, so the rules hold when the model ignores the text.
 (7) cover hero = raw frame enforced. Kept as they are: board approval, OK before IU spends credits, regen. Open: Flow refusals of sleepwear worn by the presenter and of a child.
+
+### 2026-12-14 (9) 🔎 — Fix: "ถ้าเจนพร้อมเองผมจะเซ็นเป็นออมนิ 360 P แล้ว up scale ในมือถือเองด้วย capcut … Hermes จะต้องตัดส่วนโฆษณาออกให้ผม" → is that flow ok? (read-only)
+**Fix's standing way for 📝: Omni 360p → CapCut on the phone → 720p with an ad tail; IU cuts the tail.** Settles the 📝 half of proposal 3: 📝 = Omni 360p always. 🤖 default still open.
+- **cear-wipes: result right.** His file 10.0 s, 25 fps; CapCut card (white logo on black, silent) from 8.00 s to the end. Cut at 8.00 s, last word ends 7.54 s,
+  no black frame in the delivered final (sha `ab70a5e3`…). Delivered 20:15, so the log (8) row "open" and "not delivered yet" are out of date; the cover went out with the sub + pill on it.
+- **The flow is not safe to repeat:** (a) IU approved the file at 19:54 without seeing the ad; it was cut only after Fix said so at 19:57. (b) The rule is now one SKILL.md
+  paragraph, no code; it says "before any `ingest`" while step 9 says `ingest` FIRST. (c) The cut file lives beside the job: the record and `assemble-check` still give `shot1_a1.mp4` WITH the ad.
+  (d) Replayed the live `tail_cut` on the uncut 10 s file: it keeps 8.54 s = **0.54 s of CapCut logo at the end** (0.14 s in the middle of a multi-shot clip); no gate in `deliver` looks for it.
+  (e) The ad's 2 s made the file read as "Omni 720p 10 s" = 30 cr in the clip log, real 8; the credit line is 22 too low. The cut file on an `omni360` plan reads right (8 s).
+- Other 📝 files still on disk since 12-01 (9 more): no black tail.
+- **Proposal 4, sharpened (NOT built):** `ingest` finds a dark + silent tail (length past the plan as the second sign), cuts it in the job's own file BEFORE model / seconds / credits are read, logs it;
+  📝 plan = `omni360`, pack text says so; `deliver` refuses a final with a black tail. Tests: this file (8.00 cut), the 9 clean ones (untouched). Replaces IU's paragraph.
