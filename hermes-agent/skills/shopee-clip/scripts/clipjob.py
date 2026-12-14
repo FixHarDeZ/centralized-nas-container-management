@@ -66,7 +66,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py note JOB "..."                         # stage marker in the job's events (🎬: what is done, what is next)
   clipjob.py stage JOB footage|endcard|vo|build|cover  # 🎬: a stage starts; the delivered timing splits by these
                                                     # (note / wait / stage print the job's vision count vs budget)
-  clipjob.py wait JOB "..."                         # the turn is about to end on Fix (question, turn budget): starts the wait clock;
+  clipjob.py wait JOB "..."                         # the turn is about to end on a question only Fix can answer: starts the
+                                                    # wait clock and holds the turn gate (🎬: a turn budget too);
                                                     # the next clipjob event stops it (resume with `note JOB "resumed"`)
   clipjob.py reopen JOB --reason "..."              # a delivered job gets a revision; the next deliver logs a REVISED row
 
@@ -93,6 +94,9 @@ import sys
 import time
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import turngate  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -714,18 +718,7 @@ ACTIVE_FRESH_H = 24        # an open job untouched this long is abandoned, not t
 def active_job(t=None):
     """The open job the agent is working on: open, touched within ACTIVE_FRESH_H, not queued behind another open
     job; the most recently updated wins. None = no clip job (the gate stays out of other conversations)."""
-    t = now() if t is None else t
-    rows = []
-    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
-        if not f.endswith(".json") or f == "pacing.json":
-            continue
-        try:
-            with open(os.path.join(DIR, f), encoding="utf-8") as fh:
-                jj = json.load(fh)
-            if jj.get("status") == "open" and t - _epoch(jj["updated"]) < ACTIVE_FRESH_H * 3600:
-                rows.append(jj)
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
+    rows = open_jobs(t)
     names = {jj["job"] for jj in rows}
     free = [jj for jj in rows if not (set(jj.get("queued_behind") or []) & names)]
     return max(free, key=lambda jj: _epoch(jj["updated"])) if free else None
@@ -733,15 +726,16 @@ def active_job(t=None):
 
 def session_reads(session, skip=None, db=None, floor=0):
     """image_urls of one Hermes session's vision calls since its last user message (Fix's message, or a gateway
-    note) or `floor` if later, in order, without `skip`; plus that start epoch. Read-only, best effort."""
+    note; not a turn-gate nudge, which would restart the count) or `floor` if later, in order, without `skip`;
+    plus that start epoch. Read-only, best effort."""
     db = db or HERMES_DB
     if not session or not os.path.exists(db):
         return [], 0
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
         try:
-            since = c.execute("SELECT MAX(timestamp) FROM messages WHERE session_id=? AND role='user'",
-                              (session,)).fetchone()[0] or 0
+            since = c.execute("SELECT MAX(timestamp) FROM messages WHERE session_id=? AND role='user' AND "
+                              "instr(content, ?)=0", (session, turngate.MARK)).fetchone()[0] or 0
             since = max(since, floor or 0)
             seen, calls = set(), []
             for (tc,) in c.execute("SELECT tool_calls FROM messages WHERE session_id=? AND role='assistant' AND "
@@ -831,7 +825,8 @@ def fix_said(words, since, db=None):
             c.close()
     except sqlite3.Error:
         return False
-    return any(key in re.sub(r"\s+", "", r[0] or "") for r in rows)
+    said = (fix_text(r[0]) for r in rows)       # never a gateway row (the turn gate's own text, process results)
+    return any(key in re.sub(r"\s+", "", t) for t in said if not SYSTEM_RE.match(t))
 
 
 def vision_more(j, words, t=None, db=None):
@@ -1161,6 +1156,111 @@ def timebox_gate(tool, t=None):
             f"again only if it {'is a documented post step' if kind == 'post' else 'builds from footage already counted'}; "
             f"the next reminder comes after "
             f"{TIMEBOX_AGAIN_MIN} more work minutes.")
+
+
+# ---------------------------------------------------------------- turn gate (Hermes plugin clip-vision-gate)
+MAX_CALLS = "You've reached the maximum"
+TURN_LOG = os.environ.get("CLIPJOB_TURN_LOG", "/opt/data/clips/turn-continue.json")      # outside DIR
+
+
+def turn_state(session, db=None):
+    """What turngate.decide needs about the turn that just ended in `session` (state.db). None = no verdict."""
+    db = db or HERMES_DB
+    if not session or not os.path.exists(db):
+        return None
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT role, content, tool_calls, tool_name, timestamp FROM messages WHERE session_id=? "
+                             "ORDER BY id DESC LIMIT 600", (session,)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    if not rows:
+        return None
+    turn = {"ended": rows[0][0] == "assistant" and not json.loads(rows[0][2] or "[]"), "calls": "", "nudged": False,
+            "unanswered": False, "texts": [], "fix_at": 0}
+    inside, asked = True, False
+    for role, content, calls, tool, ts in rows:                 # newest first
+        text = None
+        if role == "assistant" and inside:
+            turn["calls"] += calls or ""
+        elif role == "tool" and tool == "clarify":
+            try:
+                last = json.loads(content or "{}").get("responses") or [{}]
+            except (ValueError, AttributeError):
+                last = [{}]
+            if inside and not asked:                            # the turn's last clarify decides
+                asked, turn["unanswered"] = True, any(r.get("status") == "unanswered" for r in last)
+            text = " ".join(str(r.get("user_response") or "") for r in last if r.get("status") == "answered")
+        elif role == "user":
+            text = fix_text(content)
+            if text.startswith(MAX_CALLS):                      # Hermes' own row, in the middle of a turn
+                continue
+            if inside:
+                inside, turn["nudged"] = False, text.startswith(turngate.MARK)
+            if SYSTEM_RE.match(text):
+                text = None
+        if text and text.strip():
+            turn["texts"].append(text.strip())
+            turn["fix_at"] = max(turn["fix_at"], ts)
+    return turn
+
+
+def open_jobs(t=None):
+    """Open job records touched within ACTIVE_FRESH_H, newest first."""
+    t = now() if t is None else t
+    rows = []
+    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
+        if not f.endswith(".json") or f == "pacing.json":
+            continue
+        try:
+            with open(os.path.join(DIR, f), encoding="utf-8") as fh:
+                jj = json.load(fh)
+            if jj.get("status") == "open" and t - _epoch(jj["updated"]) < ACTIVE_FRESH_H * 3600:
+                rows.append(jj)
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return sorted(rows, key=lambda jj: _epoch(jj["updated"]), reverse=True)
+
+
+def turn_log():
+    try:
+        with open(TURN_LOG, encoding="utf-8") as f:
+            told = json.load(f)
+        return told if isinstance(told, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def turn_gate(session, t=None, db=None):
+    """The plugin's question at a turn end: may IU stop here? Read-only."""
+    jobs = open_jobs(t)
+    if not jobs:
+        return {"allow": True, "why": "no open job"}
+    turn = turn_state(session, db)
+    if turn is None:
+        return {"allow": True, "why": "session rows unreadable"}
+    return turngate.decide(jobs, turn, turn_log(), _epoch)
+
+
+def turn_count(verdict, t=None):
+    """Count a nudge (or the cap line) BEFORE it goes out: a nudge that cannot be counted must not be sent, or the
+    cap would never be reached."""
+    t = now() if t is None else t
+    capped = verdict.get("capped")
+    job = capped or verdict["job"]
+    told = turngate.record(turn_log(), job, t, verdict.get("sig"), verdict.get("n", 0), capped=bool(capped))
+    os.makedirs(os.path.dirname(TURN_LOG) or ".", exist_ok=True)
+    tmp = TURN_LOG + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(told, f, ensure_ascii=False)
+    os.replace(tmp, TURN_LOG)
+    if not capped:
+        j = load(job)
+        log(j, f"auto-continue {verdict['n']}/{turngate.SAME_MAX}"); save(j)
+    return {"counted": job, **told[job]}
 
 
 def job_asks(j, end):
@@ -3968,6 +4068,9 @@ def main(argv=None):
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
     s = sub.add_parser("tool-gate", help=argparse.SUPPRESS); s.add_argument("--tool", default="")   # the plugin's
+    s = sub.add_parser("turn-gate", help=argparse.SUPPRESS); s.add_argument("--session", default="")    # the plugin's
+    s = sub.add_parser("turn-count", help=argparse.SUPPRESS); s.add_argument("--verdict", required=True)
+    s = sub.add_parser("turn-tell", help=argparse.SUPPRESS); s.add_argument("--verdict", required=True)
     s = sub.add_parser("vision-more"); s.add_argument("job")
     s.add_argument("--fix", required=True, help="Fix's own words asking for another look")
     s = sub.add_parser("credits")
@@ -3996,6 +4099,18 @@ def main(argv=None):
             print(json.dumps({"allow": True, "error": str(e)[:200]}))
             return 0
         print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
+        return 0
+    if a.cmd in ("turn-gate", "turn-count", "turn-tell"):      # the plugin, after a turn ended: never an error
+        try:
+            if a.cmd == "turn-gate":
+                res = turn_gate(a.session)
+            elif a.cmd == "turn-count":
+                res = turn_count(json.loads(a.verdict))
+            else:                                               # no reply_markup: a keyboard may be up
+                res = {"sent": tg("sendMessage", {"chat_id": CHAT, "text": json.loads(a.verdict)["tell"]})["message_id"]}
+        except Exception as e:      # fail open: the turn simply ends, as before the gate
+            res = {"allow": True, "error": f"{type(e).__name__}: {e}"[:200]}
+        print(json.dumps(res, ensure_ascii=False))
         return 0
     if a.cmd == "vision-gate":       # every vision_analyze: no env adoption, no close sweep, never an error
         try:

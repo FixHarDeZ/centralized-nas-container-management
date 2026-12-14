@@ -1,4 +1,5 @@
 """Fix's own messages (role=user) since a time, gateway prefix stripped; --assistant adds IU's replies.
+   GATE = the turn gate pushed IU on (its text is stored as role=user too).
    python3 msgs.py 2026-12-10T12:00 [--until …] [--assistant]"""
 import sqlite3, datetime, re, sys
 a = datetime.datetime.fromisoformat(sys.argv[1]).timestamp()
@@ -12,5 +13,5 @@ for ts, role, c in db.execute(q, (*roles, a, b)):
     if c.startswith("[IMPORTANT: Background process"):
         continue
     c = re.sub(r"\[If you need a closer look.*?\]", "", c, flags=re.S).replace("\n", " ")
-    who = "FIX" if role == "user" else "IU "
+    who = "GATE" if c.startswith("[SYSTEM") else "FIX" if role == "user" else "IU "
     print(datetime.datetime.fromtimestamp(ts).strftime("%m-%d %H:%M"), who, c[:500])

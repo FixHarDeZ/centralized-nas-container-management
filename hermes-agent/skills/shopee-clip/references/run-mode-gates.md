@@ -16,6 +16,17 @@ images are ads, review screenshots or crops.
 - **Two jobs at once: a 📝 approval for job B while job A is mid-run = `new` + `pack B` NOW (two calls), then back to A.** Fix renders B's shots in Flow while A's post runs. ps2-hdd-175-pres 11-24: approved 11:50, packed 13:09 after the ✋ job delivered — 78 min with Fix holding an approved board and nothing to render.
 - **Post box: 60 work-min after the last approved shot** (hyundai-keem-pump 12-08: 306 min, 107 of them a self-made head probe). Past it, `clipjob.py` output carries a `timebox` key and the clip-vision-gate plugin blocks ONE tool call with the same text: no new probes or scripts the references do not ask for — finish the documented steps (report, sheet, cover, deliver), a doubt goes into `deliver --notes` with its frame time or ONE line to Fix. Fix waits (clarify) and open shots do not count.
 
+- **Turn gate: once the board is approved and the model picked, the job runs to the review or the delivery without
+  another "ต่อ" from Fix** (Fix 12-14: "หลัง confirm model แล้วควรไปถึงจนทำคลิปจนจบได้เลย"; acer-butterbear-al14 stopped
+  4 times before its first render). Never end a turn with "พิมพ์ต่อ", "รอบถัดไป" or a plan of what comes next: do the next
+  step. When a turn ends while the job is still your move, the system queues `[SYSTEM: clip-continue n/3 · <job>] …` as
+  the next turn. It is a gate, not Fix: do the step it names, do not answer it, and never count it as his approval,
+  his words or an answer to a question. Three on one unchanged state (ten in a job's life) and it stops and tells Fix.
+  Yours = a shot pending / reserved / submitted, or every shot approved and nothing delivered. His = a shot in review,
+  packed or failed, a `clarify` that timed out, his own "หยุดก่อน", or a `clipjob.py wait <job> "<what only he can
+  give>"`. That `wait` is for a real question only (a photo, a fact, a choice); a turn budget, a render still running
+  or "ทำต่อรอบหน้า" is not one and does not hold the gate.
+
 ## Price-angle brief (moved from the router, 2026-12-04)
 An order whose brief pushes a price angle ("เน้นว่าไม่ถึง 1000 บาท") is NOT a waiver of the no-price rule — ask
 once with buttons before the board; never silently break the rule, and never silently drop the selling point he

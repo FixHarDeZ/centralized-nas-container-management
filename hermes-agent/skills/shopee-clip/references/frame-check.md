@@ -164,7 +164,7 @@ A crop guessed from memory lands on the wrong region (a torso where the fan head
   the region was right; a wrong box that nobody verified costs a full rebuild round later.
 
 ## When vision reads fail mid-run
-- Send vision a small JPEG (`scripts/vprep.py <img>` → `<img>.v.jpg`), one `vision_analyze` per tool batch. Before a message that ends the turn while the job is open: `clipjob.py wait <job> "<what is needed>"`.
+- Send vision a small JPEG (`scripts/vprep.py <img>` → `<img>.v.jpg`), one `vision_analyze` per tool batch. Before a message that ends the turn on a question only Fix can answer: `clipjob.py wait <job> "<what is needed>"`; a job that is still your move does not end the turn (run-mode-gates → Turn gate).
 - A provider-level `vision_analyze` failure (HTTP 400 naming an unsupported model, or repeated timeouts) is a transient work-stop, not a dead run — and never a serial-retry loop: probe once, then move on.
   - "Probe once" = re-send the SAME sheet downscaled to ≤1800 px wide with a one-line question (a full-resolution 2880 px sheet times out on its size, and the resized copy answers in seconds), then — only if that fails — ONE retry with the question cut to its core: a timeout on a large multi-tile sheet is often the long question rather than the provider, and the same image can return normally under a 1-line question. If that trimmed probe also fails, the provider is down — move on, no third attempt.
 - Everything except the pixel gate runs without vision: render poll, download, `verify-clip.py`, log/state writes, and the next clip's submit. Do that work while the provider recovers, then slot the pending frame reads back in.
