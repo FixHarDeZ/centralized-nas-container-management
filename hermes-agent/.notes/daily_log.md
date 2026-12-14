@@ -3934,3 +3934,6 @@ is clean: one laptop, right wallpaper, two hands.
 - IU's live edits of 12-14 ported; SKILL.md was 16283 B, trimmed to the 15360 B budget (garment wording → `clip-prompt.md`).
 - **Watch (next review):** first real 360p gen (the upscale wait, the fabric pattern on clothes / bags: never tried), which button Fix
   taps, gens per approved shot on 360p vs Lite (`genrate`). iPhone CASES still get Lite (the name matches a phone), the Galaxy one 360p.
+- **Session closed 2026-12-14 (จบงาน, second time that day).** Live = `d6bb58cc` (skills; container tests 709 passed, live = repo), later commits are
+  notes only. No open job, Chrome closed, scratch removed, Flow balance 761 (reset 6 Jan). 16 credits spent on the A/B, none after it.
+  Next review: the watch list above + the five questions of entry (4).
