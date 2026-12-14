@@ -47,6 +47,15 @@ Selectors and verification signals for the asset picker. All confirmed against t
 - **Closing the picker via keyboard is safer than clicking around:** dispatch Escape from Python with `cdp('Input.dispatchKeyEvent', type='rawKeyDown', key='Escape', code='Escape', windowsVirtualKeyCode=27, nativeVirtualKeyCode=27)` then the matching `keyUp` (a JS `new KeyboardEvent('keydown')` on `document.body` does NOT reach the overlay). Verify with `.cdk-overlay-container` innerText ≈ 0 chars, or `!!document.querySelector('flow-add-menu-popover-content')` → false before the next open.
 - **Batch-attach loop (N images + character):** for each item → open picker → click the target category → real-click the card → read the chip count → Escape-close → next. A `no-el` on the card lookup IMMEDIATELY after uploading means the list has not rendered that file yet, NOT that the upload failed — reopen the picker once and retry that file before ever re-uploading it.
 
+## Desktop picker order (live run 2026-12-14, acer-butterbear-al14)
+1. Click `Add ingredients to the prompt box`. `Characters` and `Uploads` exist twice (sidebar and header): the header tab
+   is the one with `x > 200`.
+2. Character: the list scrolls in its own container. Read every `น้อง…` leaf with its `y`, click one whose `y` is inside
+   the viewport, then the picker's own `Add to prompt` button. The name click alone selects and attaches nothing.
+3. Upload: open the picker on the Uploads tab BEFORE `flow_upload_ref.py`, confirm the filename in the Uploads list (the
+   overlay text the script prints can be stale), then click the tile and its `Add to prompt`.
+4. Verify with the DOM (the chip row in the live box) and `chipcheck.py`, not with repeated vision reads of one picture.
+
 ## Desktop-layout upload (1280 px viewport, confirmed)
 - Open the picker with a real click on the `Add ingredients to the prompt box` trigger (re-read its rect first; it sat at about (359, 700) at 1280 px).
 - The upload control is the leaf SPAN whose innerText is exactly `Upload media`, inside the picker's side-nav footer. The project-level `Add media` menu's `Upload` item does NOT open a file input: a DOM query after it returned nodeId 0. Use the picker's span.
