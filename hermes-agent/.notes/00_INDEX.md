@@ -157,9 +157,9 @@ clone and is test-gated (`DOC_BUDGETS`: router ≤15 KB, house-rules ≤20 KB, g
 Runtime data: `/opt/data/clips/jobs` (clipjob state), `/opt/data/clips/logs` (clip-log, delivery-log, perf-log),
 `/opt/data/clips/flow-state` (Flow project roster/edit ids), `/opt/data/clips/work/<job>` (durable job workdir —
 scratch is pruned ~24 h). Old skill archived at `/opt/data/skills-archive/flow-shopee-clips`.
-Flow: Q1 mode (🎬 footage from official videos — games + brand product films / 🧑 presenter+graphic / 📦 graphic ล้วน;
-rigid products get a drift warning) → Q2 length for 🧑/📦 (N = length/10 s shots; 🎬 skips Q2 and picks 15–50 s from the usable footage, Fix 2026-11-12) → photo gate → storyboard (+ product-identity
-checklist) → Q3 📝 prompt pack / 🤖 auto (auto falls back to 📝 itself) → `clipjob.py ready/decide` per shot → post
+Flow (since 2026-12-14 (10)): his order names mode + length (`orderread.py`; mode asked only when it does not; modes 🎬 footage from official videos /
+🧑 presenter+graphic / 📦 graphic ล้วน / ✋; no length = 8 s, 🎬 picks 15–50 s from the footage) → `clipjob.py photo` (never stops the job) → storyboard →
+**one question: approve + 📝 he runs Flow (Omni 360p) / 🤖 IU runs it (Lite) / แก้ / ยกเลิก** → prompts → `ingest` (cuts the CapCut ad) → `ready/decide` per shot → post
 (graphics always) → `clipjob.py deliver` (only send path; clip + ONE copy-button message + cover). **🎬 also runs
 through clipjob since 2026-11-12**: `new --mode gameplay`, `note` per stage, `deliver` (no report needed;
 `--style footage` for brand films), `reopen` for a revision (REVISED row).
