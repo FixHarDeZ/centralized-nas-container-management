@@ -2991,7 +2991,7 @@ def test_the_board_refuses_a_pick_up_in_a_shop_of_the_same_product(tmp_path, mon
     def board(scene):
         (tmp_path / "board.txt").write_text(f"1. [P 8 วิ] {scene}{tail}\n", encoding="utf-8")
         return cj.lift_board_check(j)
-    bad = "ฉากร้านขายคอม: ยืนหน้าชั้นโน้ตบุ๊ก ทำหน้าลังเลที่เครื่องเก่า แล้วหยิบเครื่อง DELL นี้ขึ้นมา เปิดฝาจอ"
+    bad = "ฉากร้านขายคอม: ยืนหน้าชั้นโน้ตบุ๊ก ทำหน้าลังเลที่เครื่องเก่า แล้วหยิบเครื่อง DELL นี้ขึ้นมา หันจอเข้ากล้อง"
     with pytest.raises(cj.Refused, match="ตั้งแต่ต้นคลิป"):
         board(bad)
     for ok in ("ฉากร้านขายคอม: ถือเครื่อง DELL ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเล → หันจอให้กล้อง → ยิ้ม",
@@ -3003,6 +3003,96 @@ def test_the_board_refuses_a_pick_up_in_a_shop_of_the_same_product(tmp_path, mon
     board(bad)                                                       # 📦 has no hands
     j["mode"] = "presenter"; monkeypatch.setenv("LIFT_OK", "1")
     board(bad)
+
+
+# ---------------------------------------------------------------- 🤖 -> 📝 in the middle of a job (al14 12-14)
+def test_fix_takes_a_submitted_shot_over_and_gets_the_usual_pack(tmp_path, monkeypatch, capsys):
+    calls = []
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
+    monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d)) or {"message_id": 1})
+    j = lite_job(1, prod="auto"); j["workdir"] = str(tmp_path)
+    prompt = tmp_path / "shot1.txt"; prompt.write_text(LEDGER, encoding="utf-8")
+    cj.reserve(j, 1, None, 1000); cj.submitted(j, 1, "e-1", 10); cj.save(j)
+    assert cj.main(["production", j["job"], "prompt"]) == 0
+    assert "pack" in json.loads(capsys.readouterr().out)["next"]
+    j = cj.load(j["job"])
+    at = cj.shot(j, 1)["attempts"][0]
+    assert cj.shot(j, 1)["state"] == "pending" and at["credits"] == 10 and "Fix" in at["abandoned"]
+    cj.cmd_pack(j, None, False)
+    said = " ".join(d.get("text", "") for _, d in calls if d)
+    assert "<pre>" in said and cj.shot_tag(j["job"], 1) in said and "ไอยูกด gen ไปแล้ว 1 รอบ" in said
+    s = cj.shot(j, 1)
+    assert s["state"] == "packed" and not cj.edited_since_pack(j, s)
+    prompt.write_text(LEDGER + "lid open\n", encoding="utf-8")
+    assert cj.edited_since_pack(j, s)                                   # the turn gate asks for pack --shot 1
+    cj.ingest(j, 1, "/tmp/his.mp4")
+    assert s["state"] == "submitted" and cj.fix_reviewed(j, 1) and not cj.edited_since_pack(j, s)
+
+
+def test_the_hand_over_reopens_a_review_only_when_nothing_else_is_left():
+    j = job(2, prod="auto"); render(j, 1, 1000)
+    cj.set_production(j, "prompt")
+    assert [s["state"] for s in j["shots"]] == ["in_review", "pending"]
+    j = job(2, prod="auto"); render(j, 1, 1000); cj.decide(j, 1, "approve"); render(j, 2, 2000)
+    cj.set_production(j, "prompt")
+    assert [s["state"] for s in j["shots"]] == ["approved", "regen_approved"]
+
+
+def test_a_file_fix_already_sent_survives_the_hand_over():
+    j = job(1, prod="auto"); cj.reserve(j, 1, None, 1000); cj.submitted(j, 1, "e", 12)
+    cj.ingest(j, 1, "/tmp/his.mp4")
+    cj.set_production(j, "prompt")
+    assert cj.shot(j, 1)["state"] == "submitted" and cj.fix_reviewed(j, 1)
+
+
+@pytest.mark.parametrize("state", ["submitting", "submitted", "failed"])
+def test_fixs_own_file_is_taken_for_a_shot_in_ius_flow(state):
+    """His 12:34 clip bounced: "shot 1 is submitted; cannot take a file for it"."""
+    j = job(1, prod="auto"); cj.reserve(j, 1, None, 1000)
+    if state != "submitting":
+        cj.submitted(j, 1, "e", 12)
+    cj.shot(j, 1)["state"] = state
+    cj.ingest(j, 1, "/tmp/his.mp4")
+    ats = cj.shot(j, 1)["attempts"]
+    assert [a["via"] for a in ats] == ["auto", "prompt"] and ats[0]["abandoned"] and cj.fix_reviewed(j, 1)
+    with pytest.raises(cj.Refused):
+        cj.ingest(j, 1, "/tmp/again.mp4")                               # his own file is in: ready it first
+
+
+# ---------------------------------------------------------------- a laptop's lid stays open (al14 12-14)
+def lid_spec(action, product="a white Acer laptop"):
+    return {"product": [product], "pitch": "p", "shots": [{"actions": [action], "hands": ["left = holds it"]}]}
+
+
+@pytest.mark.parametrize("action,bad", [
+    ("she holds the closed laptop in her left hand", True), ("she opens the lid with her right hand", True),
+    ("she turns it so the back of the lid faces the camera", True),
+    ("she already holds the laptop in her left hand, lid open, the screen facing the camera", False),
+    ("she tilts the open laptop slightly toward the camera", False)])
+def test_lid_rule_on_the_prompt(action, bad):
+    import liftrule
+    assert bool(liftrule.lid_why(lid_spec(action))) is bad
+    assert liftrule.lid_why(lid_spec(action, "a grey storage box with a lid").copy() if "laptop" not in action
+                            else lid_spec("she opens the lid", "a storage box")) == ""
+
+
+def test_lid_rule_on_the_board(tmp_path, monkeypatch):
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path); j["mode"] = "presenter"; j["product"] = "โน้ตบุ๊ก Acer"
+    def board(scene):
+        (tmp_path / "board.txt").write_text(f'1. [P 8 วิ] {scene} — พากย์: "เปิดฝามาก็เจอหมีเนย" — มือ: ซ้าย ถือเครื่อง\n',
+                                            encoding="utf-8")
+        return cj.lift_board_check(j)
+    for ok in ("ถือโน้ตบุ๊กที่เปิดฝาไว้แล้ว หันจอเข้ากล้อง ตั้งแต่เฟรมแรกจนจบ", "ถือเครื่องเปิดจอไว้ตั้งแต่ต้น → เอียงจอ → ยิ้ม"):
+        board(ok)
+    with pytest.raises(cj.Refused, match="LID_OK"):
+        board("ถือเครื่องปิดฝาไว้ในมือ → เปิดฝาโชว์จอ")
+    j["mode"] = "product"
+    with pytest.raises(cj.Refused, match="LID_OK"):
+        board("เครื่องหมุนโชว์ฝาหลัง")
+    monkeypatch.setenv("LID_OK", "1")
+    board("เครื่องหมุนโชว์ฝาหลัง")
+    monkeypatch.delenv("LID_OK"); j["product"] = "กล่องเก็บของ"
+    board("เปิดฝากล่องโชว์ข้างใน")
 
 
 def test_the_frame_question_asks_for_a_leftover_product():

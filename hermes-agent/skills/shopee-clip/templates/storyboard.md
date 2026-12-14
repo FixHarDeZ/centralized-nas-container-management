@@ -32,6 +32,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   ยิ้ม`, `มือ: ซ้าย ถือ<สินค้า>` from beat 1 (the ledger then needs no resting place); the problem is her face and the พากย์,
   never an old one on the shelf. The shop itself may stay as the backdrop. A clip that needs the lift: `เคาน์เตอร์โล่ง มีเครื่องเดียว`. `board --check` refuses the line
   (`scripts/liftrule.py`), `shots` refuses the same beat in shots.json; `clip-prompt.md` → Lifting the product.
+  **A laptop is open from the first frame to the last (Fix 2026-12-14):** `ถือโน้ตบุ๊กที่เปิดฝาไว้แล้ว หันจอเข้ากล้อง ตั้งแต่เฟรมแรกจนจบ`, never เปิดฝา /
+  ปิดฝา / ฝาหลัง as an action (Flow invents the back of the lid). `LID_OK=1` only with a photo of the closed lid.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
 - Shot length (Fix 2026-12-09): **Veo 3.1 Lite (default) renders every shot ~8 s for 10 credits, no seconds

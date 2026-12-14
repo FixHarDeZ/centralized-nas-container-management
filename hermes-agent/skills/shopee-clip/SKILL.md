@@ -97,7 +97,8 @@ metadata:
    prompt|auto` in its own call after `new` succeeded, no `&&` chain (refused at `intake`; no `fallback` here: it locks out `auto`).
    `still at intake: …` = run `new` first (never re-ask Fix).
    Credits short after his tap: `references/prompt-pack.md` → Credits.
-   Fix switches to 🤖 after `pack`, or changes the shot plan: `references/prompt-pack.md` → Switch / reshape.
+   "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
+   📝→🤖, new plan: `references/prompt-pack.md` → Switch / reshape.
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
@@ -107,9 +108,9 @@ metadata:
      Fix's cache path. A `🔢 N รอบ · ช็อต K · <job>` tap → `clipjob.py tries <job> --tap "<text>"`. Rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
-     `file` null = character chip + refs only). 📝 gets the same pick from `ingest`/`pack`.
+     `file` null = character chip + refs only).
      🤖 download fails, Fix sends the mp4: `shotK_raw.mp4` → step 10 `ready` (no `ingest`).
-     Fix chose 🤖 → exhaust the driver's retries before `"FALLBACK": true` (flow-driver `references/pitfalls.md` → Upload retry). On FALLBACK: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
+     Exhaust the driver's retries before `"FALLBACK": true` (flow-driver `references/pitfalls.md` → Upload retry). On FALLBACK: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.
 10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
     (idcheck → `ready` → ✅/🔁; never hand-edit the job JSON).

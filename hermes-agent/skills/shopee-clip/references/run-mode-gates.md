@@ -26,6 +26,8 @@ images are ads, review screenshots or crops.
   packed or failed, a `clarify` that timed out, his own "หยุดก่อน", or a `clipjob.py wait <job> "<what only he can
   give>"`. That `wait` is for a real question only (a photo, a fact, a choice); a turn budget, a render still running
   or "ทำต่อรอบหน้า" is not one and does not hold the gate.
+  Fix taking the gen over in words ("ส่ง prompt มาเดี๋ยวผม gen เอง") is your move too: `production <job> prompt` + `pack`
+  (`prompt-pack.md`), and so is a shot<K>.txt edited after its pack (`pack --shot K`).
 
 ## Price-angle brief (moved from the router, 2026-12-04)
 An order whose brief pushes a price angle ("เน้นว่าไม่ถึง 1000 บาท") is NOT a waiver of the no-price rule — ask

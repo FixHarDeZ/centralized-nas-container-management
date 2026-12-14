@@ -20,7 +20,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py shots JOB --spec <workdir>/shots.json       # writes every shot<K>.txt (shotbuild.py) + runs the gates
   clipjob.py cost [JOB] [--model lite|omni] [--seconds 8,6] [--res 720p|360p]   # estimated credits + the other model's total
   clipjob.py model JOB lite|omni [--shot K] [--seconds N]   # switch the model of the shots not rendered yet (or shot K)
-  clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only)
+  clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only); auto -> prompt works mid-job,
+                                                    # a shot already in Flow included: then `pack` sends him the prompt
   clipjob.py reshape JOB --shots N [--seconds 10]   # change the shot plan before any render (no attempt on any shot)
   clipjob.py status [JOB]
   # auto (IU drives Flow)
@@ -1250,7 +1251,20 @@ def turn_gate(session, t=None, db=None):
     turn = turn_state(session, db)
     if turn is None:
         return {"allow": True, "why": "session rows unreadable"}
+    for j in jobs:
+        j["_repack"] = [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)]
     return turngate.decide(jobs, turn, turn_log(), _epoch)
+
+
+def edited_since_pack(j, s):
+    """A packed shot whose shot<K>.txt is no longer the prompt Fix holds."""
+    if s["state"] != "packed" or not s.get("pack_sig"):
+        return False
+    try:
+        with open(os.path.join(j["workdir"], f"shot{s['k']}.txt"), encoding="utf-8") as f:
+            return hashlib.sha256(f.read().strip().encode()).hexdigest()[:16] != s["pack_sig"]
+    except OSError:
+        return False
 
 
 def turn_count(verdict, t=None):
@@ -1452,8 +1466,32 @@ def set_production(j, prod):
                 s["state"] = "pending"
                 s.pop("pack_msg", None)
                 log(j, f"shot {s['k']}: packed -> pending (production switched to auto)")
+    elif j["production"] == "auto":
+        hand_to_fix(j)
     j["production"] = prod
     log(j, f"production={prod}")
+
+
+def hand_to_fix(j):
+    """🤖 -> 📝 in the middle of a job: every shot without a file Fix can judge goes back to pending, so `pack` sends its
+    prompt and `ingest` takes his file. acer-butterbear-al14 2026-12-14: shot 1 was 'submitted' when Fix wrote "ส่ง prompt มา
+    เดี๋ยวผม gen เอง"; `shots`, `pack` and `ingest` all refused, so he got two bare .txt files and his clip bounced. A
+    submitted attempt keeps its credits on record. A shot in review is reopened only when nothing else is left (asking
+    for its prompt is his 🔁)."""
+    for s in j["shots"]:
+        if s["state"] in ("submitting", "submitted", "failed") and not own_file(s):
+            s["state"] = "pending"
+            if s.get("attempts"):
+                s["attempts"][-1]["abandoned"] = "Fix runs the gen himself"
+    if not any(s["state"] in ("pending", "packed", "regen_approved") or own_file(s) for s in j["shots"]):
+        for s in j["shots"]:
+            if s["state"] == "in_review":
+                s["state"] = "regen_approved"
+
+
+def own_file(s):
+    """The shot's newest attempt is a file Fix sent."""
+    return (s.get("attempts") or [{}])[-1].get("via") == "prompt"
 
 
 def plate_trial_done(exclude=None):
@@ -1785,6 +1823,11 @@ def ingest(j, k, path, credits=None, tries=None):
     s = shot(j, k)
     if s["state"] == "approved" and j["production"] == "prompt":
         log(j, f"shot {k}: Fix sent a new file for an approved shot — it replaces the old one")
+    elif s["state"] in ("submitting", "submitted", "failed") and not own_file(s):
+        # his own render of a shot IU had in Flow: his file wins, IU's attempt stays on record with its credits
+        if s.get("attempts"):
+            s["attempts"][-1]["abandoned"] = "Fix sent his own file"
+        log(j, f"shot {k}: Fix sent his own file while it was {s['state']} in IU's Flow — his file is used")
     elif s["state"] not in ("pending", "packed", "regen_approved", "in_review"):
         raise Refused(f"shot {k} is {s['state']}; cannot take a file for it")
     if s["state"] == "in_review":
@@ -2338,15 +2381,18 @@ def lift_board_check(j):
     """🧑 / ✋ board: no shot line picks the product up in a set full of its kind (liftrule.py). Checked on the board,
     not only in shots.json, so the clip still matches the line Fix approved."""
     import liftrule
-    if j.get("mode") not in HANDS_MODES or os.environ.get(liftrule.OVERRIDE):
+    if j.get("mode") not in FLOW_MODES:
         return
     path = os.path.join(j["workdir"], "board.txt")
     if not os.path.exists(path):
         return
     with open(path, encoding="utf-8") as f:
-        why = liftrule.board_why(f.read())
+        text = f.read()
+    why = [w for w in (liftrule.board_why(text) if j["mode"] in HANDS_MODES and not os.environ.get(liftrule.OVERRIDE) else "",
+                       "" if os.environ.get(liftrule.LID_OVERRIDE) else liftrule.lid_board_why(text, j.get("product") or ""))
+           if w]
     if why:
-        raise Refused(f"{path}: {why}")
+        raise Refused(f"{path}: " + "; ".join(why))
 
 
 def hook_board_check(j, hook_id=""):
@@ -3331,6 +3377,9 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
                    + (" · account ที่ไม่มีตัวนี้ ให้แนบรูปตัวละครด้านล่างเป็น Ingredient แทน" if char_img else "")
                    + ")\n" if j.get("character") else "")
                 + pack_model_text(j, targets)
+                + "".join(f"ช็อต {k}: ไอยูกด gen ไปแล้ว 1 รอบก่อนเปลี่ยนโหมด ดูใน Videos ของ Flow ก่อนได้\n" for k in targets
+                          if (shot(j, k).get("attempts") or [{}])[-1].get("abandoned") == "Fix runs the gen himself"
+                          and shot(j, k)["attempts"][-1].get("submitted_at"))
                 + f"ช็อตที่ต้องทำ: {', '.join(map(str, targets))}\n\n"
                   "วิธีใช้: เซฟรูปอ้างอิงด้านล่างไปแนบใน Flow (Ingredients) → ก๊อป prompt ของแต่ละช็อต "
                   "→ gen ใน Flow → กด reply ข้อความ prompt ของช็อตนั้นแล้วแนบ mp4 กลับมา "
@@ -3372,7 +3421,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
                 r = tg("sendMessage", {"chat_id": CHAT, "text": text, "parse_mode": "HTML"})
                 mid = mid or r["message_id"]
         s = shot(j, k)
-        s.update({"state": "packed", "pack_msg": mid})
+        s.update({"state": "packed", "pack_msg": mid, "pack_sig": hashlib.sha256(prompt.encode()).hexdigest()[:16]})
         row = {"shot": k, "message_id": mid}
         if "แนบรูปเฟรมเริ่ม" in chain and k in no_frame_text:
             row["warn"] = (f"shot {k}: Fix was told to attach the start frame, but shot{k}.txt never mentions one — "
@@ -4434,7 +4483,9 @@ def main(argv=None):
             raise Refused(f"job {a.job} is still at intake: run clipjob.py new {a.job} --mode … after Fix approves the board")
         if a.cmd == "production":
             set_production(j, a.value); save(j)
-            return out(summary(j))
+            return out({**summary(j), **({"next": f"clipjob.py pack {a.job} NOW: it sends Fix the prompt with the copy block, "
+                                                  "the reference photos and the character. Never paste the prompt or send "
+                                                  "shot<K>.txt as a file"} if a.value == "prompt" else {})})
         if a.cmd == "shots":
             need_open(j)
             return out(cmd_shots(j, a.spec))

@@ -72,22 +72,38 @@ def test_a_prompt_job_after_its_pack():
 
 @pytest.mark.parametrize("text,fixs", [("ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง", True),
                                        ("Credit ไม่พอเปลี่ยนใจส่ง prompt ให้ผม gen เองครับ", True),
-                                       ("ฟิกกดใน Flow เอง", True), ("ผมเลือกให้ไอยูทำเองได้เลยนี่นา", False),
+                                       ("ฟิกกดใน Flow เอง", True), ("ขอ prompt หน่อย", True),
+                                       ("ไอยูส่ง prompt เข้า Flow หรือยัง", False), ("ขอ prompt ตัวละครใหม่", False), ("ผมเลือกให้ไอยูทำเองได้เลยนี่นา", False),
                                        ("ให้ไอยูกดเองเลย", False), ("🤖 ไอยูกด Flow แทน · al14", False), ("ต่อ", False)])
 def test_fix_takes_the_gen_over_in_words(text, fixs):
-    """al14 12-14 12:25: the job record still said auto / submitted when Fix asked for the prompt instead."""
+    """al14 12-14 12:25: the job record still said auto / submitted when Fix asked for the prompt instead. The answer is
+    the usual pack (copy block, photos, character), so it is IU's move until that went out."""
     j = rec("submitted", events=[{"ts": "50", "msg": "production=auto"}])
-    res = ask(j, turn(text, calls="al14"))
-    assert ("gen himself" in res.get("why", "")) is fixs and bool(res.get("continue")) is not fixs
+    res = ask(j, turn(text, calls="al14"))["continue"]
+    assert ("production al14 prompt" in res and "pack al14" in res) is fixs and ("Do not submit again" in res) is not fixs
 
 
 def test_a_takeover_ends_when_he_hands_it_back_or_the_shots_are_in():
     j = rec("submitted", events=[{"ts": "50", "msg": "production=auto"}])
     mine = (90.0, "เดี๋ยวผม gen เอง")
-    assert ask(j, turn(said=[(100.0, "ต่อ"), mine]))["allow"]               # still his
-    assert ask(j, turn(calls="al14", said=[(100.0, "ไอยูกดต่อให้หน่อย"), mine])).get("continue")
-    assert ask(j, turn(said=[(100.0, "ต่อ"), (40.0, "ฟิกกดเอง")])).get("continue")      # an older job's answer
-    assert ask(rec("approved"), turn(said=[(100.0, "ต่อ"), mine])).get("continue")      # post is IU's
+    def handed(j, *said, **kw):
+        return "production al14 prompt" in ask(j, turn(said=list(said), **kw)).get("continue", "")
+    assert handed(j, (100.0, "ต่อ"), mine)                                  # still his
+    assert not handed(j, (100.0, "ไอยูกดต่อให้หน่อย"), mine, calls="al14")
+    assert not handed(j, (100.0, "ต่อ"), (40.0, "ฟิกกดเอง"))                 # an older job's answer
+    assert not handed(rec("approved"), (100.0, "ต่อ"), mine)                # post is IU's
+    assert handed(rec("in_review"), mine, calls="al14")                     # a review on screen does not hide the ask
+    later = rec("in_review"); later["shots"][0]["review_sent"] = "95"
+    assert ask(later, turn(said=[mine], calls="al14"))["allow"]             # a review sent after the ask answers it
+    sent = rec("submitted"); sent["shots"][0]["attempts"] = [{"via": "prompt"}]
+    assert "ready al14 1" in ask(sent, turn(said=[mine], calls="al14"))["continue"]     # his clip already came
+
+
+def test_an_edited_prompt_goes_out_again_as_a_pack():
+    j = rec("packed", production="prompt")
+    assert ask(j)["allow"]
+    j["_repack"] = [1]
+    assert "pack al14 --shot 1" in ask(j)["continue"]
 
 
 def test_an_unanswered_question_or_a_running_turn_is_left_alone():

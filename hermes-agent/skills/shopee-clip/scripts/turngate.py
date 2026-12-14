@@ -26,7 +26,8 @@ HOLD_RE = re.compile(NOT + r"(?<!วัน)หยุด|(?:" + NOT + r"พัก
                      r"\b(?:stop|cancel|pause|hold on)\b", re.I)
 GO_RE = re.compile(r"ต่อ|ลุย|เริ่ม|ผ่าน|ทำเลย|เอาเลย|ไอยูกด|แก้|\bgo\b|continue", re.I)
 # 🤖 -> Fix: "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง" (al14 12-14, the job record still said auto); and back
-TAKE_RE = re.compile(r"(?<!ไอยู)(?:gen|เจน|กด|รัน)\s*(?:ใน\s*)?(?:flow\s*)?เอง|เดี๋ยว\s*(?:ผม|ฟิก)\s*(?:gen|เจน|กด|รัน)", re.I)
+TAKE_RE = re.compile(r"(?<!ไอยู)(?:gen|เจน|กด|รัน)\s*(?:ใน\s*)?(?:flow\s*)?เอง|เดี๋ยว\s*(?:ผม|ฟิก)\s*(?:gen|เจน|กด|รัน)|"
+                     r"(?:ขอ|(?<!ไอยู)ส่ง)\s*(?:แค่\s*)?prompt(?!.{0,20}(?:ตัวละคร|หรือยัง|flow))", re.I)
 GIVE_RE = re.compile(r"ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)|🤖", re.I)
 # a `wait` that names no need of Fix: the turn's own budget, or work still running
 NOT_FIX_WAIT_RE = re.compile(r"budget|in progress|next turn|รอบถัดไป|รอบหน้า|(?:พิมพ์|ตอบ|สั่ง)\W{0,3}(?:ทำ|ไป)?ต่อ", re.I)
@@ -37,9 +38,14 @@ def iu_step(j):
     shots = j.get("shots") or []
     if j.get("status") != "open" or j.get("mode") not in FLOW_MODES or not shots or not j.get("production"):
         return None
+    job = j["job"]
+    if j["production"] == "prompt" and j.get("_repack"):
+        k = j["_repack"][0]
+        return (f"แก้ prompt ช็อต {k} แล้ว ยังไม่ได้ส่งให้ฟิก",
+                f"shot{k}.txt changed after the prompt Fix holds went out: `clipjob.py pack {job} --shot {k}` (the copy "
+                "block; never the file or pasted text)")
     if any(s["state"] in FIX_STATES for s in shots):
         return None
-    job = j["job"]
     s = next((s for s in shots if s["state"] != "approved"), None)
     if s is None:
         return ("เหลือทำ post กับส่งคลิป",
@@ -47,13 +53,13 @@ def iu_step(j):
                 "(references/presenter-post.md or product-post.md: subs, graphics, sheet, cover) and "
                 f"`clipjob.py deliver {job} …`")
     k, st = s["k"], s["state"]
+    if st == "submitted" and (s.get("attempts") or [{}])[-1].get("via") == "prompt":
+        return (f"ช็อต {k} ได้ไฟล์จากฟิกแล้ว ยังไม่ได้รับเข้างาน",
+                f"Fix's own file for shot {k} is ingested: `clipjob.py ready {job} {k} --raw <file>`, no review")
     if j["production"] == "prompt":
         if st in ("pending", "regen_approved"):
             return (f"ช็อต {k} ยังไม่ได้ส่ง prompt",
                     f"shot {k} has no prompt on Fix's phone yet: `clipjob.py pack {job}`")
-        if st == "submitted" and (s.get("attempts") or [{}])[-1].get("via") == "prompt":
-            return (f"ช็อต {k} ได้ไฟล์จากฟิกแล้ว ยังไม่ได้รับเข้างาน",
-                    f"Fix's file for shot {k} is ingested: `clipjob.py ready {job} {k} --raw <file>`")
         return None
     if st == "submitting":
         return (f"ช็อต {k} จองคิว gen ไว้ ยังไม่ยืนยันว่ากด",
@@ -85,10 +91,25 @@ def on_hold(texts):
     return False
 
 
+def hand_over(j):
+    """Fix asked for the prompt to run Flow himself, and the job still says 🤖."""
+    job = j["job"]
+    return ("ฟิกขอ prompt ไป gen เอง ยังไม่ได้ส่งแบบมีปุ่มก๊อป",
+            f"Fix wants the prompt to run Flow himself. `clipjob.py production {job} prompt`, then `clipjob.py pack {job}` (it "
+            "sends the prompt with the copy block, the reference photos and the character). A change he asked for goes "
+            f"into shots.json + `clipjob.py shots {job} --spec …` before the pack. If he ALREADY sent his clip: "
+            f"`clipjob.py ingest {job} <file> --shot K` instead, then `ready`. Never send shot<K>.txt or pasted text")
+
+
 def fix_gens(j, said, epoch):
-    """A 🤖 job whose generation Fix took over in words after it was set to auto. said: [(ts, text)], newest first."""
+    """A 🤖 job whose generation Fix took over in words after it was set to auto: a shot still waits for the prompt. One
+    that went to review after he asked is answered by that review. said: [(ts, text)], newest first."""
     if j.get("production") != "auto":
         return False
+
+    def waiting(s, asked):
+        return (s["state"] != "approved" and (s.get("attempts") or [{}])[-1].get("via") != "prompt"
+                and not (s["state"] == "in_review" and s.get("review_sent") and epoch(s["review_sent"]) >= asked))
     since = max([epoch(e["ts"]) for e in j.get("events") or [] if e["msg"].startswith("production=auto")], default=0)
     for ts, t in said:
         if ts < since:
@@ -96,7 +117,7 @@ def fix_gens(j, said, epoch):
         if GIVE_RE.search(t):
             return False
         if TAKE_RE.search(t):
-            return True
+            return any(waiting(s, ts) for s in j.get("shots") or [])
     return False
 
 
@@ -123,10 +144,9 @@ def decide(jobs, turn, told, epoch):
     why = "no open Flow job is IU's move"
     for j in jobs:
         step = iu_step(j)
+        if j.get("status") == "open" and j.get("mode") in FLOW_MODES and fix_gens(j, turn["said"], epoch):
+            step = hand_over(j)
         if not step:
-            continue
-        if fix_gens(j, turn["said"], epoch) and any(s["state"] != "approved" for s in j["shots"]):
-            why = f"{j['job']}: Fix said he runs the gen himself"
             continue
         if waits_on_fix(j, turn["fix_at"], epoch):
             why = f"{j['job']}: a wait on Fix is on record"
@@ -142,8 +162,8 @@ def decide(jobs, turn, told, epoch):
             return out
         return {"continue": f"{MARK} {n + 1}/{SAME_MAX} · {job}] Automatic gate, not a message from Fix; it approves "
                             f"nothing new. The turn ended while job {job} is still YOUR move: {order}.\n"
-                            "Do it now, in this turn, with tool calls, and keep going until a shot is in review or the "
-                            "clip is delivered. No status summary, no \"พิมพ์ต่อ\", no reply to this message. Only when you "
+                            "Do it now, in this turn, with tool calls, and keep going until a shot is in review, its "
+                            "prompt is packed to Fix, or the clip is delivered. No status summary, no \"พิมพ์ต่อ\", no reply to this message. Only when you "
                             f"need something only Fix can give: ask him in ONE line, run `clipjob.py wait {job} \"<what>\"`, "
                             "end the turn. If his latest message says stop, stop.",
                 "job": job, "sig": sig, "n": n + 1,

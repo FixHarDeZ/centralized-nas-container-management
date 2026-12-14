@@ -34,10 +34,23 @@ and put the failure in the job's `note` so the next session knows why no offer b
   back to `pending`), tells Fix the shots + ≈credits, and prints `next`: `ready` first for a file he already sent
   (still his review — no vision), then flow-driver from the named shot. Typed (`ไอยูทำให้เลย เปลี่ยนใจ`) =
   `clipjob.py production <job> auto`, same effect, no message.
-- From then on it is a 🤖 job: per-shot review (router step 10) for every shot YOU render. A file Fix still
-  sends for a shot you have not reserved: `ingest` it first; one for a shot already reserved is refused —
-  tell him the shot is in your Flow queue and spend nothing twice.
+- From then on it is a 🤖 job: per-shot review (router step 10) for every shot YOU render. A file Fix sends
+  for ANY shot not yet in review, reserved or submitted in your Flow included: `ingest` it at once, then `ready`
+  (his review, no vision). His file wins; your attempt stays on record with its credits.
 - `takeover: false` + `why` = nothing changed (closed job, already auto, fallback, no shot left): end the turn.
+
+## Fix changes his mind: he runs Flow himself (🤖 → 📝)
+"ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง", "ขอ prompt", "credit ไม่พอ" on a 🤖 job, at ANY state, a render already sent included:
+1. `clipjob.py production <job> prompt`: every shot without his file goes back to pending; your attempt and its
+   credits stay on record.
+2. He asked for a change ("ให้เปิดจอไว้"): edit shots.json (a changed scene: that board line too), then
+   `clipjob.py shots <job> --spec <workdir>/shots.json`.
+3. `clipjob.py pack <job>`, then wait for his clip: reply or bare mp4 → `ingest` → `ready`, as below.
+
+Never answer with `MEDIA:…/shot1.txt`, a hand-edited copy of it (`shot1_open.txt`) or pasted prompt text: no copy
+block, no reference photos, no character, no `[ช็อต K · job]` tag to reply to, and no gate read it
+(acer-butterbear-al14 12-14: two bare .txt files, then his clip was refused; Fix: "ขอ prompt ก็ไม่ได้ส่งมาเป็น pattern เดิมที่มีปุ่ม copy
+ให้ และรอรับคลิปที่ผมไป gen เอง"). An edit after the pack = shots.json → `shots` → `pack --shot K`, the same way.
 
 `pack <job> --shot K` resends a single shot. Use it after a 🔁 tap, or when Fix asks for one prompt again.
 **A job's FIRST pack must be a bare `pack <job>`** (no `--shot`): the flag suppresses the header AND the
@@ -151,6 +164,7 @@ nothing and the refusal repeats.
 ## Switch / reshape (moved from the router, 2026-12-02)
 - Fix switches to 🤖 after `pack`: tap `🤖 ไอยูกด Flow แทน · <job>` → `clipjob.py decide --text "<text>"`, typed →
   `clipjob.py production <job> auto`; then flow-driver from the shot it names (never after `fallback`).
+- Fix asks for the prompt on a 🤖 job: `production <job> prompt` + `pack` (he runs Flow himself, above).
 - Fix changes the shot plan before anything rendered (6+4 s → one 10 s): `clipjob.py reshape <job> --shots N
   [--seconds …]`, rewrite the shot files, pack again — never cancel and reopen.
 - Ingest details: with one shot waiting `--shot K` is the answer, not a

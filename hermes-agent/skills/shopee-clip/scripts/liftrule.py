@@ -11,6 +11,11 @@ case, a tissue box), and the ~45 other presenter jobs since 12-05 start with the
 
 So: the product is in hand from the first frame, or it is lifted off a spot that holds only this one.
 
+A laptop's lid (Fix 2026-12-14, acer-butterbear-al14: "ปรับ prompt ให้เปิดจอไว้ให้ดูไว้เลยได้ไหมเพราะหลังเครื่อง gen ออกมาเพี้ยนตลอดเลย"):
+the only reference was the open front, the prompt began with the lid closed, so Flow invented the back of the lid on
+every take. His take of the open-from-the-start prompt came back clean. So: lid open, screen to the camera, first frame
+to last, unless a reference photo shows the closed lid (LID_OK=1).
+
   python3 liftrule.py spec <shots.json>      # exit 1 + the hits
   python3 liftrule.py board <board.txt>      # the same for the board's Thai shot lines
 """
@@ -23,6 +28,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import handsrule  # noqa: E402
 
 OVERRIDE = "LIFT_OK"
+LID_OVERRIDE = "LID_OK"
+LAPTOP_RE = re.compile(r"\b(?:laptop|chromebook|macbook|ultrabook|notebook(?= computer))s?\b|โน[้๊]?ตบุ[๊้]?[กค]|แล็ปท็อป", re.I)
+LID_RE = re.compile(
+    r"\b(?:closed|shut|folded)\b|\b(?:opens|opening|closes|closing|unfolds?)\b[^.;]{0,30}\b(?:lid|laptop|screen|it)\b|"
+    r"\b(?:lifts?|raises?|flips?)\s+(?:up\s+)?(?:the|its)\s+(?:lid|screen)\b|\blid\s+up\b|"
+    r"\b(?:back|rear|outside)\s+of\s+(?:the|its)\s+(?:lid|laptop|screen)\b|\blid'?s?\s+(?:back|logo)\b", re.I)
+BOARD_LID_RE = re.compile(r"เปิดฝา|ปิดฝา|กางจอ|พับจอ|พับเครื่อง|เปิดเครื่องออก|เปิดจอ(?!ไว้|อยู่|ค้าง|ตั้งแต่)|ฝาหลัง|หลังเครื่อง|หลังจอ")
+BOARD_LID_OPEN_RE = re.compile(r"(?:เปิดฝา|กางจอ)(?:จอ)?(?:ไว้|อยู่|ค้าง|ตั้งแต่)")
 IN_HAND = ("left", "right", "both")
 # lifted off / taken from a named surface (the ledger's surface -> hand step is the other sign)
 PICKUP_RE = re.compile(
@@ -141,6 +154,40 @@ def board_why(text):
               "→ หันจอ/พลิกโชว์ → ยิ้ม`, and `มือ:` = `ซ้าย ถือ<สินค้า>` from the first beat; the clip needs the lift = "
               "`เคาน์เตอร์โล่ง มีเครื่องเดียว` as the scene (templates/storyboard.md → Hand plan). "
               f"Fix asked for the pick-up in that very set: {OVERRIDE}=1")
+
+
+def lid_why(spec):
+    """A laptop that is closed, opened or shown from behind in the shot -> the refusal text, or ''."""
+    if not LAPTOP_RE.search(" ".join([str(x) for x in spec.get("product") or []] + [str(spec.get("pitch") or "")]
+                                     + [str(a) for s in spec.get("shots") or [] for a in s.get("actions") or []])):
+        return ""
+    hit = [(k, m.group(0)) for k, s in enumerate(spec.get("shots") or [], 1)
+           for t in (s.get("actions") or []) + (s.get("hands") or []) if (m := LID_RE.search(str(t)))]
+    if not hit:
+        return ""
+    return ("; ".join(f'shot {k}: "{w}"' for k, w in hit[:4])
+            + " — the laptop's lid is closed, opened or seen from behind, and Flow draws the back of the lid from nothing "
+              "(acer-butterbear-al14 12-14). Write the lid ALREADY OPEN, the screen to the camera, from the first frame to "
+              "the last: `she already holds the laptop in her left hand, lid open, the screen facing the camera`, then only "
+              f"a small tilt. Only when a reference photo shows the closed lid: {LID_OVERRIDE}=1")
+
+
+def lid_board_why(text, product=""):
+    """The same on the board's Thai shot lines."""
+    res = []
+    for ln in text.splitlines():
+        m = BOARD_SHOT_RE.match(ln)
+        if not m or not LAPTOP_RE.search(f"{product} {ln}"):
+            continue
+        hit = BOARD_LID_RE.search(BOARD_LID_OPEN_RE.sub("", re.split(r"—\s*พากย์", ln, 1)[0]))
+        if hit:
+            res.append((int(m.group(1)), hit.group(0)))
+    if not res:
+        return ""
+    return ("; ".join(f'shot line {n} "{w}"' for n, w in res)
+            + " — a laptop that opens, closes or shows its back on camera: Flow invents the back of the lid (al14 12-14). "
+              "Write `ถือโน้ตบุ๊กที่เปิดฝาไว้แล้ว หันจอเข้ากล้อง ตั้งแต่เฟรมแรกจนจบ → เอียงจอเล็กน้อย → ยิ้ม`. Only when a reference photo "
+              f"shows the closed lid: {LID_OVERRIDE}=1")
 
 
 def main(argv):
