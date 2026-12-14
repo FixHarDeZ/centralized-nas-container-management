@@ -53,7 +53,8 @@ def kind(text, choices):
     both = text + " " + " ".join(choices)
     if len(choices) >= 8 and sum(len(c) <= 1 for c in choices) > len(choices) / 2:
         return "letters"
-    if any(BOARD_RE.search(c) for c in choices) and any(REVISE_RE.search(c) for c in choices) and not GEN_RE.search(both) \
+    four = len(choices) >= 2 and all(BOARD_RE.search(c) and DRIVER_RE.search(c) for c in choices)    # driver x model
+    if (four or any(BOARD_RE.search(c) for c in choices) and any(REVISE_RE.search(c) for c in choices)) and not GEN_RE.search(both) \
             and not FLAG_RE.search(text):
         return "board"
     if len(choices) >= 2 and all(MODEL_RE.search(c) for c in choices) or not choices and MODEL_Q_RE.search(text):
@@ -81,7 +82,8 @@ def verdict(k, ctx):
     if k == "letters":
         return "the choices came out as single letters: pass `choices` as a JSON list of strings, not one string"
     if k == "model":
-        return ("the model is never asked: 📝 = Omni 360p, 🤖 = Lite, or the one his order names. After a file is in, "
+        return ("the model is never a question of its own: it is on the board buttons (📝 / 🤖 x Omni / Lite), no word from "
+                "him = 📝 Omni 360p, 🤖 Lite. After a file is in, "
                 f"`clipjob.py status {job}` shows the model read off it")
     if k == "driver":
         if ctx.get("production"):

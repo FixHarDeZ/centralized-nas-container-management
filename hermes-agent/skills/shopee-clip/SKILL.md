@@ -57,8 +57,8 @@ on a face, short 🎬 footage.
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
    Kids' product used with a child: put `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` in place of 🎬, keep 🧑 / 📦 / ✋ (`references/kids-mode.md`).
    Never guess from the product type (`references/run-mode-gates.md` → Mode cues).
-3. **Length and model are never asked.** Length = the order's, else 8 s. Model follows who runs Flow: 📝 = Omni 360p,
-   🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names wins (`new --model …`).
+3. **Length and model are never asked.** Length = the order's, else 8 s. Model = his board tap; not named: 📝 = Omni 360p,
+   🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names = `new --model …`, first button.
    Costs: `house-rules.md` → Credits; `prompt-pack.md` → Omni 360p.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; `note` at each stage (state across resets);
@@ -77,7 +77,7 @@ on a face, short 🎬 footage.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
    refuses, add its `photo_line`), send the board as its own message (`S/send_status.py`), `clipjob.py board <job>
-   --hook-id <id>` (EVERY board sent), then ONE `clarify` = its `approval_question`, word for word: approve + who runs Flow
+   --hook-id <id>` (EVERY board sent), then ONE `clarify` = its `approval_question`, word for word: approve + who runs Flow + model
    in one tap (`references/run-mode-gates.md` → Board stamp, partial revision).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** settle the name

@@ -159,7 +159,7 @@ Runtime data: `/opt/data/clips/jobs` (clipjob state), `/opt/data/clips/logs` (cl
 scratch is pruned ~24 h). Old skill archived at `/opt/data/skills-archive/flow-shopee-clips`.
 Flow (since 2026-12-14 (10)): his order names mode + length (`orderread.py`; mode asked only when it does not; modes 🎬 footage from official videos /
 🧑 presenter+graphic / 📦 graphic ล้วน / ✋; no length = 8 s, 🎬 picks 15–50 s from the footage) → `clipjob.py photo` (never stops the job) → storyboard →
-**one question: approve + 📝 he runs Flow (Omni 360p) / 🤖 IU runs it (Lite) / แก้ / ยกเลิก** → prompts → `ingest` (cuts the CapCut ad) → `ready/decide` per shot → post
+**one question, 4 buttons: approve + 📝 he / 🤖 IU runs Flow x Omni 360p / Lite; a change or cancel is typed behind ✏️ Other** → prompts → `ingest` (cuts the CapCut ad) → `ready/decide` per shot → post
 (graphics always) → `clipjob.py deliver` (only send path; clip + ONE copy-button message + cover). **🎬 also runs
 through clipjob since 2026-11-12**: `new --mode gameplay`, `note` per stage, `deliver` (no report needed;
 `--style footage` for brand films), `reopen` for a revision (REVISED row).

@@ -495,6 +495,10 @@ def board_replies(since, db=None):
 
 HOOK_ID_RE = re.compile(r"^(?:[a-z]+-\d+|custom-[a-z0-9-]+-\d+)$")   # hooks.md ids (game-3, gph-2) or custom-<slug>-N
 REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")   # board answers that are not a go
+# words that approve a board. ✏️ Other is his only way to revise since the 4 buttons are driver x model (2026-12-14), so a
+# typed answer without one of these ("เปลี่ยน hook เป็น …") is a change, not a go
+BOARD_GO_RE = re.compile(r"(?<!ไม่)ผ่าน|อนุมัติ|ลุย|เริ่ม|ทำเลย|เอาเลย|โอเค|(?<![a-z])ok(?![a-z])|ได้เลย|จัดไป|📝|🤖|^\W*ต่อ|"
+                         r"(?:gen|เจน|กด)\s*เอง|ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)", re.I)
 
 
 def board_gate(old, mode):
@@ -522,6 +526,12 @@ def board_gate(old, mode):
     if txt.startswith("clarify: ") and REVISE_RE.search(txt):
         raise Refused(f"Fix's last answer to the board was {txt[9:]!r}: revise / cancel, not approval. A revised board "
                       "goes out with a new `clipjob.py board <job>`, then ask again")
+    if txt.startswith("clarify: ") and not BOARD_GO_RE.search(txt[9:]):
+        go = [(t, x) for t, x in answers if BOARD_GO_RE.search(x.removeprefix("clarify: ")) and not REVISE_RE.search(x)]
+        if not go:
+            raise Refused(f"Fix typed {txt[9:]!r} on the board question: no approval in it, so it is the change he wants. "
+                          "Put it on the board, send it again with a new `clipjob.py board <job>`, then ask again")
+        ts, txt = go[-1]                        # a later question's answer (colour, shop): his approval stands before it
     return {**b, "answer": txt, "answer_at": iso(ts)}
 
 
@@ -2493,7 +2503,7 @@ def lite_board_check(j, model=None):
         raise Refused(f"{path}: shot line(s) " + "; ".join(f"{n}: {', '.join(w)}" for n, w in h)
                       + " — a contact move (เสียบ / ต่อสาย / ขันสกรู / ติดตั้ง / ประกอบ …) that Veo 3.1 Lite (the "
                       "default) draws wrong. Write each shot line as the hold-and-show beat Lite renders, and put the "
-                      "use beat on the ⚠️ line as the Omni option (`ถ้าเลือก Omni: <ท่าใช้งาน>`; 📝 renders on Omni 360p and "
+                      "use beat on the ⚠️ line as the Omni option (`ถ้าเลือก Omni: <ท่าใช้งาน>`; his tap on an Omni button "
                       "takes it); the order named Omni = board --model omni (templates/storyboard.md → Lite)")
 
 
@@ -2522,19 +2532,30 @@ DRIVER_FIX, DRIVER_IU = "ฟิกกดเอง 📝", "ให้ไอยู�
 
 def approval_question(j, model=None, adv=None):
     """THE question of a Flow job (Fix 2026-12-14: "ด่านตรวจให้ confirm หลายรอบเกินไป งานไม่ flow"): approve + who runs
-    Flow, in one tap. The model is never asked: he runs Omni 360p himself, IU runs Lite (14 of 14 evening answers took
-    the default; on 7 boards that advised Omni he tapped Lite 5 times). `model` = one he named in the order."""
+    Flow + the model, in one tap ("ขอเพิ่ม choice ผ่าน กดเอง กับให้ไอยูกด มีทั้ง 2 model"). Hermes shows 4 choices at most,
+    so a change / cancel is typed behind ✏️ Other. `model` = one he named in the order: it stands first."""
     n = board_shots(j)
-    his, ius = model or "omni360", model or DEFAULT_MODEL
+    both = ["omni" if model == "omni" else "omni360", "lite"]
+    if model == "lite":
+        both.reverse()
     name = {"lite": "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
     cr = lambda m: gen_credits(m, LITE_SECONDS) * n                                         # noqa: E731
     warn = ""
-    if (adv or {}).get("recommend") == "omni" and ius == "lite":
+    if (adv or {}).get("recommend") == "omni":
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
-    return {"question": f"บอร์ด {title} · {n} ช็อต {n * LITE_SECONDS} วิ ผ่านไหมคะ{warn}",
-            "choices": [f"ผ่าน + {DRIVER_FIX} ({name[his]} ≈{cr(his)} เครดิต)",
-                        f"ผ่าน + {DRIVER_IU} ({name[ius]} ≈{cr(ius)} เครดิต)", "แก้ storyboard", "ยกเลิก"]}
+    return {"question": f"บอร์ด {title} · {n} ช็อต {n * LITE_SECONDS} วิ ผ่านไหมคะ{warn}\n"
+                        "แก้ / ยกเลิก: กด ✏️ Other แล้วพิมพ์บอกได้เลยค่ะ",
+            "choices": [f"ผ่าน + {who} ({name[m]} ≈{cr(m)} เครดิต)" for who in (DRIVER_FIX, DRIVER_IU) for m in both]}
+
+
+def model_of(answer, named=None):
+    """The model his board answer names, or None (none, or both). A bare "omni" = the Omni on the buttons."""
+    t = (answer or "").lower()
+    lite, omni = re.search(r"(?<![a-z])lite(?![a-z])", t), "omni" in t or re.search(r"360\s*p", t)
+    if bool(lite) == bool(omni):
+        return None
+    return "lite" if lite else "omni" if "720" in t or (named == "omni" and "360" not in t) else "omni360"
 
 
 def driver_of(answer):
@@ -4635,6 +4656,9 @@ def main(argv=None):
             drv = driver_of((board or {}).get("answer")) if j.get("shots") else None
             if drv:
                 set_production(j, drv)                   # his tap named it: no `production` call, no second question
+            tap = model_of((board or {}).get("answer"), (j.get("order") or {}).get("model") or a.model) if j.get("shots") else None
+            if tap and any(shot_model(s) != tap for s in j["shots"]):
+                set_model(j, tap)                        # 📝 Lite / 🤖 Omni: not the driver's default, so pinned
             save(j)
             rates = {k: vo_rate(j, k) for k in range(1, len(j["shots"]) + 1)}
             nxt = {}

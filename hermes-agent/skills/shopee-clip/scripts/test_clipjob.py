@@ -1828,6 +1828,23 @@ def test_a_revise_answer_is_not_approval(tmp_path, monkeypatch, capsys):
     assert cj.main(args) == 1 and "revise / cancel" in capsys.readouterr().err
 
 
+def typed(dt, text):
+    return (dt, "tool", json.dumps({"responses": [{"status": "answered", "user_response": text}]}), "clarify")
+
+
+def test_a_change_typed_on_the_board_question_is_not_approval(tmp_path, monkeypatch, capsys):
+    """The 4 buttons are driver x model, so a change is typed, and it need not say แก้."""
+    args = boarded(tmp_path, monkeypatch, [typed(120, "เปลี่ยน hook เป็น เบาะหนังเลอะทำไงดี")])
+    assert cj.main(args) == 1 and "no approval in it" in capsys.readouterr().err
+
+
+def test_a_later_answer_keeps_the_approval_before_it(tmp_path, monkeypatch, capsys):
+    args = boarded(tmp_path, monkeypatch, [typed(120, "ผ่าน + ฟิกกดเอง 📝 (Lite ≈10 เครดิต)"), typed(300, "สีดำ")])
+    assert cj.main(args) == 0
+    j = cj.load("b-1")
+    assert "📝" in j["board"]["answer"] and (j["production"], j["model"]) == ("prompt", "lite")
+
+
 def test_pack_no_start_frame_says_so_and_sends_no_frame(tmp_path, monkeypatch):
     """ps2-hdd-175-pres 2026-11-24: a re-pack meant to test 'no start frame' still told Fix to attach one."""
     calls = []
@@ -3296,11 +3313,23 @@ def test_the_board_question_approves_and_names_the_driver_in_one_tap(tmp_path, m
     (wd / "board.txt").write_text("📊 สรุป: 2 ช็อต · รวม 16 วิ\n", encoding="utf-8")
     t = cj.load("ta")
     q = cj.approval_question(t, adv=cj.model_advice(t))
-    assert q["choices"] == ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈16 เครดิต)", "ผ่าน + ให้ไอยูกด 🤖 (Lite ≈20 เครดิต)",
-                            "แก้ storyboard", "ยกเลิก"]
+    assert q["choices"] == ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈16 เครดิต)", "ผ่าน + ฟิกกดเอง 📝 (Lite ≈20 เครดิต)",
+                            "ผ่าน + ให้ไอยูกด 🤖 (Omni 360p ≈16 เครดิต)", "ผ่าน + ให้ไอยูกด 🤖 (Lite ≈20 เครดิต)"]
+    assert "✏️ Other" in q["question"]                                    # change / cancel: no button left for them
     assert "2 ช็อต 16 วิ" in q["question"] and "Lite อาจวาดเพี้ยน" in q["question"]
     q = cj.approval_question(cj.intake_job("cap", "หมวกแก๊ป", workdir=str(tmp_path / "c")), model="omni")
-    assert "อาจวาดเพี้ยน" not in q["question"] and all("Omni 720p ≈24" in c for c in q["choices"][:2])
+    assert "อาจวาดเพี้ยน" not in q["question"] and ["Omni 720p ≈24" in c for c in q["choices"]] == [True, False] * 2
+    q = cj.approval_question(cj.intake_job("cap", "หมวกแก๊ป", workdir=str(tmp_path / "c")), model="lite")
+    assert ["Lite" in c for c in q["choices"]] == [True, False] * 2            # the model he named stands first
+
+
+@pytest.mark.parametrize("answer,named,model", [
+    ("clarify: ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈8 เครดิต) (Recommended)", None, "omni360"),
+    ("ผ่าน + ฟิกกดเอง 📝 (Lite ≈10 เครดิต)", None, "lite"), ("ผ่าน + ให้ไอยูกด 🤖 (Omni 720p ≈24 เครดิต)", "omni", "omni"),
+    ("ผ่าน ใช้omniเลย", None, "omni360"), ("ผ่าน ใช้ omni", "omni", "omni"), ("ผ่าน + ฟิกกดเอง 📝", None, None),
+    ("omni หรือ lite ก็ได้", None, None), (None, None, None)])
+def test_model_is_read_from_his_board_answer(answer, named, model):
+    assert cj.model_of(answer, named) == model
 
 
 @pytest.mark.parametrize("answer,prod", [
@@ -3325,6 +3354,14 @@ def test_new_takes_the_driver_from_the_board_answer_whatever_the_advice(tmp_path
     assert cj.main(["new", "tb", *args, "--workdir", str(tmp_path / "x")]) == 0
     j = cj.load("tb")
     assert j["production"] == "auto" and cj.shot_model(j["shots"][0]) == "lite" and cj.job_cost(j)["credits"] == [10]
+    for job, tap, prod, model, cr in (("tc", "ผ่าน + ฟิกกดเอง 📝 (Lite ≈10 เครดิต)", "prompt", "lite", 10),
+                                      ("td", "ผ่าน + ให้ไอยูกด 🤖 (Omni 360p ≈8 เครดิต)", "auto", "omni360", 8)):
+        said["answer"] = tap
+        assert cj.main(["new", job, *args, "--workdir", str(tmp_path / job)]) == 0
+        j = cj.load(job)
+        assert (j["production"], j["model"], cj.job_cost(j)["credits"]) == (prod, model, [cr])
+        cj.set_production(j, prod)                                        # a later `production` call keeps his pick
+        assert cj.shot_model(j["shots"][0]) == model
 
 
 def test_the_model_follows_who_runs_flow_unless_fix_named_one():

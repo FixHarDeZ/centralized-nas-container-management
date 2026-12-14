@@ -124,9 +124,9 @@ Omni = whole seconds → 3/s, at 360p 1/s) and records that estimate with `credi
 `null` on six 📝 jobs of 11-19..22). A different real figure from Fix: `ingest --credits N`.
 Credits short after his 🤖 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
 
-## Omni 360p = the model of every 📝 job (Fix 2026-12-14)
+## Omni 360p = the default of every 📝 job (Fix 2026-12-14)
 Fix: "ถ้าเจนเองผมจะเซ็ตเป็น Omni 360p แล้ว upscale ในมือถือเองด้วย CapCut". `new` / `production … prompt` sets it by itself
-(1 credit/s: 8 s = 8) unless his order named a model; 🤖 goes back to Lite. It follows beats better than Lite and keeps
+(1 credit/s: 8 s = 8) unless his order or his board button named another; 🤖 defaults to Lite. It follows beats better than Lite and keeps
 face, hair and Thai speech; small print comes out wrong (a bezel logo read "ANAS") and a thin rod the prompt had not
 named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **CapCut adds a ~2 s ad card (black, text, silent) at the end.** `ingest` finds it, cuts it and only then reads model,

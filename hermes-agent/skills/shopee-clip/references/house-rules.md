@@ -7,11 +7,11 @@
 > (known edit ids, roster, last character), `/opt/data/clips/work/<job>` (job workdirs).
 
 ## Credits
-- **Model = who runs Flow (Fix 2026-12-14): 📝 Omni 360p, 🤖 Veo 3.1 Lite.** Lite: 10 credits per
+- **Model = his board button (📝/🤖 x Omni 360p/Lite, Fix 2026-12-14); none named: 📝 Omni 360p, 🤖 Veo 3.1 Lite.** Lite: 10 credits per
   generation, no Length control, every render ~8 s (190 frames = 7.917 s). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
   --seconds 8,8`), no `--seconds` on `new`. 50 credits/day = 5 Lite shots.
 - **Omni 1.2 Flash:** 3–10 s, 720p 3 credits/s, 360p 1 credit/s (8 s = 24 / 8; `prompt-pack.md` → Omni 360p; 11–15 s bill
-  double: never). Never a question: an order word (`omni`, `lite`) → `new --model …`, later `clipjob.py model`. A refusal
+  double: never). Never its own question: an order word (`omni`, `lite`) → `new --model …`, later `clipjob.py model`. A refusal
   on one model → that shot on the other (`prompt-pack.md`).
 - 📝: Fix sets the model in his Flow; `ingest` reads it off the file (7.917 s = Lite, whole seconds = Omni) and fixes
   the shot's model + estimate — a Lite file is 8 s by design, never a defect (post cuts its dead tail). Unproven on

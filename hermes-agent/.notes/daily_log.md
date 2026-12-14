@@ -4026,3 +4026,13 @@ The plugin's load writes no log line: evidence is its `.pyc` built at 20:58:25 d
 Old warning, not from this deploy: session `20261111_171502_295d7d76` `unknown_execution; queued input is blocked` (since 12-13 10:43).
 **Next session:** `/hermes-clip-review` (review mark = 12-14 20:15), then the "Unproven until the first real job" list of (10).
 **Open:** price badges with only ฿ / Thai / a bare number stay on the ref picture; 🤖 at 360p never tried; 2 stashes of IU's originals in the NAS clone can go after one good job.
+
+## 2026-12-14 (11) 🛠 — Fix on the first real one-question board: "ขอเพิ่ม choice ผ่าน กดเอง กับให้ไอยูกด มีทั้ง 2 model"
+First live use of (10): `cear-leather-car` 21:10 board + one tap 21:12 → production prompt, Omni 360p, packed 21:13; `ask gate:` lines in `agent.log` = plugin 0.5.0 is loaded.
+- `approval_question`: 4 buttons = 📝 / 🤖 x Omni 360p / Lite (Omni 720p when the order names omni; the model he named stands first). Hermes shows 4 choices at most
+  (`MAX_CHOICES`), so แก้ / ยกเลิก moved behind ✏️ Other; the question text says so.
+- `model_of` reads the model off the answer; `new` sets it and pins it only when it is not the driver's default (📝 Lite, 🤖 Omni).
+- `board_gate`: a typed answer with no approval word ("เปลี่ยน hook เป็น …") is a change, not a go (before: approval, unless it said แก้). An approval followed by a later
+  question's answer keeps the approval. Checked against the 132 board answers on record: 2 clarify answers hold no go word, neither of them an approval.
+- `askgate`: the 4 driver x model buttons are the board (they would have matched `driver` = refused).
+Tests 781 passed on the Mac.
