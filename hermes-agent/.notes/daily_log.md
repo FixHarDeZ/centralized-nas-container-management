@@ -4069,3 +4069,19 @@ Live skills `8fa5499f`, plugin 0.5.0, everything pushed; only notes commits afte
 - Sharpness of CapCut vs raw cannot be compared on one clip: he never sent the 360p original of a CapCut clip. On frames, `ingest`'s own scale (amd) looks a little crisper than the raw one stretched.
 - **Proposed:** pack tip = send the 360p file as it is (or Flow's `720p Upscaled`), no CapCut; `ingest` drops repeated frames back to 24 fps when a CapCut file still comes; re-post of the 2 clips is free.
   `advice-a298` (first real 🤖 Omni 360p) was open, at `submitting`, 23:07.
+
+## 2026-12-14 (14) 🛠 — Fix: "ทำ ก ข ได้เลย เอาขึ้นระบบให้ด้วย" (no CapCut; repeated frames dropped) · live `dd444746`
+- **Pack tip** (`UPSCALE_TIP`): pick Flow's free `720p Upscaled` at download, else send the 360p file; not through CapCut.
+- **`adtail.clean`** (was `cut`): ad card + repeated frames in one encode, on the job's copy. Copies come every 4–6 frames, not on a beat (`decimate` left 13 of 46), so the surplus frames that
+  change least are dropped, never >2 frames off an even spread (lips). A clip really at 30 fps, a still one and every 24 fps file stay untouched. `ingest` prints / logs `copies_cut`.
+  On the live box his 3 CapCut files → 24 fps, 8.0 s, 0 copies (48 / 48 / 8 dropped). 25, 30, 50, 60 fps exports checked.
+- **CapCut's sharpness loss is now measured on the same clips** (he sent the three 360p originals at 23:07; corrects (13)): the fine-detail share of the picture drops 50 → 26 (cear-leather-car), 34 → 17 (i7),
+  30 → 18 (cear-wipes). He was right: the 360p file is sharper.
+- **Found on `advice-a298`, the first real 🤖 Omni 360p job:** IU reported "no 720p Upscaled item" and delivered on `ingest`'s own scale. The item exists; the clip's tab was hidden behind another one and
+  there the Download menu never opens. `flow_upscale.py` now brings the tab to the front first; run on the same clip: works, 0 credits. Same frame: Flow's copy is far sharper than our lanczos scale.
+  Saved as `work/advice-a298/shot1_flow720.mp4`; the delivered final still uses the softer one (re-post offered to Fix, 0 credits).
+- **IU's live edits ported** (Chrome start, idcheck row, post-chain notes), her wrong conclusions not: "upscale is optional, a 360p clip often lacks it", and `hero_pick --times` repeated (argparse keeps only the
+  last one; the reference now says one comma list). Originals = the clone's stashes `iu-live-12-14-2320`, `-2328`, `-2330`.
+Tests 792 passed on the Mac, 814 in the container. Synced ~23:33, no open job, IU idle; scripts + docs, no restart.
+**Open at Fix:** IU reworked cear-wipes and cear-leather-car from the originals (23:24, outside `clipjob`) and asks which PC the 3rd clip is = `shopee-i7-14700` (frames match).
+**Watch:** first 📝 file after the new tip (does phone Flow offer `720p Upscaled`?), first 🤖 360p job whose raw is 720x1280 from Flow.
