@@ -4057,3 +4057,8 @@ Tests 786 passed on the Mac.
 **Proven on `shopee-i7-14700`** (21:37 → delivered 22:03, one board tap): `ingest` cut his CapCut card by itself (`ad_cut` [8.0, 10.0], 8 cr); final 7.8 s although its line was 67 chars.
 So 66–75 chars is a gamble, not a sure short clip (5.8 s once, 7.4–7.9 s four times). IU's SKILL.md notes (hook category, size units) ported into `templates/storyboard.md`; original = newest stash.
 **Watch:** first board under the 76–92 window (how many rewrites it costs IU), the 4 buttons, a typed change, the first real 🤖 Omni 360p job.
+
+### Session closed again 2026-12-14 (Fix: "จบงาน")
+Live skills `8fa5499f`, plugin 0.5.0, everything pushed; only notes commits after it. Nothing waits for a sync.
+**Next session:** `/hermes-clip-review` (mark 12-14 20:15) → the Watch lines of (11) and (12). **Open:** price badges with only ฿ / Thai / a bare number stay on the ref picture;
+🤖 Omni 360p never run in a real job; ✋ / 📦 voice length not enforced (one report on record); IU's stashes in the NAS clone can go after a good review.
