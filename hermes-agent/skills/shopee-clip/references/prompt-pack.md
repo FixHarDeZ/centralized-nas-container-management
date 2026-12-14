@@ -136,7 +136,8 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - Name every thin part (rod, strap, hook) in the prompt's structure block.
 - 📝: the pack tells Fix to set `360p`. His CapCut file, Flow's `720p Upscaled` and a raw 360x640 are all taken (`ingest`
   scales the raw one to 720x1280).
-- 🤖: `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
+- 🤖: IU sets 360p and saves Flow's free `720p Upscaled` copy herself (no CapCut, no ad, 0 credits): `submitted` prints the
+  command; `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
 - An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →
   `clipjob.py model <job> omni|lite --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
 

@@ -41,7 +41,7 @@ POSTER = b"\xff\xd8\xff\xfe\x00\x40poster-cover v2 spec=/elsewhere|hero=file:ref
 LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
           "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
 BOARD_OK = ("😣 ปัญหาลูกค้า: อากาศเย็นแล้วไม่มีเสื้อคลุมบางๆ ใส่\n"
-            "1. [P 10 วิ] ถือโชว์ — พากย์: \"…\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ\n")
+            "1. [P 8 วิ] ถือโชว์ — พากย์: \"" + "ก" * 84 + "\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ\n")
 
 
 def job(shots=3, mode="presenter", prod=None):
@@ -2219,6 +2219,55 @@ def test_board_check_runs_before_the_send_and_needs_a_mode(tmp_path, monkeypatch
     assert j["mode"] == "presenter" and j["board"]["hook_id"] == "fashion-4"
 
 
+def _board(line, secs="8", name="น้องพีช"):
+    return (f"🎬 Storyboard: Wipes · 8 วิ · presenter {name}\n😣 ปัญหาลูกค้า: เบาะหนังหมอง\n"
+            f"1. [P {secs} วิ] {name}ถือแพ็ก 21.5 นิ้ว — พากย์: \"{line}\" — มือ: ซ้าย ถือแพ็ก / ขวา ว่าง · สินค้า มือซ้ายจนจบ — กราฟิก: pill \"Leather Care\"\n"
+            "📌 แบรนด์เดียวกันวันนี้: ทิชชู่เช็ดครัว (น้องคิม)\n")
+
+
+def test_a_board_line_that_does_not_fill_its_shot_is_refused(tmp_path, monkeypatch, capsys):
+    """cear-leather-car 2026-12-14: 66 chars for 8 s, speech over at 4.8 s, a 5.8 s clip."""
+    real = "เบาะหนังในรถหมองแล้วเช็ดไม่ออกใช่ไหม เช็ดทีเดียว หนังดูใหม่ขึ้นทันที"
+    assert cj.board_vo(_board(real)) == [{"shot": 1, "seconds": 8, "chars": 66, "fits": "76-92", "problem": "short"}]
+    assert cj.board_vo(_board("ก" * 80, "8–10"))[0]["problem"] is None and cj.board_vo(_board("ก" * 93))[0]["problem"] == "long"
+    assert cj.board_vo("1. [H 3 วิ] มือเทน้ำ (ไม่มีเสียงพูด) — มือ: ซ้าย ถือ\n2. [R 3 วิ] ผลลัพธ์ — พากย์: ไม่มี — กราฟิก: pill \"Clean\"") == []
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    wd = tmp_path / "w"; wd.mkdir()
+    assert cj.main(["intake", "v-1", "--product", "Wipes", "--mode", "presenter", "--workdir", str(wd)]) == 0
+    (wd / "board.txt").write_text(_board(real), encoding="utf-8")
+    for args in (["--check"], ["--hook-id", "home-2"]):
+        assert cj.main(["board", "v-1", *args]) == 1 and "66 chars is too short for 8 s (fits 76-92" in capsys.readouterr().err
+    monkeypatch.setenv("VO_SHORT_OK", "1")
+    assert cj.main(["board", "v-1", "--check"]) == 0
+    monkeypatch.delenv("VO_SHORT_OK"); (wd / "board.txt").write_text(_board("ก" * 84), encoding="utf-8")
+    capsys.readouterr()
+    assert cj.main(["board", "v-1", "--check"]) == 0 and '"fits": "76-92"' in capsys.readouterr().out
+
+
+def test_the_face_on_the_board_is_the_face_of_the_clip(tmp_path, monkeypatch):
+    """cear-leather-car 2026-12-14: the board copied from the last job said น้องพีช, the clip had น้องเนย."""
+    monkeypatch.setattr(cj, "roster_names", lambda: ["น้องพีช", "น้องเนย", "น้องคิม", "น้องมิ้น", "น้องมิ้นท์"])
+    monkeypatch.setattr(cj, "male_names", lambda: [])
+    monkeypatch.setattr(cj, "character_pool", lambda *a, **k: {"pool": ["น้องเนย", "น้องมิ้นท์"], "newest": "น้องพีช"})
+    (tmp_path / "board.txt").write_text(_board("ก" * 84), encoding="utf-8")
+    j = {"mode": "presenter", "workdir": str(tmp_path)}
+    assert cj.board_names(_board("x", name="น้องมิ้นท์")) == ["น้องมิ้นท์"]
+    with pytest.raises(cj.Refused, match="newest clip's face"):
+        cj.cast_board_check(j)                                            # before the board goes out
+    cj.cast_board_check({**j, "character": "น้องพีช"})                    # a revised board of a job that has her
+    with pytest.raises(cj.Refused, match="says น้องพีช, not น้องเนย"):
+        cj.cast_board_check(j, "น้องเนย")
+    (tmp_path / "board.txt").write_text(_board("ก" * 84, name="น้องเนย"), encoding="utf-8")
+    cj.cast_board_check(j); cj.cast_board_check(j, "น้องเนย")
+
+
+def test_the_360p_submit_says_how_to_save_it_at_720p(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path))
+    j = lite_job(1); j["job"] = "o-9"; cj.set_production(j, "auto"); cj.set_model(j, "omni360"); j["shots"][0]["state"] = "submitting"
+    j["shots"][0]["attempts"] = [{}]; cj.save(j)
+    assert cj.main(["submitted", "o-9", "1"]) == 0 and "flow_upscale.py" in capsys.readouterr().out
+
+
 def test_gameplay_note_past_the_time_box_tells_iu_to_wrap_up(tmp_path, monkeypatch, capsys):
     """ittw-gameplay 2026-12-01: 346 min in 'ทำคลิป' with 27 scratch scripts; nothing in the job told IU to stop
     exploring. Past TIMEBOX_MIN of work (waits on Fix excluded) note / stage print a `timebox` order."""
@@ -2936,8 +2985,8 @@ def test_cli_shots_writes_the_files_and_runs_every_prompt_gate(tmp_path, monkeyp
 
 def test_vofit_gives_the_char_window_per_shot():
     rows = cj.vofit(["ยางแบนกลางทางไม่ต้องรอช่าง ปั๊มลมตัวนี้เติมเองได้เลย", "ถึงแล้วหยุด", "ก" * 80], [6, 4, 6])
-    assert [r["verdict"][:5] for r in rows] == ["ok", "short", "too l"]
-    assert rows[0]["fits"] == "42-72" and rows[2]["fits"] == "42-69"           # the last shot: 11.5/s
+    assert [r["verdict"][:5] for r in rows] == ["short", "short", "too l"]
+    assert rows[0]["fits"] == "57-72" and rows[2]["fits"] == "57-69"           # the last shot: 11.5/s
     assert rows[0]["chars"] == len("ยางแบนกลางทางไม่ต้องรอช่างปั๊มลมตัวนี้เติมเองได้เลย")
     with pytest.raises(cj.Refused, match="2 line"):
         cj.vofit(["a", "b"], [6])

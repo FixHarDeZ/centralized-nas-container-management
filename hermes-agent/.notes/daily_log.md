@@ -4043,3 +4043,13 @@ Tests 781 passed on the Mac.
 `adtail.quiet_end` now reads the track's last packet (`audio_len`); test fixture runs both shapes. Re-run on 17 real files: both CapCut files (job copy + his upload) cut at 8.0, nothing else.
 The job record is left at 10 s / 10 cr. Ported IU's 2 live edits of 21:1x–21:2x (DROPPED pill → headline, hero from shotK_aN, `products =` in the Hands ledger); originals = newest stash in the NAS clone.
 **Seen, not changed:** order 8 s, delivered 5.8 s: the pitch line was only 4.8 s of speech. **Watch:** `ad_cut` on the next CapCut file; the 4-button board; a change typed behind ✏️ Other.
+
+## 2026-12-14 (12) 🛠 — Fix: "บังคับบทพูดให้เต็ม 8 วิตั้งแต่ตอนทำบอร์ดเลย" + does 🤖 Omni do 360p and upscale by itself?
+- **`board` / `board --check` refuse a 🧑 line that does not fill its shot** (`vo_board_check`): 9.5–11.5 chars/s = 76–92 chars for 8 s (12/s on a shot that is not the last). Measured on the 17
+  one-shot clips since 12-12: 73+ chars always filled 8 s; 66 → speech over at 4.9 s, 59 → 6.6 s. `VO_RATE_MIN` 7.0 → 9.5 (`vofit` too). Override `VO_SHORT_OK=1` = Fix's own line.
+  ✋ / 📦 not enforced (voice made in post, one report on record; `product_build` already flags footage past the VO). Replayed on 22 real boards: parses all; 7 of them would have had to add words.
+- **The face on the board = the face of the clip** (`cast_board_check`): cear-leather-car's board was copied from cear-wipes and said น้องพีช (used that day); `pick-character` ran after his approval, the clip
+  has น้องเนย. Now refused before the board goes out (face not available) and at `new` (other name than the board's).
+- **🤖 Omni 360p:** yes, 360p (8 cr for 8 s) and then Flow's own free `720p Upscaled` copy (`flow_upscale.py`), 0 credits, no ad card. Until now only a deep reference said so: `reserve` prints the
+  360p / credit check, `submitted` prints the upscale command, and `ready` still scales a raw 360p file itself (softer). Proven on the A/B test shots of 12-14, not yet in a real 🤖 job.
+Tests 786 passed on the Mac.

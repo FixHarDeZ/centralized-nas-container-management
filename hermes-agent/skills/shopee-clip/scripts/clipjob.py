@@ -556,8 +556,10 @@ def vo_rate(j, k):
     return n, sec, round(n / sec, 1)
 
 
-VO_RATE_MIN = 7.0           # below this Flow fills the scene by repeating (KENZZO 2026-11-06; presenter-rules: speech
-                            # >= 70 % of the scene at the ~9-11 chars/s clean lines run at)
+# Below this the speech ends early: Flow repeats a phrase (KENZZO 2026-11-06), or the post cuts the dead tail and the clip
+# is short (cear-leather-car 2026-12-14: 66 chars, speech over at 4.8 s, an 8 s order came out 5.8 s; Fix: "บังคับบทพูดให้เต็ม
+# 8 วิตั้งแต่ตอนทำบอร์ด"). 17 one-shot clips since 12-12: every line of 73+ chars filled its 8 s, 66 and 59 did not.
+VO_RATE_MIN = 9.5
 
 
 def vofit(lines, secs):
@@ -571,10 +573,78 @@ def vofit(lines, secs):
         cap = VO_RATE_MAX_LAST if k == len(lines) else VO_RATE_MAX
         lo, hi = math.ceil(VO_RATE_MIN * sec), int(cap * sec)
         verdict = ("too long: Flow drops the end" if n > hi else
-                   "short: Flow pads it by repeating, add a phrase" if n < lo else "ok")
+                   "short: the speech ends early and the clip with it, add a selling point" if n < lo else "ok")
         rows.append({"shot": k, "seconds": sec, "chars": n, "rate": round(n / sec, 1), "fits": f"{lo}-{hi}",
                      "verdict": verdict})
     return rows
+
+
+BOARD_VO_RE = re.compile(r"พากย์[^:：\"“]*[:：]?\s*(.*?)(?=\s[—–-]\s*(?:มือ|กราฟิก|สินค้า)|$)")
+BOARD_SECS_RE = re.compile(r"\[[^\]]*?(\d{1,2})(?:\s*[–-]\s*\d{1,2})?\s*วิ")
+
+
+def board_vo(text):
+    """The talking shots of a 🧑 board against their seconds -> [{shot, seconds, chars, fits, problem}]. A shot line with no
+    quoted พากย์ is silent on purpose; `8–10 วิ` counts as 8."""
+    shots = [ln for ln in text.splitlines() if BOARD_SHOT_RE.match(ln)]
+    rows = []
+    for k, ln in enumerate(shots, 1):
+        m, sec = BOARD_VO_RE.search(ln), BOARD_SECS_RE.search(ln)
+        said = "".join(re.findall(r'["“]([^"“”]+)["”]', m.group(1))) if m else ""
+        if not said or not sec:
+            continue
+        n, sec = len(re.findall(r"[ก-๙A-Za-z0-9]", said)), int(sec.group(1))
+        lo = math.ceil(VO_RATE_MIN * sec)
+        hi = int((VO_RATE_MAX_LAST if k == len(shots) else VO_RATE_MAX) * sec)
+        why = ("short" if n < lo and not os.environ.get("VO_SHORT_OK") else
+               "long" if n > hi and not os.environ.get("VO_DENSE_OK") else None)
+        rows.append({"shot": k, "seconds": sec, "chars": n, "fits": f"{lo}-{hi}", "problem": why})
+    return rows
+
+
+def vo_board_check(j):
+    """Every พากย์ fills its shot, checked before Fix sees the board: after his tap the line is his script. 🧑 only:
+    ✋ / 📦 speak in post, where product_build flags footage that runs past the VO."""
+    path = os.path.join(j["workdir"], "board.txt")
+    if j.get("mode") != "presenter" or not os.path.exists(path):
+        return []
+    with open(path, encoding="utf-8") as f:
+        rows = board_vo(f.read())
+    bad = [r for r in rows if r["problem"]]
+    if bad:
+        raise Refused(f"{path}: " + "; ".join(
+            f"shot {r['shot']}: พากย์ {r['chars']} chars is too {r['problem']} for {r['seconds']} s (fits {r['fits']}, aim for "
+            f"the middle)" for r in bad) + ". Short = the speech ends early and the clip comes out shorter than he ordered: "
+            "add one true selling point from the listing, no filler, no repeated phrase. Long = Flow drops the end: cut "
+            "words. Fix it before the board goes out (VO_SHORT_OK=1 / VO_DENSE_OK=1 only when Fix wrote that exact line)")
+    return rows
+
+
+def board_names(text):
+    """Roster names in the board's title and shot lines (another job named on a 📌 line is not the cast)."""
+    names = sorted({*roster_names(), *male_names()}, key=len, reverse=True)
+    if not names:
+        return []
+    own = "\n".join(ln for ln in text.splitlines() if BOARD_SHOT_RE.match(ln) or "Storyboard" in ln)
+    return list(dict.fromkeys(re.findall("|".join(map(re.escape, names)), own)))
+
+
+def cast_board_check(j, character=None):
+    """The face on the board is the face of the clip. cear-leather-car 2026-12-14: the board was copied from the job before
+    it and still said น้องพีช (already used that day); the pick ran after his approval and the clip had น้องเนย."""
+    path = os.path.join(j.get("workdir") or "", "board.txt")
+    if (j.get("mode") or "presenter") != "presenter" or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        names = board_names(f.read())
+    if character:
+        if names and character not in names and not os.environ.get("CLIPJOB_CHAR_OK"):
+            raise Refused(f"the board Fix approved says {', '.join(names)}, not {character}: `new --character {names[0]}`, or "
+                          "a corrected board first (CLIPJOB_CHAR_OK=1 only when Fix asked for the swap)")
+        return
+    for name in names:
+        if name != j.get("character"):
+            character_check(name)
 
 
 def vo_rate_check(j, k):
@@ -4573,10 +4643,12 @@ def main(argv=None):
                 lift_board_check(j)
                 hook_board_check(j, a.hook_id)
                 lite_board_check(j, a.model)
+                cast_board_check(j)
+                vo = vo_board_check(j)
                 sh_next = shade_board_check(j)
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
-                res = {"job": a.job, "mode": j["mode"], "board_ok": True}
+                res = {"job": a.job, "mode": j["mode"], "board_ok": True, **({"vo": vo} if vo else {})}
                 if j["mode"] in FLOW_MODES:
                     res["credits_line"] = credits_line()
                     res["model_advice"] = model_advice(j)
@@ -4603,6 +4675,8 @@ def main(argv=None):
             lift_board_check(j)
             hook_board_check(j, a.hook_id)
             lite_board_check(j, a.model)
+            cast_board_check(j)
+            vo_board_check(j)
             shade_board_check(j)
             adv = model_advice(j).get("recommend") if j["mode"] in FLOW_MODES else None
             t = iso()
@@ -4642,6 +4716,8 @@ def main(argv=None):
                         a.cast, a.kid, a.model)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
+            if old and a.mode == "presenter" and a.character:
+                cast_board_check({**old, "mode": a.mode}, a.character)
             if old:
                 j = promote_intake(old, j)
                 log(j, "created (from intake)")
@@ -4878,11 +4954,20 @@ def main(argv=None):
                     print(json.dumps({"pacing": True, "wait_s": p2.wait_s, "next": "run the same reserve --wait again"}))
                     return 4
             pacing_set(t); save(j)
-            return out({"ok": True, "shot": a.shot, "next": "click Start generation, then clipjob.py submitted"})
+            m360 = shot_model(shot(j, a.shot)) == "omni360"
+            return out({"ok": True, "shot": a.shot, "next": (
+                "Settings must read Omni 1.2 Flash + 360p and `Generating will use "
+                f"{est_credits(shot(j, a.shot))} credits` (three times that = still 720p: switch first); then " if m360 else "")
+                + "click Start generation, then clipjob.py submitted"})
         if a.cmd == "submitted":
             submitted(j, a.shot, a.edit_id, a.credits); save(j)
-            return out({**summary(j), **({} if real_edit_id(a.edit_id) else
-                                         {"next": f"once the tile is open: clipjob.py edit-id {a.job} {a.shot} <id>"})})
+            nxt = [] if real_edit_id(a.edit_id) else [f"once the tile is open: clipjob.py edit-id {a.job} {a.shot} <id>"]
+            if shot_model(shot(j, a.shot)) == "omni360":
+                nxt.append("save it as 720p, free: open the clip's /edit/<id> page, then `uv run -q --no-project --with "
+                           "websocket-client python -I /opt/data/skills/flow-driver/scripts/flow_upscale.py "
+                           f"{j['workdir']}/shot{a.shot}_raw.mp4` (flow-driver references/flow-browser-env.md); failed twice = "
+                           "save the raw 360p clip, `ready` scales it")
+            return out({**summary(j), **({"next": "; ".join(nxt)} if nxt else {})})
         if a.cmd == "edit-id":
             set_edit_id(j, a.shot, a.edit_id); save(j)
             return out(summary(j))

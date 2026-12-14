@@ -65,7 +65,7 @@ def test_prompt_voiceover_personal_claim():
 
 
 def test_board_stamp_refuses_a_retired_opener(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("VO_SHORT_OK", "1")
     assert cj.main(["intake", "h-1", "--product", "Zentor กระเป๋าช่างคาดเอว", "--mode", "presenter"]) == 0
     wd = pathlib.Path(cj.load("h-1")["workdir"]); wd.mkdir(parents=True, exist_ok=True)
     (wd / "board.txt").write_text(board("ของที่ใช้ทุกวันจริงๆ มีไม่กี่ชิ้น กระเป๋าใบนี้"), encoding="utf-8")
