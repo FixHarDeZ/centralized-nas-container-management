@@ -3,7 +3,7 @@ For a job with ONE rendered scene. Several scenes: `presenter-post.md` → Two-s
 `S` = the scripts dir. Run every script under `uv run` as written: the base python has no numpy / cv2, and opencv 5 dropped the
 face cascade.
 
-1. **Layout.** `clipjob.py assemble-check <job>` prints the approved file (CapCut's ad card is already off): copy it to
+1. **Layout.** `clipjob.py assemble-check <job>` prints the approved file (already 720x1280): copy it to
    `W/scene1_raw.mp4`, the product picture to `W/ref1.jpg`, write `W/plan.json`:
    `{"scenes":[{"video":"scene1_raw.mp4","script":"<VO line exactly as on the board>","pills":[{"text":"<EN ≤2 words>","start":0.4,"end":2.2}]}],"xfade":0,"seam_whoosh":false,"model":"auto","trim":"auto","product":"ref1.jpg"}`
 2. **Subs + pills** (1–2 min, background it and poll):

@@ -3553,8 +3553,9 @@ def test_a_clip_that_is_really_30_fps_or_24_keeps_every_frame(tmp_path):
     assert adtail.copies(str(g)) == []
 
 
-def test_the_pack_asks_for_the_360p_file_itself():
-    assert "ไม่ต้องผ่าน CapCut" in cj.UPSCALE_TIP and "720p Upscaled" in cj.UPSCALE_TIP
+def test_the_pack_names_no_editing_app():
+    """Fix 2026-12-14: "capcut เลิกใช้ใน flow เราไปเลยนะ"."""
+    assert "capcut" not in cj.UPSCALE_TIP.lower() and "720p Upscaled" in cj.UPSCALE_TIP and "360p" in cj.UPSCALE_TIP
 
 
 def test_deliver_names_a_black_tail(capcut):

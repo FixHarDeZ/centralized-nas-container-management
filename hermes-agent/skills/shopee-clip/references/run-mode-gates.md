@@ -142,6 +142,11 @@ brand/model of the same type (note it).
    clip-log row — gates passed once, no re-check — and the day's other clips are offered in one line, not
    dumped.
 
+## Rework of a delivered clip from a new file (2026-12-14, three clips)
+Only when Fix asks for it. Find the job by a frame (product + presenter; unclear = ask which, before any work), take the VO line from its
+`shots.json` (`vo`) and its `ref1.jpg`, run `presenter-single-scene-post.md` steps 2–4 on the file as `scene1_raw.mp4` (the post scales 360p).
+No graphic fits (pill DROPPED, headline gives `events=0`) = send it and say so. Deliver with `send_clip.py`, one-line caption: no job row is open.
+
 ## Mode cues (router Q1, IU live edit 2026-12-10)
 Two cues that point to different modes — a footage word AND a presenter/character cue, e.g. "gameplay + graphic"
 with "ตัวละครผู้หญิง Present" — make the order ambiguous: ask Q1, never skip it. Pick the mode by what the order asks

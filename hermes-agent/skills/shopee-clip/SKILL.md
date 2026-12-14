@@ -105,7 +105,7 @@ on a face, short 🎬 footage.
    - 📝 (he runs Omni 360p, sends that file): `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
      (quote as received, even cut); no tag in the quote or no reply → `--shot K` (several waiting: ask which, buttons).
-     `ingest` scales 360p up and undoes a CapCut export (ad card, repeated frames): no question about it.
+     `ingest` scales 360p up itself. Never send him to CapCut or another app (Fix 2026-12-14).
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
      Fix's cache path. A `🔢 N รอบ · ช็อต K · <job>` tap → `clipjob.py tries <job> --tap "<text>"`. Rules: `references/prompt-pack.md`.
