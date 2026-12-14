@@ -1185,7 +1185,7 @@ def post_work(j, t=None):
     start = max(decides)
     ev = [(_epoch(e["ts"]), e["msg"]) for e in j["events"]]
     spans = [(a, b) for a, b in job_asks(j, t)]
-    spans += [(st["asked"], st.get("ended") or t) for st in ai_states(j).values() if st.get("asked")]    # the machine's minutes
+    spans += ai_spans(j, t)                      # the machine's minutes
     for (et, m), nxt in zip(ev, [x for x, _ in ev[1:]] + [t]):
         if m.startswith("wait:"):
             spans.append((et, max(et, nxt)))
@@ -1482,7 +1482,9 @@ def timeline(j, end=None, asks=(), gate=None):
         upto = max(upto, b)
     marks = [(t, m[len("stage: "):]) for t, m in ev if m.startswith("stage: ")]
     if decides:
-        stages += [["gen+รีวิว", mins(created, decides[-1])], ["post", mins(decides[-1], end)]]
+        ai = round(sum(max(0, min(b, end) - max(a, decides[-1])) for a, b in ai_spans(j, end)) / 60)
+        stages += [["gen+รีวิว", mins(created, decides[-1])], *([["ขยายภาพ AI", ai]] if ai else []),
+                   ["post", max(0, mins(decides[-1], end) - ai)]]
     elif marks:                                         # 🎬: `clipjob.py stage JOB footage|endcard|vo|build|cover`
         if marks[0][0] > created + 60:
             stages.append(["ทำคลิป", mins(created, marks[0][0])])
@@ -1849,6 +1851,17 @@ def ai_states(j):
 def ai_left(j):
     """Minutes of AI work left on the job; they run one after another. 0 = nothing is running."""
     return sum(st["left_min"] for st in ai_states(j).values() if st.get("state") in ai_upscale.OPEN)
+
+
+def ai_spans(j, t):
+    """[(start, end)] of the AI work, overlaps merged (shots wait for each other, all asked at about the same time)."""
+    out = []
+    for a, b in sorted((st["asked"], st.get("ended") or t) for st in ai_states(j).values() if st.get("asked")):
+        if out and a <= out[-1][1]:
+            out[-1] = (out[-1][0], max(b, out[-1][1]))
+        else:
+            out.append((a, b))
+    return out
 
 
 def ai_start(j, k, dst, caption=""):

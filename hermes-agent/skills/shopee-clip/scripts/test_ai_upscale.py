@@ -109,7 +109,19 @@ def test_a_silent_worker_is_dead(box):
     st = ai.read(dst); st["beat"] -= ai.STALE_S + 1
     with open(ai.sidecar(dst), "w") as f:
         json.dump(st, f)
+    st["pgid"] = os.getpgid(0)                                    # slow, not dead: a busy NAS, one frame takes minutes
+    with open(ai.sidecar(dst), "w") as f:
+        json.dump(st, f)
+    assert ai.state(dst)["state"] == "queued"
+    st["beat"] -= ai.STUCK_S
+    with open(ai.sidecar(dst), "w") as f:
+        json.dump(st, f)
     assert ai.state(dst)["state"] == "failed" and ai.wait(dst)["state"] == "failed"
+    ai.write(dst, state="queued", pgid=None, ended=None)
+    st = ai.read(dst); st["beat"] -= ai.STALE_S + 1
+    with open(ai.sidecar(dst), "w") as f:
+        json.dump(st, f)
+    assert ai.state(dst)["state"] == "failed"
 
 
 # ---------------------------------------------------------------- clipjob
@@ -224,3 +236,5 @@ def test_the_ai_minutes_are_not_post_work(box, job, capsys):
     j, t = cj.load("a-1"), cj.now()
     ai.write(f, state="done", asked=t, ended=t + 25 * 60)
     assert cj.post_work(j, t + 30 * 60) in (4, 5)
+    stages = dict(cj.timeline(j, t + 30 * 60)["stages"])
+    assert stages["ขยายภาพ AI"] == 25 and stages["post"] == 5

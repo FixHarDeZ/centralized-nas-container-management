@@ -31,7 +31,8 @@ SHARE = 0.5             # of the AI picture in the mix
 THREADS = 4             # 8 is no faster on the NAS (4 cores)
 S_PER_FRAME = 7.5       # NAS, measured 2026-12-14; only the first estimate, then the clip's own pace
 MAX_S = 60 * 60         # work time of one clip
-STALE_S = 180           # no sign of life this long = dead (a gateway restart kills the worker)
+STALE_S = 180           # no sign of life this long and no process = dead (a gateway restart kills the worker)
+STUCK_S = 15 * 60       # no sign of life this long = dead even when the process id lives (a reused id, a hung worker)
 OPEN = ("queued", "running")
 
 
@@ -50,18 +51,30 @@ def read(dst):
 def write(dst, **kw):
     st = {**(read(dst) or {}), **kw, "beat": time.time()}
     tmp = f"{sidecar(dst)}.{os.getpid()}.tmp"
-    if st.get("state") not in OPEN:
-        st.setdefault("ended", st["beat"])
+    if st.get("state") not in OPEN and not st.get("ended"):
+        st["ended"] = st["beat"]
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False)
     os.replace(tmp, sidecar(dst))
     return st
 
 
+def alive(st):
+    """Does the worker's process group still exist? On a busy NAS one frame of a nice-19 worker can take minutes."""
+    try:
+        os.killpg(st["pgid"], 0)
+        return True
+    except PermissionError:
+        return True
+    except (KeyError, TypeError, OSError):
+        return False
+
+
 def state(dst):
     """-> the job's state with `left_min`, a dead worker turned into `failed`. None = never started."""
     st = read(dst)
-    if st and st["state"] in OPEN and time.time() - st["beat"] > STALE_S:
+    quiet = time.time() - st["beat"] if st else 0
+    if st and st["state"] in OPEN and quiet > STALE_S and (quiet > STUCK_S or not alive(st)):
         st = write(dst, state="failed", why="the worker died")
     if st and st["state"] in OPEN:
         pace = st.get("pace") or S_PER_FRAME
