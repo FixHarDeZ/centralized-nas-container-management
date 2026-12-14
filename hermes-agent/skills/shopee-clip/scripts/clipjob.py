@@ -1624,10 +1624,18 @@ SIZE_RE = re.compile(r"(\d+(?:\.\d+)?(?:\s*[x×*X]\s*\d+(?:\.\d+)?){0,2})\s*"
                      r"(มิลลิเมตร|เซนติเมตร|inches|inch|mm|cm|มม\.?|ซม\.?|เซน|นิ้ว|in\b|\"|″|เมตร|m\b)", re.I)
 
 
+# a thickness is not the product's size (3 phone cases 12-12/13: "บาง 1.0 มม." became real_size 0.1 cm, so the scale
+# gate compared a 15 cm case with 1 mm). "บางเฉียบ 14 นิ้ว" / "slim 14 inch" is a screen size: not matched.
+THICK_BEFORE = re.compile(r"(?:บาง|หนา|\bthin|\bthick(?:ness)?)(?:ๆ|\s|แค่|เพียง|ราว|ประมาณ|only|just|about|[:=~≈])*$", re.I)
+THICK_AFTER = re.compile(r"\s*(?:thick|thin)\b", re.I)
+
+
 def parse_size(text):
-    """'4x3x2.5 นิ้ว' -> 10.2 (the longest side, cm); several sizes -> the longest; none -> None."""
+    """'4x3x2.5 นิ้ว' -> 10.2 (the longest side, cm); several sizes -> the longest; none, or only a thickness -> None."""
     best = None
     for m in SIZE_RE.finditer(text or ""):
+        if THICK_BEFORE.search(text[:m.start()]) or THICK_AFTER.match(text[m.end():]):
+            continue
         unit = SIZE_UNITS[m.group(2).lower().rstrip(".")]
         for n in re.findall(r"\d+(?:\.\d+)?", m.group(1)):
             v = float(n) * unit
@@ -1645,6 +1653,10 @@ def set_real_size(j, text, unknown=None):
         log(j, f"real size unknown: {unknown.strip()}")
         return j["real_size"]
     cm = parse_size(text)
+    if not cm and SIZE_RE.search(text or ""):
+        raise Refused(f"{text!r} is only a thickness: the size gate needs the height or width. Take it from the listing "
+                      "images / spec table, or the maker's page for the device it fits (a phone case = the phone's "
+                      "height), e.g. '14.6 x 7.2 cm, บาง 1.0 มม.' — or --unknown '<why>'")
     if not cm:
         raise Refused(f"no size with a unit in {text!r} — give the listing's size like '4x3x2.5 นิ้ว' / '12 x 8 x 5 cm', "
                       "or --unknown '<why: no size in the title or the images>'")
@@ -3016,6 +3028,24 @@ def pixel_flags(px, thai=False):
     return out
 
 
+def parts_check(raw, refs, out):
+    """partcheck.py: is the product built like the reference (blind quiz; never blocks when it cannot read)."""
+    if os.environ.get("CLIPJOB_NO_PARTS"):
+        return {"verdict": "skipped", "flags": []}
+    args = [a for r in refs[:2] if os.path.exists(r) for a in ("--ref", r)]
+    if not args:
+        return {"verdict": "no-ref", "flags": []}
+    try:
+        p = subprocess.run(["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+                            os.path.join(HERE, "partcheck.py"), raw, *args, "--sheet", out],
+                           capture_output=True, text=True, timeout=420)
+        r = json.loads(p.stdout.strip().splitlines()[-1])
+        return {"verdict": r.get("verdict", "unread"), "flags": r.get("flags") or [],
+                **{n: r[n] for n in ("why", "sheet", "ask_vision") if r.get(n)}}
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+        return {"verdict": "unread", "why": str(e)[:200], "flags": []}
+
+
 def pixel_summary(px):
     return {"verdict": (px or {}).get("verdict"), "flags": pixel_flags(px), **({"sheet": px["sheet"]} if
                                                                                 (px or {}).get("sheet") else {})}
@@ -3034,8 +3064,10 @@ def cmd_idcheck(j, k, raw):
     if not sheet:
         raise Refused(f"ffmpeg made no identity sheet from {raw}")
     px = pixel_summary(prod_check(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg")))
-    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px}
-    log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else ""))
+    parts = parts_check(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_parts.jpg"))
+    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts}
+    log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else "")
+        + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}"))
     q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES)
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
            "--frame pass|flag:<…> --identity match|drift:<…>|count:<…>|presenter:<…>")
@@ -3045,7 +3077,12 @@ def cmd_idcheck(j, k, raw):
         nxt += (" — the pixel check found a colour change: `--identity match` also needs --pixel-ok \"<what "
                 "covers or lights it>\"; a real change is --identity drift:<part, from s>. "
                 f"{px.get('sheet') or ''} shows the product straightened at those moments if the id sheet is unclear")
-    return {"shot": k, "sheet": sheet, "pixel": px, "ask_vision": q, "next": nxt}
+    if parts["verdict"] == "change":
+        nxt += (f" — the parts check says the shot draws a different product ({'; '.join(parts['flags'])}). ONE more "
+                f"vision_analyze on {parts.get('sheet') or sheet} with parts.ask_vision, word for word (it holds only "
+                "the shot: a picture with the reference in it makes vision answer MATCH). It sees what the check saw = "
+                "--identity drift:<part>. It sees the as-sold option = --identity match --parts-ok \"<its answer>\"")
+    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, "ask_vision": q, "next": nxt}
 
 
 def parse_identity(arg):
@@ -3241,7 +3278,7 @@ def send_review(j, k):
     s["review_sent"] = iso()
 
 
-def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pixel_ok=None):
+def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pixel_ok=None, parts_ok=None):
     if resend:
         if shot(j, k)["state"] != "in_review":
             raise Refused(f"shot {k} is {shot(j, k)['state']}; --resend is for a shot already in review")
@@ -3268,12 +3305,15 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
                           "the shot and the review went to Fix as a pass), then ready … --identity match|drift:<what>")
         identity = parse_identity(identity_arg)
     pixel = pixel_gate(j, k, identity, pixel_ok)
+    parts = parts_gate(j, k, identity, parts_ok)
     gates, file = auto_gates(j, k, raw)
     gates["frame"] = frame
     if identity:
         gates["identity"] = identity
     if pixel:
         gates["pixel"] = pixel
+    if parts:
+        gates["parts"] = parts
     mark_ready(j, k, file, gates)
     res = {"shot": k, "pass": gates_passed(gates), "file": os.path.abspath(file), "gates": gates}
     if not no_send:
@@ -3299,6 +3339,22 @@ def pixel_gate(j, k, identity, pixel_ok):
                       "a real change = --identity drift:<part, from s>; a hand / shadow / glare over it = keep match "
                       "and add --pixel-ok \"<what covers it>\"")
     return {"ok": True, "note": f"pixel change answered: {pixel_ok.strip()}"}
+
+
+def parts_gate(j, k, identity, parts_ok):
+    """iphone-duo-slimcase-standout 2026-12-13: Flow drew an ordinary phone (cameras in a column, not a row) for the
+    whole shot, the id read answered "consistent", and the gate line told Fix it passed. Same shape as pixel_gate."""
+    pc = (shot(j, k).get("idcheck") or {}).get("parts") or {}
+    if pc.get("verdict") != "change" or not identity:
+        return None
+    if not identity["ok"]:
+        return {"ok": False, "note": "; ".join(pc["flags"])}
+    if not (parts_ok or "").strip():
+        raise Refused("the parts check says the shot draws a different product (" + "; ".join(pc["flags"]) + ") and the "
+                      "verdict is match. Ask vision parts.ask_vision on " + (pc.get("sheet") or "the id sheet") + " (shot "
+                      "only, no reference in the picture): the same difference = --identity drift:<part>; the as-sold "
+                      "option = keep match and add --parts-ok \"<its answer>\"")
+    return {"ok": True, "note": f"parts check answered: {parts_ok.strip()}"}
 
 
 def fix_reviewed(j, k):
@@ -3605,6 +3661,32 @@ def job_paths(j, a, names=("final", "report", "gfx", "cover")):
             setattr(a, n, os.path.join(j["workdir"], v))
 
 
+COVER_MARK = b"poster-cover v"                # make_poster_cover.MARK
+
+
+def cover_problem(j, path):
+    """Fix 2026-12-13: "ปกของคลิปที่ทำมาให้บางทีเหมือนแค่ cap คลิปไม่เป็น template". 11 of 75 covers were a bare frame, the old
+    make_cover picture or box art, all from sessions that never opened poster-cover.md. -> a problem line or None."""
+    if os.environ.get("CLIPJOB_COVER_OK"):
+        return None
+    with open(path, "rb") as f:
+        head = f.read(8192)
+    i = head.find(COVER_MARK)
+    how = (f"write {j['workdir']}/cover_spec.json "
+           '{"hero": "hero.jpg", "title": ["<what it is>", "<the benefit>"], "sub": "<short>", "chips": ["…", "…"], '
+           '"theme": "auto"} (references/poster-cover.md) and run: uv run --with pillow python '
+           f"{HERE}/make_poster_cover.py {j['workdir']}/cover_spec.json --out {j['workdir']}/cover.jpg")
+    if i < 0:
+        return (f"{path} is not the poster template (a frame, box art, or a poster that was re-saved / resized). Every "
+                f"mode uses the poster: {how}")
+    made = re.match(rb"poster-cover v\d+ spec=([^\x00\xff]*)", head[i:])
+    made = os.path.realpath(made.group(1).decode("utf-8", "replace")) if made else ""
+    work, mine = os.path.realpath(WORK), os.path.realpath(j["workdir"])
+    if made.startswith(work + os.sep) and made != mine and not made.startswith(mine + os.sep):
+        return f"{path} was made from another job's spec ({made}): {how}"
+    return None
+
+
 def cmd_deliver(j, a):
     job_paths(j, a)
     if a.report:
@@ -3628,6 +3710,8 @@ def cmd_deliver(j, a):
         probs.append(f"no final file {a.final}")
     if not os.path.exists(a.cover):
         probs.append(f"no cover {a.cover}")
+    elif cover_problem(j, a.cover):
+        probs.append("cover: " + cover_problem(j, a.cover))
     if j["mode"] == "gameplay" and os.path.exists(a.final) and not os.environ.get("ENDCARD_OK"):
         probs += endcard_problems(a.final, endcard_rect(j, a.final))
     if a.style == "footage" and gfx and os.path.exists(a.final) and not endcard_rect(j, a.final):
@@ -3842,6 +3926,7 @@ def main(argv=None):
     s = sub.add_parser("scan"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--raw")
     s = sub.add_parser("ready"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--raw"); s.add_argument("--frame"); s.add_argument("--identity"); s.add_argument("--pixel-ok")
+    s.add_argument("--parts-ok", help="why the parts check's difference is not real: the blind read's answer")
     s.add_argument("--no-send", action="store_true"); s.add_argument("--resend", action="store_true")
     s = sub.add_parser("decide"); s.add_argument("job", nargs="?"); s.add_argument("shot", nargs="?", type=int)
     s.add_argument("decision", nargs="?", choices=["approve", "regen"]); s.add_argument("--text")
@@ -4385,7 +4470,7 @@ def main(argv=None):
             return out({"shot": a.shot, **start_frame_for(j, a.shot),
                         "next": "attach `file` as the start frame; file null = character chip + refs only"})
         if a.cmd == "ready":
-            res = cmd_ready(j, a.shot, a.raw, a.frame, a.no_send, a.resend, a.identity, a.pixel_ok); save(j)
+            res = cmd_ready(j, a.shot, a.raw, a.frame, a.no_send, a.resend, a.identity, a.pixel_ok, a.parts_ok); save(j)
             return out(res)
         if a.cmd == "assemble-check":
             files = assemble_files(j)

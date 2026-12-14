@@ -306,21 +306,9 @@ Elements:
 - Auto SFX: pop/twinkle at each element plus a whoosh on the endcard.
   - Mixed at gain 0.35 under a limiter at 0.63 (AAC overshoot otherwise lands the max at exactly −3.0 dB).
 
-### 3b. Cover (every clip, presenter AND gameplay)
-**SUPERSEDED 2026-11-17 — the cover is the poster: `references/poster-cover.md` (`make_poster_cover.py`). The `make_cover.py` steps below are history; their rules about a PRE-subtitle source and a defect-free product still apply to the hero frame.**
-1. `uv run --with pillow --with numpy python scripts/make_cover.py --video sceneN_fx.mp4 --t <moment with face + product> --text "<BRAND PRODUCT ≤3 words EN>" --cy 0.45 --color green|pink|… --out cover.jpg`
-   - The source must be a PRE-subtitle render.
-   - When the clip carries an accepted defect ON the product (a redrawn cover), take `--t` from a moment where the product is out of frame: the post thumbnail is the first thing a viewer sees, so do not feature the flaw there.
-   - `--cy` takes a FRACTION of H (0–1), NOT pixels: `--cy 1150` is read as 1150×H, clamped to the safe-zone floor, and prints the identical `block centre y=` line whatever large value you pass — a pixel figure in the old instructions was a silent no-op. Pass `--cy 0.45` (or leave `auto`) and take the printed `block centre y=…` line as the only proof the block moved. Auto picks the least-detail band: it landed on her torso, clear of the face, where the default sat on her chin. **`auto` is not face-aware** — in a tight car-interior frame its least-detail band landed ON her face (skin share 0.46 at the chosen band), so render 2–3 candidates (different `--cy`, or a different `--t`) and pick them in ONE vision sheet asking `box on face? YES/NO, product visible? YES/NO`: prose reads answer everything except that question.
-   - **When the box lands on the product's own identity art (a game case's cover), the fix is another `--t`, not a lower `--cy`** — the safe-zone clamp is the floor, so `--cy` cannot push it further down. Render two candidates (`--t` where the product is held up vs where it sits on the table), put them side by side in ONE vision sheet and take the frame where face AND product art are both clear; the losing render costs nothing.
-   - The title box can cover the bottle's label (measured on a Pureen cover: the box took the label's middle, and the vision check failed label visibility). Before sending, check the label is readable; if not, keep the box clear of the label area with a shorter title or a lower `--cy` and re-check. Untested alternative: move `--cy` lower, not verified yet.
-   - Pick a box colour that contrasts with the wall (pink-on-pink blends in). The `--color` choice set is exactly `blue|green|pink|purple|yellow` — argparse rejects anything else, so an orange-capped product takes `yellow` (the colour it invites, `orange`, is not a choice).
-2. Vision-check: face clear, label mostly visible, no price.
-   - **Check the printed `main WxH` line too:** when `W > 1080` the title runs off the canvas and the vision
-     check reads it as truncated text — shorten the title and re-run before sending.
-2b. **The pasted product crop (Fix's standing requirement): mask strictly, then verify candidates in ONE sheet.** A hue mask loose enough to catch the product also catches the ad's own same-hue art — a blue product on blue flowers filled the whole panel and pasted background flowers onto the cover. Use a strict predicate (e.g. `b > r+80 and b > 140`), take the DENSEST coarse-cell cluster (30 px cells: top cell, ±3 cells) as the product bbox instead of the global bbox, pad it outward, then put 2–3 candidate crops side by side in ONE labelled sheet for a single vision read (`pick: <label>` + one-line reason) and paste only the winner, white-bordered, into the lower safe zone. An ad background in the product's own hue is the failure mode — never paste the first mask result.
-3. **Cover sending — one sender only.** When the clip goes out through `clipjob.py deliver --cover cover.jpg`, deliver sends the cover ITSELF (its step list runs `send_photo.py`, one ledger row `kind: photo`): do not pre-send it here, or Fix receives the cover twice. The manual `python3 scripts/send_photo.py cover.jpg "<caption>" 8663614341 <label>` → ok + message_id line is for a hand-built delivery (the `send_clip.py` path) only — check_delivery stays clean either way as long as exactly one photo row exists.
-- make_cover now uses `FredokaSB-Static.ttf`: the variable Fredoka loads a thin default instance in PIL.
+### 3b. Cover (every clip, every mode)
+The poster template and nothing else: `references/poster-cover.md` → `S/make_poster_cover.py <workdir>/cover_spec.json
+--out <workdir>/cover.jpg`. `deliver` refuses any other picture (a clip frame, box art, a re-saved poster).
 
 ### 4. Check and send
 1. **Do NOT pre-run `verify-clip.py`** — `clipjob.py deliver` runs it, and a copy it stages in Downloads can make

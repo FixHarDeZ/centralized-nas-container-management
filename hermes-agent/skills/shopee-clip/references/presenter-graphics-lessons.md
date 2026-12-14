@@ -24,9 +24,6 @@
 ## Subtitles
 - A Thai phrase can be dropped as SKIPPED ("ไม่แสบตา"). Merging it into the adjacent phrase without a space fixed it.
 
-## Cover
-- make_cover with `--cy 1150` may still put the title box over the label. Vision-check the cover and move the title lower or accept and say so.
-
 ## Delivery order (final)
 1. verify-clip.py on the final file
 2. append a clip-log row (sha256, edit ids)

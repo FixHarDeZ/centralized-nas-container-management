@@ -33,6 +33,8 @@ cj.GATEWAY_PID = os.path.join(cj.WORK, "no-gateway.pid")            # never adop
 cj.has_face = lambda img: True                                  # no test runs OpenCV; face tests override it
 cj.PLATE_TRIAL = False                                          # the plate tests switch it back on
 cj.prod_check = lambda raw, refs, out: {"verdict": "no-match"}  # no test runs OpenCV; prodcheck tests override it
+os.environ["CLIPJOB_NO_PARTS"] = "1"                            # uv + OpenCV + vision per idcheck; tested on its own
+POSTER = b"\xff\xd8\xff\xfe\x00\x30poster-cover v1 spec=/elsewhere\xff\xdbCOVER"   # what make_poster_cover writes
 # a 🧑/✋ prompt passes handsrule only with its hand ledger (yuedpao-cardigan-2026); test_handsrule covers the rules
 LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
           "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
@@ -482,7 +484,7 @@ def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
                     "--workdir", str(tmp_path / "w")]) == 0
     assert cj.main(["note", "g-1", "vo done; next: build_v5"]) == 0
     assert "vo done" in json.dumps(cj.load("g-1")["events"], ensure_ascii=False)
-    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
@@ -514,7 +516,7 @@ def test_a_revision_keeps_the_first_delivery_timing(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append(text))
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(tmp_path / "w")]) == 0
-    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
@@ -883,7 +885,7 @@ def test_start_frame_is_not_sent_for_a_shot_that_already_has_a_file(tmp_path):
 
 def test_kept_finals_older_than_a_week_are_dropped(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "FINALS_DIR", str(tmp_path / "finals"))
-    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     old = cj.keep_final("old-job", str(final), str(cover))
     cj.keep_final("new-job", str(final), str(cover), t=cj.now() + 6 * 86400)
     assert all(os.path.exists(p) for p in old)
@@ -920,7 +922,7 @@ def closing(tmp_path, monkeypatch):
     wd = tmp_path / "work" / "g-1"
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(wd)]) == 0
-    final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(b"COVER")
+    final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(POSTER)
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     sent.clear()
@@ -1061,7 +1063,7 @@ def mirroring(tmp_path, monkeypatch):
     wd = tmp_path / "work" / "g-1"
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(wd)]) == 0
-    final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(b"COVER")
+    final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(POSTER)
     args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "cap",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     return {"args": args, "calls": calls, "fail": fail, "sent": sent, "monkeypatch": monkeypatch}
@@ -1552,7 +1554,7 @@ def test_gameplay_deliver_refuses_a_cut_end_card(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "CLIP_LOG", str(tmp_path / "log.jsonl"))
     assert cj.main(["new", "g-2", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(tmp_path / "w")]) == 0
-    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     cut = {"ok": False, "hits": [{"t": 24.6, "text": "IPER ELITE", "side": "right"}]}
     monkeypatch.setattr(cj, "run", lambda cmd: (1, json.dumps(cut), "") if cmd[-2].endswith("endcard_check.py")
@@ -1896,7 +1898,7 @@ def test_deliver_refuses_without_a_post_hook_and_logs_it(tmp_path, monkeypatch, 
     log = tmp_path / "clip-log.jsonl"; monkeypatch.setattr(cj, "CLIP_LOG", str(log))
     assert cj.main(["new", "g-9", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(tmp_path / "w")]) == 0
-    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     args = ["deliver", "g-9", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c"]
@@ -2103,7 +2105,7 @@ def test_deliver_refuses_a_conflicting_number_in_caption_graphics_and_subs(tmp_p
     wd = tmp_path / "w"; wd.mkdir(); (wd / "img1.jpg").write_bytes(b"i")
     assert cj.main(["new", "g-8", "--mode", "gameplay", "--product", "คีมเชื่อมลวด 800A", "--link",
                     "https://s.shopee.co.th/x", "--workdir", str(wd)]) == 0
-    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(b"c")
+    final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     gfx = tmp_path / "gfx.json"; gfx.write_text(json.dumps({"headlines": [{"text": "800A", "start": 1, "end": 2}],
@@ -3125,3 +3127,108 @@ def test_tries_tap_sets_the_count_and_the_credit_estimate(tmp_path):
     cj.ingest(j, 1, str(tmp_path / "a.mp4"))
     r = cj.set_tries(j, 1, 3)
     assert r["tries"] == 3 and r["credits"] == 30 and j["shots"][0]["attempts"][-1]["tries"] == 3
+
+
+# ---------------------------------------------------------------- 2026-12-13 tunes: cover, parts, thickness, chest height
+PARTS = {"verdict": "change", "sheet": "/w/shot1_parts.jpg", "ask_vision": "Each tile is the same product …",
+         "flags": ["camera lenses: as sold = a horizontal row; in the shot = a vertical column (at 0.4 s)"]}
+
+
+def test_a_shot_built_differently_blocks_a_match_until_answered(tmp_path, monkeypatch, capsys):
+    """iphone-duo-slimcase-standout 12-13: Flow drew an ordinary phone, the id read answered "consistent"."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path))
+    j = job(shots=1, mode="product", prod="auto"); j["workdir"] = str(tmp_path)
+    cj.shot(j, 1)["state"] = "submitted"; cj.shot(j, 1)["attempts"].append({"via": "auto"})
+    cj.save(j)
+    raw = tmp_path / "s.mp4"; raw.write_bytes(b"x")
+    monkeypatch.setattr(cj, "ffprobe", lambda p: {"w": 720, "h": 1280, "dur": 10.0, "kbps": 3000, "has_audio": True})
+    monkeypatch.setattr(cj, "id_sheet", lambda raw, refs, out, dur: (out, [0.5, 2.5, 4.5, 6.5, 8.5, 9.9]))
+    monkeypatch.setattr(cj, "parts_check", lambda raw, refs, out: PARTS)
+    assert cj.main(["idcheck", "t-1", "1", "--raw", str(raw)]) == 0
+    res = json.loads(capsys.readouterr().out)
+    assert res["parts"]["ask_vision"] and "--parts-ok" in res["next"] and "shot1_parts.jpg" in res["next"]
+    assert "vertical column" not in res["ask_vision"]             # the id read is not told the answer
+    ready = ["ready", "t-1", "1", "--raw", str(raw), "--frame", "pass", "--no-send"]
+    assert cj.main(ready + ["--identity", "match"]) == 1
+    assert "draws a different product" in capsys.readouterr().err
+    assert cj.main(ready + ["--identity", "match", "--parts-ok", "blind read: a horizontal row in 5 of 5"]) == 0
+    g = cj.load("t-1")["shots"][0]["gates"]
+    assert g["parts"]["ok"] and "horizontal row in 5" in g["parts"]["note"]
+
+
+def test_parts_check_never_blocks_when_it_cannot_read(tmp_path, monkeypatch):
+    ref = tmp_path / "r.jpg"; ref.write_bytes(b"x")
+    monkeypatch.delenv("CLIPJOB_NO_PARTS")
+    def boom(*a, **k):
+        raise subprocess.TimeoutExpired("uv", 1)
+    monkeypatch.setattr(cj.subprocess, "run", boom)
+    assert cj.parts_check("/x.mp4", [str(ref)], "/o.jpg")["verdict"] == "unread"
+    assert cj.parts_check("/x.mp4", ["/gone.jpg"], "/o.jpg")["verdict"] == "no-ref"
+
+
+def test_partcheck_flags_a_part_only_when_every_quiz_agrees():
+    import partcheck as pc
+    qs = [{"part": "camera lenses", "q": "?", "options": {"A": "column", "B": "row"}, "answer": "B"},
+          {"part": "ring", "q": "?", "options": {"A": "white", "B": "black"}, "answer": "A"}]
+    shot = {f"S{i}": {"1": "A", "2": "A"} for i in range(1, 6)} | {"S6": {"1": "X", "2": "X"}}
+    got = pc.round_changes(qs, {"R1": {"1": "B", "2": "A"}}, shot)
+    assert got == [{"part": "camera lenses", "sold": "row", "drawn": "column", "tiles": ["S1", "S2", "S3", "S4", "S5"]}]
+    assert pc.round_changes(qs, {"R1": {"1": "A", "2": "A"}}, shot) == []           # the reference denies its own answer
+    assert pc.round_changes(qs, {"R1": {"1": "B"}}, {"S1": {"1": "A"}, "S2": {"1": "A"}}) == []      # 2 tiles: no verdict
+    other = [{**got[0], "part": "lens layout of the camera"}]
+    assert pc.agreed([got, other, got]) == got
+    assert pc.agreed([got, [], got]) == [] and pc.agreed([got, got]) == []
+    assert pc.flags(got, [0.4, 2, 3.6, 5.2, 6.8]) == [
+        "camera lenses: as sold = row; in the shot = column (at 0.4, 2.0, 3.6, 5.2, 6.8 s)"]
+    assert "column / row" in pc.blind_question(got) and "sold" not in pc.blind_question(got)
+    assert pc.questions('x {"questions": [{"part": "a", "q": "b", "options": {"A": "1"}, "answer": "A"}, 3]} y') == []
+
+
+def test_deliver_takes_only_the_poster_template(tmp_path, monkeypatch):
+    """12-06..13: 11 of 75 covers were a bare frame, the old make_cover picture or box art."""
+    monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
+    j = job(shots=1); j["workdir"] = str(tmp_path / "work" / "t-1")
+    c = tmp_path / "c.jpg"
+    def mark(d):
+        c.write_bytes(b"\xff\xd8\xff\xfe\x00\x30poster-cover v1 spec=" + d.encode() + b"\xff\xdb\x00")
+        return cj.cover_problem(j, str(c))
+    assert mark(j["workdir"]) is None and mark(j["workdir"] + "/cover") is None and mark("/opt/data/cache/x") is None
+    assert "another job" in mark(str(tmp_path / "work" / "t-2"))
+    c.write_bytes(b"\xff\xd8\xff\xe0 a bare frame")
+    p = cj.cover_problem(j, str(c))
+    assert "not the poster template" in p and f"{j['workdir']}/cover_spec.json --out" in p
+    monkeypatch.setenv("CLIPJOB_COVER_OK", "1")
+    assert cj.cover_problem(j, str(c)) is None
+
+
+def test_the_cover_mark_is_the_one_the_poster_writes():
+    src = pathlib.Path(HERE, "make_poster_cover.py").read_text(encoding="utf-8")
+    assert f'MARK = "{cj.COVER_MARK.decode()}1 spec="' in src
+
+
+def test_a_thickness_is_not_the_products_size():
+    """3 phone cases of 12-12/13 went on the job as 0.1 cm."""
+    for t in ("บาง 1.0 มม. (สำหรับ Galaxy Z Fold8)", "บาง 1.5 มม. (สำหรับ iPhone Duo)", "เคส iPhone Duo บาง 1.0 มม.",
+              "หนาเพียง 2 mm", "thickness: 1.2 mm", "1.2 mm thick"):
+        assert cj.parse_size(t) is None, t
+        with pytest.raises(cj.Refused, match="only a thickness"):
+            cj.set_real_size(job(1), t)
+    assert cj.parse_size("15.5 ซม. (iPhone Duo ใส่เคสบาง 1.0 มม.)") == 15.5
+    assert cj.parse_size("14.6 x 9.5 cm, บาง 1 มม.") == 14.6
+    assert cj.parse_size("โน้ตบุ๊กบางเฉียบ 14 นิ้ว") == 35.6
+
+
+def test_shotbuild_refuses_a_product_at_chest_height(monkeypatch):
+    import shotbuild
+    def chest(action, mode="presenter"):
+        spec = {**SPEC, "shots": [{**SPEC["shots"][0], "actions": [action]}, *SPEC["shots"][1:]]}
+        return [p for p in shotbuild.spec_problems(spec, mode, 2) if "chest height" in p]
+    for bad in ("(0-2 วิ) he holds the wrench at chest height", "she lifts it to her chest", "ถือไว้ระดับอก",
+                "holds the case chest-high, label to camera"):
+        assert chest(bad), bad
+    for ok in ("holds it beside her cheek, at shoulder height or higher, never lowered to her chest or waist",
+               "holds it above chest height", "a pocket on the chest of the jacket"):
+        assert not chest(ok), ok
+    assert not chest("holds it at chest height", mode="product")
+    monkeypatch.setenv("CLIPJOB_CHEST_OK", "1")
+    assert not chest("holds the PC case at chest height")

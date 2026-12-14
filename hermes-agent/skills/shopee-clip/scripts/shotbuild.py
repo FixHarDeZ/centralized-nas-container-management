@@ -17,7 +17,7 @@ shots.json:
   "size": "palm-sized: the whole charger fits inside her closed hand, shorter than her fingers",   # words, no digits
 
   "shots": [
-    {"actions": ["(0-2 วิ) …", "(2-4 วิ) …"],
+    {"actions": ["(0-2 วิ) … holds it beside her cheek, at shoulder height, label facing the camera", "(2-4 วิ) …"],
      "hands": ["left = …; right = …; products = …", "…"],          # one per action (🧑/✋)
      "vo": "the Thai line, spoken in this shot",                     # 🧑 only
      "extra": ["optional extra lines for this shot only"]}
@@ -59,6 +59,13 @@ DIGIT_RE = re.compile(r"[0-9\u0E50-\u0E59]")
 # title and the pitch only -> Flow drew one deep box, the tray never shown)
 TIERS_RE = re.compile(r"\d+\s*(?:ชั้น|tiers?\b|layers?\b|levels?\b|decks?\b)", re.I)
 TIER_WORDS = re.compile(r"tier|layer|level|tray|shelf|shelves|deck|compartment|ชั้น|ถาด", re.I)
+# The subs are burned at y 700-835 = her chest (venita 11-16: the label sat under them 7 s). clip-prompt.md said so
+# since 11-16 and 5 of 5 hand-held specs of 12-09..13 still wrote "at chest height": a rule in prose only.
+CHEST_RE = re.compile(
+    r"chest[- ](?:height|level|high)\b|ระดับ(?:หน้า)?อก"
+    r"|\b(?:hold|held|lift|rais|bring|keep|show)\w*\b[^.;\n]{0,80}\b(?:at|near|against|in front of|to)\s+(?:her|his|the)\s+chest\b",
+    re.I)
+CHEST_NOT = re.compile(r"\b(?:never|not|above|higher than|instead of)\b[^.;\n]{0,60}$", re.I)
 STYLE_WORDS = re.compile(r"caption|label|pill|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
 
 
@@ -83,6 +90,20 @@ def fixed_blocks():
                      re.sub(r";?\s*~\d+\s*s single scene is enough\.?$", ".", lines["Rules baked in:"].group(1))]}
 
 
+def chest_hits(spec):
+    """Where the spec puts the product at chest height -> ['shot 1 action 2: "at chest height"', ...]"""
+    rows = [(f"product line {i}", x) for i, x in enumerate(spec.get("product") or [], 1)]
+    for k, s in enumerate(spec.get("shots") or [], 1):
+        for key, name in (("actions", "action"), ("hands", "hands"), ("extra", "extra")):
+            rows += [(f"shot {k} {name} {i}", x) for i, x in enumerate(s.get(key) or [], 1)]
+    res = []
+    for where, text in rows:
+        for m in CHEST_RE.finditer(str(text)):
+            if not CHEST_NOT.search(str(text)[:m.end() - len("chest")]):
+                res.append(f'{where}: "{m.group(0)[-40:]}"')
+    return res
+
+
 def spec_problems(spec, mode, n_shots):
     probs = []
     shots = spec.get("shots") or []
@@ -100,6 +121,12 @@ def spec_problems(spec, mode, n_shots):
         probs.append("`size` has digits: Flow paints numerals on screen — say it against the hand / body in words")
     if mode == "presenter" and not str(spec.get("presenter") or "").strip():
         probs.append("🧑 spec needs `presenter` (the chip + look line)")
+    chest = [] if mode != "presenter" or os.environ.get("CLIPJOB_CHEST_OK") else chest_hits(spec)
+    if chest:
+        probs.append(f"the product is written at chest height ({'; '.join(chest[:4])}): the subtitles sit there. Write "
+                     "`beside her cheek, at shoulder height or higher, label facing the camera` (clip-prompt.md → Where "
+                     "she holds the product). Only a product too big to lift that high (a PC case, an open laptop): "
+                     "CLIPJOB_CHEST_OK=1")
     for k, s in enumerate(shots, 1):
         acts = s.get("actions") or []
         if not acts:

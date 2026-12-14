@@ -298,7 +298,7 @@ remnants:
    are ≥ 15 px, the margins are the answer — pad and re-measure instead of re-reading (vision completeness
    verdicts flip between runs; the row/column count does not).
 Record the dimension values on the job (`clipjob.py size <job> "<value + unit>"`: the prompt's size words come
-from it) and name them in the delivery — no size/dimension numbers may reach VO, pills or the cover
+from it; give height or width — a thickness alone is refused, a phone case takes its phone's height) and name them in the delivery — no size/dimension numbers may reach VO, pills or the cover
 (`house-rules.md` → Claims, specs).
 
 ## Watermark sitting in the BACKGROUND beside the product

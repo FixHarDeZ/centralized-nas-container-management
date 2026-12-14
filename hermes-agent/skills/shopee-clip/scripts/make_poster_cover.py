@@ -31,6 +31,13 @@ Detail slots (Fix 2026-11-18: blurry / meaningless / cropped circles):
   A uniform white/black border is trimmed off every picture first (listing photos and screenshots carry them).
   1-2 slots draw bigger than 3.
 
+A presenter's face is always whole (Fix 2026-12-13: "ปกอยากให้เห็นหน้าเต็ม"; 14 of 64 posters cut it at the eyes or the
+forehead): the face is found on the hero (facecheck.py), the crop keeps the whole head, and the detail slots sit as
+insets in the hero's bottom corners (max 2) so the hero stays tall. A hero_box that cuts the head is refused.
+"hero_face": "none" in the spec switches this off - only when the hit is not a face (the JSON prints `head`).
+
+The JPG carries a comment (`poster-cover v1 spec=<folder>`): clipjob.py deliver takes no cover without it.
+
 Every text shrinks to fit down to a floor size
 one that still does not fit stops the run and names the
 element (shorten it — nothing is ever clipped). Price / discount wording is refused like make_cover.py.
@@ -42,7 +49,9 @@ import json
 import math
 import os
 import re
+import subprocess
 import sys
+import tempfile
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont, features
 
@@ -59,6 +68,12 @@ BANNED = [
     re.compile(r"\b(price[sd]?|pricing|sale|sales|off|baht|thb|discount|promo|cheap(er|est)?|deal|free)\b", re.I),
     re.compile(r"(ราคา|บาท|ลด|ส่วนลด|โปร|แถม|ฟรี|ถูกสุด|คูปอง)"),
 ]
+
+
+MARK = "poster-cover v1 spec="                # clipjob.cover_problem() reads it: keep both in step
+FACE_MIN = 120                                # px on a 720-wide frame; palms are boxed at 94-140, hence the next line
+FACE_SURE = 150                               # below this a hit counts only in the upper half of the picture
+INSET_R = {1: 135, 2: 120}                    # detail slots on a hero with a face
 
 
 class Bad(Exception):
@@ -109,6 +124,64 @@ def crop_box(im, box, what):
     if not (0 <= x0 < x1 <= im.width and 0 <= y0 < y1 <= im.height):
         raise Bad(f"{what}: box {box} is outside the {im.width}x{im.height} image")
     return im.crop((x0, y0, x1, y1))
+
+
+def find_face(im):
+    """The biggest face (x0, y0, x1, y1) in the picture's own pixels, or None. Best effort: no OpenCV = None + a note."""
+    s = min(720 / im.width, 1280 / im.height)
+    small = contain(im, 720, 1280)
+    pad = Image.new("RGB", (720, 1280))       # facecheck squeezes its input to 720x1280: pad, never distort
+    pad.paste(small, (0, 0))
+    with tempfile.TemporaryDirectory() as d:
+        f = os.path.join(d, "hero.jpg")
+        pad.save(f, quality=95)
+        try:
+            p = subprocess.run(["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+                                os.path.join(os.path.dirname(os.path.abspath(__file__)), "facecheck.py"),
+                                "--min", str(FACE_MIN), f], capture_output=True, text=True, timeout=180)
+            found = json.loads(p.stdout)["frames"][0] or []
+        except (OSError, subprocess.SubprocessError, ValueError, KeyError, IndexError) as e:
+            print(f"make_poster_cover: face not checked ({type(e).__name__}) - look at the cover", file=sys.stderr)
+            return None
+    found = [b for b in found if b[2] - b[0] >= FACE_SURE or (b[1] + b[3]) / 2 < small.height / 2]
+    if not found:
+        return None
+    return tuple(v / s for v in max(found, key=lambda b: (b[2] - b[0]) * (b[3] - b[1])))
+
+
+def head_of(face, im):
+    """Face box (eyebrows to chin) -> the whole head with hair, inside the picture."""
+    x0, y0, x1, y1 = face
+    w, h = x1 - x0, y1 - y0
+    return (max(0, x0 - 0.1 * w), max(0, y0 - 0.45 * h), min(im.width, x1 + 0.1 * w), min(im.height, y1 + 0.12 * h))
+
+
+def place_hero(im, w, h, fx, fy, head=None):
+    """Cover-fit like cover_fit(), moved as little as needed to keep the whole head. -> (picture, scale, left, top)"""
+    s = max(w / im.width, h / im.height)
+    r = im.resize((max(w, round(im.width * s)), max(h, round(im.height * s))), Image.LANCZOS)
+    x, y = (r.width - w) * fx, (r.height - h) * fy
+    if head:
+        a = [v * s for v in head]
+        if a[3] - a[1] > h + 2 or a[2] - a[0] > w + 2:
+            raise Bad(f"the presenter's head fills the hero ({round(a[3] - a[1])} px of {h}) - pick a frame where the "
+                      f"whole head and the product both show")
+        m = min(16, (h - (a[3] - a[1])) / 2)
+        y = min(max(y, a[3] + m - h), a[1] - m)
+        x = min(max(x, a[2] - w), a[0])
+    x, y = round(min(max(x, 0), r.width - w)), round(min(max(y, 0), r.height - h))
+    return r.crop((x, y, x + w, y + h)), s, x, y
+
+
+def overlap(a, b):
+    return max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+
+
+def busy(im, box):
+    """Edge energy of a region: the inset goes to the calmer corner, away from the product."""
+    g = im.crop(tuple(round(v) for v in box)).convert("L").filter(ImageFilter.FIND_EDGES)
+    h = g.histogram()
+    return sum(i * n for i, n in enumerate(h)) / max(1, sum(h))
 
 
 def trim_border(im, tol=18):
@@ -238,7 +311,20 @@ def build(spec, base=".", slot_pics=None):
     for i, c in enumerate(circles):
         if c.get("shape", "circle") not in ("circle", "card"):
             raise Bad(f"circle {i + 1}: shape must be 'circle' or 'card', not {c.get('shape')!r}")
-    hero = trim_border(crop_box(Image.open(path(spec["hero"])).convert("RGB"), spec.get("hero_box"), "hero_box"))
+    src = Image.open(path(spec["hero"])).convert("RGB")
+    look = spec.get("hero_face") != "none"
+    face = find_face(src) if look else None
+    if face and spec.get("hero_box"):
+        hb, head = spec["hero_box"], head_of(face, src)
+        if len(hb) == 4 and overlap(head, hb) < 0.97 * (head[2] - head[0]) * (head[3] - head[1]):
+            raise Bad(f"hero_box {hb} cuts the presenter's head (head = {[round(v) for v in head]}): posters show the "
+                      f"whole face - drop hero_box or widen it")
+    hero = trim_border(crop_box(src, spec.get("hero_box"), "hero_box"))
+    if face and hero.size != src.size:
+        face = find_face(hero)
+    head = head_of(face, hero) if face else None
+    if face and len(circles) > 2:
+        raise Bad("a hero with the presenter's face takes at most 2 detail slots - drop the weakest one")
     fx, fy = spec.get("hero_focus") or (0.5, 0.42)
     pal = palette(spec.get("theme"), hero)
     DARK, MID = pal["dark"], pal["mid"]
@@ -250,10 +336,11 @@ def build(spec, base=".", slot_pics=None):
     ssz = fit_size(sub, inner - 68, 46, 32, "sub") if sub else 0
     csz, rows = chip_rows(chips, PW - 24)
     n = len(circles)
-    R = {1: 170, 2: 160}.get(n, 122)              # 1-2 detail slots draw bigger
+    inset = bool(head and n)
+    R = INSET_R[n] if inset else {1: 170, 2: 160}.get(n, 122)     # 1-2 detail slots draw bigger
     step = {2: 380, 3: 285}.get(n, 0)             # centre-to-centre
-    slot_w = {1: 640, 2: 360, 3: 262}.get(n, 0)   # widest a card may be
-    lsz = [fit_size(c["label"], slot_w if n == 1 else 2 * R + 30, 40, 32, f"circle {i + 1} label")
+    slot_w = 2 * R + 40 if inset else {1: 640, 2: 360, 3: 262}.get(n, 0)      # widest a card may be
+    lsz = [fit_size(c["label"], slot_w if n == 1 and not inset else 2 * R + 30, 40, 32, f"circle {i + 1} label")
            for i, c in enumerate(circles)]
     slots = []                                    # (shape, picture ready to paste)
     for i, c in enumerate(circles):
@@ -291,8 +378,13 @@ def build(spec, base=".", slot_pics=None):
     hero_top = y + 22
     chips_h = len(rows) * 78 + (len(rows) - 1) * 14
     chips_y = PH - 52 - chips_h
-    circ_cy = chips_y - 56 - 44 - R if circles else None
-    hero_bot = (circ_cy - R - 26) if circles else (chips_y - 40)
+    hero_bot = chips_y - 40
+    circ_cy = None
+    if inset:
+        circ_cy = hero_bot - 20 - 44 - R
+    elif circles:
+        circ_cy = chips_y - 56 - 44 - R
+        hero_bot = circ_cy - R - 26
     if hero_bot - hero_top < 420:
         raise Bad(f"only {hero_bot - hero_top} px left for the hero photo — drop a title line, the sub or the circles")
 
@@ -307,7 +399,24 @@ def build(spec, base=".", slot_pics=None):
     card = grad.resize((PW, PH)).convert("RGBA")
     hb = (PAD, hero_top, PW - PAD, hero_bot)
     shadow(card, hb, 36)
-    card.alpha_composite(rounded(cover_fit(hero, hb[2] - hb[0], hb[3] - hb[1], fx, fy), 36), hb[:2])
+    shown, hs, hx, hy = place_hero(hero, hb[2] - hb[0], hb[3] - hb[1], fx, fy, head)
+    card.alpha_composite(rounded(shown, 36), hb[:2])
+    on_card = None                                # the face in card coordinates: nothing is drawn over it
+    if face:
+        on_card = (face[0] * hs - hx + hb[0], face[1] * hs - hy + hb[1], face[2] * hs - hx + hb[0], face[3] * hs - hy + hb[1])
+    cxs = [PW // 2 + round((i - (n - 1) / 2) * step) for i in range(n)]
+    if inset:
+        left, right = hb[0] + 24 + R, hb[2] - 24 - R
+        def spot(cx):
+            return (cx - R, circ_cy - R, cx + R, circ_cy + R + 44)
+        cxs = [left, right]
+        if n == 1:
+            def cost(cx):
+                b = spot(cx)
+                return (overlap(b, on_card) > 0, busy(shown, (b[0] - hb[0], b[1] - hb[1], b[2] - hb[0], b[3] - hb[1])))
+            cxs = [min((right, left), key=cost)]
+        if any(overlap(spot(cx), on_card) for cx in cxs):
+            raise Bad("a detail slot would cover the presenter's face - drop the slots or pick a frame with a smaller face")
     d = ImageDraw.Draw(card)
     d.rounded_rectangle(hb, 36, outline=WHITE, width=8)
     soft = (*DARK, 140)
@@ -324,6 +433,10 @@ def build(spec, base=".", slot_pics=None):
         bw = max(width(t, sz) for t, sz in zip(badge, bsz)) + 56
         bh = 36 + sum(round(sz * 1.15) for sz in bsz)
         sb = (hb[2] - bw + 14, hb[1] + 24, hb[2] + 14, hb[1] + 24 + bh)
+        if on_card and overlap(sb, on_card):      # top right would hide the face: top left, else under the chin
+            low = on_card[3] + 20
+            spots = [(hb[0] - 14, sb[1], hb[0] - 14 + bw, sb[3]), (sb[0], low, sb[2], low + bh)]
+            sb = min(spots, key=lambda b: overlap(b, on_card))
         shadow(card, sb, 30, 10, 6)
         d = ImageDraw.Draw(card)
         d.rounded_rectangle(sb, 30, fill=YEL, outline=DARK, width=6)
@@ -332,7 +445,7 @@ def build(spec, base=".", slot_pics=None):
             d.text(((sb[0] + sb[2]) // 2, by + round(sz * 0.55)), t, font=font(sz), fill=DARK, anchor="mm")
             by += round(sz * 1.15)
     for i, (c, sz, (shape, im)) in enumerate(zip(circles, lsz, slots)):
-        cx = PW // 2 + round((i - (n - 1) / 2) * step)
+        cx = cxs[i]
         if shape == "circle":
             shadow(card, (cx - R, circ_cy - R, cx + R, circ_cy + R), R)
             card.alpha_composite(im, (cx - R, circ_cy - R))
@@ -363,7 +476,9 @@ def build(spec, base=".", slot_pics=None):
         cy += 78 + 14
     bg.alpha_composite(rounded(card, 44), (PX, PY))
     ImageDraw.Draw(bg).rounded_rectangle((PX, PY, PX + PW, PY + PH), 44, outline=WHITE, width=6)
-    return bg.convert("RGB")
+    out = bg.convert("RGB")
+    out.info["head"] = [round(v) for v in head] if head else None
+    return out
 
 
 SHEET_H = 640
@@ -402,6 +517,9 @@ def main(argv=None):
     ap.add_argument("spec")
     ap.add_argument("--out", required=True)
     a = ap.parse_args(argv)
+    if not a.out.lower().endswith((".jpg", ".jpeg")):
+        print("make_poster_cover: --out must be a .jpg (the mark deliver checks is a JPEG comment)", file=sys.stderr)
+        return 1
     try:
         with open(a.spec, encoding="utf-8") as f:
             spec = json.load(f)
@@ -410,10 +528,10 @@ def main(argv=None):
     except (Bad, OSError, ValueError, KeyError, TypeError) as e:
         print(f"make_poster_cover: {e}", file=sys.stderr)
         return 1
-    img.save(a.out, quality=92)
+    img.save(a.out, quality=92, comment=(MARK + os.path.dirname(os.path.abspath(a.spec))).encode())
     sheet, q = check_sheet(img, pics, os.path.splitext(a.out)[0] + "_sheet.jpg")
     labels = [c.get("label") for c in spec.get("circles") or []]
-    print(json.dumps({"ok": True, "out": os.path.abspath(a.out), "size": list(img.size),
+    print(json.dumps({"ok": True, "out": os.path.abspath(a.out), "size": list(img.size), "head": img.info.get("head"),
                       "check_sheet": os.path.abspath(sheet), "ask_vision": q, "slot_labels": labels,
                       "next": "cover_check.py " + os.path.basename(a.spec) + " (price/QR/tofu, no vision); then " + (
                           "ONE vision_analyze of check_sheet with ask_vision; every slot answer must name its label's "

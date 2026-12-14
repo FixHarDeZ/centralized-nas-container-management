@@ -112,16 +112,16 @@ metadata:
      Fix chose 🤖 → exhaust the driver's retries before `"FALLBACK": true` (flow-driver `references/pitfalls.md` → Upload retry). On FALLBACK: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.
 10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
-    (idcheck → `ready --frame/--identity` → ✅/🔁; never hand-edit the job JSON).
-11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order — copy exactly those (a leftover `shotK_raw.mp4` may be a rejected take).
+    (idcheck → `ready` → ✅/🔁; never hand-edit the job JSON).
+11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order — copy exactly those (leftover `shotK_raw.mp4` may be a rejected take).
     - 🧑: `references/presenter-rules.md` + `references/presenter-graphics.md`:
       `autogfx.py fx` → `presenter_fx` → `post_presenter` → `autogfx.py gfx` → `graphics_layer --report … --check`,
       then render. `autogfx` measures every coordinate (never by hand).
     - 📦/✋: `references/product-mode.md`: `product_build.py` (gameplay VO recipe), then
       `graphics_layer --report <workdir>/report.json`.
-    - Read `report.json` and every `FLAG:` line, then ONE sheet `S/postsheet.py --out <sheet>.jpg` with every burned
-      element at `--at <start+0.3>=<label>` (`references/frame-check.md`), then the cover
-      (`references/poster-cover.md`).
+    - Read `report.json` + every `FLAG:`, then ONE sheet `S/postsheet.py --out <s>.jpg` with every burned
+      element at `--at <start+0.3>=<label>` (`references/frame-check.md`), then the cover:
+      only `S/make_poster_cover.py` (`references/poster-cover.md`).
 12. **Deliver — one command, nothing else sends the final clip:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     It refuses on any failed gate or a report flag Fix has not decided (one he passed: put it in `--notes`).

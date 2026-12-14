@@ -55,7 +55,7 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
 - **Fonts for `ass=`**: copy only Itim-Regular.ttf and FredokaSB-Static.ttf into `fonts_only/` and pass `ass=subs.ass:fontsdir=fonts_only:shaping=complex`.
 - **Duck-only gate graph exits 234 unless `[vo]` is consumed**: end the branch with `[vo]anullsink`. Measure: RMS(mix) − RMS(duck-only) over each VO window ≥ 6 dB (P4R: 12.1 dB min).
 - **Cover sticker in graphics_layer: `x` is the LEFT edge** (`x + w_est ≤ 640`). A 490×544 crop at h=220 is w≈198, so x=410 keeps it clear of the right rail.
-- **make_cover.py needs `uv run --with pillow --with numpy`** (plain `python3` has no numpy). Feed it a footage-only render (no pills, no subs).
+- **Cover = the poster** (`/opt/data/skills/shopee-clip/references/poster-cover.md`), hero from a footage-only render (no pills, no subs).
 
 ## Motion and text checks that do not rely on vision alone
 - `ImageChops.difference` mean across 3 frames 0.5 s apart: a moving camera gives roughly 0.5–90;

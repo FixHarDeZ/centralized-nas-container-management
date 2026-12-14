@@ -122,7 +122,7 @@ def test_card_keeps_the_whole_picture(spec):
     case.save(tmp / "case.png")
     s["circles"] = [{"image": "case.png", "shape": "card", "label": "ปกเกม"}]
     s["theme"] = "green"
-    tmp_out = tmp / "cover.png"
+    tmp_out = tmp / "cover.jpg"
     (tmp / "spec.json").write_text(json.dumps(s, ensure_ascii=False), encoding="utf-8")
     assert mp.main([str(tmp / "spec.json"), "--out", str(tmp_out)]) == 0
     px = [c for _, c in Image.open(tmp_out).convert("RGB").getcolors(1 << 24)]
@@ -166,3 +166,30 @@ def test_one_check_sheet_carries_the_cover_and_every_slot(spec, capsys):
     n = len(s["circles"])
     assert sheet.width > 1080 * mp.SHEET_H // 1920 + n * mp.TILE
     assert f"Pictures 2-{n + 1}" in res["ask_vision"] and res["slot_labels"] == [c["label"] for c in s["circles"]]
+
+
+# ---------------------------------------------------------------- 2026-12-13: the presenter's whole face
+def test_the_jpg_carries_the_mark_deliver_reads(spec, capsys):
+    tmp, s = spec
+    assert run(tmp, s) == 0
+    assert (mp.MARK + str(tmp)).encode() in (tmp / "cover.jpg").read_bytes()[:4096]
+    assert mp.main([str(tmp / "spec.json"), "--out", str(tmp / "cover.png")]) == 1
+
+
+def test_a_face_keeps_the_hero_tall_and_the_slots_become_insets(spec, monkeypatch):
+    tmp, s = spec
+    monkeypatch.setattr(mp, "find_face", lambda im: (250, 60, 470, 280))
+    s["circles"] = s["circles"][:2]
+    assert run(tmp, s) == 0
+    s["circles"] = s["circles"] + s["circles"][:1]
+    assert run(tmp, s) == 1                                    # 3 slots do not fit beside a face
+
+
+def test_a_hero_box_that_cuts_the_head_is_refused(spec, monkeypatch, capsys):
+    tmp, s = spec
+    monkeypatch.setattr(mp, "find_face", lambda im: (250, 200, 470, 420))
+    s["circles"] = []
+    s["hero_box"] = [0, 260, 720, 1280]
+    assert run(tmp, s) == 1 and "cuts the presenter's head" in capsys.readouterr().err
+    s["hero_face"] = "none"                                    # the hit was not a face
+    assert run(tmp, s) == 0

@@ -1,15 +1,18 @@
 # Poster cover — the posting cover of EVERY clip (Fix 2026-11-17)
 
-Fix: "แนวนี้โอเคเลยเอาแบบนี้ หลังจากนี้ gen ปกแบบนี้ให้ทุกคลิปเลยนะ" (approved mock: message 11667). It replaces the
-`make_cover.py` frame + EN pill as the file passed to `clipjob.py deliver --cover`, in every mode (🧑 📦 ✋ 🎬 games and
-product films). `deliver` sends it to Fix and to the Secretary chat as before. The in-clip case sticker of a 🎬 clip is a
+Fix: "แนวนี้โอเคเลยเอาแบบนี้ หลังจากนี้ gen ปกแบบนี้ให้ทุกคลิปเลยนะ" (approved mock: message 11667). It is the
+only file `clipjob.py deliver --cover` takes, in every mode (🧑 📦 ✋ 🎬 games and
+product films): the script marks its JPG and `deliver` refuses a JPG without the mark or one made in another job's
+workdir (12-06..13: 11 of 75 covers were a bare frame, the old frame + pill, or box art; Fix 2026-12-13:
+"บางทีเหมือนแค่ cap คลิปไม่เป็น template"). Pass the script's own file: a resize / re-save drops the mark. `deliver` sends it to Fix and to the Secretary chat as before. The in-clip case sticker of a 🎬 clip is a
 separate feature and stays.
 
 ```
 uv run --with pillow python /opt/data/skills/shopee-clip/scripts/make_poster_cover.py <workdir>/cover_spec.json --out <workdir>/cover.jpg
 ```
 
-Spec keys and limits are in the script docstring. It costs no Flow credit: every picture already exists in the workdir.
+Minimum spec: `{"hero": "hero.jpg", "title": ["<what it is>", "<the benefit>"], "sub": "<short>", "chips": ["…", "…"],
+"theme": "auto"}`. All keys and limits are in the script docstring. It costs no Flow credit: every picture already exists in the workdir.
 
 ## Where each part comes from
 
@@ -20,6 +23,19 @@ Spec keys and limits are in the script docstring. It costs no Flow credit: every
 | `sub`, `chips`, `badge` | Listing / intake sheet / the approved storyboard, in Thai, 2–4 words each. A game: platform, edition, genre, what you do in it | Price, discount, "ซื้อ 1 แถม 1", coupon, % — the script refuses them; invented specs |
 | `circles` (0–3 detail slots) | **First choice: a listing / official detail photo that literally shows the label** (a strap close-up, the dial, the feature screen on the wrist) — they are 800–3800 px and sharp. A raw frame only for the product in use, and only when the detail is big in it. 🎬: the case front as `"shape": "card"` (whole case, never a circle) + a gameplay frame. Fewer good pictures = fewer slots; the hero grows | A crop of a 720p Flow frame smaller than the circle (the script refuses it: upscaled = mush), a crop where the labelled thing is not the main subject, a store logo / promo badge / price / QR |
 | `theme` | `auto` (hue of the hero). Name one when auto picks a muddy colour or the brand colour is obvious | — |
+
+## The presenter's whole face (Fix 2026-12-13: "ปกอยากให้เห็นหน้าเต็ม")
+
+14 of 64 posters cut the head at the eyes or the forehead: detail slots squeezed the hero to ~820×500 and the crop did
+not know where the face was. The script now finds the face on the hero and keeps the whole head in the picture.
+
+- The hero of a 🧑 clip is the full raw frame (`hero_pick.py --out`): no `hero_box`. A box that cuts the head is refused.
+- With a face on the hero, detail slots are small insets in its bottom corners, max 2. A third one is refused: drop
+  the weakest. Their labels fit ~270 px. An inset that would touch the face is refused too.
+- `head fills the hero` = the frame is a face close-up: pick a moment where head and product both show.
+- The printed `head` is the box it kept. `head: null` on a 🧑 cover = no face found (turned away, hidden by the
+  product): look at the cover, and take another frame when the head is cut. `"hero_face": "none"` only when the hit is
+  not a face (a palm, a print).
 
 ## Detail slots — the rules that failed (Fix 2026-11-18)
 
@@ -144,7 +160,9 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
   **No brand RGBA render? Flood-fill the buyer's own studio photo into an RGBA cutout first** (product-image-prep
   → the cutout recipe) and plate that instead — a hero with no detail slots makes step 3b a no-op, so the whole
   cover is settled by `cover_check.py`'s pixel pass.
-- `make_cover.py` stays for the frame scoring (`--t auto`) only when you need help finding a sharp moment.
+- **An accepted Flow defect ON the product never goes on the cover**: take a moment where that part is hidden or the
+  product looks right. The cover is the first thing a viewer sees.
+- **One sender:** `deliver` sends the cover itself. Never pre-send it with `send_photo.py` (Fix gets it twice).
 - **`box` lives in the coordinate space of the file named in the same `image`** — a box read off the full frame
   exits `box … is outside the <W>x<H> image` once `image` already points at the pre-cropped file. Pass EITHER the
   full frame plus its `box`, OR the pre-cropped file with no `box` (used whole); mixing the two halves from
