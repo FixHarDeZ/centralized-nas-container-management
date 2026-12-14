@@ -4019,3 +4019,10 @@ IU's originals: `git stash` ×2 in the NAS clone.
 the installed plugin asked through Hermes' own hook dispatch: the mode question refused, the board question let through. Telegram back 20:58:40.
 **Unproven until the first real job:** a whole job with one tap; ingest of a CapCut file sent by him; 🤖 after the new question; a real clip where a sub is removed. Watch `grep -E "ask gate|turn gate" /opt/data/logs/agent.log`.
 cear-wipes' clip-log row still says 30 cr (real 8); left as it is.
+
+### Session closed 2026-12-14 (Fix: "จบงาน")
+Live `0d2a930a` + plugin 0.5.0; notes commits only after it. No open job, no gate line or error in `agent.log` since the 20:58 restart (no clip turn has run yet).
+The plugin's load writes no log line: evidence is its `.pyc` built at 20:58:25 during boot and no import error; the first job's `turn gate:` line is the proof.
+Old warning, not from this deploy: session `20261111_171502_295d7d76` `unknown_execution; queued input is blocked` (since 12-13 10:43).
+**Next session:** `/hermes-clip-review` (review mark = 12-14 20:15), then the "Unproven until the first real job" list of (10).
+**Open:** price badges with only ฿ / Thai / a bare number stay on the ref picture; 🤖 at 360p never tried; 2 stashes of IU's originals in the NAS clone can go after one good job.
