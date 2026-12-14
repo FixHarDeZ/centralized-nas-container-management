@@ -16,7 +16,7 @@ metadata:
 ## Ground rules for this skill
 - **Source of truth is the repo** (`hermes-agent/skills/`); how a change is kept: `references/house-rules.md`
   → Skill sync. Runtime data: `/opt/data/clips/` (workdirs in `work/<job>`).
-- **A missed gate is fixed in code (`clipjob.py` + a test), not another paragraph here** (15 KB budget, tested).
+- **A missed gate is fixed in code (`clipjob.py` + a test), not a paragraph here** (15 KB budget).
 - File names are unique across the 3 clip skills (not here = flow-driver/gameplay-clips).
 
 ## Hard rules (every mode)
@@ -25,12 +25,13 @@ metadata:
 - No link CTA anywhere (ลิงก์ / ใต้คลิป / `Link below!`, Fix 12-04): house-rules → No link CTA.
 - Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message from `deliver`, never fenced code.
 - EN pills ≤2 words. Flow must draw no on-screen text (the block in `references/presenter-post.md`).
+- **Garment fit: never a body part or a sexy word** (Flow refuses): `templates/clip-prompt.md` → Garment fit.
 - One heavy job at a time (whisper, render, ffmpeg; 12 GB NAS, gateway fenced at 4 GB).
-- Details + reasons: `references/house-rules.md` (read once per session).
+- Reasons: `references/house-rules.md` (once a session).
 
 ## Flow of an order
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix
-   (a caption-less clip is a returning shot until `status` says otherwise).
+   (no caption = a returning shot until `status` says otherwise).
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
    After a context loss continue from the row's `last` + the workdir, never `session_search`.
    Duplicate check: `grep -i "<most specific type noun>" /opt/data/clips/logs/clip-log.jsonl` (exit 1 = none, no
@@ -52,7 +53,8 @@ metadata:
 3. **Q2 — length, 🧑/📦/✋ only** (`clarify`): `["8 วิ (แนะนำ)", "16 วิ", "24 วิ", "32 วิ"]`
    (order says `omni`: 10/20/30/40 วิ). **🎬 skips Q2** (15–50 s from footage).
    **Model** (`house-rules.md` → Credits): Veo 3.1 Lite default = ~8 s shots, 10 cr each, N = round(length / 8);
-   Omni 1.2 on Fix's pick = 3–10 s shots (`--seconds`), 3 cr/s. Clip = sum of shots.
+   on Fix's pick Omni 1.2 = 3–10 s shots (`--seconds`), 3 cr/s, or 1 cr/s at 360p
+   (`--model omni360`, `prompt-pack.md` → Omni 360p). Clip = sum of shots.
    A mode/length named in the order is not asked.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; `note` at each stage (state across resets);
@@ -62,22 +64,23 @@ metadata:
    `deliver` again (logs REVISED). Stop reading here for 🎬.
 5. **Photo gate (🧑/📦/✋; 🎬 product needs one clean photo for the sticker)** — `references/product-image-prep.md`
    (box/case: `scripts/box_crop.py` first; packshots, crops, cutouts). Clean = no price, promo,
-   rating, UI, person or hands; a styled room is fine. Ad graphics are storyboard input only.
+   rating, UI, person, hands; styled room ok. Ad graphics are storyboard input only.
    **Crop budget: 2 vision checks**, all candidates on ONE sheet; every candidate clean AS IS = no question,
    `note` it and go to the board. Sheet build, the ask, no-clean-photo: `product-image-prep.md` → Photo gate.
    Under ~1000 px = drift risk on the board (product-filling lifestyle photo excepted: `product-image-prep.md`).
    References: `<workdir>/ref1.jpg …`; a photo passing AS IS is COPIED to `ref1.jpg` (post reads `refN.jpg` only).
-   **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (`shots` needs it).
+   **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (before step 7).
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it). Send the board as its own message (`S/send_status.py`), `clipjob.py board <job> --hook-id <id>` (EVERY board sent) BEFORE the approval `clarify`, then approval + Q3 + model
    (`board --check`'s `model_question` options, (แนะนำ) where it puts it) in ONE `clarify`; a question
    a `note` already answers is not asked (`references/run-mode-gates.md` → Board stamp, partial revision).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
-   - 🧑: `clipjob.py pick-character` (female pool, not by hand); `new --character` refuses any other face unless
-     `CLIPJOB_CHAR_OK=1`. A gender-only order (ตัวละครผู้ชาย) = `templates/storyboard.md` → Character pick, never a
-     clarify. She speaks the Thai VO inside Flow. Look line: storyboard → Character pick.
-   - 🧑 kids' product used with a child: mother + child cast, category `kids` (`references/kids-mode.md`).
+   - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** settle the name
+     BEFORE the board; a swap later = a new job (`<job>-2`) + a new board. `new --character` refuses any other face unless
+     `CLIPJOB_CHAR_OK=1`. Gender-only order (ตัวละครผู้ชาย, never a clarify) + look line: `templates/storyboard.md` →
+     Character pick. She speaks the Thai VO inside Flow.
+   - 🧑 + child: cast + category in `references/kids-mode.md`.
    - 📦: no person, no hands: hero shots, macro, texture, lifestyle set. The prompt says **no speech** (VO is
      added in post); write the VO script into the storyboard.
    - ✋: every 📦 step from here on (no speech, VO in post), but hands use the product in frame and no
@@ -88,17 +91,14 @@ metadata:
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
    quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Order voice (dialect/persona) binds even if the board's VO omits it. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
-   Credits: `clipjob.py cost --shots N` (Omni:
-   `--model omni --seconds 8,6`); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
+   Credits: `clipjob.py cost --shots N` (+ model flags); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
 8. **Q3 — who drives Flow** (`clarify`, one question, cost in the text):
    `["📝 เตรียม prompt ทีละช็อตให้ (ฟิกกดใน Flow เอง)", "🤖 ให้ไอยูลองทำใน Flow ให้เลย (≈<cost> เครดิต ถ้าติดจะสลับเป็นโหมด prompt ให้เอง)"]`.
    Unanswered / timed out = 📝 (zero spend), for ANY question that would spend credits. An order that says
    ให้ไอยูทำ/กดใน Flow เอง = auto, skip Q3 (cost still on the board). Record: `clipjob.py production <job>
-   prompt|auto` in its own call after `new` succeeded, no `&&` chain (refused at `intake`; no `fallback` here: it locks out `auto`).
-   `still at intake: …` = run `new` first (never re-ask Fix).
-   Credits short after his tap: `references/prompt-pack.md` → Credits.
+   prompt|auto` in its own call after `new` succeeded, no `&&` chain (`still at intake` = run `new` first, never re-ask; no `fallback` here: it locks out `auto`).
    "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
-   📝→🤖, new plan: `references/prompt-pack.md` → Switch / reshape.
+   Credits short / 📝→🤖 / new plan: `references/prompt-pack.md` → Credits, Switch / reshape.
 9. **Shots.**
    - 📝: `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
@@ -132,9 +132,8 @@ metadata:
     → Deliver acks). Never edit `report.json`. Run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`).
     No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end the turn (🤖: close
     Chrome first). A 🏁 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
-12b. **Close-out with no clip** (Fix orders the skip, `status` shows no shot file): `references/run-mode-gates.md`
-   → Close-out. Never stage or imply a clip.
-12c. **Re-send of a delivered package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Re-send.
+12b. **Close-out with no clip** (Fix orders the skip, no shot file; never imply a clip) or 12c. **re-send of a delivered
+   package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Close-out / Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,
     close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed shot review (✅/🔁), never a cancel.
 
@@ -142,11 +141,10 @@ metadata:
 Fix's message → ask Fix one line, end the turn (house-rules).
 
 ## Talking to Fix
-- One status line when something blocks, sent then. Credit cost goes inside any question that spends
-  credits. "ok/ได้" to your own go/no-go question = yes.
+- One status line when something blocks. Credit cost goes inside any question that spends it. "ok/ได้" to your own go/no-go question = yes.
 - **A long silent stretch needs a line** at each stage transition (post, 🤖 drive, frame review):
   `references/house-rules.md` → Status lines.
-- Phone reader: buttons over typing, no walls of text, never ask him to check a UI.
+- Phone reader: buttons over typing, short text; never ask him to check a UI.
 - **A real `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).
 - `S/send_status.py` posts its FIRST argument as is (no flags, never `--help`).

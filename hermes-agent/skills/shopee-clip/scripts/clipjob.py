@@ -18,7 +18,7 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
                                                     # on an intake job: fills it in (same slug)
   clipjob.py vofit "<line 1>" "<line 2>" --seconds 6,4   # each VO line vs its shot: chars, rate, fits, verdict
   clipjob.py shots JOB --spec <workdir>/shots.json       # writes every shot<K>.txt (shotbuild.py) + runs the gates
-  clipjob.py cost [JOB] [--model lite|omni] [--seconds 8,6] [--res 720p|360p]   # estimated credits + the other model's total
+  clipjob.py cost [JOB] [--model lite|omni|omni360] [--seconds 8,6] [--res 720p|360p]   # estimated credits + the other model's total
   clipjob.py model JOB lite|omni [--shot K] [--seconds N]   # switch the model of the shots not rendered yet (or shot K)
   clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only); auto -> prompt works mid-job,
                                                     # a shot already in Flow included: then `pack` sends him the prompt
@@ -110,7 +110,10 @@ PACING_S = 300
 WAIT_CAP_S = 150           # one `reserve --wait` sleeps at most this long: the Hermes terminal tool times out at 180 s
 # Fix 2026-12-09: Omni 1.1 is gone and Omni 1.2 costs too much to be the default -> Veo 3.1 Lite is the main model
 # (10 credits per generation, no seconds control); Omni 1.2 is the opt-in Fix picks per job (or per shot).
-MODELS = {"lite": "Veo 3.1 Lite", "omni": "Omni 1.2 Flash"}
+# omni360 = Omni 1.2 at 360p, then Flow's own free "720p Upscaled" download (Fix 2026-12-14 after a 2-shot A/B: 8 s =
+# 8 credits measured, against Lite 10 and Omni 720p 24). Small print on the product comes out wrong at 360p.
+MODELS = {"lite": "Veo 3.1 Lite", "omni": "Omni 1.2 Flash", "omni360": "Omni 1.2 Flash 360p"}
+OMNI = ("omni", "omni360")
 DEFAULT_MODEL = "lite"
 FLOW_MODEL = MODELS["omni"]   # Omni 1.1 Flash and Veo 3.1 Fast/Quality left Flow on 2026-12-05
 LITE_SECONDS = 8           # a Lite render is ~8 s whatever the plan said: 190 frames = 7.917 s (create-go-16fan 2026-12-09),
@@ -120,7 +123,7 @@ LITE_CREDITS = 10          # per generation, Fix's figure 2026-12-09 (the Lite p
 SHOT_SECONDS = 10          # Omni: default and cap of one generation: seconds 11-15 bill at double rate
 SHOT_MIN = 3
 # credits per second for a 3-10 s generation. 720p is measured (withat-softener 2026-11-15: Flow's panel read
-# "6 Sec · Generating will use 18 credits", an 8 s shot billed 24); 360p is a third-party figure. Flow's line
+# "6 Sec · Generating will use 18 credits", an 8 s shot billed 24); 360p too (2026-12-14: 2 x 8 s = 16). Flow's line
 # wins, and `submitted --credits` records what was read.
 RATE = {"720p": 3, "360p": 1}
 # Fix 2026-11-17: "หลังทำคลิปเสร็จและส่งงานแล้ว อยากให้ส่งคลิป, hashtag กับ link ปักตะกร้าไปแชทของ secretary"
@@ -204,7 +207,7 @@ def iso(t=None):
 
 def need_model(model):
     if model not in MODELS:
-        raise Refused(f"--model must be one of {sorted(MODELS)} (lite = {MODELS['lite']}, omni = {MODELS['omni']})")
+        raise Refused(f"--model must be one of {sorted(MODELS)} ({', '.join(f'{k} = {v}' for k, v in MODELS.items())})")
     return model
 
 
@@ -241,7 +244,7 @@ def gen_credits(model, sec, res="720p"):
     """One generation's credits: Lite is flat per generation, Omni bills per second."""
     if res not in RATE:
         raise Refused(f"--res must be one of {sorted(RATE)}")
-    return LITE_CREDITS if model == "lite" else sec * RATE[res]
+    return LITE_CREDITS if model == "lite" else sec * RATE["360p" if model == "omni360" else res]
 
 
 def cost(secs, res="720p", model="omni", models=None):
@@ -251,10 +254,11 @@ def cost(secs, res="720p", model="omni", models=None):
     models = list(models) if models else [need_model(model)] * len(secs)
     per = [gen_credits(m, s, res) for m, s in zip(models, secs)]
     names = sorted({MODELS[m] for m in models}) or [MODELS[need_model(model)]]
-    alt = {"model": "lite" if set(models) <= {"omni"} else "omni"}
+    alt = {"model": "lite" if set(models) <= set(OMNI) else "omni"}
     alt["total"] = sum(gen_credits(alt["model"], LITE_SECONDS if alt["model"] == "lite" else s, res) for s in secs)
     alt["model"] = MODELS[alt["model"]]
-    return {"model": " + ".join(names), "res": res, "seconds": secs, "credits": per, "total": sum(per),
+    return {"model": " + ".join(names), "res": "360p" if set(models) == {"omni360"} else res,
+            "seconds": secs, "credits": per, "total": sum(per),
             "regen_one": max(per) if per else 0, "other": alt,
             "note": "estimate from published rates; quote Flow's 'Generating will use N credits' line when read"}
 
@@ -895,9 +899,13 @@ def credits_set(balance, read=None, reset=None, src="", t=None):
     return cur
 
 
-def credits_spent_since(read, t=None):
-    """Credits billed on every job's attempts submitted after the read day began (🤖 submits and 📝 ingests)."""
+def credits_spent_since(read, t=None, at=None):
+    """Credits billed on every job's attempts submitted after the reading (🤖 submits and 📝 ingests). `at` = when it
+    was saved: a reading taken the same day already holds the jobs before it (2026-12-14: 761 read at 15:28 was shown
+    as 691, the morning's 70 subtracted twice). A reading of another day counts from that day's start."""
     floor = dt.datetime.combine(dt.date.fromisoformat(read), dt.time()).timestamp()
+    if at and at[:10] == read:
+        floor = max(floor, _epoch(at))
     total = 0
     for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
         if not f.endswith(".json") or f == "pacing.json":
@@ -924,7 +932,7 @@ def credits_line(c=None, t=None):
     if c.get("reset") and today >= c["reset"] and c["read"] < c["reset"]:
         return (f"เครดิตที่เหลือจากบัญชี Flow: ยอดหลังรีเซ็ต {_th_date(c['reset'])} ยังไม่ได้อ่าน "
                 f"(อ่านล่าสุด {c['balance']} เมื่อ {_th_date(c['read'])})")
-    spent = credits_spent_since(c["read"], t)
+    spent = credits_spent_since(c["read"], t, c.get("at"))
     return (f"เครดิตที่เหลือจากบัญชี Flow: {c['balance']} (อ่าน {_th_date(c['read'])}"
             + (f" · รีเซ็ต {_th_date(c['reset'])}" if c.get("reset") else "") + ")"
             + (f" · หลังอ่านใช้ไป ≈{spent} → เหลือ ≈{max(0, c['balance'] - spent)}" if spent else ""))
@@ -1588,20 +1596,47 @@ def est_credits(s):
     return gen_credits(shot_model(s), shot_seconds(s))
 
 
+def is_360(path):
+    """A raw Omni 360p file (360x640): Fix downloaded "Original size", not "720p Upscaled"."""
+    info = ffprobe(path) if path and os.path.exists(path) else None
+    return bool(info and 0 < min(info["w"], info["h"]) <= 400)
+
+
+def upscale_360(path):
+    """A raw 360x640 file -> 720x1280 in place (plain lanczos + light sharpening: softer than Flow's own upscale, but
+    Fix has nothing extra to tap). -> True when the file was replaced."""
+    if not is_360(path):
+        return False
+    tmp = os.path.splitext(path)[0] + ".up.mp4"
+    p = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-vf",
+                        f"scale={MIN_W}:{MIN_H}:flags=lanczos,unsharp=5:5:0.6", "-c:v", "libx264", "-crf", "14",
+                        "-preset", "medium", "-threads", "4", "-pix_fmt", "yuv420p", "-c:a", "copy", tmp],
+                       capture_output=True, text=True)
+    if p.returncode:
+        if os.path.exists(tmp):
+            os.remove(tmp)
+        raise Refused(f"360p file {path} could not be scaled up: {p.stderr.strip()[-200:]}")
+    os.replace(tmp, path)
+    return True
+
+
 def rendered_model(path, planned=None):
     """-> (model, seconds) read off a render, or None (no file / not a Flow length). Omni renders whole seconds
     (24 fps x s frames, 107 shots 11-15..12-08); Veo 3.1 Lite rendered 190 frames = 7.917 s (create-go-16fan) and
     since 12-11 renders 192 frames = 8.000 s — the same as an 8 s Omni, so an ~8 s file on a shot PLANNED Lite is
-    Lite (12-11/12 all five 📝 Lite files were logged Omni, 24 credits instead of 10; Fix: "กด Lite")."""
+    Lite (12-11/12 all five 📝 Lite files were logged Omni, 24 credits instead of 10; Fix: "กด Lite"). A 360x640 file
+    is Omni 360p whatever the plan; after Flow's upscale it is 720x1280 like the others, so there the plan decides."""
     if not path or not os.path.exists(path):
         return None
     v, _ = av_durations(path)
     if not v:
         return None
+    if SHOT_MIN <= round(v) <= 15 and is_360(path):
+        return "omni360", int(round(v))
     if planned == "lite" and LITE_SECONDS - 0.5 <= v < LITE_SECONDS + 0.5:
         return "lite", LITE_SECONDS
     if abs(v - round(v)) <= 0.02 and SHOT_MIN <= round(v) <= 15:
-        return "omni", int(round(v))
+        return "omni360" if planned == "omni360" else "omni", int(round(v))
     if LITE_SECONDS - 0.5 <= v < LITE_SECONDS + 0.5:
         return "lite", LITE_SECONDS
     return None
@@ -1672,7 +1707,7 @@ def model_line(model, seconds):
     """What Fix sets in Flow for one shot."""
     if model == "lite":
         return f"{MODELS['lite']} · ~{LITE_SECONDS} วิ (ตั้งวินาทีไม่ได้) · {LITE_CREDITS} เครดิต"
-    return f"{MODELS['omni']} · {seconds} วิ · {gen_credits('omni', seconds)} เครดิต"
+    return f"{MODELS[model]} · {seconds} วิ · {gen_credits(model, seconds)} เครดิต"
 
 
 def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
@@ -1692,6 +1727,9 @@ def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
     return out
 
 
+UPSCALE_TIP = "360p: ตอนโหลดเลือก 720p Upscaled (ฟรี รอ ~1 นาที) ถ้าส่งไฟล์ 360p มาเลย ไอยูขยายให้ แต่จะคมน้อยกว่า"
+
+
 def pack_model_text(j, targets):
     models = {shot_model(shot(j, k)) for k in targets}
     if models == {"lite"}:
@@ -1699,6 +1737,11 @@ def pack_model_text(j, targets):
                 f"ออกมา ~{LITE_SECONDS} วิ)\n")
     if models == {"omni"}:
         return f"โมเดล: {MODELS['omni']} · 720p · x1 (ห้ามเกิน 10 วิ/ช็อต วินาทีที่ 11-15 คิดเครดิต 2 เท่า)\n"
+    if models == {"omni360"}:
+        return f"โมเดล: {MODELS['omni']} · กด 360p · x1 (ห้ามเกิน 10 วิ/ช็อต)\n{UPSCALE_TIP}\n"
+    if "omni360" in models:
+        return ("โมเดล: ต่างกันรายช็อต ดูหัวข้อความของแต่ละช็อต · 720p (ช็อตที่เขียน 360p ให้กด 360p) · x1\n"
+                f"{UPSCALE_TIP}\n")
     return "โมเดล: ต่างกันรายช็อต ดูหัวข้อความของแต่ละช็อต · 720p · x1\n"
 
 
@@ -2294,7 +2337,7 @@ def lite_board_check(j, model=None):
     """Board for a Lite job: its shot lines show what Lite can render (hold / show / gesture), the use beat goes on
     the ⚠️ line as the Omni option — so the clip Fix gets matches the board he approved (12-10 review)."""
     import literule
-    if j.get("mode") not in FLOW_MODES or model == "omni" or os.environ.get(literule.OVERRIDE):
+    if j.get("mode") not in FLOW_MODES or model in OMNI or os.environ.get(literule.OVERRIDE):
         return
     path = os.path.join(j["workdir"], "board.txt")
     if not os.path.exists(path):
@@ -2329,10 +2372,15 @@ def model_question(j, adv=None):
             n = int(m.group(1)) if m else 1
         except OSError:
             n = 1
-    lite, omni = 10 * n, 24 * n
+    import literule
     rec = adv.get("recommend") == "omni"
-    return {"options": [f"Veo 3.1 Lite ≈{lite} เครดิต" + ("" if rec else " (แนะนำ)"),
-                        f"Omni 1.2 ≈{omni} เครดิต" + (" (แนะนำ)" if rec else "")],
+    cheap = not rec and not literule.small_print(j.get("product") or "")
+    pick = "omni" if rec else "omni360" if cheap else "lite"
+    opts = {"lite": "Veo 3.1 Lite", "omni360": "Omni 360p", "omni": "Omni 1.2 720p"}
+    return {"options": [f"{name} ≈{gen_credits(m, LITE_SECONDS) * n} เครดิต" + (" (แนะนำ)" if m == pick else "")
+                        for m, name in opts.items()],
+            "models": {name: f"--model {m}" for m, name in opts.items()},
+            **({} if cheap else {"note": "360p draws small print / keys wrong: tell Fix so if he picks it"}),
             **({"why": "; ".join(adv.get("why") or [])} if rec else {})}
 
 
@@ -2345,7 +2393,7 @@ def model_advice_gate(j, model=None):
     if j.get("mode") not in FLOW_MODES:
         return None
     adv = model_advice(j)
-    if adv.get("recommend") != "omni" or model == "omni":
+    if adv.get("recommend") != "omni" or model in OMNI:
         return adv.get("recommend")
     try:
         with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
@@ -3625,6 +3673,11 @@ def scale_gate(j, raw, fix_review=False):
 def auto_gates(j, k, raw):
     """The file checks that need no vision: probe, pinned on-screen text (Flow modes), and for a presenter the
     repeated-line cut + a spoken link line."""
+    if is_360(raw):              # Flow's own upscale was not used (flow_upscale.py): scale a copy, the raw stays as is
+        up = os.path.splitext(raw)[0] + "_720.mp4"
+        shutil.copy2(raw, up)
+        upscale_360(up)
+        raw = up
     info = ffprobe(raw)
     gates = {"probe": probe_verdict(info)}
     if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw)):
@@ -4251,8 +4304,8 @@ def main(argv=None):
                         res["warning"] = "board.txt's 💳 line does not quote credits_line — paste it verbatim"
                 adv = res.get("model_advice") or {}
                 omni_q = ("; the model question puts (แนะนำ) on Omni with one reason line: " + "; ".join(adv["why"])
-                          if adv.get("recommend") == "omni" and a.model != "omni" else "")
-                if j["mode"] in FLOW_MODES and a.model != "omni":
+                          if adv.get("recommend") == "omni" and a.model not in OMNI else "")
+                if j["mode"] in FLOW_MODES and a.model not in OMNI:
                     res["model_question"] = model_question(j, adv)
                 return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
                             + omni_q + ", then clipjob.py board <job> --hook-id <id>"})
@@ -4301,7 +4354,7 @@ def main(argv=None):
             board = board_gate(old, a.mode)
             if ((board or {}).get("advice") == "omni" and not a.model and a.mode in FLOW_MODES
                     and not os.environ.get("CLIPJOB_MODEL_OK")):
-                raise Refused("the board advised Omni (model_advice): pass the model Fix picked — --model omni, or "
+                raise Refused("the board advised Omni (model_advice): pass the model Fix picked — --model omni / omni360, or "
                               "--model lite when he tapped Lite / the question timed out. 12-10: ta1208 + ad653 were "
                               "never asked and rendered on Lite at ~2x the real size")
             if old:
@@ -4638,6 +4691,8 @@ def main(argv=None):
             dst = ingest(j, k, a.file, a.credits, a.tries or parse_tries(a.caption))
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             shutil.copy2(a.file, dst)
+            if upscale_360(dst):
+                log(j, f"shot {k}: 360p file scaled up to {MIN_W}x{MIN_H}")
             save(j)
             sf = next_start_frame(j, k, dst)
             sent_sf = None

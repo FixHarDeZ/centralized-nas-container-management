@@ -8,12 +8,11 @@
 
 ## Credits
 - **Model = Veo 3.1 Lite by default** (Fix 2026-12-09: Omni 1.2 costs ~3×, 1.1 is gone): 10 credits per
-  generation, no Length control, every render ~8 s (190 frames = 7.917 s; create-go-16fan planned 6 + 4 s, got 8 + 8
-  = 15.5 s with a silent tail). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
+  generation, no Length control, every render ~8 s (190 frames = 7.917 s). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
   --seconds 8,8`), no `--seconds` on `new`. 50 credits/day = 5 Lite shots.
-- **Omni 1.2 Flash = Fix's pick, per job or per shot:** 720p 3 credits/s, 3–10 s (8 s = 24; 11–15 s bill double:
-  never). Order word `omni` → `new --model omni --seconds …` (speech-sized); otherwise the model question at
-  the board (timeout = Lite; Omni tap → `new --model omni --seconds` = the board's 8 s; later: `clipjob.py model`). Quote both
+- **Omni 1.2 Flash = Fix's pick, per job or per shot:** 3–10 s, 720p 3 credits/s, 360p 1 credit/s
+  (8 s = 24 / 8; `prompt-pack.md` → Omni 360p; 11–15 s bill double: never). Order word `omni` → `new --model omni --seconds …` (speech-sized); otherwise the model question at
+  the board (timeout = Lite; Omni tap → `new --model omni|omni360 --seconds` = the board's 8 s; later: `clipjob.py model`). Quote both
   totals (`cost` → `total` + `other`). A refusal on one model → that shot on the other (`prompt-pack.md`).
 - 📝: Fix sets the model in his Flow; `ingest` reads it off the file (7.917 s = Lite, whole seconds = Omni) and fixes
   the shot's model + estimate — a Lite file is 8 s by design, never a defect (post cuts its dead tail). Unproven on

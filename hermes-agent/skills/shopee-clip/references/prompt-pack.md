@@ -114,15 +114,30 @@ under exactly the roster name. No portrait on disk = say so in the header messag
 account he is on; never swap in another character silently. A face attached as a plain image holds less well
 than a saved character (unmeasured here): for a multi-shot 🧑 clip keep all shots on ONE account, and chain
 from the previous shot's last frame as usual. The model line in the header (`Veo 3.1 Lite · 720p · x1`, or
-Omni 1.2 Flash when Fix picked it) is what Fix sets in either account; a job mixing models names it per shot. Do NOT follow a pack with a settings restatement: the header carries the model
+Omni 1.2 Flash, 720p or 360p, when Fix picked it) is what Fix sets in either account; a job mixing models names it per shot. Do NOT follow a pack with a settings restatement: the header carries the model
 line and every shot message carries `9:16 · <model> · <N> วิ · <credits>`, so a follow-up line earns its place only with what the pack
 does not say — the ≥5 min gap between submits, the per-shot credit estimate, a quota line he asked for.
 
 ## Credits
 Fix's own submits spend his Flow credits like 🤖. `ingest` reads the model off his file (Lite = 7.917 s → 10;
-Omni = whole seconds → 3/s) and records that estimate with `credits_est`, so the clip-log row has a number (it was
+Omni = whole seconds → 3/s, at 360p 1/s) and records that estimate with `credits_est`, so the clip-log row has a number (it was
 `null` on six 📝 jobs of 11-19..22). A different real figure from Fix: `ingest --credits N`.
 Credits short after his Q3 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
+
+## Omni 360p (`--model omni360`, Fix 2026-12-14)
+Omni 1.2 rendered at 360p (1 credit/s: 8 s = 8), then Flow's own `720p Upscaled` download (0 credits, ~40 s). Measured
+on two shots next to their Lite originals (one take each): it followed the beats better and kept face, hair and Thai
+speech; small print came out wrong (the laptop's bezel logo read "ANAS", its numpad was gone) and the door rack lost a
+thin rod the prompt had not named. The upscale sharpens a wrong detail, it does not repair it.
+- **Fix picks it** from the model question at the board. `board --check` puts `(แนะนำ)` on it only for a product without
+  keys / a screen / a printed label; with its `note` present and Fix still choosing 360p, say the small-print risk in one
+  line. Clothes and bags as the product: not tried yet, so read the first shot's fabric pattern before the next gen.
+- Name every thin part (rod, strap, hook) in the prompt's structure block.
+- 📝: the pack tells Fix to set `360p` and to download `720p Upscaled`. A raw 360x640 file is taken too: `ingest` scales
+  it to 720x1280 (softer than Flow's upscale).
+- 🤖: `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
+- An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: when Fix says he used it on a
+  720p-planned shot, run `clipjob.py model <job> omni360 --shot K` before `ingest`, or the estimate is 3× too high.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
 - **Read the error dialog yourself with a vision call before telling Fix anything about credits.** The gateway's
@@ -131,7 +146,7 @@ Credits short after his Q3 tap ("Credit ไม่พอ"): `production <job> pro
   (`การสร้างนี้อาจละเมิดนโยบายของเรา`) IS refunded: it costs nothing, and the answer is never "budget N extra credits".
 - **First move = the model, not the prompt: ask Fix to switch that shot to the OTHER model** (Lite ↔ Omni 1.2;
   Settings → model; same prompt, same chips; the cost of the switch in the question), then back for the next shot —
-  Flow keeps the last model per project. Record it: `clipjob.py model <job> omni|lite --shot K` (+ `pack --shot K`
+  Flow keeps the last model per project. Record it: `clipjob.py model <job> omni|omni360|lite --shot K` (+ `pack --shot K`
   when the header must change); his file's length corrects it anyway at `ingest`. ps2-hdd-175-pres shot 2
   (2026-11-24): every retry refused on Omni 1.2 (80 min), Omni 1.1 rendered first time (1.1 left Flow 12-05).
 - **Refused on BOTH models = the model is not the variable — the trigger is in what you attached OR

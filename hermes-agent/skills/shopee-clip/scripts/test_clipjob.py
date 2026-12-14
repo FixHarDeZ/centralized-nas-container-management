@@ -6,6 +6,7 @@ import importlib.util
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -3286,13 +3287,20 @@ def test_omni_advice_needs_omni_recommended_on_the_board_and_an_explicit_model(t
     with pytest.raises(cj.Refused, match="does not mark Omni"):
         cj.model_advice_gate(cj.load("ta"))
     q = cj.model_question(cj.load("ta"))
-    assert q["options"] == ["Veo 3.1 Lite ≈20 เครดิต", "Omni 1.2 ≈48 เครดิต (แนะนำ)"] and "Charger" in q["why"]
+    assert q["options"] == ["Veo 3.1 Lite ≈20 เครดิต", "Omni 360p ≈16 เครดิต", "Omni 1.2 720p ≈48 เครดิต (แนะนำ)"]
+    assert "Charger" in q["why"] and "small print" in q["note"]
     (wd / "board.txt").write_text("💳 Lite ≈10 · Omni 1.2 ≈24 เครดิต (แนะนำ: จอ+พอร์ต Lite วาดเพี้ยน)\n", encoding="utf-8")
     assert cj.model_advice_gate(cj.load("ta")) == "omni"
     assert cj.model_advice_gate(cj.load("ta"), model="omni") == "omni"
     soft = cj.intake_job("cap", "หมวกแก๊ปผ้าฟอกสี", workdir=str(tmp_path / "c")); soft["mode"] = "presenter"
     assert cj.model_advice_gate(soft) == "lite"
-    assert cj.model_question(soft)["options"][0].endswith("(แนะนำ)")
+    q = cj.model_question(soft)                                   # plain product: 360p advised, unanswered is still Lite
+    assert [o.endswith("(แนะนำ)") for o in q["options"]] == [False, True, False] and "note" not in q
+    book = cj.intake_job("bk", "วิตามินซี 1000 mg", workdir=str(tmp_path / "b")); book["mode"] = "presenter"
+    import literule
+    assert [literule.small_print(x) for x in ("เสื้อคาร์ดิแกน สีครีม", "ชั้นวางของหลังประตู", "โน้ตบุ๊ก Acer", "โน๊ตบุ๊ค", "ครีมกันแดด")] == [
+        False, False, True, True, True]
+    assert cj.model_question(book)["options"][0].endswith("(แนะนำ)")   # printed label: 360p would garble it
 
 
 def test_new_refuses_a_silent_lite_after_an_omni_advised_board(tmp_path, monkeypatch, capsys):
@@ -3307,6 +3315,42 @@ def test_new_refuses_a_silent_lite_after_an_omni_advised_board(tmp_path, monkeyp
 
 
 # ---------------------------------------------------------------- 📝 tries buttons (0 of 5 captions said 'รอบ N')
+def test_omni_360p_costs_one_credit_a_second_and_keeps_its_name():
+    c = cj.cost([8, 6], model="omni360")
+    assert c["credits"] == [8, 6] and c["res"] == "360p" and c["other"] == {"model": "Veo 3.1 Lite", "total": 20}
+    j = cj.new_job("o-1", "presenter", "Thing", "", 2, ["/tmp/r.jpg"], seconds="8,6", model="omni360", character="น้องมุก")
+    assert [cj.est_credits(s) for s in j["shots"]] == [8, 6]
+    text = cj.pack_model_text(j, [1, 2])
+    assert "กด 360p" in text and "720p Upscaled" in text
+    assert cj.model_line("omni360", 8) == "Omni 1.2 Flash 360p · 8 วิ · 8 เครดิต"
+
+
+def test_a_360p_file_is_named_and_scaled_up(tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    f = str(tmp_path / "a.mp4")
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc=s=360x640:r=24:d=4", "-f", "lavfi", "-i",
+                    "sine=d=4", "-pix_fmt", "yuv420p", "-shortest", f], check=True)
+    assert cj.rendered_model(f, "omni") == ("omni360", 4)
+    assert cj.upscale_360(f) is True
+    info = cj.ffprobe(f)
+    assert (info["w"], info["h"], info["has_audio"]) == (720, 1280, True)
+    assert cj.upscale_360(f) is False and cj.rendered_model(f, "omni360") == ("omni360", 4)
+    assert cj.rendered_model(f, "omni") == ("omni", 4)
+
+
+def test_a_same_day_reading_already_holds_the_jobs_before_it(tmp_path, monkeypatch):
+    """2026-12-14: 761 read at 15:28 was shown as 691, the morning's 70 credits subtracted a second time."""
+    monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
+    with open(os.path.join(cj.DIR, "a.json"), "w") as f:
+        json.dump({"job": "a", "status": "delivered", "shots": [{"attempts": [
+            {"submitted_at": "2026-12-14T09:00:00+07:00", "credits": 70},
+            {"submitted_at": "2026-12-14T16:00:00+07:00", "credits": 10}]}]}, f)
+    cj.credits_set(761, src="live read", t=cj._epoch("2026-12-14T15:28:00+07:00"))
+    assert "เหลือ ≈751" in cj.credits_line(t=cj._epoch("2026-12-14T18:00:00+07:00"))
+
+
 def test_tries_tap_sets_the_count_and_the_credit_estimate(tmp_path):
     j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path)
     kb = cj.tries_keyboard(j, 1)["keyboard"]

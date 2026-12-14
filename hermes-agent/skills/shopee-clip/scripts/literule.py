@@ -45,6 +45,12 @@ RIGID_DETAIL_RE = re.compile(
     r"\b(?:chargers?|power\s?banks?|adapters?|screwdrivers?|drills?|wrench(?:es)?|pliers|remotes?|"
     r"(?:smart)?watch(?:es)?|earbuds?|headphones?|keyboards?|mouse|cameras?|smartphones?|tablet\s?pc|"
     r"routers?|controllers?|display|screen|digital)\b", re.I)
+# 360p A/B 2026-12-14: the Acer lost its numpad and the bezel logo read "ANAS". Products sold on keys / a screen / a label.
+SMALL_PRINT_RE = re.compile(
+    r"โน[้๊]?ตบุ[๊ํ]?[กค]|แล็ปท็?อป|คอมพิวเตอร์|คอมประกอบ|จอคอม|มอนิเตอร์|ทีวี|โทรศัพท์|เครื่องคิดเลข|หนังสือ|"
+    r"วิตามิน|อาหารเสริม|เซรั่ม|กันแดด|แชมพู|(?<!สี)ครีม|"
+    r"\b(?:notebooks?|laptops?|macbooks?|computers?|monitors?|televisions?|phones?|iphones?|calculators?|books?|"
+    r"vitamins?|serums?|sunscreens?|shampoos?)\b", re.I)
 SMALL_REF_AREA = 150_000    # w*h below this = drift risk (screwdriver 156×650 = 101k, anitech 142×553 = 78k; every
                             # clean ref since 11-25 >= 366k; a tall crop like create-go-16fan 387×945 rendered fine)
 # Veo reads "NO power strip" as a power strip (Google's guide: never write no/don't, describe what is there)
@@ -104,6 +110,11 @@ def ref_size(path):
         return w, h
     except ValueError:
         return None
+
+
+def small_print(product):
+    """True = the product is recognised by keys / a screen / a printed label, which Omni 360p draws wrong."""
+    return bool(SMALL_PRINT_RE.search(product or "") or RIGID_DETAIL_RE.search(product or ""))
 
 
 def advice(product, refs=(), sizes=None):

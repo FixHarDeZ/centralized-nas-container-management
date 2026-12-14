@@ -3884,3 +3884,38 @@ is clean: one laptop, right wallpaper, two hands.
   restart, review mark set 12-14 13:51. Next review answers: (1) does a job run to the end without "ต่อ" (`grep "turn gate" agent.log`, any wrong ▶️),
   (2) does "ขอ prompt" mid-🤖 send the pack and take his clip, (3) is the first open-lid laptop clip clean on Lite, (4) do covers stay on the template
   (cover gate), (5) lift rule, `partcheck`.
+
+### 2026-12-14 (5) — idea check: gen at 360p, then upscale (nothing built, 0 credits)
+- Official (support.google.com/flow/answer/16526234 + 16352836, read 12-14): 360p exists on **Omni 1.2 only**, 1 cr/s
+  up to 10 s (720p = 3); Veo 3.1 Lite is 720p only, 10 flat. Flow has "Upscale Omni 360p videos" to 720p/1080p,
+  **0 credits** for 1-10 s, Plus/Pro/Ultra. So `RATE["360p"] = 1` is now an official figure, not third-party.
+- 8 s: Omni 360p 8 / Lite 10 / Omni 720p 24. 6 s: 6 / 10 / 18. Against the Lite default it saves 20-40 %, against Omni 67 %.
+- Simulated on 2 raw shots (hyundai-ratchet-wrench, acer-aspire-lite-15): 720p → 360×640 at 700k → lanczos 720p.
+  Full frame nearly the same; laptop keys, small logos and the bezel `acer` go soft. This is NOT a native 360p gen
+  (the model may draw small print worse) and not Flow's upscaler: both unproven.
+- Would need: res on the job (`new --res`), upscale step before QC, `probe_verdict` (fails < 720×1280),
+  `rendered_model` (an ~8 s file on a shot planned Lite = Lite, so a 360p file must read as Omni by its size),
+  pack/board text, flow-driver res tile + upscale menu.
+- Offered Fix: 2-shot A/B, 16 credits. Approved, run the same day (6).
+
+### 2026-12-14 (6) — A/B run: Omni 1.2 360p + Flow upscale vs the Lite take (16 credits, balance read 777 → 761)
+- Driven by hand over CDP (no clipjob job; `pacing.json` stamped after both submits). Same prompt + chips through the tile's
+  **Reuse prompt** button: text equal to `shot1.txt`, chips restored, but it also restores the OLD model/res (Lite 720p) → set the
+  model again and read the credit line after it. Panel: Omni → `360p`/`720p` buttons, `8 Sec`, `Generating will use 8 credits`.
+- Clips: acer-aspire-lite-15 (edit `53499d09…`), touto-door-rack (edit `c4e7fb4f…`; stands in for a bag: the bag jobs' Lite raws are
+  deleted). Both rendered within 5 min. n = 1 per product.
+- Upscale: editor → `Download media` → `720p Upscaled` (no 1080p item on this PRO account for a 360p clip). ~40 s, 0 credits
+  (16 spent = 2 × 8). **The file never landed in Downloads**; it was fetched from the signed URL in
+  `performance.getEntriesByType('resource')` ending `_720p_upsampled`. Output 720×1280, 192 frames, 2.3 / 1.2 Mbps.
+- acer: Omni followed beat 1 (skeptical look, missing on Lite), face + hair sharp, speech = script (whisper), blazer ok. Product
+  worse: bezel logo garbled (reads like `ANAS`), numpad gone, an extra sticker, wallpaper etched; the upscaler sharpens wrong
+  detail, it does not repair it. Both takes leave a laptop on the shelf (old prompt, before the lift rule).
+- touto: one hand per beat and the tote as written (Lite drew both hands + a backpack); hooks 7/7; the thin rod under the tray is
+  missing (Lite kept it; the prompt never named it).
+- Verdict (n = 1 each): 360p ok for the presenter and plain household goods, not for laptops or small print; clothes / bags as the PRODUCT untested. No code changed.
+- **Bug found, not fixed:** `credits_spent_since` counts from the START of the read day, so a midday reading subtracts the jobs
+  it already includes: `--set 761` printed `เหลือ ≈691`. Put back to the 00:04 reading (867 → line says ≈797, the panel says 761).
+  Fix = floor at the reading's `at`.
+- Flow panel put back to Lite 720p, Chrome closed. Files: `/opt/data/cache/scratch/flow360/`.
+- Next if Fix agrees: `--res 360p` as a per-job option (board offers it by category), upscale + signed-URL fetch in flow-driver,
+  size-aware `rendered_model`, ingest scales a 360p 📝 file up.
