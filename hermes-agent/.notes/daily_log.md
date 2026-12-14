@@ -3807,3 +3807,11 @@ edit of 12-14, ported this morning) taught the bad pattern; rewritten.
 **Not proven:** no laptop clip rendered from the new wording yet. **Seen, not built:** `literule.RIGID_DETAIL_RE` has no โน้ตบุ๊ก /
 laptop, so `model_advice` says Lite for laptops (Dell's own ⚠️ line calls it risky); Omni = 24 vs 10 credits, ask Fix first.
 Dell r1 also has a big "DELL" sign and broken Thai signs behind her although the prompt asked for blank signage.
+
+### 2026-12-14 10:52 — pushed `918c93fb` (Fix logged `gh` in; "push กับ sync ขึ้นระบบได้เลย")
+- `--pull` before the push found 3 files IU edited after the morning port (flow-browser-env, SKILL.md, presenter-graphics). Ported:
+  tile match by product phrase + edit id check, download routes, minimal presenter order, one hand-added sticker; router lines went to
+  storyboard.md (pick once) and frame-check.md (resend), the size and 💳 ones were already there. CI green; container 613 passed.
+- NAS clone cleaned and pulled to `918c93f`, dry run clean (20 files to update). **Sync waits:** `acer-butterbear-al14` is open (a
+  watcher on the Mac syncs when no job is open). Its board has the same หยิบ…จากชั้นโน้ตบุ๊ก line; `liftrule.py board` flags it, Fix was
+  told to press แก้ storyboard with the new wording = first real test of the rule.
