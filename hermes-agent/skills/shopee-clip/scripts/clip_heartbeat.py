@@ -18,7 +18,8 @@ It prints ONE line when all hold:
 A turn with no new message for STUCK_MIN minutes gets a different line (maybe hung) once. A job still before its
 board PREP_CAP_MIN after intake gets one line naming the photo gate, so Fix can answer it (his message interrupts
 the turn) — cal-d-protein-1mo 2026-11-25: 191 min of hand pixel work on one ad photo, never asked. A 🎬 job past
-GAMEPLAY_CAP_MIN gets one line offering "ship what you have" (ittw-gameplay 349 min, 2026-12-01).
+GAMEPLAY_CAP_MIN gets one line offering "ship what you have" (ittw-gameplay 349 min, 2026-12-01). An AI upscale that ended
+AI_IDLE_MIN ago with nobody back at work gets one line: the `ai-wait` that should have woken the agent was lost.
 Always exits 0 (a failing cron job only notifies `local`).
 """
 import datetime as dt
@@ -33,6 +34,7 @@ import time
 QUIET_MIN = 15                          # replayed on ps2-hdd-175: 10 min = 17 lines in 4 h, noise
 STUCK_MIN = 20
 GAMEPLAY_CAP_MIN = 150                  # 🎬 normal 70-120 min; ittw 349, rs3 351, gta6 498 never said so (12-02)
+AI_IDLE_MIN = 10
 PREP_CAP_MIN = 30                       # intake -> board; cal-d-protein-1mo 2026-11-25 spent 191 min on one photo
 DB = os.environ.get("HERMES_STATE_DB", "/opt/data/state.db")
 JOBS = os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
@@ -112,13 +114,34 @@ def prep_minutes(job, now):
         return None
 
 
-def decide(now, job, msgs, stamp, sent=0, gate=None):
+def ai_over(job, now):
+    """Epoch the job's AI upscale ended, when the assembly has not picked the files up yet. None = none, or one still works."""
+    ends = []
+    for s in job.get("shots") or []:
+        f = next((a["file_in"] for a in reversed(s.get("attempts") or []) if a.get("file_in")), None)
+        try:
+            with open(f"{f}.ai.json", encoding="utf-8") as h:
+                st = json.load(h)
+        except (OSError, ValueError):
+            continue
+        if s.get("state") != "approved" or (st.get("state") in ("queued", "running") and now - st.get("beat", 0) < 900):
+            return None
+        if not st.get("settled"):
+            ends.append(st.get("ended") or st.get("beat") or 0)
+    return max(ends, default=None)
+
+
+def decide(now, job, msgs, stamp, sent=0, gate=None, ai=None):
     """now: epoch s, msgs: newest first [{role, content, tool_calls, tool_name, timestamp}], stamp: dict,
     sent: epoch of the last send_status / send_photo, gate: clipjob.queue_gate (a queued job's own clock starts
-    there). -> (line or None, new stamp)."""
+    there), ai: ai_over. -> (line or None, new stamp)."""
     if not job or not msgs:
         return None, stamp
     last = msgs[0]
+    if (ai and last["role"] == "assistant" and not calls(last) and now - max(ai, last["timestamp"]) > AI_IDLE_MIN * 60
+            and stamp.get("ai_idle") != ai):
+        return (f"🔍 {job['job']} · ขยายภาพเสร็จแล้ว แต่ไอยูยังไม่ได้ทำต่อ พิมพ์ว่า \"ต่อ\" ได้เลยค่ะ",
+                {**stamp, "sent": now, "ai_idle": ai, "job": job["job"]})
     if last["role"] == "assistant" and (not calls(last) or any(c.get("name") == "clarify" for c in calls(last))):
         return None, stamp                                     # turn ended, or waiting on Fix
     if last["role"] not in ("assistant", "tool"):
@@ -198,7 +221,7 @@ def main():
                 gate = clipjob.queue_gate(job, time.time())
             except Exception:                                   # no gate = count from intake, as before
                 gate = None
-        line, new = decide(time.time(), job, load_msgs(), stamp, sent, gate)
+        line, new = decide(time.time(), job, load_msgs(), stamp, sent, gate, ai_over(job, time.time()))
         if line:
             os.makedirs(os.path.dirname(STAMP), exist_ok=True)
             with open(STAMP + ".tmp", "w", encoding="utf-8") as f:

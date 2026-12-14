@@ -135,7 +135,7 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **AI upscale of his raw 360p file** (Fix 2026-12-15, `scripts/ai_upscale.py`, 0 credits, ~25 min per 8 s clip, several shots one after
   another). `ingest` puts a plain 720p in place at once, starts the AI in the background and tells Fix the minutes itself; the same
   file turns sharper in place when it is done. Go on with `ready` and the next shot's start frame. Every shot approved → `clipjob.py ai-wait <job>` with
-  `terminal(background=true, notify_on_complete=true)`, end the turn, and it wakes you: `assemble-check`, post, deliver in that turn.
+  `terminal(background=true, notify_on_complete=true, persist_on_release=true)`, end the turn, and it wakes you: `assemble-check`, post, deliver in that turn.
   "เอาเร็ว" / "ด่วน" in his caption = never started; said later = `clipjob.py ai-skip <job>` and go on with the plain file. A failure does the
   same by itself (`assemble-check` prints a NOTE): no second try, no question to him. It sharpens faces, hair and edges, it does not
   repair small print. A 720p file and a 🤖 shot never use it.

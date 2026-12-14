@@ -157,3 +157,20 @@ def test_gameplay_time_box_skips_a_revision_and_counts_from_the_queue_gate():
     assert hb.decide(now, job, msgs, {}, gate=t0.timestamp() + 100 * 60)[0] is None    # 100 min of own work
     line = hb.decide(now, job, msgs, {}, gate=t0.timestamp() + 40 * 60)[0]
     assert line and "160" in line
+
+
+def test_a_lost_ai_wait_is_told_once(tmp_path):
+    f = tmp_path / "shot1_a1.mp4"
+    job = {"job": "a-1", "status": "open", "shots": [{"k": 1, "state": "approved", "attempts": [{"file_in": str(f)}]}]}
+    side = tmp_path / "shot1_a1.mp4.ai.json"
+    assert hb.ai_over(job, 5000) is None
+    side.write_text(json.dumps({"state": "running", "beat": 4990}))
+    assert hb.ai_over(job, 5000) is None
+    side.write_text(json.dumps({"state": "done", "beat": 4000, "ended": 4000}))
+    assert hb.ai_over(job, 5000) == 4000
+    assert hb.decide(4300, job, [final(3000)], {}, ai=4000)[0] is None                # its own wake-up may still come
+    line, st = hb.decide(5000, job, [final(3000)], {}, ai=4000)
+    assert "ต่อ" in line and hb.decide(6000, job, [final(3000)], st, ai=4000)[0] is None
+    assert hb.decide(5000, job, [final(4900)], {}, ai=4000)[0] is None                # IU just spoke
+    side.write_text(json.dumps({"state": "done", "ended": 4000, "settled": True}))
+    assert hb.ai_over(job, 5000) is None
