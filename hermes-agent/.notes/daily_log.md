@@ -3937,3 +3937,50 @@ is clean: one laptop, right wallpaper, two hands.
 - **Session closed 2026-12-14 (จบงาน, second time that day).** Live = `d6bb58cc` (skills; container tests 709 passed, live = repo), later commits are
   notes only. No open job, Chrome closed, scratch removed, Flow balance 761 (reset 6 Jan). 16 credits spent on the A/B, none after it.
   Next review: the watch list above + the five questions of entry (4).
+
+## 2026-12-14 (8) 🔎 — review 12-14 13:51 → 20:10 + Fix "มีด่านตรวจให้ confirm หลายรอบเกินไปงานไม่ flow เลย บางทีรูปผมหาได้แค่นี้แต่ไม่ยอมให้ไปต่อบ่อยมาก"
+Read-only, nothing built. `cear-wipes` OPEN = no sync. `--pull`: 3 live files edited (SKILL.md, kids-mode, presenter-graphics). **Not ported yet**:
+IU is still editing in the open job and three of the edits are contradicted below; port together with the build.
+
+| job | mode/model | นาที | ถามฟิก | ผล |
+|---|---|---|---|---|
+| sleep-lace | 🧑 🤖→📝 Lite | 79 | 1 | cancelled: no tile 25 min after the 🤖 submit, then Flow refused his own runs twice (satin sleepwear worn by her) |
+| acer-monitor-ek221qg3bi | 🧑 📝 360p | 46 | 1 | ✅ monitor matches; right edge of the screen leaves the frame · no product sticker |
+| amd-5500gt | 🧑 📝 360p (board Lite) | 28 | 5 | ✅ case matches the ad card used as reference, no ad text drawn · ❌ cover hero = a frame of the FINAL (sub + `PC Build` pill burned in) · subs on the case |
+| mat-xpe-mom | 🧑👩‍👧 📝 Lite | 48 | 3 | cancelled: Flow refused |
+| mat-xpe-mom-2 | 🧑 📝 360p (board Lite) | 14 | 3 (fork + board + sub) | ✅ mat matches the ad card · ❌ sub reads "แผ่นนุ่มหนา ซม." (the 2 was dropped) |
+| cear-wipes | 🧑 📝 360p + CapCut (board Lite) | open | 5 | ✅ product, wipe beat as the board · ❌ cover hero from the FINAL again (sub + `Oil Clean` pill burned in), not delivered yet · logged 30 cr (real ≈ 8) · stopped 20:09 on a question about the word "โต๊ะ" (interpolated timing = noise class) |
+
+**Fix's complaint: confirmed and measured** (all `clarify` calls in state.db; 12-01 → 12-14: 182 calls, 314 questions, 616 min wall time, ≈ 220 of it in 22 questions that timed out = him away).
+- **Voice / sub flags: 26 questions, 94 min. 21 answered: 20 "ส่งเลย", 1 change (12-09 18:22, Flow spoke another script → subs follow the audio).**
+  Two classes: ASR noise / interpolated timing = always "ส่งเลย"; a line Flow did not say or said differently (5 decided since 11-20) = he
+  changed the sub in 4 (11-21, 11-23, 11-26, 12-09) and kept the scripted sub once (11-30). 5 ran out unanswered and held the clip. `open_flags()` in `deliver` refuses until Fix answers each one; `auto_ok()` only clears Latin words.
+- **Board: 120 questions, 3 edits**, 13 timeouts. This one earns its place, the questions riding with it do not: driver 📝 ≈ 4 of 5; the model answer = the marked default nearly always.
+- **Photo: the rule is text, not code** (`new` only wants some `--ref`). Today amd was asked 3 times: an open question, then buttons whose
+  option "ad card = storyboard only" the tool cannot run, then `new` refused and asked again. mat: asked twice, 8.8 min, Fix: "จะใช้เท่าที่มี".
+  Every photo question he answered since 12-01 = use what there is. **Both ad cards used as references gave a matching product with no ad text in the clip (n = 2, read on 240 px sheets).**
+- **Q1 asked although the order names it:** "ตัวละครผู้หญิง" (amd, cear), "คลิปแม่ลูก" (mat). cear: ✋ tapped, then a second question "the order says a woman" = 14 min.
+- **Asking about his own file:** all 4 clips he ran were 360p, 3 of the boards said Lite. cear asked which model; the 10.0 s file was billed as Omni 720p
+  10 s = 30 cr (real ≈ 8). He used CapCut for 720p, which adds a 2 s black ad tail; `ingest` scales a raw 360p itself (amd, mat).
+- Replay of the 3 evening orders with the proposals: 16 questions → about 5, ≈ 45 min of waiting → ≈ 2.
+
+**Turn gate (first live day): works, 3 holes.** Worked: sleep-lace ×2, amd 18:07 (post → delivered without "ต่อ"), cear 19:55. Holes (Fix had to type "ต่อเลย" 17:54, "ทำต่อให้จบเลย" 20:01, "ต่อเลย" 20:05):
+(a) amd 17:54 stopped BEFORE the board ("พิมพ์ว่า ต่อเลย") and `iu_step` starts only after the board; (b) cear 19:58 recorded `wait` "ทำซับต่อไหม หรือ deliver"
+on approved work → counted as a wait on Fix; (c) cear 20:01 "ใช่ทำต่อให้จบเลย" → "the turn was not about a clip job": the go word is only matched at the start
+of his message and the model's calls did not name the job.
+
+**Watch items of (4) + (7):** job to the end without "ต่อ": partly (above) · "ขอ prompt" mid-🤖 → pack in under 1 min ✅ sleep-lace 14:37 (no clip came back, so the ingest half is unproven) ·
+open-lid laptop: no laptop job · covers on the template ✅ 3/3, heads whole ✅ 3/3, but see amd · lift rule, partcheck: no case · 360p: Fix tapped it the first
+time it was offered and used it on every clip; 1 try each where he tapped (3) · 🤖 360p + upscale wait: still not run.
+
+**Live edits NOT to port as they are:** (1) "Thai `pitch` = refused prompt" (SKILL step 7, kids-mode): acer and amd had a Thai pitch and rendered; mom → mom-2 changed the child
+AND the pitch, so the cause is open; (2) "cover hero from the FINAL video": contradicts `poster-cover.md` (raw frame) and made the amd cover; (3) "ad-card-only = ask before the board": becomes proposal 1.
+CapCut ad cut (Fix's standing order 20:01) belongs in `ingest`, not a paragraph.
+
+ข้อเสนอ (NOT built): (1) **photo never stops a job**: clean → crop → ad card with price / promo boxes painted over, `ref1.jpg` picked by a `clipjob.py` command,
+one 📎 line on the board; stop only with no picture of the product at all or a different product. (2) **voice / sub flags decided in code**: short ASR noise and
+interpolated timing = note; a line Flow never said = sub removed (his call in 4 of 5); a number is joined to its unit, never dropped; ask only for a spoken price / link, a mostly different script,
+or a sub on a face. (3) **one question before Flow**: the board, buttons 📝 / 🤖 / แก้ / ยกเลิก; mode read from the order in code; model not asked, default Omni 360p (needs Fix's yes:
+changes the 12-09 Lite default; small print / screens were worse at 360p in the A/B). (4) **`ingest` settles his file**: cut a black tail, model + credits without a question, pack line "send the 360p file as it is".
+(5) turn gate holes a-c. (6) **question gate in the plugin** (`pre_tool_call` on `clarify`): refuses the kinds settled by 1-4 with the next command, so the rules hold when the model ignores the text.
+(7) cover hero = raw frame enforced. Kept as they are: board approval, OK before IU spends credits, regen. Open: Flow refusals of sleepwear worn by the presenter and of a child.
