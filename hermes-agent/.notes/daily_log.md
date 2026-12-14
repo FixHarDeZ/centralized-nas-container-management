@@ -3878,3 +3878,5 @@ is clean: one laptop, right wallpaper, two hands.
   (`config.yaml.bak-20261214`), loader check OK, Telegram connected, `turn-gate` answers "no open job". Live edits stashed in the clone
   (`pulled-live-edits-20261214`, all ported). **Not proven yet:** a real auto-continue and a real 🤖 → 📝 hand-over; first job:
   `grep "turn gate" /opt/data/logs/agent.log`, no "injection denied".
+- **Fix's call after the deploy: "ไม่ต้องแก้คลิปเดิม ปกเดิม ไว้รอรอบหน้า"** = the 3 non-poster covers (keem-6-9, ratchet, slimcase-hybrid) and old clips stay as they
+  are; do not offer them again. Omni for laptops: not answered, so laptops stay on Lite with the open-lid prompt; look at the first one in the next review.
