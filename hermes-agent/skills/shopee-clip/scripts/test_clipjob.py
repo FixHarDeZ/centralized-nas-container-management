@@ -3470,7 +3470,7 @@ def test_a_card_prompt_tells_flow_the_graphics_are_no_part_of_the_product():
     assert shotbuild.REF_GRAPHICS not in shotbuild.build(SPEC, 1, 2, "presenter", blocks=b)
 
 
-# ---------------------------------------------------------------- CapCut's ad card (adtail.py)
+# ---------------------------------------------------------------- CapCut's ad card and repeated frames (adtail.py)
 def _clip(path, pic, snd, extra=("-shortest",)):
     subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", snd, *extra,
                     "-pix_fmt", "yuv420p", str(path)], check=True)
@@ -3510,6 +3510,51 @@ def test_a_clean_take_is_not_cut(tmp_path):
     assert adtail.find(str(e)) is None
     h = tmp_path / "quiet.mp4"; _clip(h, "testsrc=s=360x640:r=24:d=6", "anullsrc=d=6")           # silent but a picture
     assert adtail.find(str(h)) is None
+
+
+def _frames(path):
+    p = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", "scale=90:160,format=gray", "-f", "rawvideo", "-"],
+                       capture_output=True)
+    return [p.stdout[i:i + 14400] for i in range(0, len(p.stdout), 14400)]
+
+
+def _copies(path):
+    f = _frames(path)
+    return sum(sum(abs(a - b) for a, b in zip(x, y)) < 1500 for x, y in zip(f, f[1:]))
+
+
+MOVING = "testsrc2=s=360x640:r={r}:d=4,rotate=t"
+
+
+@pytest.mark.parametrize("rate,extra", [(25, 4), (30, 24), (60, 144)])
+def test_ingest_drops_the_frames_an_export_shows_twice(tmp_path, rate, extra):
+    """cear-leather-car / shopee-i7-14700 2026-12-14: CapCut's 30 fps file of a 24 fps render."""
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    f = tmp_path / "export.mp4"; _clip(f, MOVING.format(r=24) + f",fps={rate}", "sine=d=4")
+    assert _copies(f) >= extra - 2
+    j = lite_job(1); j["workdir"] = str(tmp_path / "w"); os.makedirs(j["workdir"])
+    cj.set_production(j, "prompt")
+    got = cj.ingest(j, 1, str(f)); at = j["shots"][0]["attempts"][-1]
+    import adtail
+    assert abs(at["copies_cut"] - extra) <= 1 and "ad_cut" not in at
+    assert adtail.fps(got) == 24 and _copies(got) == 0 and abs(cj.ffprobe(got)["dur"] - 4) < 0.1
+    assert adtail.fps(str(f)) == rate                                   # his own file stays as he sent it
+
+
+def test_a_clip_that_is_really_30_fps_or_24_keeps_every_frame(tmp_path):
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    import adtail
+    for r in (24, 30):
+        f = tmp_path / f"{r}.mp4"; _clip(f, MOVING.format(r=r), "sine=d=4")
+        assert adtail.copies(str(f)) == [] and adtail.clean(str(f)) == (None, 0)
+    g = tmp_path / "still.mp4"; _clip(g, "color=gray:s=360x640:r=30:d=4", "sine=d=4")
+    assert adtail.copies(str(g)) == []
+
+
+def test_the_pack_asks_for_the_360p_file_itself():
+    assert "ไม่ต้องผ่าน CapCut" in cj.UPSCALE_TIP and "720p Upscaled" in cj.UPSCALE_TIP
 
 
 def test_deliver_names_a_black_tail(capcut):

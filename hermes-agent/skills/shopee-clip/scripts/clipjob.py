@@ -1930,8 +1930,9 @@ def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
     return out
 
 
-UPSCALE_TIP = ("ขยายใน CapCut แล้วส่งกลับมาได้เลย โฆษณาท้ายคลิปไอยูตัดให้เองค่ะ "
-               "(โหลดจาก Flow แบบ 720p Upscaled ก็ได้ อันนั้นไม่มีโฆษณา)")
+# No CapCut (Fix 2026-12-14: "ดูเทียบกันด้วยตาแล้ว 360p ชัดกว่าอีก"): its export shows frames twice (adtail.py)
+UPSCALE_TIP = ("ได้ไฟล์ 360p แล้วส่งกลับมาได้เลย ไม่ต้องผ่าน CapCut ไอยูขยายเป็น 720p ให้เองค่ะ "
+               "(ถ้า Flow มีให้โหลดแบบ 720p Upscaled ใช้อันนั้นจะชัดกว่า)")
 
 
 def pack_model_text(j, targets):
@@ -2061,17 +2062,17 @@ def set_real_size(j, text, unknown=None):
 
 
 def take_file(path, dst):
-    """Fix's file -> the job's own copy, without the ad card his phone editor appended (adtail.py). His file is never
-    touched. -> [start, end] of the cut, or None. A card that cannot be measured never blocks his clip: `deliver`
+    """Fix's file -> the job's own copy, without the ad card his phone editor appended and the frames it showed twice
+    (adtail.py). His file is never touched. -> ([start, end] of the cut | None, frames dropped). A card that cannot be measured never blocks his clip: `deliver`
     still refuses a final that ends on black."""
     import adtail
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
     shutil.copy2(path, dst)
     try:
-        return adtail.cut(dst)
+        return adtail.clean(dst)
     except (OSError, ValueError, RuntimeError) as e:
         print(f"ad card check failed on {dst}: {e}", file=sys.stderr)
-        return None
+        return None, 0
 
 
 def ingest(j, k, path, credits=None, tries=None):
@@ -2097,9 +2098,11 @@ def ingest(j, k, path, credits=None, tries=None):
         raise Refused(f"shot {k} already has a file in review — Fix taps 🔁 first, then sends the new one")
     n = len(s["attempts"]) + 1
     dst = os.path.join(j["workdir"], f"shot{k}_a{n}{os.path.splitext(path)[1] or '.mp4'}")
-    tail = take_file(path, dst) if os.path.exists(path) else None
+    tail, copies = take_file(path, dst) if os.path.exists(path) else (None, 0)
     if tail:
         log(j, f"shot {k}: ad card cut from Fix's file, {tail[0]:.2f}-{tail[1]:.2f} s")
+    if copies:
+        log(j, f"shot {k}: {copies} repeated frames dropped from Fix's file, back to 24 fps")
     got = rendered_model(dst, shot_model(s))
     if got and got != (shot_model(s), shot_seconds(s)):
         log(j, f"shot {k} rendered on {MODELS[got[0]]} ({got[1]} s); the plan said {MODELS[shot_model(s)]} "
@@ -2112,7 +2115,7 @@ def ingest(j, k, path, credits=None, tries=None):
     # only be compared on 🤖 jobs); None = he did not say
     s["attempts"].append({"via": "prompt", "submitted_at": iso(), "file_in": dst, "source": os.path.abspath(path),
                           "model": shot_model(s), "tries": tries, **({"ad_cut": tail} if tail else {}),
-                          **({"credits": credits} if credits is not None
+                          **({"copies_cut": copies} if copies else {}), **({"credits": credits} if credits is not None
                              else {"credits": est_credits(s) * (tries or 1), "credits_est": True})})
     log(j, f"ingest shot {k}: {os.path.basename(path)} -> {os.path.basename(dst)}")
     return dst
@@ -5083,7 +5086,7 @@ def main(argv=None):
             if not os.path.exists(a.file):
                 raise Refused(f"no file {a.file}")
             dst = ingest(j, k, a.file, a.credits, a.tries or parse_tries(a.caption))
-            cut = shot(j, k)["attempts"][-1].get("ad_cut")
+            cut, copies = (shot(j, k)["attempts"][-1].get(x) for x in ("ad_cut", "copies_cut"))
             if upscale_360(dst):
                 log(j, f"shot {k}: 360p file scaled up to {MIN_W}x{MIN_H}")
             save(j)
@@ -5104,6 +5107,8 @@ def main(argv=None):
             return out({**summary(j), "file": dst,
                         **({"ad_cut": f"{cut[0]:.2f}-{cut[1]:.2f} s of editor ad card removed from the job's copy; use "
                                       "`file`, never the original"} if cut else {}),
+                        **({"copies_cut": f"{copies} frames the editor's export showed twice are out of the job's copy "
+                                          "(24 fps again); use `file`, never the original"} if copies else {}),
                         "start_frame_sent": sent_sf if sf and sf["file"] else None,
                         **({"start_frame": {kk: sf[kk] for kk in ("from", "faceless", "unchecked")}} if sf else {}),
                         "next": (f"clipjob.py ready {a.job} {k} --raw {dst} — Fix's reply is his review: no vision, no "

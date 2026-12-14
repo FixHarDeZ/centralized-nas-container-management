@@ -46,7 +46,7 @@ asked for.
   refused too. An unreadable db is recorded as `board.unverified`, not refused.
 - **An approval `clarify` that timed out is not approval, and a later bare "ต่อ" is not approval of the board either:**
   ask the same approval again and wait for the pick before `new`. (After the approval "ต่อ" means go on: Turn gate.)
-- The board's 💳 and 📊 figures are copied from `board <job> --check --mode <m>` (`credits_line`), never worked out by hand.
+- The board's 💳 and 📊 figures are copied from `board <job> --check --mode <m>` (`credits_line`), never worked out by hand: paste the line as printed, then run the check again.
 - A message Fix sent BEFORE the stamp is not an approval, whatever it says: it was queued while the intake turn
   ran (plaid 11-23: "ไอยูทำใน flow ให้เลยนะ" typed before the board existed, replayed after it, 60 cr spent on a
   board he never saw). Ask the clarify and wait.

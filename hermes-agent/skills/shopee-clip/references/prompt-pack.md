@@ -129,13 +129,18 @@ Fix: "ถ้าเจนเองผมจะเซ็ตเป็น Omni 360p 
 (1 credit/s: 8 s = 8) unless his order or his board button named another; 🤖 defaults to Lite. It follows beats better than Lite and keeps
 face, hair and Thai speech; small print comes out wrong (a bezel logo read "ANAS") and a thin rod the prompt had not
 named was lost. An upscale sharpens a wrong detail, it does not repair it.
+- **No CapCut any more** (Fix, later the same day: "upscale ผ่าน capcut … ดูเทียบกันด้วยตาแล้ว 360p ชัดกว่าอีก"). Its export only
+  stretches and re-compresses the picture and shows about 1 frame in 5 twice (24 → 30 fps). The pack asks for the 360p file itself, or Flow's
+  `720p Upscaled` when his Flow offers it. Never tell him to upscale anything first.
+- **A CapCut file that still comes is repaired:** `ingest` drops the repeated frames, back to 24 fps (`copies_cut` in its output); a
+  clip really filmed at 30 fps keeps all of them.
 - **CapCut adds a ~2 s ad card (black, text, silent) at the end.** `ingest` finds it, cuts it and only then reads model,
   seconds and credits (`ad_cut` in its output, `scripts/adtail.py`); `ready` refuses a take that still ends on one, `deliver`
   a black tail. Never trim by hand, never ask him about it. An ad card it missed (it has sound or a picture): cut the file at
   the last real frame with ffmpeg, `ingest` the cut file, and note the job: the rule gets a test.
 - Name every thin part (rod, strap, hook) in the prompt's structure block.
-- 📝: the pack tells Fix to set `360p`. His CapCut file, Flow's `720p Upscaled` and a raw 360x640 are all taken (`ingest`
-  scales the raw one to 720x1280).
+- 📝: the pack tells Fix to set `360p`. A raw 360x640 (`ingest` scales it to 720x1280), Flow's `720p Upscaled` and a CapCut
+  file are all taken.
 - 🤖: IU sets 360p and saves Flow's free `720p Upscaled` copy herself (no CapCut, no ad, 0 credits): `submitted` prints the
   command; `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
 - An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →
