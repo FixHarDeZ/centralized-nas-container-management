@@ -3849,6 +3849,28 @@ so the gate would have pushed IU to keep going → `turngate.fix_gens`, checked 
 - **By hand if the Mac session is gone:** `make hermes-skills ARGS=--pull` + port, `make hermes-skills`, plugin tar (plugins/README), the 4 config edits
   above, `docker restart hermes-gateway`.
 
-**Seen, not built:** when Fix takes a 🤖 job over mid-render nothing moves the record to 📝, and `ingest` refuses a `submitted` shot (way out:
-`submit-failed`). **Watch after the restart:** `grep "turn gate:" /opt/data/logs/agent.log` on the first job; nudges per job; any ▶️ line Fix finds wrong.
+**Seen, not built → built the same day, entry (4):** Fix taking a 🤖 job over mid-render. **Watch after the restart:** `grep "turn gate:" /opt/data/logs/agent.log` on the first job; nudges per job; any ▶️ line Fix finds wrong.
 
+## 2026-12-14 (4) 🛠 — Fix: "คลิปหมีเนยล่าสุด gen เพี้ยนหนักมาก แล้วขอ prompt ก็ไม่ได้ส่งมาเป็น pattern เดิมที่มีปุ่ม copy ให้ และรอรับคลิปที่ผมไป gen เอง" — pushed `632d62e2`, ships in the same single restart as (3)
+
+**What happened (acer-butterbear-al14).** 12:25 Fix asked for the prompt to run Flow himself; the shot was `submitted` in IU's Flow. No 🤖 → 📝 path
+existed: `shots`, `pack` and `ingest` all refuse a submitted shot, so IU sent `shot1.txt`, then a hand-edited `shot1_open.txt`, as bare files; his
+12:34 clip was refused by `ingest` and went through a vision check plus a ✅ tap although his file IS his review. Delivered 12:43.
+**Distortion:** the prompt began with the lid closed and the only reference is the open front, so Flow invents the back of the lid. His own take (12:34)
+is clean: one laptop, right wallpaper, two hands.
+
+1. **Hand-over:** `production <job> prompt` on a running 🤖 job: every shot without his file → pending (attempt + credits kept, `abandoned`), prints
+   "pack NOW". A shot in review is reopened only when nothing else is left. The pack header says IU already spent one gen on that shot.
+2. **His file wins:** `ingest` takes it for a shot submitting / submitted / failed in IU's Flow → `ready` with no vision, approved at once.
+3. **Turn gate:** his words ("ขอ prompt", "gen เอง") with no pack sent = IU's move, the nudge names the exact commands; a review sent after he asked
+   answers it. A `shot<K>.txt` edited after its pack → nudge for `pack --shot K` (`pack_sig`).
+4. **Laptop lid rule** (`liftrule.lid_why` / `lid_board_why`): lid open, screen to camera from first to last frame; closed / opening / back of the
+   lid refused in board and shots.json, 📦 too. `LID_OK=1` = a reference photo shows the closed lid. On 14 real jobs: the laptop ones that open
+   the lid are refused (acer-aspire-lite-15, butterbear, dell, msi), no other product hit, Butterbear's open-screen prompt passes.
+- Docs: `prompt-pack.md` ("he runs Flow himself"), router step 8 line, `run-mode-gates.md`, `clip-prompt.md`, `storyboard.md`.
+- Tests: scripts 557 passed / 30 skipped, `test_hermes_skills.py` 8; backtest since 11-21: the new nudges are only Butterbear 12:24 / 12:26 / 12:31.
+- **Watch:** first laptop job (does the board come out open-lid by itself), first hand-over mid-🤖.
+- IU's record of al14 shows one 🤖 attempt (10 cr), but the delivered file is Fix's own 12:34 gen: his spend is not logged, the day is ≈10 credits
+  low and `genrate` counts it as a 1-try Lite approve. Live record left alone.
+- Ported IU's live edit of SKILL.md (12:39-12:43): exact minimal post commands → `presenter-graphics.md` step 4.0; its "a video for a submitted shot is
+  refused, run idcheck" workaround is dropped (no longer true); the comment rule was already in `hooks.md`.

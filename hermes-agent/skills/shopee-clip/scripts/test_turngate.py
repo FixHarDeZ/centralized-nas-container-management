@@ -73,7 +73,8 @@ def test_a_prompt_job_after_its_pack():
 @pytest.mark.parametrize("text,fixs", [("ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง", True),
                                        ("Credit ไม่พอเปลี่ยนใจส่ง prompt ให้ผม gen เองครับ", True),
                                        ("ฟิกกดใน Flow เอง", True), ("ขอ prompt หน่อย", True),
-                                       ("ไอยูส่ง prompt เข้า Flow หรือยัง", False), ("ขอ prompt ตัวละครใหม่", False), ("ผมเลือกให้ไอยูทำเองได้เลยนี่นา", False),
+                                       ("ไอยูส่ง prompt เข้า Flow หรือยัง", False), ("ขอ prompt ตัวละครใหม่", False),
+                                       ("ส่ง prompt มาดูหน่อย", False), ("ส่ง prompt มาผม gen เองแล้วจะเช็คให้", True), ("ผมเลือกให้ไอยูทำเองได้เลยนี่นา", False),
                                        ("ให้ไอยูกดเองเลย", False), ("🤖 ไอยูกด Flow แทน · al14", False), ("ต่อ", False)])
 def test_fix_takes_the_gen_over_in_words(text, fixs):
     """al14 12-14 12:25: the job record still said auto / submitted when Fix asked for the prompt instead. The answer is

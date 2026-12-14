@@ -27,7 +27,7 @@ HOLD_RE = re.compile(NOT + r"(?<!วัน)หยุด|(?:" + NOT + r"พัก
 GO_RE = re.compile(r"ต่อ|ลุย|เริ่ม|ผ่าน|ทำเลย|เอาเลย|ไอยูกด|แก้|\bgo\b|continue", re.I)
 # 🤖 -> Fix: "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง" (al14 12-14, the job record still said auto); and back
 TAKE_RE = re.compile(r"(?<!ไอยู)(?:gen|เจน|กด|รัน)\s*(?:ใน\s*)?(?:flow\s*)?เอง|เดี๋ยว\s*(?:ผม|ฟิก)\s*(?:gen|เจน|กด|รัน)|"
-                     r"(?:ขอ|(?<!ไอยู)ส่ง)\s*(?:แค่\s*)?prompt(?!.{0,20}(?:ตัวละคร|หรือยัง|flow))", re.I)
+                     r"(?:ขอ|(?<!ไอยู)ส่ง)\s*(?:แค่\s*)?prompt(?!.{0,20}(?:ตัวละคร|หรือยัง|flow|ดู|เช็[คก]|ตรวจ))", re.I)
 GIVE_RE = re.compile(r"ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)|🤖", re.I)
 # a `wait` that names no need of Fix: the turn's own budget, or work still running
 NOT_FIX_WAIT_RE = re.compile(r"budget|in progress|next turn|รอบถัดไป|รอบหน้า|(?:พิมพ์|ตอบ|สั่ง)\W{0,3}(?:ทำ|ไป)?ต่อ", re.I)

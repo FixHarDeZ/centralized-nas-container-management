@@ -3029,6 +3029,21 @@ def test_fix_takes_a_submitted_shot_over_and_gets_the_usual_pack(tmp_path, monke
     assert s["state"] == "submitted" and cj.fix_reviewed(j, 1) and not cj.edited_since_pack(j, s)
 
 
+@pytest.mark.parametrize("model", ["lite", "omni"])
+def test_a_fresh_pack_never_reads_as_edited(tmp_path, monkeypatch, model):
+    """A wrong hash here would nudge IU to re-pack every 📝 job: chained shots, a start frame, odd line ends."""
+    monkeypatch.setattr(cj, "tg", lambda m, d, files=None: {"message_id": 1})
+    monkeypatch.setattr(cj, "last_frame", lambda src, dst: pathlib.Path(dst).write_bytes(b"jpg") and dst)
+    j = cj.new_job("t-1", "presenter", "Thing", "https://s.shopee.co.th/x", 3, ["/tmp/ref.jpg"], character="น้องมุก", model=model)
+    cj.set_production(j, "prompt"); j["workdir"] = str(tmp_path)
+    for k in (1, 2, 3):
+        (tmp_path / f"shot{k}.txt").write_bytes(("\n" + LEDGER + "ไทย\r\n\n").encode())
+    cj.cmd_pack(j, 1, False)
+    cj.ingest(j, 1, "/tmp/his.mp4"); cj.cmd_pack(j, None, False)
+    assert [s["state"] for s in j["shots"]] == ["submitted", "packed", "packed"]
+    assert not any(cj.edited_since_pack(j, s) for s in j["shots"])
+
+
 def test_the_hand_over_reopens_a_review_only_when_nothing_else_is_left():
     j = job(2, prod="auto"); render(j, 1, 1000)
     cj.set_production(j, "prompt")

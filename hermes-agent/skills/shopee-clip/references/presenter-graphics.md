@@ -312,6 +312,11 @@ The poster template and nothing else: `references/poster-cover.md` → `S/make_p
 
 ### 4. Check and send
 0. **Single-scene presenter run, the minimal order that passes all gates:** `autogfx.py fx` (needs `--product` and `--hook` for ref1) → `presenter_fx.py raw.mp4 fx1.json scene_fx.mp4` → `plan.json` (`scenes[{video,script}]`, `trim: auto`, `product`) → `post_presenter.py` → `autogfx.py gfx` → hand-add one sticker if gfx.json is empty → `graphics_layer.py … --check` → render → cover spec (`make_poster_cover.py`) → `cover_check.py` run with `uv run --no-project --with rapidocr-onnxruntime --with pillow --with numpy` (plain `python3` lacks rapidocr and dies with ModuleNotFoundError) → `clipjob.py deliver`. A pill is optional; a board pill whose word the VO never says is a text the viewer will not hear — put it on the cover or a sticker instead.
+   Exact calls (al14 12-14; each `uv run --with 'opencv-python-headless<5' --with numpy [--with pillow] python`): `autogfx.py fx raw.mp4 --out fx1.json --hook --product ref1.jpg`;
+   `presenter_fx.py raw.mp4 fx1.json scene_fx.mp4` (`PUNCH CUT` = move the punch); plan.json `{"scenes":[{"video":"scene_fx.mp4","script":"<approved VO>"}],"trim":"auto","product":"ref1.jpg"}`
+   (the key is `script`, a `prompt` key is ignored); `post_presenter.py <abs plan.json> --workdir <wd> --out out.mp4`; `autogfx.py gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json
+   --product-sticker ref1.jpg --sticker-cut flood`; `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json --check`, then without `--check`. A vision FLAG on text ON the product's
+   screen is its own wallpaper: judge the subs from `subs.ass`, not from that read.
 1. **Do NOT pre-run `verify-clip.py`** — `clipjob.py deliver` runs it, and a copy it stages in Downloads can make
    deliver refuse as a resend (if it does, delete that copy from both Downloads dirs and re-run deliver). The QC
    that belongs here is `sub_linecheck` (1b) and the frame sheet (2–3).
