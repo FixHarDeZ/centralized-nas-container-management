@@ -25,6 +25,9 @@ NOT = r"(?<!ไม่ต้อง)(?<!อย่า)(?<!ไม่)(?<!ห้า�
 HOLD_RE = re.compile(NOT + r"(?<!วัน)หยุด|(?:" + NOT + r"พัก)(?:งาน|ก่อน|ไว้)|ขอพัก|(?:รอ|เดี๋ยว|ไว้)ก่อน|รอแป๊บ|อย่าเพิ่ง|ยกเลิก|เลิกทำ|"
                      r"\b(?:stop|cancel|pause|hold on)\b", re.I)
 GO_RE = re.compile(r"ต่อ|ลุย|เริ่ม|ผ่าน|ทำเลย|เอาเลย|ไอยูกด|แก้|\bgo\b|continue", re.I)
+# 🤖 -> Fix: "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง" (al14 12-14, the job record still said auto); and back
+TAKE_RE = re.compile(r"(?<!ไอยู)(?:gen|เจน|กด|รัน)\s*(?:ใน\s*)?(?:flow\s*)?เอง|เดี๋ยว\s*(?:ผม|ฟิก)\s*(?:gen|เจน|กด|รัน)", re.I)
+GIVE_RE = re.compile(r"ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)|🤖", re.I)
 # a `wait` that names no need of Fix: the turn's own budget, or work still running
 NOT_FIX_WAIT_RE = re.compile(r"budget|in progress|next turn|รอบถัดไป|รอบหน้า|(?:พิมพ์|ตอบ|สั่ง)\W{0,3}(?:ทำ|ไป)?ต่อ", re.I)
 
@@ -45,7 +48,13 @@ def iu_step(j):
                 f"`clipjob.py deliver {job} …`")
     k, st = s["k"], s["state"]
     if j["production"] == "prompt":
-        return (f"ช็อต {k} ยังไม่ได้ส่ง prompt", f"shot {k} has no prompt on Fix's phone yet: `clipjob.py pack {job}`")
+        if st in ("pending", "regen_approved"):
+            return (f"ช็อต {k} ยังไม่ได้ส่ง prompt",
+                    f"shot {k} has no prompt on Fix's phone yet: `clipjob.py pack {job}`")
+        if st == "submitted" and (s.get("attempts") or [{}])[-1].get("via") == "prompt":
+            return (f"ช็อต {k} ได้ไฟล์จากฟิกแล้ว ยังไม่ได้รับเข้างาน",
+                    f"Fix's file for shot {k} is ingested: `clipjob.py ready {job} {k} --raw <file>`")
+        return None
     if st == "submitting":
         return (f"ช็อต {k} จองคิว gen ไว้ ยังไม่ยืนยันว่ากด",
                 f"shot {k} is reserved and not confirmed sent. Look at the Flow session first: already sent -> "
@@ -76,6 +85,21 @@ def on_hold(texts):
     return False
 
 
+def fix_gens(j, said, epoch):
+    """A 🤖 job whose generation Fix took over in words after it was set to auto. said: [(ts, text)], newest first."""
+    if j.get("production") != "auto":
+        return False
+    since = max([epoch(e["ts"]) for e in j.get("events") or [] if e["msg"].startswith("production=auto")], default=0)
+    for ts, t in said:
+        if ts < since:
+            return False
+        if GIVE_RE.search(t):
+            return False
+        if TAKE_RE.search(t):
+            return True
+    return False
+
+
 def waits_on_fix(j, since, epoch):
     """A `wait` recorded after Fix's last message names something only he can give."""
     return any(e["msg"].startswith("wait:") and epoch(e["ts"]) >= since and not NOT_FIX_WAIT_RE.search(e["msg"][5:])
@@ -83,15 +107,16 @@ def waits_on_fix(j, since, epoch):
 
 
 def decide(jobs, turn, told, epoch):
-    """jobs: open job records. turn: {ended, calls, nudged, unanswered, texts (Fix's, newest first), fix_at}.
+    """jobs: open job records. turn: {ended, calls, nudged, unanswered, said (Fix's [(ts, text)], newest first),
+    fix_at}.
     told: {job: {sig, n, total, at, capped}}. -> {"continue", "job", "sig", "n", "tell"} | {"allow", "why", …}."""
     if not turn.get("ended"):
         return {"allow": True, "why": "a new turn is already running"}
     if turn.get("unanswered"):
         return {"allow": True, "why": "a clarify went unanswered: Fix's move"}
-    if on_hold(turn["texts"]):
+    if on_hold([t for _, t in turn["said"]]):
         return {"allow": True, "why": "Fix said stop"}
-    last = turn["texts"][0] if turn["texts"] else ""
+    last = turn["said"][0][1] if turn["said"] else ""
     if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last for j in jobs)
             or re.match(r"\s*(?:ทำ|ไป)?ต่อ", last)):
         return {"allow": True, "why": "the turn was not about a clip job"}
@@ -99,6 +124,9 @@ def decide(jobs, turn, told, epoch):
     for j in jobs:
         step = iu_step(j)
         if not step:
+            continue
+        if fix_gens(j, turn["said"], epoch) and any(s["state"] != "approved" for s in j["shots"]):
+            why = f"{j['job']}: Fix said he runs the gen himself"
             continue
         if waits_on_fix(j, turn["fix_at"], epoch):
             why = f"{j['job']}: a wait on Fix is on record"

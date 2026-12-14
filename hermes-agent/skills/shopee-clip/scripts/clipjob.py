@@ -1180,7 +1180,7 @@ def turn_state(session, db=None):
     if not rows:
         return None
     turn = {"ended": rows[0][0] == "assistant" and not json.loads(rows[0][2] or "[]"), "calls": "", "nudged": False,
-            "unanswered": False, "texts": [], "fix_at": 0}
+            "unanswered": False, "said": [], "fix_at": 0}
     inside, asked = True, False
     for role, content, calls, tool, ts in rows:                 # newest first
         text = None
@@ -1203,7 +1203,7 @@ def turn_state(session, db=None):
             if SYSTEM_RE.match(text):
                 text = None
         if text and text.strip():
-            turn["texts"].append(text.strip())
+            turn["said"].append((ts, text.strip()))
             turn["fix_at"] = max(turn["fix_at"], ts)
     return turn
 

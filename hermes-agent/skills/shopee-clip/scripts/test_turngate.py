@@ -30,8 +30,12 @@ def rec(*states, mode="presenter", production="auto", **kw):
 
 
 def turn(text="ต่อ", **kw):
-    return {"ended": True, "calls": "", "nudged": False, "unanswered": False, "texts": [text] if text else [],
+    return {"ended": True, "calls": "", "nudged": False, "unanswered": False, "said": [(100.0, text)] if text else [],
             "fix_at": 100.0, **kw}
+
+
+def words(s):
+    return [t for _, t in s["said"]]
 
 
 def ask(j, t=None, told=None):
@@ -57,6 +61,33 @@ def test_fixs_move_or_no_flow_job_ends_the_turn(j):
 
 def test_a_prompt_job_without_its_pack_is_ius_move():
     assert "pack al14" in ask(rec("pending", production="prompt"))["continue"]
+
+
+def test_a_prompt_job_after_its_pack():
+    got = rec("submitted", production="prompt"); got["shots"][0]["attempts"] = [{"via": "prompt"}]
+    assert "ready al14 1" in ask(got)["continue"]                           # his file is in, not reviewed
+    got["shots"][0]["attempts"] = [{"via": "auto"}]
+    assert ask(got)["allow"]                                                # 🤖 render left behind by the switch
+
+
+@pytest.mark.parametrize("text,fixs", [("ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง", True),
+                                       ("Credit ไม่พอเปลี่ยนใจส่ง prompt ให้ผม gen เองครับ", True),
+                                       ("ฟิกกดใน Flow เอง", True), ("ผมเลือกให้ไอยูทำเองได้เลยนี่นา", False),
+                                       ("ให้ไอยูกดเองเลย", False), ("🤖 ไอยูกด Flow แทน · al14", False), ("ต่อ", False)])
+def test_fix_takes_the_gen_over_in_words(text, fixs):
+    """al14 12-14 12:25: the job record still said auto / submitted when Fix asked for the prompt instead."""
+    j = rec("submitted", events=[{"ts": "50", "msg": "production=auto"}])
+    res = ask(j, turn(text, calls="al14"))
+    assert ("gen himself" in res.get("why", "")) is fixs and bool(res.get("continue")) is not fixs
+
+
+def test_a_takeover_ends_when_he_hands_it_back_or_the_shots_are_in():
+    j = rec("submitted", events=[{"ts": "50", "msg": "production=auto"}])
+    mine = (90.0, "เดี๋ยวผม gen เอง")
+    assert ask(j, turn(said=[(100.0, "ต่อ"), mine]))["allow"]               # still his
+    assert ask(j, turn(calls="al14", said=[(100.0, "ไอยูกดต่อให้หน่อย"), mine])).get("continue")
+    assert ask(j, turn(said=[(100.0, "ต่อ"), (40.0, "ฟิกกดเอง")])).get("continue")      # an older job's answer
+    assert ask(rec("approved"), turn(said=[(100.0, "ต่อ"), mine])).get("continue")      # post is IU's
 
 
 def test_an_unanswered_question_or_a_running_turn_is_left_alone():
@@ -160,7 +191,7 @@ def test_turn_state_reads_fixs_words_and_this_turns_calls(live):
               ("user", "ต่อ", None, None), ("assistant", "", call("clipjob.py status al14"), None),
               ("tool", "{}", None, "terminal"), ("assistant", "ถ้าฟิกพิมพ์ต่ออีกครั้ง …", None, None))
     s = cj.turn_state("s")
-    assert s["ended"] and s["texts"] == ["ต่อ", "หยุดก่อน"] and "status al14" in s["calls"] and not s["nudged"]
+    assert s["ended"] and words(s) == ["ต่อ", "หยุดก่อน"] and "status al14" in s["calls"] and not s["nudged"]
     assert s["fix_at"] == pytest.approx(live.t0 + 2)
     assert cj.turn_state("other") is None and cj.turn_state("s", "/nonexistent") is None
 
@@ -169,7 +200,7 @@ def test_turn_state_a_nudge_is_not_fix(live):
     live.rows(("user", "ต่อ", None, None), ("assistant", "…", None, None), ("user", NUDGE, None, None),
               ("assistant", "…", None, None))
     s = cj.turn_state("s")
-    assert s["nudged"] and s["texts"] == ["ต่อ"] and s["fix_at"] == pytest.approx(live.t0)
+    assert s["nudged"] and words(s) == ["ต่อ"] and s["fix_at"] == pytest.approx(live.t0)
 
 
 def test_turn_state_reads_past_the_out_of_tool_calls_row(live):
@@ -177,7 +208,7 @@ def test_turn_state_reads_past_the_out_of_tool_calls_row(live):
               ("tool", "{}", None, "terminal"), ("user", "You've reached the maximum number of tool-calling …", None, None),
               ("assistant", "สรุป … บอก ต่อ ได้เลยค่ะ", None, None))
     s = cj.turn_state("s")
-    assert "status al14" in s["calls"] and s["texts"] == ["ต่อ"]
+    assert "status al14" in s["calls"] and words(s) == ["ต่อ"]
 
 
 def test_turn_state_clarify_answers_and_silence(live):
@@ -188,7 +219,7 @@ def test_turn_state_clarify_answers_and_silence(live):
     live.rows(("user", "ทำคลิป", None, None), clarify("unanswered"), clarify("answered", "ผ่าน"),
               ("assistant", "…", None, None))
     s = cj.turn_state("s")
-    assert not s["unanswered"] and s["texts"] == ["ผ่าน", "ทำคลิป"]
+    assert not s["unanswered"] and words(s) == ["ผ่าน", "ทำคลิป"]
 
 
 def test_turn_state_a_new_message_means_the_turn_is_not_over(live):
