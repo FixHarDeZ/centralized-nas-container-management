@@ -4053,3 +4053,7 @@ The job record is left at 10 s / 10 cr. Ported IU's 2 live edits of 21:1x–21:2
 - **🤖 Omni 360p:** yes, 360p (8 cr for 8 s) and then Flow's own free `720p Upscaled` copy (`flow_upscale.py`), 0 credits, no ad card. Until now only a deep reference said so: `reserve` prints the
   360p / credit check, `submitted` prints the upscale command, and `ready` still scales a raw 360p file itself (softer). Proven on the A/B test shots of 12-14, not yet in a real 🤖 job.
 Tests 786 passed on the Mac.
+**Live `8fa5499f`** (synced ~22:06 with no open job; 808 passed in the container; scripts + docs, no restart). The live code refuses cear-leather-car's board on both counts and prints the 4 buttons.
+**Proven on `shopee-i7-14700`** (21:37 → delivered 22:03, one board tap): `ingest` cut his CapCut card by itself (`ad_cut` [8.0, 10.0], 8 cr); final 7.8 s although its line was 67 chars.
+So 66–75 chars is a gamble, not a sure short clip (5.8 s once, 7.4–7.9 s four times). IU's SKILL.md notes (hook category, size units) ported into `templates/storyboard.md`; original = newest stash.
+**Watch:** first board under the 76–92 window (how many rewrites it costs IU), the 4 buttons, a typed change, the first real 🤖 Omni 360p job.
