@@ -172,7 +172,7 @@ def check_pills(pills, total):
 # oppo-watch-5 2026-12-06: "AMOLED" / "iOS Android" sat on the models' eyes in both versions - pills were drawn at
 # PILL_Y whatever the footage held. Before the render each pill's time is mapped back to its source shot frame (the
 # pill is not on it yet), faces are found there (facecheck.py --min, smaller than a presenter's), and a pill over a
-# face moves below it, or is FLAGged when no band is left above the subtitles. A pill with its own "y" is left alone.
+# face moves below it, or stays at its planned height with a note when no band is left (Fix 2026-12-15). A pill with its own "y" is left alone.
 FACECHECK = os.path.join(HERE, "facecheck.py")
 FACE_MIN_PX = 70
 PILL_UP, PILL_DOWN = 24, 52      # drawtext box around y: 40 px Fredoka + boxborderw 14
@@ -201,7 +201,7 @@ def _hits(r, f, pad=6):
 
 
 def place_pill(text, faces, y=None):
-    """faces = boxes seen during the pill -> (y, note or None); y None = no free band (FLAG)."""
+    """faces = boxes seen during the pill -> (y, note or None); y None = no free band (drawn as planned, a note)."""
     y = PILL_Y if y is None else y
     moved = False
     for _ in range(len(faces) + 1):
@@ -491,8 +491,8 @@ def main():
         seen = {}
     for n, i in enumerate(auto):
         y, why = place_pill(pills[i]["text"], seen.get(n, []))
-        if y is None:
-            flags.append(why)
+        if y is None:   # Fix 2026-12-15: no free spot = put it in at its planned height, never a question for him
+            notes.append(why + " - drawn at its planned height anyway (Fix 2026-12-15: no free spot = put it in)")
         else:
             pills[i]["y"] = y
             if why:

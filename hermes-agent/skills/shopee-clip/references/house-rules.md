@@ -79,6 +79,7 @@
   `--ack "<flag>=zero-spend default (clarify timed out)"`) — the ack value must state it is the timeout default,
   never pretend Fix chose it.
 - **A short "ok" / "ได้" to your own go/no-go question is a yes.** Do not re-ask.
+- **No free spot for a sub/pill/graphic: put it in. Never ask, never offer a regen** (Fix 2026-12-15).
 - **Reference images with no order are input, not a job.** Ask once (new clip / use in an open job / just keep). Ad-style
   images (headline text, staged lifestyle shots) are storyboard input only; apply that default and say so in one line.
 - **Answer repeated image sends once per batch**: one short line per image (usable or not, what is still missing).

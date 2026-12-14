@@ -826,7 +826,7 @@ def main():
                         f"({ch['cover0']:.0%}) and no spot beside or above it misses her face - left in the band")
     if family and not os.environ.get("NO_SUB_CLEAR"):
         # the sub band sits low, where a toddler's face often is (saker-stroller 2026-12-08: 4 subs on the child):
-        # a sub on ANY face moves off every face like it moves off the product; no spot left = Fix's call (FLAG)
+        # a sub on ANY face moves off every face like it moves off the product; no spot left = stays, a note
         for i, e in enumerate(events):
             k, g = e["scene"], starts[e["scene"]]
             measure(k, scenes[k])
@@ -848,8 +848,9 @@ def main():
                 report.setdefault("notes", []).append(f"{label} moved off a face (the child's?): centre x "
                                                       f"{ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
             else:
-                report["flags"].append(f"{label} covers a face (the child's?) and no spot off every face is left - "
-                                       "check the frame; shorten it or Fix accepts it")
+                report.setdefault("notes", []).append(f"{label} covers a face (the child's?) and no spot off every "
+                                                      "face is left - left in the band (Fix 2026-12-15: no free spot "
+                                                      "= put it in, never ask him)")
     with open(os.path.join(wd, "subs.ass"), "w", encoding="utf-8") as f:
         f.write(STYLE_HDR.format(mv=a.sub_marginv))
         for e, ch, (w, h) in zip(events, places, sizes):
