@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A raw Omni 360p clip (360x640) -> a sharper 720x1280, on the NAS, 0 credits, ~25 min for 8 s.
+"""A raw Omni 360p clip (360x640) -> a sharper 720x1280, on the NAS, 0 credits, ~28 min for 8 s.
 
 Fix renders in his own Google account, so Flow's `720p Upscaled` copy is out of IU's reach when he sends the 360p file. Picked
 on his own clips (2026-12-15): half Real-ESRGAN x4v3, half today's lanczos + sharpening. The model alone paints the skin, small
@@ -29,7 +29,7 @@ LOG = os.environ.get("AI_UPSCALE_LOG", "/opt/data/clips/logs/ai-upscale.log")
 DEPS = ["--with", "onnxruntime==1.32.0", "--with", "numpy==2.5.5"]
 SHARE = 0.5             # of the AI picture in the mix
 THREADS = 4             # 8 is no faster on the NAS (4 cores)
-S_PER_FRAME = 7.5       # NAS, measured 2026-12-14; only the first estimate, then the clip's own pace
+S_PER_FRAME = 8.7       # NAS, a whole 192-frame clip 2026-12-15 (27.8 min); only the first estimate, then the clip's own pace
 MAX_S = 60 * 60         # work time of one clip
 STALE_S = 180           # no sign of life this long and no process = dead (a gateway restart kills the worker)
 STUCK_S = 15 * 60       # no sign of life this long = dead even when the process id lives (a reused id, a hung worker)

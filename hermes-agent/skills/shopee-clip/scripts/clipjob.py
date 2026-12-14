@@ -1832,7 +1832,7 @@ def upscale_360(path):
 
 
 # ---------------------------------------------------------------- AI upscale of a raw 360p file from Fix (ai_upscale.py)
-# Fix 2026-12-15: "ใส่เลย ติดตั้งตัวขยาย AI บน NAS ให้ด้วย". ~25 min per 8 s in the background; the plain 720p is in place from the
+# Fix 2026-12-15: "ใส่เลย ติดตั้งตัวขยาย AI บน NAS ให้ด้วย". ~28 min per 8 s in the background; the plain 720p is in place from the
 # first second, so a failure or his "เอาเร็ว" costs nothing.
 FAST_RE = re.compile(r"เอาเร็ว|(?<!ไม่)(?<!ไม่ต้อง)(?:ด่วน|รีบ)")
 

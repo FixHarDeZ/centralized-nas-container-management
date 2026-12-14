@@ -132,7 +132,7 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **CapCut is out of the flow** (Fix: "capcut เลิกใช้ใน flow เราไปเลยนะ"): never name it, offer it or ask for it. Measured on three clips, its
   export lost about half of the fine detail and showed frames twice. The 720p file comes from Flow's free `720p Upscaled` download
   (same frame of advice-a298: far sharper than `ingest`'s own scaling), else he sends the 360p file as it is and `ingest` scales it (next bullet).
-- **AI upscale of his raw 360p file** (Fix 2026-12-15, `scripts/ai_upscale.py`, 0 credits, ~25 min per 8 s clip, several shots one after
+- **AI upscale of his raw 360p file** (Fix 2026-12-15, `scripts/ai_upscale.py`, 0 credits, ~28 min per 8 s clip, several shots one after
   another). `ingest` puts a plain 720p in place at once, starts the AI in the background and tells Fix the minutes itself; the same
   file turns sharper in place when it is done. Go on with `ready` and the next shot's start frame. Every shot approved → `clipjob.py ai-wait <job>` with
   `terminal(background=true, notify_on_complete=true, persist_on_release=true)`, end the turn, and it wakes you: `assemble-check`, post, deliver in that turn.
