@@ -4100,3 +4100,13 @@ Tests 792 Mac / 814 container; synced 23:42, no open job, IU idle, no restart. W
   review only). Proven live: the old 360p final is refused.
 Tests 795 Mac / 817 container; synced ~00:00, no open job, IU idle, no restart. Chrome was opened to look for the clips and closed again; 0 credits.
 **Open:** has Shopee taken the 720p files?
+
+## 2026-12-15 (1) 🔎 — Fix: "ลองตัวขยายแบบ AI กับ 3 คลิปนี้ให้ดูหน่อย" (trial sent, nothing installed)
+- Why: a clip he renders in another Google account cannot be fetched by IU as Flow's `720p Upscaled`; his raw 360p file is all we get.
+- **Tried on the 3 raw files + advice-a298 (Flow's own 720p copy = the reference):** `2xNomosUni_span` / `_compact_multijpg_ldl` = almost no gain; `realesr-general-x4v3` (Real-ESRGAN release v0.2.5.0, 4.9 MB,
+  exported to ONNX with spandrel) = sharp but painted skin; **half x4v3 + half today's lanczos+unsharp = the pick** (hair, edges and print sharper, skin still natural, no flicker over 6 neighbouring
+  frames; still below Flow's copy). It does not repair small print; a bright spot in an eye gets stronger (cear-leather-car ~4 s).
+- **NAS time (onnxruntime CPU, 4 threads, 6 frames only):** x4v3 7.3 s/frame = ~23–25 min per 8 s clip; span 2.8, compact 4.0; 8 threads is no faster. The trial clips were rendered on the Mac (1.7 s/frame).
+- Sent to Telegram: a left/right picture + three finished clips (`work/rework-<job>/ai720/<job>_ai720.mp4`, same subs + graphics).
+- **Waiting for Fix's "ใส่เลย".** Then: only for a raw 360p file at `ingest` / `post_presenter`, in the background, fall back to today's scaling on failure or timeout, a "เอาเร็ว" skip, and one full clip timed on the
+  NAS first (memory too: the box has 12 GB).
