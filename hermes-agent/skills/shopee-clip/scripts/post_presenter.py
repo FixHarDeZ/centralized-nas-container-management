@@ -579,6 +579,18 @@ def make_whoosh(path, dur=0.55, f0=250, f1=4500):
 
 
 # ---------------------------------------------------------------- main
+def scene_720(path, wd):
+    """A raw 360x640 Omni file -> a 720x1280 copy in the workdir; any other file as it is. `ingest` / `ready` scale a job's
+    file, a rework outside a job has neither: three clips went out at 360x640 and Shopee refuses under 540p (2026-12-14)."""
+    import clipjob
+    if not clipjob.is_360(path):
+        return path
+    up = os.path.join(wd, os.path.splitext(os.path.basename(path))[0] + "_720.mp4")
+    shutil.copy2(path, up)
+    clipjob.upscale_360(up)
+    return up
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -605,6 +617,9 @@ def main():
         shutil.copy(os.path.join(FONTS, f), os.path.join(wd, "fonts", f))
     P = lambda p: p if os.path.isabs(p) else os.path.join(pdir, p)
     scenes = plan["scenes"]
+    for sc in scenes:
+        if (up := scene_720(P(sc["video"]), wd)) != P(sc["video"]):
+            sc["video"] = up
     xf = float(plan.get("xfade", 0.25)) if len(scenes) > 1 else 0.0
     trims = plan.get("trim", "auto")
     model_pref = plan.get("model", "auto")

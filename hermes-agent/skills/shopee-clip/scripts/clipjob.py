@@ -3780,7 +3780,8 @@ def send_review(j, k):
     s = shot(j, k)
     gates, file, total = s["gates"], s["file"], len(j["shots"])
     cap = f"รีวิวช็อต {k}/{total} · {j['product']}"[:1000]
-    rc, out, err = run(["python3", os.path.join(HERE, "send_clip.py"), file, cap, CHAT, f"{j['job']}_shot{k}_review"])
+    rc, out, err = run(["env", "SMALL_OK=1", "python3", os.path.join(HERE, "send_clip.py"), file, cap, CHAT,
+                        f"{j['job']}_shot{k}_review"])           # a raw 360p shot to look at, not a file to post
     if rc:
         raise Refused(f"shot send FAILED: {out[-300:]} {err[-300:]}")
     lines = [f"🎬 รีวิวช็อต {k}/{total} · {j['product']}", ""]

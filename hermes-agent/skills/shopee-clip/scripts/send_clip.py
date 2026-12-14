@@ -13,6 +13,9 @@ Usage:
   TG_TOKEN_ENV=<NAME> send_clip.py ...   # send as another bot: its token is read from env var NAME
                                          # (never argv); ledger rows then carry "via": NAME
 
+A file under 540 px on its short side is refused (Shopee does not take it, Fix 2026-12-14): scale it first.
+SMALL_OK=1 = it is not a clip to post.
+
 Exit: 0 = verified delivered, 1 = NOT verified (retry it or report to Fix;
 never claim "sent" on exit 1).
 """
@@ -31,6 +34,7 @@ LEDGER = os.environ.get(
 ENV = "/opt/data/.env"
 DEFAULT_CHAT = "8663614341"
 TRIES = 2
+MIN_SIDE = 540          # Shopee Video refuses a smaller upload
 UPLOAD_TIMEOUT = 500
 
 
@@ -48,6 +52,16 @@ def read_token():
                 if tok:
                     return tok
     raise SystemExit("TELEGRAM_BOT_TOKEN missing from " + ENV)
+
+
+def short_side(path):
+    """Pixels of the video's short side, or None when it cannot be read (never blocks a send)."""
+    try:
+        p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height",
+                            "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60)
+        return min(int(x) for x in p.stdout.strip().strip(",").split(",")[:2])
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
 
 
 def post(tok, path, caption, chat, tmp):
@@ -88,6 +102,10 @@ def main():
     label = sys.argv[4] if len(sys.argv) > 4 and sys.argv[4] else os.path.basename(path)
     if not os.path.isfile(path):
         raise SystemExit("no such file: " + path)
+    side = short_side(path)
+    if side and side < MIN_SIDE and os.environ.get("SMALL_OK") != "1":
+        raise SystemExit("REFUSED: %s is %d px on its short side; Shopee takes %d or more. Rerun the post on the raw file "
+                         "(post_presenter.py scales 360p), never stretch a finished clip" % (path, side, MIN_SIDE))
 
     size = os.path.getsize(path)
     with open(path, "rb") as fh:
