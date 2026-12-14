@@ -198,7 +198,9 @@ The frame checks above first. `clipjob.py idcheck
 <job> K --raw <file>` → ONE vision call on its sheet: its `ask_vision` + the frame-check questions (Flow
 text, sub band, scale, planned action). Then `clipjob.py ready <job> K --raw <file> --frame pass|flag:<what>
 --identity match|drift:<part>|count:<2 vs 3 …>|presenter:<face/hair>`. `count:` = a part count differs (post cannot fix it; 🔁 goes first). ready runs ffprobe + (🧑)
-the repeats/link gates and sends ✅/🔁; a failed send → `ready <job> K --resend`.
+the repeats/link gates and sends ✅/🔁; a failed send → `ready <job> K --resend`. `ready` sends the
+review itself: read `clipjob.py status` (`last`: `ready shot K pass=…`) first, a `--resend` after a send that worked puts a
+second review keyboard in Fix's chat.
 `decide --text` = button text only; his typed order → `clipjob.py decide <job> K approve|regen`. Never hand-edit the job JSON. On 🔁 regenerate via flow-driver;
 a regen that repeats the defect = stop: name it, credits spent, zero-credit options, wait for Fix.
 A 🔁 on shot K also asks Fix keep/regen for an already rendered shot K+1 (its start frame is gone); wait

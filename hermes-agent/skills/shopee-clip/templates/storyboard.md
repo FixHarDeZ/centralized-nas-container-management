@@ -214,6 +214,8 @@ Router Q3 (who drives Flow, step 8) may ride as the SECOND question in that same
   another face).
 - **A kids' product used with a child = mother + child** (`references/kids-mode.md`): the mother is this pick, the
   child is one `--kid` look line (no chip, no photo); name both on the board.
+- **Pick once per job:** a second `pick-character` returns another name. `new --character` and the portrait lookup take the
+  name on the approved board.
 - **`clipjob.py pick-character` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and
   the flow-state note calls น้องบีม "MALE" while her portrait is a woman). It reads the FULL clip-log (never
   flow-state's `last_character_used`, never a filtered grep), drops `characters/male.txt` names (a male only when
