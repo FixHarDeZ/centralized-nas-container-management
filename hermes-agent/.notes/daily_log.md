@@ -3815,3 +3815,39 @@ Dell r1 also has a big "DELL" sign and broken Thai signs behind her although the
 - NAS clone cleaned and pulled to `918c93f`, dry run clean (20 files to update). **Sync waits:** `acer-butterbear-al14` is open (a
   watcher on the Mac syncs when no job is open). Its board has the same หยิบ…จากชั้นโน้ตบุ๊ก line; `liftrule.py board` flags it, Fix was
   told to press แก้ storyboard with the new wording = first real test of the rule.
+
+## 2026-12-14 (3) 🛠 — Fix: "ทำไมงานล่าสุดต้องพิมพ์ต่อบ่อยมาก จริงๆหลัง confirm model แล้วควรไปถึงจนทำคลิปจนจบได้เลย" → "ทำทั้ง 4 ข้อเลย แล้ว restart หลังงานปิด" — built, tested, pushed; **deploy + restart wait for `acer-butterbear-al14`**
+
+**Cause.** acer-butterbear-al14 (session on Haiku, Fix's own `/model` pick): approved 11:12, then the model ended its turn 4 times before the first
+render, each with "ถ้าฟิกพิมพ์ต่ออีกครั้ง ไอยูจะทำขั้นนี้ต่อได้เลย" = 33 idle min (a 5th at 12:24, "รอคลิปเรนเดอร์"). 12-09 … 12-14 Fix
+typed "ต่อ" 10 times, 7 of them after a stop that was still IU's move. Nothing in the system noticed; every rule was text.
+
+1. **Fallback order** mimo → Gemini → Haiku last (`fallback_providers`; an entry equal to the failing primary is skipped, so a Gemini
+   session falls to mimo first).
+2. **Turn gate** (`scripts/turngate.py`, `clipjob.py turn-gate / turn-count / turn-tell`, plugin `clip-vision-gate` 0.4.0
+   `on_session_end`): a Telegram turn that ends by itself (also one out of tool calls: Hermes reports that as `completed=False`) while an
+   open 🧑/📦/✋ job is IU's move → 12 s later the next step is queued as the session's next turn (`[SYSTEM: clip-continue n/3 · job]`) and
+   Fix gets one ▶️ line. Verdict from the job state, not the reply's wording. Fix's move = in_review / packed / failed, unanswered clarify,
+   `clipjob.py wait` on a real question, "หยุดก่อน", a background command that will wake IU, or **Fix taking the gen over in words**.
+   Cap 3 per unchanged state, 10 per job, then one ⚠️ line. Counted before it is sent; every error = the turn just ends. Counter
+   `/opt/data/clips/turn-continue.json`. The text is role=user in state.db → `board_replies`, `fix_said`, `session_reads` skip it.
+3. `agent.tool_use_enforcement: true`. 4. `agent.clarify_timeout: 1800` (was 600).
+Config also gets `plugins.entries.clip-vision-gate.allow_gateway_injection: true`.
+
+**Backtest** on all 382 Telegram turn ends since 11-21: 23 nudges; every real stop caught (Butterbear ×5, MSI 12-14 09:32, create-go-16fan 12-09,
+ps2-hdd-175 11-24). About 10 of the rest are turn ends with an empty reply right before Fix's ✅ tap: not verified one by one.
+**Caught by the live job while building:** 12:25 Fix wrote "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง"; the record still said auto / submitted,
+so the gate would have pushed IU to keep going → `turngate.fix_gens`, checked against the live rows.
+
+- Ported 5 more live edits of 12:24 (`b5fe8a0a`): desktop picker order, submit signal, background launch, stale capture, a timed-out approval or
+  a bare "ต่อ" is not board approval. Router / driver are at budget → went to references.
+- Tests: `test_turngate.py` new; suite of `scripts/` green locally + `tests/test_hermes_skills.py`. Config edit dry-run on a copy with Hermes's own
+  `load_config` = OK.
+- Deploy = session scratchpad `ship_bundle.sh` (waits: no open job, no pending close, chat quiet 4 min, twice) → stash clone edits → sync → plugin →
+  backup `config.yaml.bak-20261214` + edit + loader check → one restart. Stops at the first problem; a newer live edit makes the sync refuse.
+- **By hand if the Mac session is gone:** `make hermes-skills ARGS=--pull` + port, `make hermes-skills`, plugin tar (plugins/README), the 4 config edits
+  above, `docker restart hermes-gateway`.
+
+**Seen, not built:** when Fix takes a 🤖 job over mid-render nothing moves the record to 📝, and `ingest` refuses a `submitted` shot (way out:
+`submit-failed`). **Watch after the restart:** `grep "turn gate:" /opt/data/logs/agent.log` on the first job; nudges per job; any ▶️ line Fix finds wrong.
+
