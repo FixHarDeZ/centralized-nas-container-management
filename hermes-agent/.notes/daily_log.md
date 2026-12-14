@@ -3919,3 +3919,18 @@ is clean: one laptop, right wallpaper, two hands.
 - Flow panel put back to Lite 720p, Chrome closed. Files: `/opt/data/cache/scratch/flow360/`.
 - Next if Fix agrees: `--res 360p` as a per-job option (board offers it by category), upscale + signed-URL fetch in flow-driver,
   size-aware `rendered_model`, ingest scales a 360p 📝 file up.
+
+### 2026-12-14 (7) 🛠 — Fix: "ส่วนตัวมองว่าเวิคนะ" → Omni 360p is a model option per job / per shot, credit balance bug fixed
+- **`omni360`** (third key in `clipjob.MODELS`): `new` / `board` / `cost` / `model --shot K` take `--model omni360`; 1 cr/s (8 s = 8).
+  The board's model question now has three buttons: Lite / Omni 360p / Omni 1.2 720p. `(แนะนำ)`: rigid or fine-part product → Omni 720p
+  (as before); keys / screen / printed label (`literule.small_print`) → Lite; everything else → **360p**. Unanswered = still Lite.
+  Checked: no code turns the tapped text into a model (turngate, plugin, clipjob); IU passes the flag from the question's `models` map.
+- **Files:** 📝 pack says `360p` + download `720p Upscaled`; a raw 360x640 file is read as `omni360` and scaled to 720x1280 by `ingest`
+  / `ready` (9.3 s on the NAS, probe passes). An already upscaled file looks like any Omni file, so there the plan decides.
+- **🤖:** new `flow-driver/scripts/flow_upscale.py` (fetches Flow's free upscale from the signed URL). Live run on the touto clip: same
+  sha256 as the one saved by hand, 0 credits. It took 5 s because Flow had that upscale already, so **the ~40 s wait has not run yet**.
+- **Credit line:** a same-day reading is now the floor (`credits_spent_since(..., at)`). Live: `--set 761` prints 761.
+- `gan` added to the charger rule: "CUKTECH AD653U GaN" has no charger word and fell out of the Omni advice.
+- IU's live edits of 12-14 ported; SKILL.md was 16283 B, trimmed to the 15360 B budget (garment wording → `clip-prompt.md`).
+- **Watch (next review):** first real 360p gen (the upscale wait, the fabric pattern on clothes / bags: never tried), which button Fix
+  taps, gens per approved shot on 360p vs Lite (`genrate`). iPhone CASES still get Lite (the name matches a phone), the Galaxy one 360p.
