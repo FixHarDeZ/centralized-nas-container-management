@@ -130,8 +130,9 @@ Fix: "ถ้าเจนเองผมจะเซ็ตเป็น Omni 360p 
 face, hair and Thai speech; small print comes out wrong (a bezel logo read "ANAS") and a thin rod the prompt had not
 named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **No CapCut any more** (Fix, later the same day: "upscale ผ่าน capcut … ดูเทียบกันด้วยตาแล้ว 360p ชัดกว่าอีก"). Its export only
-  stretches and re-compresses the picture and shows about 1 frame in 5 twice (24 → 30 fps). The pack asks for the 360p file itself, or Flow's
-  `720p Upscaled` when his Flow offers it. Never tell him to upscale anything first.
+  stretches and re-compresses the picture and shows about 1 frame in 5 twice (24 → 30 fps). The pack asks for Flow's free
+  `720p Upscaled` download first (same frame of advice-a298: far sharper than `ingest`'s own scaling), else the 360p file as it is.
+  Never tell him to upscale it in another app.
 - **A CapCut file that still comes is repaired:** `ingest` drops the repeated frames, back to 24 fps (`copies_cut` in its output); a
   clip really filmed at 30 fps keeps all of them.
 - **CapCut adds a ~2 s ad card (black, text, silent) at the end.** `ingest` finds it, cuts it and only then reads model,

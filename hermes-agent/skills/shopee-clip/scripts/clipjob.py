@@ -1931,8 +1931,8 @@ def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
 
 
 # No CapCut (Fix 2026-12-14: "ดูเทียบกันด้วยตาแล้ว 360p ชัดกว่าอีก"): its export shows frames twice (adtail.py)
-UPSCALE_TIP = ("ได้ไฟล์ 360p แล้วส่งกลับมาได้เลย ไม่ต้องผ่าน CapCut ไอยูขยายเป็น 720p ให้เองค่ะ "
-               "(ถ้า Flow มีให้โหลดแบบ 720p Upscaled ใช้อันนั้นจะชัดกว่า)")
+UPSCALE_TIP = ("ตอนโหลดจาก Flow เลือก 720p Upscaled (ฟรี ชัดสุด) ถ้าไม่มีให้เลือก ส่งไฟล์ 360p มาได้เลย "
+               "ไอยูขยายให้เองค่ะ ไม่ต้องผ่าน CapCut")
 
 
 def pack_model_text(j, targets):

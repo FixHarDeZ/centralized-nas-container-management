@@ -46,7 +46,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 | the shot's tile is opened on its own `/edit/<id>` | `clipjob.py edit-id <job> K <id>` |
 | Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order (Omni 1.1 before any prompt edit) |
 | a picker, chip, upload or CDP step failed (overlay empty, wrong chip, screenshot timeout) | `clipjob.py trouble <job> --step <picker\|chip\|upload\|cdp\|download> --reason "…"` |
-| downloaded + 3-frame vision check | `clipjob.py ready <job> K --raw <file> --frame pass\|flag:<what>`. Its `pass: true` only means the review went to Fix (`in_review`): never call a shot passed before `decide` lands — `assemble-check` is the proof |
+| downloaded | `clipjob.py idcheck <job> K --raw <file>`, one vision read of it, then `ready <job> K --raw <file> --frame pass\|flag:<what> --identity match\|drift:<what>`. `pass: true` = the review went to Fix (`in_review`), not passed: `decide`, then `assemble-check` prove it |
 
 **Fallback is decided by clipjob, not by you.** It fires on the first `unusual activity`, the second submit
 failure in the job, or the second `trouble` on the same step. When an output says `"FALLBACK": true`:

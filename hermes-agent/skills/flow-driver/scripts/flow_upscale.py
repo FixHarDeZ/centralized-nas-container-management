@@ -64,6 +64,9 @@ def main(out):
         raise SystemExit(f"{what} not found on the clip page")
 
     try:
+        # a tab behind another one never opens the menu: advice-a298 2026-12-14 read as "no 720p Upscaled" and went out raw
+        call("Page.bringToFront")
+        time.sleep(1)
         ev("performance.clearResourceTimings()")
         click(BUTTON_JS, "the 'Download media' button")
         time.sleep(1)
