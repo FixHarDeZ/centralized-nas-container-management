@@ -3880,3 +3880,7 @@ is clean: one laptop, right wallpaper, two hands.
   `grep "turn gate" /opt/data/logs/agent.log`, no "injection denied".
 - **Fix's call after the deploy: "ไม่ต้องแก้คลิปเดิม ปกเดิม ไว้รอรอบหน้า"** = the 3 non-poster covers (keem-6-9, ratchet, slimcase-hybrid) and old clips stay as they
   are; do not offer them again. Omni for laptops: not answered, so laptops stay on Lite with the open-lid prompt; look at the first one in the next review.
+- **Session closed 2026-12-14 (จบงาน).** Live = `b7f6079a` (skills + plugin 0.4.0 + config), later commits are notes only. No open job, no job since the
+  restart, review mark set 12-14 13:51. Next review answers: (1) does a job run to the end without "ต่อ" (`grep "turn gate" agent.log`, any wrong ▶️),
+  (2) does "ขอ prompt" mid-🤖 send the pack and take his clip, (3) is the first open-lid laptop clip clean on Lite, (4) do covers stay on the template
+  (cover gate), (5) lift rule, `partcheck`.
