@@ -3744,9 +3744,9 @@ this window; (4) ASK Fix: face-aware poster hero (hero_pick prefers less face on
 (5) low confidence: `shots` refuses "chest height" for a hand-held product (11-27 evidence says Flow ignores the height);
 (6) ASK Fix: rebuild the 3 covers of this window (keem, ratchet, hybrid), 0 credits — only if not posted yet.
 
-## 2026-12-13 (2) → 12-14 🛠 — proposals 1-5 built ("ทำ 1-4 ได้เลย ปกอยากให้เห็นหน้าเต็ม") · committed locally, **NOT pushed, NOT synced**
+## 2026-12-13 (2) → 12-14 🛠 — Fix: "ทำ 1-4 ได้เลย ปกอยากให้เห็นหน้าเต็ม" (reply numbering: cover gate, parts check, size, chest height + whole face) built · committed locally, **NOT pushed, NOT synced**
 Blocked twice: both `gh` logins on the Mac answer 401 (Fix: `gh auth login -h github.com`, account FixHarDeZ), and
-`msi-crosshair-a16-hx` was open (no sync while a job is open). Live skills are still `b0666f3` + 5 live edits.
+`msi-crosshair-a16-hx` was open while building (closed ~09:40). Live skills are still `b0666f3` + 5 live edits.
 **To finish:** push → `make hermes-skills ARGS=--pull` (port anything new) → no open job → in the NAS clone
 `git checkout -- hermes-agent/skills` (the 5 edits are ported) → `make hermes-skills`.
 
@@ -3759,7 +3759,7 @@ Blocked twice: both `gh` logins on the Mac answer 401 (Fix: `gh auth login -h gi
    with a face the detail slots are insets in the hero's bottom corners, max 2 (3rd refused); badge moves off the face;
    `hero_box` that cuts the head refused; `"hero_face": "none"` = escape. 11 real specs re-rendered old vs new: heads whole on
    cutter-12133, easyclick-belt, zper; the covers without a face unchanged.
-3. **Parts check** `partcheck.py` (in `idcheck`, 🤖 only, 20-60 s, mimo). **Cause of the false pass found:** a picture with the
+3. **Parts check** `partcheck.py` (in `idcheck`, 🤖 only, side by side with prodcheck: whole idcheck 27-63 s, Hermes terminal cap = 180 s; capped at 120 s → `unread`; each flagged take adds 1 to the vision budget). **Cause of the false pass found:** a picture with the
    reference AND the shot makes vision describe one from the other — MATCH even on big crops. So: quiz written from the
    reference alone, answered from the shot crops alone, answered again from the reference (self-check), compared in code;
    flagged only when 3 independent quizzes name the same part. Measured: standout take 1 6/6 flagged; swapped references

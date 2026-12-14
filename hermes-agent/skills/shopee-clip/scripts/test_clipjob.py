@@ -3148,6 +3148,10 @@ def test_a_shot_built_differently_blocks_a_match_until_answered(tmp_path, monkey
     res = json.loads(capsys.readouterr().out)
     assert res["parts"]["ask_vision"] and "--parts-ok" in res["next"] and "shot1_parts.jpg" in res["next"]
     assert "vertical column" not in res["ask_vision"]             # the id read is not told the answer
+    assert cj.main(["idcheck", "t-1", "1", "--raw", str(raw)]) == 0    # run twice on one take = one extra read
+    assert len(cj.load("t-1")["parts_flagged"]) == 1
+    assert cj.vision_budget(cj.load("t-1")) == 6 + 1 + 1               # 6 + the 🤖 shot + the blind read
+    capsys.readouterr()
     ready = ["ready", "t-1", "1", "--raw", str(raw), "--frame", "pass", "--no-send"]
     assert cj.main(ready + ["--identity", "match"]) == 1
     assert "draws a different product" in capsys.readouterr().err

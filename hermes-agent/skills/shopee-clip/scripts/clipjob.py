@@ -92,6 +92,7 @@ import subprocess
 import sys
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -625,7 +626,8 @@ def vision_budget(j):
     🎬 = 6 + footage windows sheet + one stage sheet = 8."""
     if j["mode"] == "gameplay":
         return 8
-    return 6 + sum(1 for sh in j["shots"] if any(at.get("via") == "auto" for at in sh["attempts"]))
+    return (6 + sum(1 for sh in j["shots"] if any(at.get("via") == "auto" for at in sh["attempts"]))
+            + len(j.get("parts_flagged") or []))          # each flagged take orders one more read (parts.ask_vision)
 
 
 def job_start(j):
@@ -3038,7 +3040,7 @@ def parts_check(raw, refs, out):
     try:
         p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "opencv-python-headless<5", "--with", "numpy",
                             "python", os.path.join(HERE, "partcheck.py"), raw, *args, "--sheet", out],
-                           capture_output=True, text=True, timeout=420)
+                           capture_output=True, text=True, timeout=120)
         r = json.loads(p.stdout.strip().splitlines()[-1])
         return {"verdict": r.get("verdict", "unread"), "flags": r.get("flags") or [],
                 **{n: r[n] for n in ("why", "sheet", "ask_vision") if r.get(n)}}
@@ -3063,8 +3065,13 @@ def cmd_idcheck(j, k, raw):
     sheet, times = id_sheet(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_id.jpg"), info["dur"])
     if not sheet:
         raise Refused(f"ffmpeg made no identity sheet from {raw}")
-    px = pixel_summary(prod_check(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg")))
-    parts = parts_check(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_parts.jpg"))
+    with ThreadPoolExecutor(2) as ex:             # side by side: Hermes' terminal kills a command at 180 s
+        px = ex.submit(prod_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg"))
+        parts = ex.submit(parts_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_parts.jpg"))
+        px, parts = pixel_summary(px.result()), parts.result()
+    sig = file_sig(raw)
+    if parts["verdict"] == "change" and sig not in j.setdefault("parts_flagged", []):
+        j["parts_flagged"].append(sig)
     shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts}
     log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else "")
         + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}"))

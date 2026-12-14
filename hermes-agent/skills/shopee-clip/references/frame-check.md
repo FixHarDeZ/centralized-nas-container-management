@@ -20,12 +20,12 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   `--pixel-ok "<the hand / shadow / glare over it>"`, a real change is `--identity drift:<part, from s>`.
   `shot<K>_prod.jpg` = the product straightened at those moments. `no-match` (round, glossy, soft products) =
   nothing measured, not a pass. It cannot see a product wrong from its first frame — the parts check does.
-- **Parts check (2026-12-13, not counted in the vision budget, ~1-2 min): `idcheck` also runs `scripts/partcheck.py`.** Flow drew
+- **Parts check (2026-12-13; `idcheck` takes ~1 min, run it with `timeout 180`): `idcheck` also runs `scripts/partcheck.py`.** Flow drew
   an ordinary phone with its cameras in a column for a whole shot (iphone-duo-slimcase-standout take 1) and the sheet
   read answered "consistently show the reference". The cause is the picture: with the reference and the shot in one
   image, vision describes one from the other, and it said MATCH even on big crops. So the script asks about the
   reference alone, then about the shot alone, and compares the answers itself. `parts.verdict: change` = three quizzes
-  named the same part. Then ONE more `vision_analyze` on `shot<K>_parts.jpg` (shot crops only) with `parts.ask_vision`
+  named the same part. Then ONE more `vision_analyze` (the job's budget grows by it) on `shot<K>_parts.jpg` (shot crops only) with `parts.ask_vision`
   word for word: it sees the `in the shot` option → `--identity drift:<part>`; it sees the `as sold` option →
   `--identity match --parts-ok "<its answer>"`. `ready` refuses a bare `match`. **Never settle a parts flag with a
   ref-and-frame pairing** (the framing rule below is for size and colour). `ok` / `unread` = no flag, not a pass: the
