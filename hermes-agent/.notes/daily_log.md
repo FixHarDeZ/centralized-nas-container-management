@@ -4091,3 +4091,12 @@ Tests 792 passed on the Mac, 814 in the container. Synced ~23:33, no open job, I
 - **No redo of past clips:** advice-a298 stays as delivered (closes the offer in (14)). IU had already finished the third rework (i7, 23:37) before this message.
 - IU's rework recipe ported to `run-mode-gates.md` → Rework of a delivered clip; original = clone stash `iu-live-12-14-2340`.
 Tests 792 Mac / 814 container; synced 23:42, no open job, IU idle, no restart. Watch items of (14) stay open.
+
+## 2026-12-14 (16) 🛠 — Fix: the 3 reworked clips are refused by Shopee ("ไม่ยอมให้ต่ำกว่า 540p"), upscale and send again · live `ed95724e`
+- **Cause:** IU reworked them outside a job (Fix's raw 360x640 files); only `ingest` / `ready` scaled, so `final.mp4` was 360x640. Her note "the post upscales 360p" (ported in (15)) was wrong then; true now.
+- **Done:** scaled the raw scenes, reran the post (subs + pills drawn at 720p, not a stretched final) and sent all three, verified by Telegram: `work/rework-<job>/p720/<job>_720p.mp4`
+  (cear-wipes 8.0 s, cear-leather-car 5.8 s with its old SHINE headline, shopee-i7-14700 7.9 s). Flow's sharper `720p Upscaled` was not possible: these clips are not in the project IU's account sees.
+- **So it cannot repeat:** `post_presenter.py` scales a raw 360p scene itself (`scene_720`, the raw file stays); `send_clip.py` refuses a file under 540 px on its short side (`SMALL_OK=1` = the raw shot sent for
+  review only). Proven live: the old 360p final is refused.
+Tests 795 Mac / 817 container; synced ~00:00, no open job, IU idle, no restart. Chrome was opened to look for the clips and closed again; 0 credits.
+**Open:** has Shopee taken the 720p files?
