@@ -42,7 +42,7 @@ BOARD_SHOT_RE = re.compile(r"^\s*\d+\.\s*\[")
 RIGID_DETAIL_RE = re.compile(
     r"หัวชาร์จ|ชาร์จเจอร์|พาวเวอร์แบงค์|อะแดปเตอร์|ไขควง|สว่าน|ประแจ|คีม|รีโมท|นาฬิกา|หูฟัง|คีย์บอร์ด|เมาส์|"
     r"กล้อง|มือถือ|แท็บเล็ต|เราเตอร์|จอย|มีจอ|หน้าจอ|ดิจิทัล|เครื่องชั่ง|เครื่องวัด|มัลติมิเตอร์|"
-    r"\b(?:chargers?|power\s?banks?|adapters?|screwdrivers?|drills?|wrench(?:es)?|pliers|remotes?|"
+    r"\b(?:chargers?|gan|power\s?banks?|adapters?|screwdrivers?|drills?|wrench(?:es)?|pliers|remotes?|"
     r"(?:smart)?watch(?:es)?|earbuds?|headphones?|keyboards?|mouse|cameras?|smartphones?|tablet\s?pc|"
     r"routers?|controllers?|display|screen|digital)\b", re.I)
 # 360p A/B 2026-12-14: the Acer lost its numpad and the bezel logo read "ANAS". Products sold on keys / a screen / a label.

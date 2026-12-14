@@ -3298,8 +3298,8 @@ def test_omni_advice_needs_omni_recommended_on_the_board_and_an_explicit_model(t
     assert [o.endswith("(แนะนำ)") for o in q["options"]] == [False, True, False] and "note" not in q
     book = cj.intake_job("bk", "วิตามินซี 1000 mg", workdir=str(tmp_path / "b")); book["mode"] = "presenter"
     import literule
-    assert [literule.small_print(x) for x in ("เสื้อคาร์ดิแกน สีครีม", "ชั้นวางของหลังประตู", "โน้ตบุ๊ก Acer", "โน๊ตบุ๊ค", "ครีมกันแดด")] == [
-        False, False, True, True, True]
+    assert [literule.small_print(x) for x in ("เสื้อคาร์ดิแกน สีครีม", "ชั้นวางของหลังประตู", "โน้ตบุ๊ก Acer", "โน๊ตบุ๊ค", "ครีมกันแดด", "CUKTECH AD653U GaN AVS 65W")] == [
+        False, False, True, True, True, True]
     assert cj.model_question(book)["options"][0].endswith("(แนะนำ)")   # printed label: 360p would garble it
 
 
@@ -3323,6 +3323,14 @@ def test_omni_360p_costs_one_credit_a_second_and_keeps_its_name():
     text = cj.pack_model_text(j, [1, 2])
     assert "กด 360p" in text and "720p Upscaled" in text
     assert cj.model_line("omni360", 8) == "Omni 1.2 Flash 360p · 8 วิ · 8 เครดิต"
+
+
+def test_one_shot_can_move_to_360p_and_a_gan_charger_gets_omni_720p(tmp_path):
+    j = lite_job(2, prod="prompt")
+    assert cj.set_model(j, "omni360", 2) == [2] and cj.job_cost(j)["credits"] == [10, 8]
+    assert "ช็อตที่เขียน 360p" in cj.pack_model_text(j, [1, 2])
+    c = cj.intake_job("gan", "CUKTECH AD653U GaN AVS 65W", workdir=str(tmp_path / "g")); c["mode"] = "presenter"
+    assert cj.model_question(c)["options"][2].endswith("(แนะนำ)")   # Lite and 360p both draw its ports wrong
 
 
 def test_a_360p_file_is_named_and_scaled_up(tmp_path):
