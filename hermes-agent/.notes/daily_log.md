@@ -4036,3 +4036,10 @@ First live use of (10): `cear-leather-car` 21:10 board + one tap 21:12 → produ
   question's answer keeps the approval. Checked against the 132 board answers on record: 2 clarify answers hold no go word, neither of them an approval.
 - `askgate`: the 4 driver x model buttons are the board (they would have matched `driver` = refused).
 Tests 781 passed on the Mac.
+**Live `ea416a6b`** (synced 21:3x after cear-leather-car was delivered; 805 passed in the container; scripts + docs only, no restart).
+
+**The first real CapCut ingest missed its ad card — fixed in the same sync.** `cear-leather-car` shot 1: black card 8.0–9.97 s, but the sound TRACK stops at 8.02 s of 10.0 s, so
+`silencedetect` saw nothing; `ingest` logged 10 s / 10 cr (real 8 / 8) and `ready` passed it. The delivered clip has no card only because the post cut the dead tail (speech ends 4.82 s → clip 5.8 s).
+`adtail.quiet_end` now reads the track's last packet (`audio_len`); test fixture runs both shapes. Re-run on 17 real files: both CapCut files (job copy + his upload) cut at 8.0, nothing else.
+The job record is left at 10 s / 10 cr. Ported IU's 2 live edits of 21:1x–21:2x (DROPPED pill → headline, hero from shotK_aN, `products =` in the Hands ledger); originals = newest stash in the NAS clone.
+**Seen, not changed:** order 8 s, delivered 5.8 s: the pitch line was only 4.8 s of speech. **Watch:** `ad_cut` on the next CapCut file; the 4-button board; a change typed behind ✏️ Other.
