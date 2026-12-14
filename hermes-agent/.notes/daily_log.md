@@ -4085,3 +4085,9 @@ Live skills `8fa5499f`, plugin 0.5.0, everything pushed; only notes commits afte
 Tests 792 passed on the Mac, 814 in the container. Synced ~23:33, no open job, IU idle; scripts + docs, no restart.
 **Open at Fix:** IU reworked cear-wipes and cear-leather-car from the originals (23:24, outside `clipjob`) and asks which PC the 3rd clip is = `shopee-i7-14700` (frames match).
 **Watch:** first 📝 file after the new tip (does phone Flow offer `720p Upscaled`?), first 🤖 360p job whose raw is 720x1280 from Flow.
+
+## 2026-12-14 (15) 🛠 — Fix: "งานที่ผ่านไปแล้วไม่ต้องแก้ เดี๋ยวเริ่มที่งานใหม่ capcut เลิกใช้ใน flow เราไปเลยนะ" · live `d1ef0666`
+- **CapCut is out of the flow:** the pack tip, router and references no longer name it as a step (Flow's `720p Upscaled`, else the raw 360p). The repair in `ingest` stays as a silent guard for any edited file.
+- **No redo of past clips:** advice-a298 stays as delivered (closes the offer in (14)). IU had already finished the third rework (i7, 23:37) before this message.
+- IU's rework recipe ported to `run-mode-gates.md` → Rework of a delivered clip; original = clone stash `iu-live-12-14-2340`.
+Tests 792 Mac / 814 container; synced 23:42, no open job, IU idle, no restart. Watch items of (14) stay open.
