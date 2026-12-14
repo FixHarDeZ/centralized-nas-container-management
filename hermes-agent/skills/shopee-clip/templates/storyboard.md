@@ -26,7 +26,12 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   as its Hands ledger (`templates/clip-prompt.md`), which `pack` / `reserve` check. The ledger walks item by item: the
   product must be named in EVERY beat under the same item name until its close, so a beat that drops the item from the
   list (the item sits on a shelf, then appears in a hand with no transition) is refused even when the story is right.
-  Name the item's resting place in beat 1 ("rests on the shelf in front of her") so the first hand has something to pick up.
+  **The product is in her hand from the first frame; no หยิบขึ้นมา beat in a set full of its kind (Fix 2026-12-14).**
+  `ยืนหน้าชั้นโน้ตบุ๊ก … แล้วหยิบเครื่องนี้ขึ้นมา` came back wrong on 3 of 4 takes (acer, msi ×2): the spot she lifted it from
+  still had a laptop, or one popped up in her hand; the clean one (dell) got a bare counter by luck. Write `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเลถามคนดู → หันจอ/พลิกโชว์ →
+  ยิ้ม`, `มือ: ซ้าย ถือ<สินค้า>` from beat 1 (the ledger then needs no resting place); the problem is her face and the พากย์,
+  never an old one on the shelf. The shop itself may stay as the backdrop. A clip that needs the lift: `เคาน์เตอร์โล่ง มีเครื่องเดียว`. `board --check` refuses the line
+  (`scripts/liftrule.py`), `shots` refuses the same beat in shots.json; `clip-prompt.md` → Lifting the product.
 - Source the beats from the listing's own how-to / feature / before-after images (gathered by `intake_images.py`). They are storyboard material even when they cannot be attached as references.
 - Pace submits ≥5 min apart (Fix 2026-11-09, quality over speed), so a 5-shot board adds ~20 min of wall clock. Say so in the board.
 - Shot length (Fix 2026-12-09): **Veo 3.1 Lite (default) renders every shot ~8 s for 10 credits, no seconds

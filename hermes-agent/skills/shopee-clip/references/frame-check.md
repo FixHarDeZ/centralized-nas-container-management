@@ -131,6 +131,10 @@ complete, NONE = the chip was never attached or not honoured, so the fix is the 
   flag:limbs:<tiles>`; a product hanging in the air with nothing under it = `flag:float:<tiles>`. A sheet tile is
   ~360 px: confirm a hit on one full-res frame before the flag goes out (same rule as ✋ anatomy). The prompt side
   is the Hands ledger (`templates/clip-prompt.md`); a flag here with a ledger that passed = Flow ignored it → regen.
+- **LEFTOVER / POP-IN are asked with it (Fix 2026-12-14).** A shot that picks the product up: look at the spot it stood on
+  in the tiles before and after. Another one like it (or its base) still there = `--frame flag:leftover:<tiles>`; held
+  without ever having been visible = `flag:pop-in:<tiles>`. msi-crosshair r2 was approved with a second laptop under the
+  lifted one. 🔁 on the same prompt is a coin toss (3 of 4 takes had it): rewrite the beat first, `templates/clip-prompt.md` → Lifting the product.
 - **A hand-held product parked at chest height is a framing defect, asked on every P/R shot.** The subtitle band (y 700–835 of 1280, 55–65 % down the frame) is burned over that height in post, so the label ends up under the Thai text (venita-sunscreen 2026-11-16: `SPF 50 PA+++` covered for 7 of 10 s; no script gate sees it). Add to the 3-frame question: `is the product's label between 55 % and 65 % of the frame height?` Yes on 2 of 3 frames = tell Fix in the review message (`ฉลากจะอยู่ใต้ซับ`) with 🔁 as his option; it is his call, not an automatic re-gen. Prevention is the holding-height line in `templates/clip-prompt.md`.
 - The rest of the verdict rules (caption garble = defect, claim-word flips, stray props, cover-art fidelity, multi-scene seam continuity) stay in SKILL.md step 10.
 

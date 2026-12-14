@@ -3776,3 +3776,34 @@ the product = drop, prune `/edit/` tabs); router condensed back to 15,359 B. Con
 **Watch:** first `deliver` under the cover gate; first 🧑 poster with insets; first parts flag on a new job (true or false?);
 idcheck run time; sub over product after the chest rule. **Open question to Fix:** rebuild the 3 non-poster covers
 (keem-6-9, ratchet, slimcase-hybrid), 0 credits, only if not posted yet.
+
+## 2026-12-14 (2) 🛠 — Fix: "2 งานล่าสุดมีเพี้ยนตอนยกเครื่อง laptop ขึ้นมาทั้ง 3 รอบเลย … อันนี้แก้จาก prompt เราได้ไหม" — lift rule built · committed locally, **NOT pushed, NOT synced** (same two blocks as above)
+
+**Yes, the prompt caused it.** Takes viewed at 0.5 s steps:
+
+| take | what Flow drew under the laptop | after the lift |
+|---|---|---|
+| acer-aspire-lite-15 (delivered) | shelf with other laptops | another open laptop stands on the spot |
+| msi-crosshair r1 | shelf of laptops, lid closed | old base stays, an open MSI appears in her hands |
+| msi-crosshair r2 (delivered) | shelf of laptops | second laptop under the lifted one |
+| dell-ds14-linen r1 (same prompt, rendered 10:12) | **a bare counter, by luck** | **spot is empty, clean** |
+
+All four prompts: SET = "display shelf where laptops are lined up … the laptop stands on the shelf in front of her" + "lifts it off
+the shelf". "ONE laptop only, never duplicated" was in every one and did not help. Predicted Dell would fail too: wrong, and that
+take is the best evidence for the cause (bare spot = clean). Other lifts off a bare surface: zper tool case, shinchan tissue = clean.
+~45 presenter jobs since 12-05 start with the product held = none did this. The resting-place tip in `storyboard.md` (IU's live
+edit of 12-14, ported this morning) taught the bad pattern; rewritten.
+
+- `scripts/liftrule.py` (new): surface → hand step (or not listed → in hand, or "lifts … off the shelf") **and** more of the same kind in
+  `set` / actions (plural of the item's last word, laptop = notebook = computer; "old / another <item>") = refused in
+  `shotbuild.spec_problems` (🧑/✋). Board twin `lift_board_check` (หยิบ + ร้านขาย… / ชั้นโน้ตบุ๊ก …) runs in `board --check` and
+  `board`, so the clip still matches the approved line. Message leads with "in her hands from the first frame", then "bare counter,
+  only this one". Escape `LIFT_OK=1`.
+- `id_question` asks LEFTOVER / POP-IN (`--frame flag:leftover:…` / `flag:pop-in:…`); IU had passed msi r2.
+- Docs: storyboard.md (Hand plan), clip-prompt.md (Lifting the product, reaction beat example), frame-check.md.
+- On the 13 real specs + boards on disk: acer, msi, dell refused, the other 10 pass. Local 217 + 8 passed; container 215 passed,
+  2 skipped.
+
+**Not proven:** no laptop clip rendered from the new wording yet. **Seen, not built:** `literule.RIGID_DETAIL_RE` has no โน้ตบุ๊ก /
+laptop, so `model_advice` says Lite for laptops (Dell's own ⚠️ line calls it risky); Omni = 24 vs 10 credits, ask Fix first.
+Dell r1 also has a big "DELL" sign and broken Thai signs behind her although the prompt asked for blank signage.

@@ -35,6 +35,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import liftrule  # noqa: E402
 import literule  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -128,6 +129,9 @@ def spec_problems(spec, mode, n_shots):
                      "`beside her cheek, at shoulder height or higher, label facing the camera` (clip-prompt.md → Where "
                      "she holds the product). Only a product too big to lift that high (a PC case, an open laptop): "
                      "CLIPJOB_CHEST_OK=1")
+    lift = liftrule.spec_why(spec) if mode in ("presenter", "hands") and not os.environ.get(liftrule.OVERRIDE) else ""
+    if lift:
+        probs.append(lift)
     for k, s in enumerate(shots, 1):
         acts = s.get("actions") or []
         if not acts:

@@ -2924,6 +2924,91 @@ HOLD_BEATS = ["1. (0-3 วิ) He holds the black cylindrical electric screwdriv
               "2. (3-8 วิ) She holds the brush and scrubs the bathroom floor tiles with it, smiling."]
 
 
+def lift_spec(set_, actions, places, item="the silver DELL laptop"):
+    """shots.json cut to what liftrule reads; places = the item's place per beat."""
+    rows = [f"left = {'holds ' + item if 'left' in p else 'relaxed at her side'}; right = relaxed at her side; "
+            f"products = {item} {p}" for p in places]
+    return {**SPEC, "set": set_, "shots": [{"actions": actions, "hands": rows, "vo": "ตัวนี้บางเฉียบ"}]}
+
+
+SHOP = ("Inside a bright modern Thai computer and laptop retail shop, standing beside a clean white display shelf where "
+        "laptops are lined up; the silver DELL laptop stands open on the display shelf in front of her.")
+DELL = lift_spec(SHOP, ["(0-2.5 วิ) she stands in front of the laptop display shelf, hesitant expression",
+                        "(2.5-5.5 วิ) She lifts the silver DELL laptop off the shelf with her left hand, opening the lid"],
+                 ["on the display shelf in front of her", "in left"])
+MSI = lift_spec("a computer shop display area with a shelf of gaming laptops behind her, soft neon-blue lighting",
+                ["(0-2 วิ) she looks at an old thick laptop on the shelf with a tired face",
+                 "(2-4 วิ) she picks up the MSI laptop from the shelf with her left hand and opens the lid"],
+                ["rests on the shelf in front of her", "in her left hand"], "the MSI laptop")
+
+
+def test_liftrule_refuses_a_lift_among_the_same_products(monkeypatch):
+    import liftrule
+    import shotbuild
+    for bad in (DELL, MSI):
+        why = [p for p in shotbuild.spec_problems(bad, "presenter", 1) if "FIRST frame" in p]
+        assert len(why) == 1 and "shot 1 beat 2 lifts" in why[0], bad
+    held = lift_spec(SHOP, DELL["shots"][0]["actions"][:1] + ["she turns the screen to the camera"], ["in left", "in left"])
+    assert liftrule.spec_hits(held) == []                           # in hand from the first frame: the shop may stay
+    # the ledger says "in left" from beat 1 but the action still lifts it off the shelf
+    assert liftrule.spec_hits(lift_spec(SHOP, ["She lifts it off the shelf"], ["in left"]))
+    # not listed in beat 1, in her hand in beat 2 = pops up
+    pop = lift_spec(SHOP, ["she looks around", "she shows the laptop"], ["", "in left"])
+    pop["shots"][0]["hands"][0] = "left = free; right = free; products = none"
+    assert liftrule.spec_hits(pop)
+    # a notebook in a shop of laptops; an old one named in the action only
+    assert liftrule.spec_hits(lift_spec("a shop with rows of laptops", ["she waits", "she lifts it"],
+                                        ["on the counter", "in left"], "the grey notebook"))
+    assert liftrule.spec_hits(lift_spec("a plain room", ["she frowns at her old heavy laptop", "she lifts the new one"],
+                                        ["on the table", "in left"]))
+    monkeypatch.setenv("LIFT_OK", "1")
+    assert not [p for p in shotbuild.spec_problems(DELL, "presenter", 1) if "FIRST frame" in p]
+
+
+def test_liftrule_passes_a_lift_off_a_bare_surface_and_products_that_stay_put():
+    import liftrule
+    # zper-socket-2set: clean on the real take; its action says "no second case on the table"
+    zper = lift_spec("Bright garage workbench with a clean wooden tabletop and neatly blurred garage shelves behind",
+                     ["holding ONE open compact case (no other case on the table) resting on the workbench",
+                      "grips both sides of the case and tilts it up toward the camera"],
+                     ["on the workbench", "in both hands"], "compact 46-piece case")
+    # advice-pc-i439: never lifted, although the shop is full of things
+    pc = lift_spec("a PC gaming shop, shelves of graphics card boxes; the PC case sits on the counter",
+                   ["she faces the camera", "she gestures toward the PC case"], ["on the counter", "on the counter"],
+                   "black tempered-glass PC case")
+    bare = lift_spec("a clean empty counter with only the laptop on it, plain wall behind",
+                     ["she looks at it", "she lifts the laptop off the counter"], ["on the counter", "in left"])
+    tubes = lift_spec("seven tubes in a row on the table", ["she smiles", "she picks one tube up from the table"],
+                      ["on the table", "in right"], "seven tubes")           # the set IS the product
+    for ok in (zper, pc, bare, tubes):
+        assert liftrule.spec_hits(ok) == [], ok["set"]
+
+
+def test_the_board_refuses_a_pick_up_in_a_shop_of_the_same_product(tmp_path, monkeypatch):
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path); j["mode"] = "presenter"
+    tail = ' — พากย์: "หยิบง่าย" — มือ: ซ้าย ถือเครื่อง / ขวา ว่าง · สินค้า มือซ้าย'
+    def board(scene):
+        (tmp_path / "board.txt").write_text(f"1. [P 8 วิ] {scene}{tail}\n", encoding="utf-8")
+        return cj.lift_board_check(j)
+    bad = "ฉากร้านขายคอม: ยืนหน้าชั้นโน้ตบุ๊ก ทำหน้าลังเลที่เครื่องเก่า แล้วหยิบเครื่อง DELL นี้ขึ้นมา เปิดฝาจอ"
+    with pytest.raises(cj.Refused, match="ตั้งแต่ต้นคลิป"):
+        board(bad)
+    for ok in ("ฉากร้านขายคอม: ถือเครื่อง DELL ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเล → หันจอให้กล้อง → ยิ้ม",
+               "โต๊ะซ่อมของในโรงรถบ้าน: หยิบคีมช่างขึ้นมาบีบ → ยกคีมโชว์เข้ากล้อง",
+               "น้องมิ้มนั่งโต๊ะไม้ในร้านกาแฟ หยิบหัวชาร์จขึ้นโชว์",
+               "ร้านขายคอม เคาน์เตอร์โล่งมีเครื่องเดียว: หยิบเครื่องขึ้นมา"):
+        board(ok)
+    j["mode"] = "product"
+    board(bad)                                                       # 📦 has no hands
+    j["mode"] = "presenter"; monkeypatch.setenv("LIFT_OK", "1")
+    board(bad)
+
+
+def test_the_frame_question_asks_for_a_leftover_product():
+    assert "flag:leftover:" in cj.id_question(1, [0.5, 3.0], body=True)
+    assert "leftover" not in cj.id_question(1, [0.5], body=False)
+
+
 def _seq(*beats):
     return "Pitch.\n\nSequence of actions (do them IN ORDER):\n" + "\n".join(beats) + "\n\nBeat 1 hands: x\n"
 

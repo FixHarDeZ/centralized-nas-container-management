@@ -2226,6 +2226,21 @@ def board_hands_check(j):
                       "(templates/storyboard.md → Hand plan). Fix the board, re-send it, then run board again")
 
 
+def lift_board_check(j):
+    """🧑 / ✋ board: no shot line picks the product up in a set full of its kind (liftrule.py). Checked on the board,
+    not only in shots.json, so the clip still matches the line Fix approved."""
+    import liftrule
+    if j.get("mode") not in HANDS_MODES or os.environ.get(liftrule.OVERRIDE):
+        return
+    path = os.path.join(j["workdir"], "board.txt")
+    if not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        why = liftrule.board_why(f.read())
+    if why:
+        raise Refused(f"{path}: {why}")
+
+
 def hook_board_check(j, hook_id=""):
     """Product hooks open on the buyer's problem (hookrule.py, Fix 2026-12-12): a `😣 ปัญหาลูกค้า:` line on the board,
     no personal-use claim in any พากย์, no retired stock opener. Game / 🎬 footage boards are skipped."""
@@ -2961,7 +2976,10 @@ ID_FRACS = (0.05, 0.25, 0.45, 0.65, 0.85)   # + the last frame: aukey-pby92 morp
 BODY_Q = (" ALSO, in every shot tile: count the arms and hands of the person (more than TWO arms or TWO hands, an "
           "arm or hand with no shoulder behind it, a hand growing from the product = LIMBS) and say whether every "
           "product item is worn, held in a hand or resting on a surface (an item hanging in the air with nothing "
-          "under it = FLOAT). Either one = --frame flag:limbs:<tiles> / flag:float:<tiles>.")
+          "under it = FLOAT). Either one = --frame flag:limbs:<tiles> / flag:float:<tiles>. When the product is picked "
+          "up during the shot, compare the spot it was standing on before and after: another one like it, or a part of "
+          "it, still there afterwards = LEFTOVER; held without having been visible in any earlier tile = POP-IN "
+          "(--frame flag:leftover:<tiles> / flag:pop-in:<tiles>).")
 
 
 def id_question(n_refs, times, body=False):
@@ -4042,6 +4060,7 @@ def main(argv=None):
                               "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
             if a.check:
                 board_hands_check(j)
+                lift_board_check(j)
                 hook_board_check(j, a.hook_id)
                 lite_board_check(j, a.model)
                 sh_next = shade_board_check(j)
@@ -4071,6 +4090,7 @@ def main(argv=None):
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
             board_hands_check(j)
+            lift_board_check(j)
             hook_board_check(j, a.hook_id)
             lite_board_check(j, a.model)
             shade_board_check(j)
