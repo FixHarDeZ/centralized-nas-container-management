@@ -4151,3 +4151,5 @@ Tests 813 Mac / 835 container. Synced ~11:20 with no open job, scripts + docs, n
 - `prompt-pack.md` → Flow refuses a generation now says why Lite stays. No job ran in between, 0 credits.
 - Dropped with the revert: the buttons pricing the board's real seconds (Omni still shows n x 8 s). Can come back on its own if Fix orders odd lengths.
 Tests 813 Mac / 835 container. Smoke on the box: the 4 old buttons, 🤖 = Lite, 📝 = Omni 360p, `model … lite --shot 1` works.
+**Closed 2026-12-15 ~12:35 ("จบงาน"):** live = repo `e663b4f1` (dry sync: 0 files differ), no open job, no unpulled live edit, nothing waits for a sync. Left on purpose: clone stashes `iu-live-12-15-pull`, `iu-live-12-15-1109`.
+**Next session:** `/hermes-clip-review`. Watch lines of (3) are still open: first 📝 360p job (AI `done`, `took_min`, `ai-wait` woke IU), first `FORCED sticker`, first pill/sub note. Open from earlier: has Shopee taken the 720p files; does phone Flow offer `720p Upscaled`.
