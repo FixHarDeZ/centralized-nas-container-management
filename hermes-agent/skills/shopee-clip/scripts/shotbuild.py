@@ -36,7 +36,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import liftrule  # noqa: E402
-import literule  # noqa: E402
+import modelrule  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -121,7 +121,7 @@ def spec_problems(spec, mode, n_shots):
     size = str(spec.get("size") or "").strip()
     if not size:
         probs.append("spec needs `size`: the real size in words against the hand / body (palm-sized, as long as her "
-                     "forearm, waist-high) from `clipjob.py size` — Lite draws an unsized product too big "
+                     "forearm, waist-high) from `clipjob.py size` — Flow draws an unsized product too big "
                      "(templates/clip-prompt.md → Real size)")
     elif DIGIT_RE.search(size):
         probs.append("`size` has digits: Flow paints numerals on screen — say it against the hand / body in words")
@@ -210,7 +210,7 @@ def negation_warnings(spec, threshold=6):
     common = " ".join([str(spec.get("set") or ""), *[str(x) for x in spec.get("product") or []]])
     res = {}
     for k, s in enumerate(spec.get("shots") or [], 1):
-        n = literule.negations(" ".join([common, *map(str, s.get("actions") or []), *map(str, s.get("extra") or [])]))
+        n = modelrule.negations(" ".join([common, *map(str, s.get("actions") or []), *map(str, s.get("extra") or [])]))
         if n > threshold:
             res[k] = (f"{n} negations (no / never / without / ห้าม / ไม่มี) in the spec text — say what IS in frame "
                       "('the table holds only the laptop and a coffee cup', 'the orange buttons face the camera') "

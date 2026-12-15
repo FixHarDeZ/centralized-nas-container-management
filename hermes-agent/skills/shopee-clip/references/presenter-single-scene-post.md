@@ -24,7 +24,9 @@ face cascade.
    Give `cover_spec.json` the same absolute hero path,
    `W/cover_spec.json`, `uv run --with pillow python S/make_poster_cover.py W/cover_spec.json --out W/cover.jpg` (`poster-cover.md`).
    Never a frame of `final.mp4`: it carries the sub and the pill, `deliver` refuses it.
+   `make_poster_cover` needs `title` as a list of 1–2 lines; a bare string fails with `title needs 1 or 2 lines`. Minimum spec: `{"hero":"<abs hero.jpg>","title":["<product, short>","<one benefit>"],"sub":"<2–4 words>","chips":["…","…"],"theme":"auto"}`. Then `cover_check.py <spec>` (pixels, no vision; a hero-only cover needs no vision call).
+   `hero_pick.py` runs under `--with numpy` too (plain `--with pillow` fails with `No module named numpy`).
 6. **Identity:** `uv run --with pillow python S/postsheet.py W/final.mp4 --out W/postsheet.jpg --ref W/ref1.jpg --every 1.5`, one vision
    read: does the product match REF in every tile. A person at a tile's edge is the presenter.
-7. **Deliver** (router step 12). `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
+7. **Deliver** (router step 12). A `check_delivery` warning about an older job's cover is not this job's failure: read the file it names before blocking on it. `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
    repeat the spoken opener (a refusal names the earlier line it matched: write another angle, rerun with the same other flags); a render on another model than the board's goes in `--notes`.
