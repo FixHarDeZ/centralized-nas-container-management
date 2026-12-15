@@ -4199,4 +4199,12 @@ Fix on the three proposals of 12-15 (7): "ทำทั้งหมดเลย �
   - Router lines went to references (router 15359 / 15360 B).
 - Sync: the first try (12-15 19:22) lost SSH after the tests and copied nothing. This one ran detached in the container (`docker exec -d`, log polled). Clone stashes `iu-live-12-15-2023` and `iu-live-12-16-0003` hold IU's originals.
 - **Tests:** Mac 844 passed / 32 skipped, container 866 / 10.
-- **Open idea, not built:** Chrome restores its old tabs on `up` (9 on this start: 4 blank, a `/404`, an old `/edit/`), each costs RAM. `up` could close all but the project tab.
+
+## 2026-12-16 (2) 🗂 `flow_chrome.py up` keeps only the project tab (LIVE `48f1eb99`)
+
+Fix: "ทำต่อเลย ให้ up ปิดแท็บเก่าเหลือแค่แท็บโปรเจกต์".
+
+- **Cause of the pile:** Chrome restores the tabs of the last run and `up` itself opened one more Flow home on top, every time. Chrome's restore setting was left alone: dropping it could cost the Google login (session cookies), not tested.
+- A fresh `up` waits until the tab list is steady and a project tab is there (10 s at most), keeps it and closes the rest; order of preference: `/project/<id>` (the one `up <project url>` names), Flow home, another page, blank, `/edit/` or `/404`. Output: `tab`, `tabs_closed`. `already up` closes nothing (chips and prompt live in the page).
+- **NAS:** first run closed 10 tabs, each later run 1 (the home tab it opens); project page loaded, login kept, `up` ~3 s (was ~1 s). Container +386 MB 15 s after `up` (one reading; +474 MB with 9 tabs earlier the same night), Chrome itself 595 MB PSS.
+- Tests: Mac 852 / 32 skipped, container 874 / 10. Docs: `flow-steps.md` step 0, `flow-browser-env.md` → Environment.
