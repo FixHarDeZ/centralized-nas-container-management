@@ -4153,3 +4153,15 @@ Tests 813 Mac / 835 container. Synced ~11:20 with no open job, scripts + docs, n
 Tests 813 Mac / 835 container. Smoke on the box: the 4 old buttons, 🤖 = Lite, 📝 = Omni 360p, `model … lite --shot 1` works.
 **Closed 2026-12-15 ~12:35 ("จบงาน"):** live = repo `e663b4f1` (dry sync: 0 files differ), no open job, no unpulled live edit, nothing waits for a sync. Left on purpose: clone stashes `iu-live-12-15-pull`, `iu-live-12-15-1109`.
 **Next session:** `/hermes-clip-review`. Watch lines of (3) are still open: first 📝 360p job (AI `done`, `took_min`, `ai-wait` woke IU), first `FORCED sticker`, first pill/sub note. Open from earlier: has Shopee taken the 720p files; does phone Flow offer `720p Upscaled`.
+
+## 2026-12-15 (6) 🛠 — Fix: "ล่าสุดหลังบอร์ดผ่าน ยังถามผมให้กดต่ออยู่เลย" · **live `b86e475f`** (synced 13:08, no open job)
+- **Cause 1, the turn gate was blind at the board:** Hermes appends a `session_meta` row after the answer that ends a session's FIRST turn, and the board tap always sits in that turn. `turn_state` read it as the newest row and answered
+  "a new turn is already running" (logged 9 times on 12-14, 6 on 12-15). rx6500-advice, advice-ultra5-225 and yuedpao-xmas-tee stopped there and Fix typed ok / ต่อ / ต่อ. Now only user / assistant / tool rows count.
+- **Cause 2, what she stopped on:** all three probed Chrome on :9222, found it down (normal: it is closed after every clip) and reported it. `shots` → `next` and the gate's order now say: down is normal, start it yourself, go on.
+- **Cause 3, yuedpao 12:51:** nudged once, she recorded `wait … ทำต่อด้วยชิปที่ตรวจแล้วไหมคะ (ทำต่อ / ยกเลิกช็อตนี้)`, which held the job as Fix's move; he switched to 📝 and delivered from his own file. `clipjob.py wait` now refuses a "shall I go on" while it is
+  IU's move and prints the step (`turngate.wait_refusal`); an unsure chip = `chipcheck.py`. A go-on question with a cost, another model, a policy refusal or a login stays his (the past real waits are tests).
+- Proof: the real chat rows of the three stops replayed through the new code (job state set back to that moment) = `continue` three times; slimcase (in review) still waits. First live 🤖 board tap not seen yet.
+- IU's live edits of 12:51 ported: picker notes as she wrote them; router lines moved to `clip-prompt.md` / `product-image-prep.md` (router 15,358 B). Original = clone stash `iu-live-12-15-1256`.
+- **Fix's answers:** Shopee accepts the 720p files (closed). Phone Flow offers `720p Upscaled` only in an account with Gemini AI Pro (closed; in the pack text and `prompt-pack.md`).
+Tests 823 Mac / 845 container, 0 credits, plugin unchanged, no restart.
+**Watch:** next 🤖 board tap: `agent.log` must show `turn gate: … continues job=` ~12 s after a first-turn stop, or no stop at all; first `wait` refusal; nudges BEFORE the board (`ยังไม่ได้ส่งบอร์ดให้ฟิก`) can now fire in a first turn too. Watch lines of (3) still open.
