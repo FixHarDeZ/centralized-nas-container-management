@@ -4182,3 +4182,21 @@ Fix asked whether `h4ckf0r0day/obscura` (v0.2.9, Rust + V8, own engine, CDP) sho
 - **Obscura blockers for Flow:** no HTML video playback (#1752 open), no download events / files (#1541 open), WebGL null in the standard build, IndexedDB not saved across restarts, cannot open the Chrome profile (Google login would have to move as cookies). It claims a Windows Chrome identity by default: Flow scores each submit with reCAPTCHA Enterprise, and our own rule is no fake fingerprints. Not test-run here.
 
 **Proposed, waits for Fix:** (1) one small launcher script that always uses the route that lives (foreground `terminal`, `python3 -c Popen(start_new_session=True)` that returns at once; not `execute_code`, and not a tracked `background=true`, which the skill already reports as vanishing), `turngate.CHROME` points at it, (2) clean up orphan harness daemons, (3) close Chrome before post as a step in code (today one line in `presenter-post.md`). `longneck-plush` was open during this check.
+
+## 2026-12-16 🧰 One launcher for Flow's Chrome, post closes it, leftover daemons stopped (LIVE `c3c039fd`)
+
+Fix on the three proposals of 12-15 (7): "ทำทั้งหมดเลย แล้วขึ้นระบบให้ด้วย".
+
+- **`flow-driver/scripts/flow_chrome.py up|down|status`** (`45b0e345`, stdlib, one JSON line). `up`: uses a Chrome that answers, refuses a wedged or headless one, starts Xvfb, clears the Singleton locks, starts detached with an env allow-list (no tokens). `down`: CDP `Browser.close`, SIGTERM / SIGKILL as fallback, then stops `browser_harness.daemon` on :9222.
+- **`heavylock`** runs `down --for-post` before `post_presenter` / `product_build` / `build_v5`; an open 🤖 job with a shot at Start or rendering keeps Chrome. The result is `chrome` in the heavy-log `start` row; a failure never stops the build.
+- `turngate.CHROME`, the fallback `next` and every doc line name the launcher.
+- **Live check (00:34, no open job, 0 credits):** `up` 1.1 s, headful 145, Flow project tab loaded (login kept), PPID 1, 0 token variables, 3 old daemons stopped; second `up` = `already up`; `down --for-post` 0.8 s, `exit_type` Normal, 0 daemons, container memory 3217 → 2385 MB. `heavylock.close_chrome()` run by hand = `closed`. Not seen yet: a real post build, a Chrome older than 35 min.
+- **IU's live edits of 12-15 19:45 → 12-16 00:03 ported** (`c3c039fd`), checked against the code first. Not taken as written:
+  - "`autogfx.py gfx` cannot run on a 📦 clip": wrong. It runs on airnub-shaver with `opencv-python-headless<4.11`; without the pin opencv 5 has no `CascadeClassifier`. `layout_probe` now prints the pin instead of a traceback.
+  - "`pack` does not re-check": it repeats every check but the style-word one. `pill` no longer hits `pillow` / `pillar`.
+  - "the board is read from STDIN": `--check` reads `<workdir>/board.txt`.
+  - "a confirmed drift = one `clarify`": on 📝 a drift stays a note (`frame-check.md` → Product identity), the gateway refused that question.
+  - Router lines went to references (router 15359 / 15360 B).
+- Sync: the first try (12-15 19:22) lost SSH after the tests and copied nothing. This one ran detached in the container (`docker exec -d`, log polled). Clone stashes `iu-live-12-15-2023` and `iu-live-12-16-0003` hold IU's originals.
+- **Tests:** Mac 844 passed / 32 skipped, container 866 / 10.
+- **Open idea, not built:** Chrome restores its old tabs on `up` (9 on this start: 4 blank, a `/404`, an old `/edit/`), each costs RAM. `up` could close all but the project tab.
