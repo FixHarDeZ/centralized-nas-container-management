@@ -44,8 +44,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   a free upscale (`references/prompt-pack.md` → Omni 360p), 720p = 3.
   The clip length is the sum of the shots (post adds none): show that total on the board, and mark which option
   fits what is left in the account (`house-rules.md` → Credits).
-- **A use beat may go on the board** (เสียบ, ต่อสาย, ขันสกรู, ประกอบ …: the ban was Veo Lite's, gone 2026-12-15). A beat where the
-  product must meet another object exactly is still the risky one: name it on the ⚠️ line with its hold-and-show สำรอง.
+- **A use beat may go on the board** (เสียบ, ต่อสาย, ขันสกรู, ประกอบ …: the ban was Veo Lite's, gone 2026-12-15). The beat Fix
+  approves is the beat the prompt writes: no hold-and-show สำรอง for it on the ⚠️ line. When a take draws it wrong, hold-and-show is the 🔁 retake.
   `board --check` returns `model_advice`: `omni` (a label / keys / a screen / fine parts, which 360p draws wrong) puts that warning in
   the question; it blocks nothing.
 - **Omni: keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the  control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.

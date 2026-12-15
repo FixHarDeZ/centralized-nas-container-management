@@ -5006,7 +5006,7 @@ def main(argv=None):
             m360 = shot_model(shot(j, a.shot)) == "omni360"
             return out({"ok": True, "shot": a.shot, "next": (
                 "Settings must read Omni 1.2 Flash + 360p and `Generating will use "
-                f"{est_credits(shot(j, a.shot))} credits` (three times that = still 720p: switch first); then " if m360 else "")
+                f"{est_credits(shot(j, a.shot))} credits` (three times that = still 720p, 10 with no Length row = Veo Lite: switch first); then " if m360 else "")
                 + "click Start generation, then clipjob.py submitted"})
         if a.cmd == "submitted":
             submitted(j, a.shot, a.edit_id, a.credits); save(j)
