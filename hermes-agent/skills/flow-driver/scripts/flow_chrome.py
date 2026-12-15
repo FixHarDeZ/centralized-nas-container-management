@@ -11,6 +11,8 @@ a Chrome started there with `subprocess.Popen(..., start_new_session=True)` died
 (advice-a298 12-14). This process exits at once, so Chrome belongs to PID 1 whatever tool ran the command.
 `down` sends CDP `Browser.close` (profile exit_type stays Normal; `pkill` makes the next launch restore every tab), then
 stops the `browser_harness.daemon` processes of that Chrome: 7 were left on 12-15, ~50 MB each in a 4 GB container.
+A fresh start brings back every tab of the last run (9 on 12-16: blanks, a /404, an old /edit/ that bills an edit), so `up`
+keeps the project tab and closes the rest. A Chrome that already runs keeps its tabs: chips and prompt live in the page.
 """
 import argparse
 import base64
@@ -51,12 +53,57 @@ def version(timeout=3):
         return None
 
 
-def pages():
+def targets():
+    """[(id, url)] of the open tabs."""
     try:
         with urllib.request.urlopen(CDP + "/json/list", timeout=5) as r:
-            return [t.get("url", "") for t in json.load(r) if t.get("type") == "page"]
-    except (OSError, ValueError):
+            return [(t["id"], t.get("url", "")) for t in json.load(r) if t.get("type") == "page"]
+    except (OSError, ValueError, KeyError):
         return []
+
+
+def pages():
+    return [u for _, u in targets()]
+
+
+def close_tab(tid):
+    with contextlib.suppress(OSError), urllib.request.urlopen(f"{CDP}/json/close/{tid}", timeout=5) as r:
+        r.read()
+
+
+def tab_rank(url, want=None):
+    """Lower = the better tab to keep. want = the project id `up <url>` named."""
+    path = url.split("?")[0].split("#")[0].rstrip("/")
+    if m := re.search(r"/project/([^/]+)$", path):
+        return 0 if want in (None, m.group(1)) else 2
+    if path == HOME_URL.rstrip("/"):
+        return 1 if want is None else 3
+    if "/edit/" in path or path.endswith("/404"):
+        return 6                             # an open edit page bills a 40+ credit edit on submit
+    return 4 if path.startswith("http") else 5
+
+
+def keep_one_tab(want=None, settle=10):
+    """Wait for the restored tabs to show up, then close all but the best one. -> (url kept, tabs closed)"""
+    end, last, same = time.time() + settle, None, 0
+    while time.time() < end:
+        now = targets()
+        same = same + 1 if now and now == last else 0
+        last = now
+        if same >= 2 and min(tab_rank(u, want) for _, u in now) == 0:
+            break                            # steady for 2 s and the project is there; else wait the whole time
+        time.sleep(1)
+    tabs = targets()
+    if not tabs:
+        return None, 0
+    keep = min(tabs, key=lambda t: tab_rank(t[1], want))      # /json/list = newest first, min() keeps the first of equals
+    for tid, _ in tabs:
+        if tid != keep[0]:
+            close_tab(tid)
+    end = time.time() + 5
+    while len(left := targets()) > 1 and time.time() < end:
+        time.sleep(0.3)
+    return next((u for i, u in left if i == keep[0]), keep[1]), len(tabs) - len(left)
 
 
 def _read(pid, name):
@@ -212,9 +259,12 @@ def up(url=HOME_URL, wait=45):
     if "Headless" in v.get("User-Agent", ""):
         raise SystemExit("this Chrome is headless: Flow rejects every submit. `flow_chrome.py down`, then `up`")
     gone = stop_daemons(keep_ws=v.get("webSocketDebuggerUrl"))
+    if state["chrome"] == "started":
+        m = re.search(r"/project/([^/?#]+)", url)
+        state["tab"], state["tabs_closed"] = keep_one_tab(m and m.group(1))
     tabs = pages()
     return {**state, "browser": v.get("Browser"), "tabs": len(tabs), **({"old_daemons_stopped": gone} if gone else {}),
-            "next": "drive it from browser_exec" + ("; let the project tab load, then close the extra tabs (never the last one)"
+            "next": "drive it from browser_exec" + ("; close the tabs you do not need (never the last one)"
                                                     if len(tabs) > 1 else "")}
 
 

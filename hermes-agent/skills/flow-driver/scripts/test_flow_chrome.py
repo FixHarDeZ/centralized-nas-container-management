@@ -21,7 +21,8 @@ def box(tmp_path, monkeypatch):
     for name, d in (("PROC", "proc"), ("PROFILE", "profile"), ("LOGS", "logs"), ("JOBS", "jobs")):
         monkeypatch.setattr(fc, name, str(tmp_path / d))
     monkeypatch.setattr(fc, "version", lambda timeout=3: None)
-    monkeypatch.setattr(fc, "pages", lambda: [])
+    monkeypatch.setattr(fc, "targets", lambda: [])
+    monkeypatch.setattr(fc.time, "sleep", lambda s, real=fc.time.sleep: real(min(s, 0.01)))
     monkeypatch.setattr(fc, "ensure_display", lambda env: None)
     return tmp_path
 
@@ -147,13 +148,60 @@ def test_up_starts_detached_without_tokens_and_clears_stale_locks(box, monkeypat
                                                               "webSocketDebuggerUrl": WS + "live"})
         return P()
     monkeypatch.setattr(fc.subprocess, "Popen", popen)
-    assert fc.up()["chrome"] == "started"
+    closed = tabs(monkeypatch, OLD)
+    got = fc.up()
+    assert (got["chrome"], got["tab"], got["tabs"], got["tabs_closed"]) == ("started", P1 + "?x=1", 1, 5) and len(closed) == 5
     assert started["start_new_session"] and started["env"]["DISPLAY"] == ":99"
     assert "HERMES_TELEGRAM_BOT_TOKEN" not in started["env"] and "PATH" in started["env"]
     assert {"--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage", f"--user-data-dir={box}/profile"} <= set(started["cmd"])
     assert not any("headless" in a for a in started["cmd"])
     assert not os.path.lexists(box / "profile" / "SingletonLock")
     assert fc.up()["chrome"] == "already up"
+
+
+P1, P2 = "https://flow.google.com/project/aaa-1", "https://flow.google.com/project/bbb-2"
+OLD = ["https://flow.google.com/", P1 + "/edit/e1", "about:blank", "https://flow.google.com/404", P1 + "?x=1", "about:blank"]
+
+
+def tabs(monkeypatch, *reads):
+    """Fake tab list: one entry per read, the last one stays; close_tab takes a tab out of it."""
+    reads = [[(f"t{i}", u) for i, u in enumerate(r)] for r in reads]
+    closed = []
+
+    def targets():
+        cur = reads.pop(0) if len(reads) > 1 else reads[0]
+        return [t for t in cur if t[0] not in closed]
+    t = [0.0]
+    monkeypatch.setattr(fc.time, "time", lambda: t[0])
+    monkeypatch.setattr(fc.time, "sleep", lambda s: t.__setitem__(0, t[0] + s))
+    monkeypatch.setattr(fc, "targets", targets)
+    monkeypatch.setattr(fc, "close_tab", closed.append)
+    return closed
+
+
+@pytest.mark.parametrize("urls,want,kept", [
+    (OLD, None, P1 + "?x=1"),                                    # the project, not its old /edit/ page
+    ([OLD[0], P1 + "/edit/e1", "about:blank"], None, OLD[0]),    # no project tab: Flow's home
+    ([P1, P2], "bbb-2", P2),                                     # `up <project url>` decides between two
+    ([OLD[0], P1], "bbb-2", P1),
+    (["about:blank", "https://accounts.google.com/signin"], None, "https://accounts.google.com/signin"),
+    ([P1], None, P1)])
+def test_one_tab_is_kept(monkeypatch, urls, want, kept):
+    closed = tabs(monkeypatch, urls)
+    assert fc.keep_one_tab(want) == (kept, len(urls) - 1)
+    assert sorted(closed) == sorted(f"t{i}" for i, u in enumerate(urls) if u != kept)
+
+
+def test_a_project_tab_that_shows_up_late_is_not_closed(monkeypatch):
+    tabs(monkeypatch, *[[OLD[0]]] * 4, [OLD[0], "about:blank"], [OLD[0], P1])
+    assert fc.keep_one_tab() == (P1, 1)
+
+
+def test_up_leaves_the_tabs_of_a_running_chrome(box, monkeypatch):
+    closed = tabs(monkeypatch, OLD)
+    monkeypatch.setattr(fc, "version", lambda timeout=3: {"User-Agent": "Chrome/145", "webSocketDebuggerUrl": WS + "live"})
+    got = fc.up()
+    assert got["chrome"] == "already up" and got["tabs"] == len(OLD) and not closed
 
 
 def test_up_refuses_a_wedged_or_headless_chrome(box, monkeypatch):
