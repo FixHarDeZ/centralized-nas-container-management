@@ -7,13 +7,16 @@
 > (known edit ids, roster, last character), `/opt/data/clips/work/<job>` (job workdirs).
 
 ## Credits
-- **Model = Omni 1.2 Flash, 360p unless he picks 720p** (board buttons 📝/🤖 x 360p / 720p; an order that says 720p stands first).
-  Veo 3.1 Lite is off the menu (Fix 2026-12-15: "งาน Omni ดีมากเลย … เอาออกจาก choice ไปเลย"): never offer it, not after a refusal
-  either; `clipjob.py` refuses it. Old Lite jobs still read.
-- 3–10 s a shot, 360p 1 credit/s, 720p 3 (8 s = 8 / 24; 11–15 s bill double: never). Default 8 s a shot; `new` takes the seconds of
-  the board's shot lines, each VO line fills its shot (`vofit --seconds 8,8`). Never its own question; later `clipjob.py model`.
-- 📝: Fix sets the model in his Flow; `ingest` reads it off the file and fixes the shot's model + estimate (7.917 s = he used Lite:
-  take it, never a defect). Shot ≥2 never opens ON the start frame (same room, new framing; SSIM 0.10–0.51, 5 jobs).
+- **Model = his board button (📝/🤖 x Omni 360p/Lite, Fix 2026-12-14); none named: 📝 Omni 360p, 🤖 Veo 3.1 Lite.** Lite: 10 credits per
+  generation, no Length control, every render ~8 s (190 frames = 7.917 s). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
+  --seconds 8,8`), no `--seconds` on `new`. 50 credits/day = 5 Lite shots.
+- **Omni 1.2 Flash:** 3–10 s, 720p 3 credits/s, 360p 1 credit/s (8 s = 24 / 8; `prompt-pack.md` → Omni 360p; 11–15 s bill
+  double: never). Never its own question: an order word (`omni`, `lite`) → `new --model …`, later `clipjob.py model`. A refusal
+  on one model → that shot on the other (`prompt-pack.md`).
+- 📝: Fix sets the model in his Flow; `ingest` reads it off the file (7.917 s = Lite, whole seconds = Omni) and fixes
+  the shot's model + estimate — a Lite file is 8 s by design, never a defect (post cuts its dead tail). Unproven on
+  Lite (⚠️ on the board): chip + product ingredients together. Shot ≥2 never opens ON the start frame (same room,
+  new framing) on either model (SSIM 0.10–0.51, 5 jobs): not a Lite defect.
 - A regen that repeats the same defect = stop and ask (router step 10); a product Flow cannot hold (new game cover,
   rigid rack) is not fixed by rewording: offer 🎬/📦 or a post insert of the real photo.
 - **The board's quota line = `clipjob.py credits` → `line`, verbatim** (Fix 2026-12-05: 12-04 boards quoted a stale

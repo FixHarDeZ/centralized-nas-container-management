@@ -22,7 +22,8 @@ MODES = {
 FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
 CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
 SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
-MODEL = (("omni360", re.compile(r"omni\s*360|360\s*p", re.I)), ("omni", re.compile(r"omni\s*720|720\s*p", re.I)))
+MODEL = (("omni360", re.compile(r"omni\s*360|360\s*p", re.I)), ("omni", re.compile(r"omni", re.I)),
+         ("lite", re.compile(r"\blite\b|veo", re.I)))
 
 
 def tail(text):

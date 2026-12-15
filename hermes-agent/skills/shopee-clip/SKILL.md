@@ -39,7 +39,7 @@ on a face, short 🎬 footage.
 ## Flow of an order
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix
    (no caption = a returning shot until `status` says otherwise).
-   Resume the job that message is about, not from memory.
+   Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
    After a context loss continue from the row's `last` + the workdir, never `session_search`.
    Duplicate check: `grep -i "<most specific type noun>" /opt/data/clips/logs/clip-log.jsonl` (exit 1 = none, no
    `2>/dev/null`), then the BRAND; a hit is confirmed with Fix before any spend (may ride on the ⚠️ line); not a
@@ -57,9 +57,9 @@ on a face, short 🎬 footage.
    `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
    Kids' product used with a child: put `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` in place of 🎬, keep 🧑 / 📦 / ✋ (`references/kids-mode.md`).
    Never guess from the product type (`references/run-mode-gates.md` → Mode cues).
-3. **Length and model are never asked.** Length = the order's, else 8 s. Model = Omni 1.2 at 360p; 720p = his board tap or an
-   order that says 720p (`new --model omni`, first button). Veo Lite is off the menu (Fix 12-15).
-   Costs: `house-rules.md` → Credits.
+3. **Length and model are never asked.** Length = the order's, else 8 s. Model = his board tap; not named: 📝 = Omni 360p,
+   🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names = `new --model …`, first button.
+   Costs: `house-rules.md` → Credits; `prompt-pack.md` → Omni 360p.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; `note` at each stage (state across resets);
    ends with step 12's `deliver`. Any other product reads its
@@ -73,8 +73,7 @@ on a face, short 🎬 footage.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
    More refs: `<workdir>/ref2.jpg …`.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (only one figure = unknown); `shots` refuses without it.
-   A brand / model on the photo that is not the order's = the board's ⚠️ line.
-6. **Storyboard** (`templates/storyboard.md`): N shots (8 s, or 3–10), shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
+6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
    refuses, add its `photo_line`), send the board as its own message (`S/send_status.py`), `clipjob.py board <job>
@@ -92,18 +91,18 @@ on a face, short 🎬 footage.
      face ever shows. Read `references/hands-mode.md` first; step 10 needs `clipjob.py scan` before `ready`.
 7. **Prompts → files.** Write `<workdir>/shots.json` (schema: `scripts/shotbuild.py`); after `new` below,
    `clipjob.py shots <job> --spec <workdir>/shots.json` writes every `shot<K>.txt` with the fixed blocks + runs the pack
-   gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every 🧑 line inside `fits` (8 s = 76–92 chars); `board --check` refuses outside it. A สำรอง on the board's ⚠️ line = write THAT beat, not the risky one
+   gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every 🧑 line inside `fits` (8 s = 76–92 chars); `board --check` refuses outside it. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
    quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Hands ledger: one product name, the same string in every beat, each holder named. Order voice (dialect/persona) binds even if the board's VO omits it. Then:
-   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--seconds 8,6] [--model omni] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
-   Credits: `clipjob.py cost --shots N`; a later switch = `clipjob.py model`; plan `product` = the `--ref` path you passed.
+   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
+   Credits: `clipjob.py cost --shots N` (+ model flags); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
 8. **Who runs Flow = his tap on the board.** `new` reads it, sets production + model and prints `next`; do that now.
    No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`
    (no `fallback` here: it locks out `auto`).
    "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
    Credits short / 📝→🤖 / new plan: `references/prompt-pack.md` → Credits, Switch / reshape.
 9. **Shots.**
-   - 📝 (he runs Flow, sends the file): `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
+   - 📝 (he runs Omni 360p, sends that file): `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
      (quote as received, even cut); no tag in the quote or no reply → `--shot K` (several waiting: ask which, buttons).
      `ingest` sharpens 360p itself (AI, ~28 min); he says "เอาเร็ว" → `clipjob.py ai-skip <job>`. Never send him to another app.
@@ -116,7 +115,6 @@ on a face, short 🎬 footage.
      🤖 file (yours, or Fix sends the mp4): `shotK_raw.mp4` → step 10, never `ingest`.
      Exhaust the driver's retries before `"FALLBACK": true` (flow-driver `references/pitfalls.md` → Upload retry). On FALLBACK: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.
-     His ✅ → `clipjob.py decide <job> K approve`, never before the tap.
 10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
     (idcheck → `ready` → ✅/🔁; never hand-edit the job JSON).
 11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order: copy exactly those. AI still running = do what it prints.

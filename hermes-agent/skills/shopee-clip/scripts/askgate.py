@@ -82,8 +82,8 @@ def verdict(k, ctx):
     if k == "letters":
         return "the choices came out as single letters: pass `choices` as a JSON list of strings, not one string"
     if k == "model":
-        return ("the model is never a question of its own: it is on the board buttons (📝 / 🤖 x Omni 360p / 720p), no word "
-                "from him = Omni 360p; Veo Lite is off the menu. After a file is in, "
+        return ("the model is never a question of its own: it is on the board buttons (📝 / 🤖 x Omni / Lite), no word from "
+                "him = 📝 Omni 360p, 🤖 Lite. After a file is in, "
                 f"`clipjob.py status {job}` shows the model read off it")
     if k == "driver":
         if ctx.get("production"):

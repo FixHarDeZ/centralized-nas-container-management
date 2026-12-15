@@ -62,7 +62,7 @@ nothing to attach in Ingredients. `--shot` is a resend of prompts only — the r
   verbatim, `ingest … --caption "<his caption>"` (or `--tries N`); no count = unknown, never 1. Fix never captions
   (0/5, 12-10): the 📝 'รับแล้ว' note carries `🔢 1/2/3/4+ รอบ` buttons (removed and restored 12-12 on Fix's word);
   a tap → `clipjob.py tries <job> --tap "<text>"`, Fix saying a count → `clipjob.py tries <job> N`. `clipjob.py genrate
-  [--since D]` = gens per approved shot by model (🤖 attempts + 📝 tries).
+  [--since D]` = gens per approved shot by model (🤖 attempts + 📝 tries) — the Lite vs Omni measure (2026-12-10).
 - **`ready --raw` takes the path `ingest` printed** (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent:
   `assemble-check` echoes what `ready` recorded, so a cache path hands back the file BEFORE any repair you do to it.
 - **Confirm the bytes before you ingest.** A reply that names a video but saved no file is not a submission:
@@ -113,22 +113,22 @@ The portraits come from the main account: one crop per roster name from the Char
 under exactly the roster name. No portrait on disk = say so in the header message's follow-up and ask Fix which
 account he is on; never swap in another character silently. A face attached as a plain image holds less well
 than a saved character (unmeasured here): for a multi-shot 🧑 clip keep all shots on ONE account, and chain
-from the previous shot's last frame as usual. The model line in the header (Omni 1.2 Flash,
-360p or 720p) is what Fix sets in either account; a job mixing resolutions names it per shot. Do NOT follow a pack with a settings restatement: the header carries the model
+from the previous shot's last frame as usual. The model line in the header (`Veo 3.1 Lite · 720p · x1`, or
+Omni 1.2 Flash, 720p or 360p, when Fix picked it) is what Fix sets in either account; a job mixing models names it per shot. Do NOT follow a pack with a settings restatement: the header carries the model
 line and every shot message carries `9:16 · <model> · <N> วิ · <credits>`, so a follow-up line earns its place only with what the pack
 does not say — the ≥5 min gap between submits, the per-shot credit estimate, a quota line he asked for.
 
 ## Credits
-Fix's own submits spend his Flow credits like 🤖. `ingest` reads the length off his file (3 credits/s,
-at 360p 1/s) and records that estimate with `credits_est`, so the clip-log row has a number (it was
+Fix's own submits spend his Flow credits like 🤖. `ingest` reads the model off his file (Lite = 7.917 s → 10;
+Omni = whole seconds → 3/s, at 360p 1/s) and records that estimate with `credits_est`, so the clip-log row has a number (it was
 `null` on six 📝 jobs of 11-19..22). A different real figure from Fix: `ingest --credits N`.
 Credits short after his 🤖 tap ("Credit ไม่พอ"): `production <job> prompt` + `pack`; his figure beats the board's.
 
-## Omni 360p = the default of every job, 📝 and 🤖 (Fix 2026-12-15)
-`new` sets it by itself (1 credit/s: 8 s = 8) unless his order or his board button said 720p. It follows beats well and keeps
+## Omni 360p = the default of every 📝 job (Fix 2026-12-14)
+Fix runs Omni at 360p when he generates himself. `new` / `production … prompt` sets it by itself
+(1 credit/s: 8 s = 8) unless his order or his board button named another; 🤖 defaults to Lite. It follows beats better than Lite and keeps
 face, hair and Thai speech; small print comes out wrong (a bezel logo read "ANAS") and a thin rod the prompt had not
-named was lost. An upscale sharpens a wrong detail, it does not repair it:
-a product sold on a label, keys or a screen gets a warning in the board question, and 720p is the second button.
+named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **CapCut is out of the flow** (Fix: "capcut เลิกใช้ใน flow เราไปเลยนะ"): never name it, offer it or ask for it. Measured on three clips, its
   export lost about half of the fine detail and showed frames twice. The 720p file comes from Flow's free `720p Upscaled` download
   (same frame of advice-a298: far sharper than `ingest`'s own scaling), else he sends the 360p file as it is and `ingest` scales it (next bullet).
@@ -146,17 +146,22 @@ a product sold on a label, keys or a screen gets a warning in the board question
 - 📝: the pack tells Fix to set `360p`. A raw 360x640 (`ingest` scales it) and Flow's `720p Upscaled` are both taken.
 - 🤖: IU sets 360p and saves Flow's free `720p Upscaled` copy herself (0 credits): `submitted` prints the
   command; `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
-- An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used 720p →
-  `clipjob.py model <job> omni --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
+- An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →
+  `clipjob.py model <job> omni|lite --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
 - **Read the error dialog yourself with a vision call before telling Fix anything about credits.** The gateway's
   auto-description of a Thai screenshot inverted `คุณจะได้รับเครดิตคืน` into "will NOT receive a refund" once,
   and the wrong number then went out as a status line that had to be retracted. A policy refusal
   (`การสร้างนี้อาจละเมิดนโยบายของเรา`) IS refunded: it costs nothing, and the answer is never "budget N extra credits".
-- **There is no second model to move the shot to** (Omni 1.1 left Flow 12-05, Lite left the flow 12-15; 360p ↔ 720p is the same
-  model): never an unchanged retry, go straight to the cause below.
-- **The trigger is in what you attached OR what the prompt SAYS.** Attachments first: a person portrait attached as an Ingredient rather than a Character
+- Lite stays on the menu for this very case (Fix 2026-12-15: removed for an hour, put back: "ลืมนึกถึงกรณี gen ไม่ได้ติดนโยบาย").
+- **First move = the model, not the prompt: ask Fix to switch that shot to the OTHER model** (Lite ↔ Omni 1.2;
+  Settings → model; same prompt, same chips; the cost of the switch in the question), then back for the next shot —
+  Flow keeps the last model per project. Record it: `clipjob.py model <job> omni|omni360|lite --shot K` (+ `pack --shot K`
+  when the header must change); his file's length corrects it anyway at `ingest`. ps2-hdd-175-pres shot 2
+  (2026-11-24): every retry refused on Omni 1.2 (80 min), Omni 1.1 rendered first time (1.1 left Flow 12-05).
+- **Refused on BOTH models = the model is not the variable — the trigger is in what you attached OR
+  what the prompt SAYS.** Attachments first: a person portrait attached as an Ingredient rather than a Character
   chip is the usual image-side culprit — drop it, describe the presenter in the prompt with the gender stated
   explicitly, rewrite, then `clipjob.py pack <job> --shot K` (prompt only: refs and character portrait are not
   re-sent). When every attachment is clean the trigger is TEXT-level, and Flow's safety filter reads the Thai

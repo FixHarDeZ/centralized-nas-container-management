@@ -14,7 +14,7 @@ change (new opened `/edit` id, new character used, new settings saved).
   "project_id": "b618e7a8-...",
   "project_name": "Shopee Affiliate",
   "updated": "2026-10-26",
-  "video_defaults_saved": { "aspect": "9:16", "x": "x1", "model": "Omni 1.2 Flash", "resolution": "360p" },
+  "video_defaults_saved": { "aspect": "9:16", "x": "x1", "model": "Veo 3.1 Lite" },
   "confirm_before_generating": "Never",
   "character_roster": ["น้องมิ้นท์", "น้องมิลค์", "น้องมายด์", "น้องมุก", "น้องพีช", "น้องออม"],
   "last_character_used": "น้องมุก",
@@ -51,9 +51,9 @@ Rules
   the current order — the seconds AND the x1–x4 count come back stale, and the
   `x` saved in this file did not stop the panel opening on `x2` — so the only
   trustworthy read is the credits line: it must equal the shot's expected figure ×
-  generation count (`clipjob.py cost <job>`: Omni 1.2 Flash at 360p (`omni360`) = 1 cr/s,
-  8 for an 8 s x1 order; at 720p (`omni`) = 3 cr/s, 24). The model tile must
-  read the shot's model (`clipjob.py status <job>` → `model`) and the seconds must
+  generation count (`clipjob.py cost <job>`: Veo 3.1 Lite = 10 per generation, no Length
+  control; Omni 1.2 Flash 720p = 3 cr/s, e.g. 24 for an 8 s x1 order; `omni360` = 360p, 8 for 8 s). The model tile must
+  read the shot's model (`clipjob.py status <job>` → `model`) and, on Omni, the seconds must
   equal the shot's `seconds` in the job. If the line differs from the expected figure with the
   right model/seconds/resolution/x1, do NOT keep adjusting: quote the line to Fix and wait. Adjust every tile until
   it lands there, and quote only that final figure. Read checked state off

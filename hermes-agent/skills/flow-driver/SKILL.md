@@ -32,8 +32,8 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
   Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped --why "…"`.
 - **Model check before every `reserve`:** panel model = the shot's (`clipjob.py status` → `model`); credit line =
-  `clipjob.py cost <job>` (`omni360` 1/s, `omni` = 720p 3/s). A fresh project opens on 720p (30 cr):
-  switch to 360p BEFORE typing (`references/flow-browser-env.md` → Model check, Omni 360p); `reserve` cannot see it.
+  `clipjob.py cost <job>` (Lite 10, no Length; Omni 3/s, `omni360` 1/s). A fresh project opens on Omni (30 cr):
+  switch BEFORE typing (`references/flow-browser-env.md` → Model switch, Omni 360p); `reserve` cannot see it.
 - **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
   attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.
