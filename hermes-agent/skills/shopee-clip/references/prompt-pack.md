@@ -63,6 +63,8 @@ nothing to attach in Ingredients. `--shot` is a resend of prompts only — the r
   (0/5, 12-10): the 📝 'รับแล้ว' note carries `🔢 1/2/3/4+ รอบ` buttons (removed and restored 12-12 on Fix's word);
   a tap → `clipjob.py tries <job> --tap "<text>"`, Fix saying a count → `clipjob.py tries <job> N`. `clipjob.py genrate
   [--since D]` = gens per approved shot by model (🤖 attempts + 📝 tries) — the Lite vs Omni measure (2026-12-10).
+- **`ingest` refuses the quote** (cut tag, other job): read K and the job off the `[ช็อต K · job]` tag and rerun with `--shot K`, one-shot jobs too. No tag = ask, never guess.
+- **A prompt changed after `pack`** = `clipjob.py pack <job> --shot K`; plain `pack` refuses a packed shot.
 - **`ready --raw` takes the path `ingest` printed** (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent:
   `assemble-check` echoes what `ready` recorded, so a cache path hands back the file BEFORE any repair you do to it.
 - **Confirm the bytes before you ingest.** A reply that names a video but saved no file is not a submission:
@@ -132,7 +134,7 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - **CapCut is out of the flow** (Fix: "capcut เลิกใช้ใน flow เราไปเลยนะ"): never name it, offer it or ask for it. Measured on three clips, its
   export lost about half of the fine detail and showed frames twice. The 720p file comes from Flow's free `720p Upscaled` download
   (same frame of advice-a298: far sharper than `ingest`'s own scaling), else he sends the 360p file as it is and `ingest` scales it (next bullet).
-- **AI upscale of his raw 360p file** (Fix 2026-12-15, `scripts/ai_upscale.py`, 0 credits, ~28 min per 8 s clip, several shots one after
+- **AI upscale of his raw 360p file** (Fix 2026-12-15, `scripts/ai_upscale.py`, 0 credits, ~28–48 min per 8 s clip, several shots one after
   another). `ingest` puts a plain 720p in place at once, starts the AI in the background and tells Fix the minutes itself; the same
   file turns sharper in place when it is done. Go on with `ready` and the next shot's start frame. Every shot approved → `clipjob.py ai-wait <job>` with
   `terminal(background=true, notify_on_complete=true, persist_on_release=true)`, end the turn, and it wakes you: `assemble-check`, post, deliver in that turn.

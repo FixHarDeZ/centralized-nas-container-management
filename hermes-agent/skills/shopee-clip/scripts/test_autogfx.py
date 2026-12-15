@@ -398,3 +398,17 @@ def test_boxes_held_falls_back_to_vision_on_a_leak(monkeypatch):
     assert d["how"] == "vision" and "backdrop" in d["why"] and d["boxes"][0][1] == [72, 473, 547, 1062]
     a.held = False                                              # ✋ / 📦 / scalecheck: hue boxes as before
     assert "how" not in ag.cmd_boxes(a) and ag.cmd_boxes(a)["boxes"][0][1] == [0, 0, 620, 900]
+
+
+def test_an_opencv_without_the_face_cascade_names_the_pin(monkeypatch):
+    """12-15: opencv 5 has no CascadeClassifier; the bare traceback was noted as 'autogfx cannot run on a 📦 clip'."""
+    import sys
+    import types
+
+    import pytest
+    monkeypatch.setitem(sys.modules, "cv2", types.ModuleType("cv2"))
+    s = importlib.util.spec_from_file_location("layout_probe_nocascade", os.path.join(HERE, "layout_probe.py"))
+    lp = importlib.util.module_from_spec(s)
+    s.loader.exec_module(lp)
+    with pytest.raises(SystemExit, match="opencv-python-headless<4.11"):
+        lp.faces(np.zeros((8, 8, 3), np.uint8))

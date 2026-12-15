@@ -91,11 +91,11 @@ on a face, short 🎬 footage.
      face ever shows. Read `references/hands-mode.md` first; step 10 needs `clipjob.py scan` before `ready`.
 7. **Prompts → files.** Write `<workdir>/shots.json` (schema: `scripts/shotbuild.py`); after `new` below,
    `clipjob.py shots <job> --spec <workdir>/shots.json` writes every `shot<K>.txt` with the fixed blocks + runs the pack
-   gates — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every 🧑 line inside `fits` (8 s = 76–92 chars); `board --check` refuses outside it. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
+   gates (a gate line = fix the spec, rerun) — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every 🧑 line inside `fits` (8 s = 76–92 chars); `board --check` refuses outside it. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
    quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Hands ledger: one product name, the same string in every beat, each holder named. Order voice (dialect/persona) binds even if the board's VO omits it. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
-   Credits: `clipjob.py cost --shots N` (+ model flags); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed. workdir = `/opt/data/clips/work/<job>`
+   Credits: `clipjob.py cost --shots N` (+ model flags); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed.
 8. **Who runs Flow = his tap on the board.** `new` reads it, sets production + model and prints `next`; do that now.
    No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`
    (no `fallback` here: it locks out `auto`).
@@ -105,7 +105,7 @@ on a face, short 🎬 footage.
    - 📝 (he runs Omni 360p, sends that file): `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
      Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
      (quote as received, even cut); no tag in the quote or no reply → `--shot K` (several waiting: ask which, buttons).
-     `ingest` sharpens 360p itself (AI, ~28 min); he says "เอาเร็ว" → `clipjob.py ai-skip <job>`. Never send him to another app.
+     `ingest` sharpens 360p itself (AI, 28–48 min); he says "เอาเร็ว" → `clipjob.py ai-skip <job>`. Never send him to another app.
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
      vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
      Fix's cache path. A `🔢 N รอบ · ช็อต K · <job>` tap → `clipjob.py tries <job> --tap "<text>"`. Rules: `references/prompt-pack.md`.

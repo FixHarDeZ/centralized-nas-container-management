@@ -2943,6 +2943,8 @@ def test_shotbuild_writes_every_shot_from_the_owner_files_in_order(tmp_path):
                                                            "shot 2: 🧑 shot needs `vo`"]
     assert shotbuild.style_word_hits(one, b) == []
     assert shotbuild.style_word_hits(one + "\nA caption under her hand.", b) == ["caption"]
+    assert shotbuild.style_word_hits(one + "\nA neck pillow on the shelf by the pillar.", b) == []   # 12-15: product nouns
+    assert shotbuild.style_word_hits(one + "\nA pill badge beside her.", b) == ["pill"]
 
 
 def test_shotbuild_refuses_a_missing_fixed_block(tmp_path, monkeypatch):

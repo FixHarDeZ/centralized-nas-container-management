@@ -72,7 +72,7 @@ CHEST_RE = re.compile(
     r"|\b(?:hold|held|lift|rais|bring|keep|show)\w*\b[^.;\n]{0,80}\b(?:at|near|against|in front of|to)\s+(?:her|his|the)\s+chest\b",
     re.I)
 CHEST_NOT = re.compile(r"\b(?:never|not|above|higher than|instead of)\b[^.;\n]{0,60}$", re.I)
-STYLE_WORDS = re.compile(r"caption|label|pill|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
+STYLE_WORDS = re.compile(r"caption|label|pill(?!ow|ar)|ป้าย|font|ฟอนต์|subtitle|link below", re.I)
 
 
 def _read(path):

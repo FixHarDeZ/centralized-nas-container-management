@@ -7,15 +7,18 @@ face cascade.
    `W/scene1_raw.mp4`, the product picture to `W/ref1.jpg`, write `W/plan.json`:
    `{"scenes":[{"video":"scene1_raw.mp4","script":"<VO line exactly as on the board>","pills":[{"text":"<EN ≤2 words>","start":0.4,"end":2.2}]}],"xfade":0,"seam_whoosh":false,"model":"auto","trim":"auto","product":"ref1.jpg"}`
 2. **Subs + pills** (1–2 min, background it and poll):
-   `uv run -q --with faster-whisper --with numpy --with pillow --with pythainlp python S/post_presenter.py W/plan.json --workdir W --out W/out.mp4`
+   `uv run -q --with faster-whisper --with numpy --with pillow --with pythainlp python S/post_presenter.py W/plan.json --workdir W --out out.mp4`
+   (`--out` is taken from `--workdir`: the bare name; a relative `W/out.mp4` becomes `W/W/out.mp4` and ffmpeg dies with exit 254).
    `notes` in `W/report.json` are settled, only `flags` are open. `NOTE: pill … moved` is fine.
 3. **Graphics:** `uv run -q --with numpy --with pillow --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/autogfx.py gfx W/out.mp4 --report W/report.json --out W/gfx.json --product W/ref1.jpg`
    One sparkle sticker and no headline is a valid plan. Empty plan (`deliver` refuses it): `--headline "<EN ≤2 words>@<t0>-<t1>"` on a
    clear window, or the hand element of `presenter-graphics.md` step 0b.
-   A pill the post script reports as `DROPPED` (her face fills its band) is placed as a headline here, never left out. Close-up
+   A pill the post script reports as `DROPPED` (her face fills its band) is placed as a headline here, never left out. A close-up
+   presenter (her face fills the frame) = expect that: pass `--headline` on the FIRST `gfx` run, in the background (2–3 min). Close-up
    clips leave few clear windows: try a headline on a short window (≈0.8 s) at the clip's start first, then candidate windows
    in turn, keeping the first `graphics_layer.py --check` that prints `layout OK` (a headline over the face is refused there).
    Each candidate is one `gfx` + one `--check` run; run them in sequence within one terminal call, not in parallel.
+   No window passes and the log says `headline … left out`: keep the forced sticker (`layout OK`), never place the headline by hand, and name the lost pill in deliver's `--notes`.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
 5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <hero source> --times 2.0,4.0,6.5 --out <workdir>/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),
@@ -31,5 +34,7 @@ face cascade.
    read: does the product match REF in every tile. A person at a tile's edge is the presenter.
    A vision read can misdescribe REF itself (the same photo read as open and as closed on two passes). Before writing `drift:` for a tile, look at `ref1.jpg` alone once and compare that single view with the tile; a drift the reference view does not confirm is not a drift, and a real one goes into `--identity drift:<what>@<s>`, never silently dropped.
    Shot 1's `idcheck` sheet and the postsheet can disagree on the same product: the `drift:` text you ship is the one you verified against REF, not the first read.
+   Name EVERY drifting tile, not only the first one the read gives (a missing brand mark in most tiles and another body shape in one tile = two findings).
+   A drift is no question to Fix on a 📝 job: ship with `--identity "drift:<what>@<s>"`, the same in `--notes`, and say it in the one line to him; never a silent `match`.
 7. **Deliver** (router step 12). A `check_delivery` warning about an older job's cover is not this job's failure: read the file it names before blocking on it. `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
    repeat the spoken opener (a refusal names the earlier line it matched: write another angle, rerun with the same other flags); a render on another model than the board's goes in `--notes`.

@@ -198,6 +198,9 @@ question is a coordinate.
   ~28 min AI sharpen. Already started: `clipjob.py ai-skip <job>` leaves the plain 720p copy.
 - `ready` leaves the shot `in_review` and `assemble-check` refuses until each one is `approved`: his ✅ → `decide <job> K approve`.
 
+- `ready` with `pass=false` (scale, identity) still went to Fix with its ✅/🔁: no second `clarify` with the same flags (his ✅ cancels it). End the turn, act on his tap.
+- The scale gate compares with the LARGEST size on the job: a range (S–XL) gets the XL figure and a smaller one fails. Give `clipjob.py size` the size the board shows.
+
 The frame checks above first. `clipjob.py idcheck
 <job> K --raw <file>` → ONE vision call on its sheet: its `ask_vision` + the frame-check questions (Flow
 text, sub band, scale, planned action). Then `clipjob.py ready <job> K --raw <file> --frame pass|flag:<what>

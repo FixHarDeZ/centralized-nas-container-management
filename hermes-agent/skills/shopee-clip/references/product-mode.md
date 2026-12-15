@@ -30,6 +30,9 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   across the two lines differently; the `say` can stay as long as the pacing needs.
 - `vo_end` must land in `DUR−3 … DUR−1.6`. Fit it from stdout as the gameplay skill does (`--from-take`
   costs 0 requests).
+- **8 s single shot (the common 📦 order): the window is 5.0–6.4 s, so the whole script is ~2 phrases ≈ 70 Thai chars**
+  (≈14 ch/s from Gemini, lead 0.10, gap 0.30). A 4-phrase, ~80-char script landed at vo_end 10.2 s on an 8 s clip and
+  had to be re-taken. Count the phrases before the first take, and read `vo_end` off stdout before building.
 - **Size the script to that window BEFORE the first take.** On a 10 s clip the window is 1.4 s wide, and
   Gemini's real rate runs under the char-rate estimate (the first phrase often lands ~7–9 ch/s), so a 5–6
   phrase script overshoots by seconds and `--from-take` cannot buy it back (tempo ≤1.07 +
@@ -79,6 +82,9 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
 - The VO pause gate scales with length (`vo_gates.gap_need`: one gap >0.25 s per 5 s of VO, so 2 on a 10 s
   clip, 4 on 20 s). `VO GATE WARN: N gaps > 0.25s, need M …` is therefore real: widen a `gap_after` to ≥0.30
   via `--from-take` (0 requests) before asking Fix. Never re-cut a verified VO just to silence it.
+- **`autogfx.py gfx` works on a 📦 clip with no person** (checked on airnub-shaver: it places the graphics and logs `no face found`). `cv2 has no attribute 'CascadeClassifier'` = a run
+  without the pin: `uv run -q --with numpy --with pillow --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/autogfx.py gfx …`.
+  Never write `gfx.json` by hand for it. The subs sit at y ~274–432 there: a headline goes near y 480, inside the safe box (y 192–832).
 - `graphics_layer.py out.mp4 gfx.json final.mp4 --report <workdir>/report.json --check` runs the layout
   check only and exits without writing the output — render with the same command minus `--check`.
 - **`deliver` refuses an empty graphics plan on any Flow-mode clip** (`graphics plan is empty — graphics are
@@ -139,6 +145,9 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   decorative parts vs bottom over functional parts) and take the verdict's choice; then set the `avoid` top
   from graphics_layer's own rect math — `y + size×1.3 + 12` — because `--check` measures the headline
   with that padding and fails on the few px an eyeballed rect misses.
+- **Cover hero must be a raw shot frame from `hero_pick.py`, never an ffmpeg grab:** `deliver` refuses a frame of the
+  finished clip, and a plain `ffmpeg -ss … -frames:v 1` frame is of unknown origin to it. Run
+  `hero_pick.py <shotK_raw.mp4> --times <t1,t2,t3> --out hero.jpg` (needs `numpy` and `pillow`) and point the cover spec's `hero` at it.
 - Proven end-to-end through deliver on the first real hands run (build → 2 headlines placed by the method
   above → cover) and on a pure 📦 clip with no hands (VO → build → sticker + headline → poster cover →
   deliver).

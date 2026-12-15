@@ -41,6 +41,8 @@ CASC = None
 def faces(img):
     global CASC
     if CASC is None:
+        if not hasattr(cv2, "CascadeClassifier"):   # opencv 5 dropped it; a bare traceback read as "cannot run on 📦" (12-15)
+            sys.exit("this opencv has no face cascade: rerun the same command with --with 'opencv-python-headless<4.11'")
         CASC = cv2.CascadeClassifier(cv2.data.haarcascades + "haarcascade_frontalface_default.xml")
     g = cv2.equalizeHist(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY))
     f = CASC.detectMultiScale(g, 1.1, 5, minSize=(90, 90))

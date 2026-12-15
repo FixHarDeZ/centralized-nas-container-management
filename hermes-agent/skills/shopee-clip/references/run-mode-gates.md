@@ -38,6 +38,8 @@ asked for.
 ## Board stamp
 - **Order of calls:** `board.txt` → `board --check` → paste its `credits_line` into the 💳 line verbatim (a `warning` says when it is not) →
   send → stamp → his tap → `new` (refuses until his answer is stamped) → `size` → `shots.json` → `shots` (refuses without `size`) → driver.
+- **An order length Flow has no button for (9 s):** Omni offers 4/6/8/10 s, Lite ~8 s. Plan the nearest one `board --check` accepts, and the same
+  N stands in the board header, the shot line `[P N วิ]`, `vofit --seconds N` and the `approval_question`: they differ = fix the board, not the question.
 - **Partial revision** (one concrete edit named, the rest of the clarify timed out): apply it, re-send + re-stamp the
   board, ask approval once; never wait for a fuller edit order that may not come. A question a `note` already
   answers is left out of the re-ask.
