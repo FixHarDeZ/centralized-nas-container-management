@@ -26,7 +26,7 @@ images are ads, review screenshots or crops.
   packed or failed, a `clarify` that timed out, his own "หยุดก่อน", or a `clipjob.py wait <job> "<what only he can
   give>"`. That `wait` is for a real question only (a photo, a fact, a choice); a turn budget, a render still running
   or "ทำต่อรอบหน้า" is not one and does not hold the gate, and "ทำต่อไหม" while it is your move is refused with the step to
-  do. Chrome down on :9222 after the board is normal, not a stop: start it and go on (12-15: 3 jobs stopped there).
+  do. Chrome down on :9222 after the board is normal, not a stop: `flow_chrome.py up` and go on (12-15: 3 jobs stopped there).
   Fix taking the gen over in words ("ส่ง prompt มาเดี๋ยวผม gen เอง") is your move too: `production <job> prompt` + `pack`
   (`prompt-pack.md`), and so is a shot<K>.txt edited after its pack (`pack --shot K`).
 

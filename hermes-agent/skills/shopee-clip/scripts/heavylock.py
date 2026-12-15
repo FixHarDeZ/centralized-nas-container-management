@@ -12,6 +12,8 @@ lived only in the skill text.
   names the holder. Rerun the same command later; do not start a different heavy job meanwhile.
 - Every run appends to HEAVY_LOG: a "start" row, and an "end" row with seconds and peak RSS (self +
   children). A "start" with no "end" = that run was killed (OOM or timeout).
+- The post builds (POST) first close Flow's Chrome (flow-driver scripts/flow_chrome.py down --for-post): it shares
+  the same 4 GB. Kept while a 🤖 shot is at Start or rendering. Never stops the build; the "start" row says what it did.
 - The lock directory missing (workstation, tests) = no lock, no log.
 """
 import atexit
@@ -20,12 +22,29 @@ import fcntl
 import json
 import os
 import resource
+import subprocess
 import sys
 import time
 
 LOCK = os.environ.get("HEAVY_LOCK", "/opt/data/clips/heavy.lock")
 LOG = os.environ.get("HEAVY_LOG", "/opt/data/clips/logs/heavy-log.jsonl")
+POST = ("post_presenter", "product_build", "build_v5")
+FLOW_CHROME = os.environ.get("FLOW_CHROME_PY") or os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "flow-driver", "scripts", "flow_chrome.py")
 _fd = None
+
+
+def close_chrome():
+    """One line of what happened to Flow's Chrome. Any failure is a note, never a stopped build."""
+    try:
+        p = subprocess.run([sys.executable, FLOW_CHROME, "down", "--for-post"], capture_output=True, text=True, timeout=60)
+        got = json.loads(p.stdout) if p.returncode == 0 else {"chrome": f"not closed: {(p.stderr or p.stdout).strip()[-150:]}"}
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        got = {"chrome": f"not closed: {e}"[:200]}
+    if got["chrome"] != "was down":
+        print(f"NOTE: Flow's Chrome {got['chrome']} before post" + (f" ({', '.join(got['why'])})" if got.get("why") else
+              "; `flow_chrome.py up` starts it again"), file=sys.stderr)
+    return got["chrome"]
 
 
 def _log(row):
@@ -70,7 +89,7 @@ def acquire(name, wait_s=None):
     os.pwrite(fd, json.dumps(me, ensure_ascii=False).encode(), 0)
     _fd = fd
     os.environ["HEAVY_LOCK_HELD"] = "1"
-    _log({"ev": "start", **me})
+    _log({"ev": "start", **me, **({"chrome": close_chrome()} if name in POST else {})})
 
     def done():
         _log({"ev": "end", "pid": me["pid"], "name": name, "s": round(time.time() - t0, 1), "peak_mb": peak_mb()})

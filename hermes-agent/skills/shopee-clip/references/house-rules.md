@@ -65,7 +65,7 @@
 - **`note` is refused after `deliver`** (`REFUSED: job <x> is delivered`): put a wrap-up in a `send_status.py` line.
 - **Called off (`เลิกทำ` / `หยุด` / `พอแล้ว`):** `clipjob.py cancel`, no clip-log row. There is no cancel control in Flow:
   a queued render may still finish server-side, so say so. Record the abort (edit ids opened, the reason) in the
-  flow-state file, close Chrome with CDP `Browser.close` (pkill only when CDP is dead), verify `:9222` is gone, and
+  flow-state file, close Chrome (`flow-driver` `flow_chrome.py down`), and
   report spend honestly ("unreadable" is not 0).
 
 ## Talking to Fix

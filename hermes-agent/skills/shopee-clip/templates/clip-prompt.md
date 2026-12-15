@@ -6,7 +6,9 @@
 > card, the ON-SCREEN TEXT block, the anti-repeat clause and the Visual style / location / Rules lines from the files
 > that own them, writes every `shot<K>.txt` and runs the pack gates; a failed gate = fix the spec and run it again,
 > never edit the shot files by hand. This template below is what the builder lays out: read it for what each part
-> means, not to copy. Fit each VO line before the board: `clipjob.py vofit "<line 1>" "<line 2>" --seconds 8,6`.
+> means, not to copy. `presenter` = "the attached character chip — " + the look from `pick-character`'s output,
+> word-for-word (a generic "Thai woman, wavy hair" draws another face and the gate refuses it; IU 2026-12-15).
+> Fit each VO line before the board: `clipjob.py vofit "<line 1>" "<line 2>" --seconds 8,6`.
 
 > **Text-free (2026-11-05, wording cleaned 2026-11-16):** Flow renders NO on-screen text. Every prompt carries the "ON-SCREEN TEXT: NONE" block from `references/presenter-post.md` and names no caption, label, pill, font or CTA wording anywhere else: Flow draws what the prompt describes (hatari-s14m1 shot 2). EN pills and Thai subs are added in post by `scripts/post_presenter.py`.
 

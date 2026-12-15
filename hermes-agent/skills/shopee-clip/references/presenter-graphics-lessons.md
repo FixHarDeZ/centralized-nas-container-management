@@ -30,4 +30,4 @@
 3. send_clip.py for the video
 4. send_copy_buttons.py for hashtags and basket link
 5. send_photo.py for the cover
-6. kill Chrome (`pkill -f '[c]hrome-flow'`), then check with curl; pkill may return SIGTERM even when it works
+6. `python3 /opt/data/skills/flow-driver/scripts/flow_chrome.py down`

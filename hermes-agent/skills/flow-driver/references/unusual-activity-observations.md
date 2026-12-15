@@ -7,7 +7,7 @@ Facts from one run; the cause is still unconfirmed.
 - Retry about 7 minutes later, with the same chip and prompt setup, failed the same way.
 - A `Failed` card keeps its text on the page after the prompt box clears, so a text check for 'unusual activity' can match an old card. Compare card counts before and after a submit.
 - Deciding next step: this matches the 'pace submits' section. Stop after one retry and report, rather than retrying in a loop.
-- Candidate fixes Fix may choose, none verified here: close Chrome with CDP Browser.close and relaunch; clear flow.google.com and accounts.google.com site data and re-login manually (YouTube UrTutor, 2026-05-23, describes this for an Ultra account, not PRO; it needs a human login).
+- Candidate fixes Fix may choose, none verified here: `flow_chrome.py down`, then `up`; clear flow.google.com and accounts.google.com site data and re-login manually (YouTube UrTutor, 2026-05-23, describes this for an Ultra account, not PRO; it needs a human login).
 
 ## Picker and upload recipe that worked on the narrow-check desktop layout (1280 px)
 - Open the picker with `button[aria-label="Add ingredients to the prompt box"]`.

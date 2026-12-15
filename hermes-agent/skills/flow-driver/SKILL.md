@@ -50,7 +50,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 
 **Fallback is decided by clipjob, not by you.** It fires on the first `unusual activity`, the second submit
 failure in the job, or the second `trouble` on the same step. When an output says `"FALLBACK": true`:
-1. Stop touching Flow and close Chrome with CDP `Browser.close`.
+1. Stop touching Flow, `flow_chrome.py down`.
 2. Send Fix one line: the reason, credits spent, shots left (taken from the output).
 3. Run `clipjob.py pack <job>`.
 
@@ -71,5 +71,5 @@ Retrying by hand after a fallback, outside clipjob, is exactly what produced the
 - clipjob enforces ≥300 s between submits across all jobs. Fill the wait with the review of the previous shot.
 - Chrome plus Flow in this 4 GB container: close every other tab, and run no whisper or render while Chrome
   holds a heavy page.
-- End of the run (or a fallback): CDP `Browser.close`, then verify `curl -s http://127.0.0.1:9222/json/version`
-  returns nothing.
+- Chrome: only `python3 /opt/data/skills/flow-driver/scripts/flow_chrome.py up` / `down`, never your own launch.
+  `down` at the end of the run or on a fallback.

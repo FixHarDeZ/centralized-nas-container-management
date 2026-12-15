@@ -20,8 +20,8 @@ SAME_MAX = 3                           # nudges on one unchanged job state since
 JOB_MAX = 10                           # nudges in one job's life
 FLOW_MODES = ("presenter", "product", "hands")
 # 12-15: rx6500, ultra5-225 and yuedpao all stopped on "CDP down", the normal state after the last clip closed Chrome
-CHROME = ("Chrome down on :9222 is normal (it is closed after every clip): start it yourself (flow-driver "
-          "references/flow-browser-env.md, run order step 1)")
+CHROME = ("Chrome down on :9222 is normal (post closes it): start it yourself, "
+          "`python3 /opt/data/skills/flow-driver/scripts/flow_chrome.py up` (flow-browser-env.md, run order step 1)")
 FIX_STATES = ("in_review", "packed", "failed")      # waits on his ✅/🔁, his Flow run, his call on spent credits
 
 NOT = r"(?<!ไม่ต้อง)(?<!อย่า)(?<!ไม่)(?<!ห้าม)"       # "ไม่ต้องหยุดรอ" is a go

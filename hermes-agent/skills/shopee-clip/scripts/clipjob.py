@@ -5203,7 +5203,7 @@ def main(argv=None):
                 return out({**summary(j), "FALLBACK": True, "pack_shots": todo,
                             **({"asked_fix_regen": asked} if asked is not None else {}),
                             "next": f"stop driving Flow; tell Fix in one line (reason, credits spent, shots left); "
-                                    f"close Chrome; clipjob.py pack {a.job}"})
+                                    f"flow-driver flow_chrome.py down; clipjob.py pack {a.job}"})
             save(j)
             return out({**summary(j), "FALLBACK": False, **({"asked_fix_regen": asked} if asked is not None else {})})
         if a.cmd == "fallback":

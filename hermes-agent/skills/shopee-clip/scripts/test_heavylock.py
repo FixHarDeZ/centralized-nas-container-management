@@ -47,3 +47,39 @@ def test_killed_run_leaves_a_start_without_end_and_frees_the_lock(tmp_path):
 def test_no_lock_dir_means_no_lock(tmp_path):
     rc, out, _ = run(tmp_path / "missing", 0)
     assert rc == 0 and out.strip() == "False"
+
+
+def post_run(tmp, script, name="post_presenter"):
+    fake = tmp / "fake_chrome.py"
+    fake.write_text(script)
+    env = dict(os.environ, HEAVY_LOCK=str(tmp / "heavy.lock"), HEAVY_LOG=str(tmp / "log.jsonl"), FLOW_CHROME_PY=str(fake))
+    env.pop("HEAVY_LOCK_HELD", None)
+    p = subprocess.run([sys.executable, "-c", f"import heavylock;print(heavylock.acquire({name!r}))"], cwd=HERE, env=env,
+                       capture_output=True, text=True)
+    assert p.returncode == 0 and p.stdout.strip() == "True"
+    return p.stderr, json.loads(open(tmp / "log.jsonl").readline())
+
+
+def test_post_closes_flows_chrome_first(tmp_path):
+    err, row = post_run(tmp_path, "import sys, json; assert sys.argv[1:] == ['down', '--for-post']; print(json.dumps({'chrome': 'closed'}))")
+    assert row["chrome"] == "closed" and "flow_chrome.py up" in err
+
+
+def test_post_says_why_chrome_was_kept(tmp_path):
+    err, row = post_run(tmp_path, "print('{\"chrome\": \"kept\", \"why\": [\"j shot 2 submitted\"]}')", "build_v5")
+    assert row["chrome"] == "kept" and "j shot 2 submitted" in err
+
+
+def test_a_failed_close_never_stops_the_build(tmp_path):
+    err, row = post_run(tmp_path, "raise SystemExit('still answers')")
+    assert "still answers" in row["chrome"] and "NOTE" in err
+
+
+def test_whisper_checks_leave_chrome_alone(tmp_path):
+    err, row = post_run(tmp_path, "raise SystemExit('must not run')", "detect_repeats")
+    assert "chrome" not in row and err == ""
+
+
+def test_the_launcher_is_where_heavylock_looks():
+    import heavylock
+    assert os.path.isfile(heavylock.FLOW_CHROME)
