@@ -17,7 +17,7 @@ shots.json:
   "size": "palm-sized: the whole charger fits inside her closed hand, shorter than her fingers",   # words, no digits
 
   "shots": [
-    {"actions": ["(0-2 วิ) … holds it beside her cheek, at shoulder height, label facing the camera", "(2-4 วิ) …"],
+    {"actions": ["(0-2 วิ) … holds it beside her cheek, at shoulder height, front side to the camera", "(2-4 วิ) …"],
      "hands": ["left = …; right = …; products = …", "…"],          # one per action (🧑/✋)
      "vo": "the Thai line, spoken in this shot",                     # 🧑 only
      "extra": ["optional extra lines for this shot only"]}
@@ -130,7 +130,7 @@ def spec_problems(spec, mode, n_shots):
     chest = [] if mode != "presenter" or os.environ.get("CLIPJOB_CHEST_OK") else chest_hits(spec)
     if chest:
         probs.append(f"the product is written at chest height ({'; '.join(chest[:4])}): the subtitles sit there. Write "
-                     "`beside her cheek, at shoulder height or higher, label facing the camera` (clip-prompt.md → Where "
+                     "`beside her cheek, at shoulder height or higher, front side to the camera` (clip-prompt.md → Where "
                      "she holds the product). Only a product too big to lift that high (a PC case, an open laptop): "
                      "CLIPJOB_CHEST_OK=1")
     lift = liftrule.spec_why(spec) if mode in ("presenter", "hands") and not os.environ.get(liftrule.OVERRIDE) else ""

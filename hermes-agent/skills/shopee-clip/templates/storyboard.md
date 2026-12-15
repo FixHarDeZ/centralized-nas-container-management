@@ -194,6 +194,8 @@ each**, 4 buttons max. A timeout = ONE re-ask of the same question, then zero sp
 5. [R/P 4s] flat bags stacked neatly in the wardrobe, presenter smiles - before/after card
 
 ## Character pick (🧑)
+- **Each `pick-character` run is a fresh roll** (`--seed <int>` / `--male` only, never a job id): run it once and keep that name for the board,
+  `new --character` and the look line in `shots.json`; a second run leaves the board with a face the job no longer uses.
 - **The look line in shots.json's `presenter` = the RECORDED look**, never re-described from the portrait:
   `pick-character` prints it as `look` (`characters/female.txt` for women, `male.txt` for men: `name | face, hair`).
   Write `The presenter is the attached character chip — <look>, wearing <outfit>`; `shots`/`pack`/`reserve` refuse

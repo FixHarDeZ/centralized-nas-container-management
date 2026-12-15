@@ -35,6 +35,8 @@ once with buttons before the board; never silently break the rule, and never sil
 asked for.
 
 ## Board stamp
+- **Order of calls:** `board.txt` → `board --check` → paste its `credits_line` into the 💳 line verbatim (a `warning` says when it is not) →
+  send → stamp → his tap → `new` (refuses until his answer is stamped) → `size` → `shots.json` → `shots` (refuses without `size`) → driver.
 - **Partial revision** (one concrete edit named, the rest of the clarify timed out): apply it, re-send + re-stamp the
   board, ask approval once; never wait for a fuller edit order that may not come. A question a `note` already
   answers is left out of the re-ask.

@@ -18,15 +18,18 @@ face cascade.
    Each candidate is one `gfx` + one `--check` run; run them in sequence within one terminal call, not in parallel.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
-5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <approved raw file> --times 2.0,4.0,6.5 --out W/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),
-   where `<approved raw file>` is the job's own shot file (`<workdir>/shotK_aN.mp4`, the `ready` source), NEVER `W/scene1_raw.mp4`
-   (the post copy): `deliver` refuses a cover whose hero comes from that copy, and the cover then needs a second run.
+5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <hero source> --times 2.0,4.0,6.5 --out <workdir>/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),
+   where `<hero source>` is the exact file `clipjob.py assemble-check` printed (the approved 720x1280 copy, e.g. `shotK_raw_720.mp4`), NEVER the `ready` raw `shotK_raw.mp4` and never `W/scene1_raw.mp4` (the post copy). `deliver` refuses a hero from any other path ("not a raw shot") and the cover then needs a second run; put `hero.jpg` in the workdir, not `W/`, so `cover_spec.json`'s `hero` matches. Run `hero_pick` once with the right source.
    Give `cover_spec.json` the same absolute hero path,
    `W/cover_spec.json`, `uv run --with pillow python S/make_poster_cover.py W/cover_spec.json --out W/cover.jpg` (`poster-cover.md`).
    Never a frame of `final.mp4`: it carries the sub and the pill, `deliver` refuses it.
    `make_poster_cover` needs `title` as a list of 1–2 lines; a bare string fails with `title needs 1 or 2 lines`. Minimum spec: `{"hero":"<abs hero.jpg>","title":["<product, short>","<one benefit>"],"sub":"<2–4 words>","chips":["…","…"],"theme":"auto"}`. Then `cover_check.py <spec>` (pixels, no vision; a hero-only cover needs no vision call).
    `hero_pick.py` runs under `--with numpy` too (plain `--with pillow` fails with `No module named numpy`).
+   `cover_check.py` needs OCR: run it as `uv run -q --with pillow --with numpy --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/cover_check.py <spec>` (plain `uv run --with pillow` dies with `No module named 'rapidocr_onnxruntime'`).
+   `make_poster_cover.py` writes `cover_sheet.jpg` next to the cover: look at it once, the cover is the only output a viewer sees before the clip.
 6. **Identity:** `uv run --with pillow python S/postsheet.py W/final.mp4 --out W/postsheet.jpg --ref W/ref1.jpg --every 1.5`, one vision
    read: does the product match REF in every tile. A person at a tile's edge is the presenter.
+   A vision read can misdescribe REF itself (the same photo read as open and as closed on two passes). Before writing `drift:` for a tile, look at `ref1.jpg` alone once and compare that single view with the tile; a drift the reference view does not confirm is not a drift, and a real one goes into `--identity drift:<what>@<s>`, never silently dropped.
+   Shot 1's `idcheck` sheet and the postsheet can disagree on the same product: the `drift:` text you ship is the one you verified against REF, not the first read.
 7. **Deliver** (router step 12). A `check_delivery` warning about an older job's cover is not this job's failure: read the file it names before blocking on it. `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
    repeat the spoken opener (a refusal names the earlier line it matched: write another angle, rerun with the same other flags); a render on another model than the board's goes in `--notes`.

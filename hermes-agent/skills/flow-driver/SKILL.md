@@ -27,7 +27,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   `references/pitfalls.md`. Tool-call cap: `references/session-cuts.md`. Flow-UI production facts moved from the
   house rules: `references/flow-production-notes.md`.
 - To SEE a page region (chip row, zoom for vision): `scripts/cdp_shot.py <out.jpg> <x> <y> <w> <h> [scale]` to a
-  file — never `Page.captureScreenshot` through a tool result (its base64 costs tens of thousands of tokens).
+  file — never `Page.captureScreenshot` through a tool result (huge base64).
 - **TRIAL (Fix 2026-11-24, next 🧑 / ✋ order only): a scene plate before shot 1** — Image tab, 0 credits,
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
   Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped --why "…"`.
@@ -38,15 +38,15 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.
 
-## The wrap — each step has its clipjob call
+## The wrap (run order: `flow-browser-env.md` → One-shot desktop run order)
 | Flow step | clipjob call |
 |---|---|
 | right before clicking Start generation for shot K | `S/clipjob.py reserve <job> K --wait`. Exit 4 = pacing: it slept ≤150 s (the terminal tool times out at 180 s), so run the same command again. Exit 1 = a rule refused: shot K-1 not rendered, shot K-1 in review with a failed gate (wait for Fix's ✅/🔁), or a regen Fix has not approved. **Never click Start on a non-zero exit.** |
 | the submit went out (two signals: prompt cleared + button state) | `clipjob.py submitted <job> K [--credits N]` — add `--edit-id <id>` only when the real id is already known |
 | the shot's tile is opened on its own `/edit/<id>` | `clipjob.py edit-id <job> K <id>` |
-| Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order (Omni 1.1 before any prompt edit) |
+| Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order |
 | a picker, chip, upload or CDP step failed (overlay empty, wrong chip, screenshot timeout) | `clipjob.py trouble <job> --step <picker\|chip\|upload\|cdp\|download> --reason "…"` |
-| downloaded | `clipjob.py idcheck <job> K --raw <file>`, one vision read of it, then `ready <job> K --raw <file> --frame pass\|flag:<what> --identity match\|drift:<what>`. `pass: true` = the review went to Fix (`in_review`), not passed: `decide`, then `assemble-check` prove it |
+| downloaded (never `ingest` it) | `clipjob.py idcheck <job> K --raw <file>`, one vision read of it, then `ready <job> K --raw <file> --frame pass\|flag:<what> --identity match\|drift:<what>`. `pass: true` = the review went to Fix (`in_review`), not passed: `decide`, then `assemble-check` prove it |
 
 **Fallback is decided by clipjob, not by you.** It fires on the first `unusual activity`, the second submit
 failure in the job, or the second `trouble` on the same step. When an output says `"FALLBACK": true`:
