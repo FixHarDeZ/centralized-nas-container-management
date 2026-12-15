@@ -4,7 +4,8 @@
 product best, run `clipjob.py photo <job> --use <img>` and go on to the board. It paints out the price badges OCR can read
 (not ฿ or Thai alone: crop such a badge off when one cut does it, else leave it), writes
 `ref1.jpg`, and gives the one 📎 line for the board (ad card / small picture). Text, logo, badge, model or hand left in the
-picture: the prompt gets a line saying those graphics are not part of the product (`shots` adds it). Never ask for a cleaner
+picture: the prompt gets a line saying those graphics are not part of the product (`shots` adds it); the board never says a label was
+removed unless a pixel step removed it. Never ask for a cleaner
 photo and never wait for one; a better one he sends later replaces it (`photo --use` again).
 Ask him only when no picture shows the product, it shows a different product / variant than the order, or a real child
 is on it in every picture (a child's pixels never go to Flow):

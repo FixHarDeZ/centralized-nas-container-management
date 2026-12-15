@@ -76,7 +76,7 @@ on a face, short 🎬 footage.
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
-   refuses, add its `photo_line`), send the board as its own message (`S/send_status.py`), `clipjob.py board <job>
+   refuses, add `photo_line`, `credits_line`), send the board as its own message (`S/send_status.py`), `clipjob.py board <job>
    --hook-id <id>` (EVERY board sent), then ONE `clarify` = its `approval_question`, word for word: approve + who runs Flow + model
    in one tap (`references/run-mode-gates.md` → Board stamp, partial revision).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).

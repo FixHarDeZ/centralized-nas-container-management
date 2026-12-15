@@ -19,6 +19,9 @@ MARK = "[SYSTEM: clip-continue"        # clipjob.SYSTEM_RE matches it: never a b
 SAME_MAX = 3                           # nudges on one unchanged job state since Fix's last message
 JOB_MAX = 10                           # nudges in one job's life
 FLOW_MODES = ("presenter", "product", "hands")
+# 12-15: rx6500, ultra5-225 and yuedpao all stopped on "CDP down", the normal state after the last clip closed Chrome
+CHROME = ("Chrome down on :9222 is normal (it is closed after every clip): start it yourself (flow-driver "
+          "references/flow-browser-env.md, run order step 1)")
 FIX_STATES = ("in_review", "packed", "failed")      # waits on his ✅/🔁, his Flow run, his call on spent credits
 
 NOT = r"(?<!ไม่ต้อง)(?<!อย่า)(?<!ไม่)(?<!ห้าม)"       # "ไม่ต้องหยุดรอ" is a go
@@ -32,7 +35,12 @@ GIVE_RE = re.compile(r"ไอยู.{0,12}(?:gen|เจน|กด|รัน|ท�
 # a `wait` that names no need of Fix: the turn's own budget, work still running, or "shall I go on?" about work he
 # approved (cear-wipes 12-14 19:58: "ให้ทำซับ/กราฟิก/ปก/แคปชันต่อไหม หรือ deliver ตามนี้เลย" held the job as a wait on him)
 NOT_FIX_WAIT_RE = re.compile(r"budget|in progress|next turn|รอบถัดไป|รอบหน้า|(?:พิมพ์|ตอบ|สั่ง)\W{0,3}(?:ทำ|ไป)?ต่อ|"
-                             r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้ย|มั๊ย|หรือ)|deliver\s*(?:ตาม|เลย|ไหม|ได้)", re.I)
+                             r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้ย|มั๊ย|หรือ)|"
+                             r"deliver\s*(?:ตาม|เลย|ไหม|ได้)", re.I)
+# yuedpao-xmas-tee 12-15 12:51, before Start: "ทำต่อด้วยชิปที่ตรวจแล้วไหมคะ (ทำต่อ / ยกเลิกช็อตนี้)". A go-on question that
+# carries a cost, another model, a refusal or a login is his to answer
+GO_ON_RE = re.compile(r"(?:ทำ|ไป)ต่อ[^/|]{0,60}?(?:ไหม|มั้ย|มั๊ย)|\(\s*(?:ทำ|ไป)ต่อ\s*/", re.I)
+HIS_RE = re.compile(r"ไม่พอ|(?:gen|เจน)\s*(?:ใหม่|ซ้ำ)|\+\s*\d+\s*เครดิต|นโยบาย|policy|ล็อกอิน|log\s*in|\blite\b|\bomni\b", re.I)
 # his words mean the open job even when they do not name it ("ใช่ทำต่อให้จบเลย" 12-14 was read as another subject)
 ABOUT_RE = re.compile(r"(?:ทำ|ไป|เดินหน้า|งาน)\s*ต่อ|^\s*(?:(?:ใช่|โอเค|ได้|ok|เอา|ครับ|เลย)\s*)*ต่อ|(?:ทำ|เอา)?ให้(?:จบ|เสร็จ)|ลุย", re.I)
 REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")            # clipjob.REVISE_RE: a board answer that is not a go
@@ -100,14 +108,24 @@ def iu_step(j):
         return (f"ช็อต {k} จองคิว gen ไว้ ยังไม่ยืนยันว่ากด",
                 f"shot {k} is reserved and not confirmed sent. Look at the Flow session first: already sent -> "
                 f"`clipjob.py submitted {job} {k}`; not sent -> finish the chips + prompt and press Start ONCE "
-                "(a second press costs credits again)")
+                "(a second press costs credits again). A chip you are not sure of: flow-driver scripts/chipcheck.py names it; "
+                "wrong or missing -> clear the box and attach again, nothing is spent before Start")
     if st == "submitted":
         return (f"ช็อต {k} gen แล้ว ยังไม่ได้ส่งให้รีวิว",
                 f"shot {k} was submitted: wait for the render, download it, idcheck / scan, then "
                 f"`clipjob.py ready {job} {k}` sends it to Fix. Do not submit again")
     return (f"ช็อต {k} ยังไม่ได้ gen",
-            f"shot {k} is approved for Flow and not sent: flow-driver steps (chips, prompt from shot{k}.txt, "
+            f"shot {k} is approved for Flow and not sent. {CHROME}; then the flow-driver steps (chips, prompt from shot{k}.txt, "
             f"`clipjob.py reserve {job} {k}`, Start once, `submitted`), then download, idcheck / scan, `ready`")
+
+
+def wait_refusal(j, text):
+    """`clipjob.py wait` that asks Fix for nothing while the job is IU's move: the order to do instead, else None."""
+    step = iu_step(j)
+    if not step or not asks_nothing(text):
+        return None
+    return ("this asks Fix nothing only he can give: his board tap already covers going on. Do it now, in this turn: "
+            f"{step[1]}. A real `wait` names the photo, fact or choice between costs you need from him")
 
 
 def signature(j):
@@ -158,9 +176,14 @@ def fix_gens(j, said, epoch):
     return False
 
 
+def asks_nothing(text):
+    """A `wait` text that needs nothing only Fix can give."""
+    return bool(NOT_FIX_WAIT_RE.search(text) or (GO_ON_RE.search(text) and not HIS_RE.search(text)))
+
+
 def waits_on_fix(j, since, epoch):
     """A `wait` recorded after Fix's last message names something only he can give."""
-    return any(e["msg"].startswith("wait:") and epoch(e["ts"]) >= since and not NOT_FIX_WAIT_RE.search(e["msg"][5:])
+    return any(e["msg"].startswith("wait:") and epoch(e["ts"]) >= since and not asks_nothing(e["msg"][5:])
                for e in j.get("events") or [])
 
 

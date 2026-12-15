@@ -56,6 +56,11 @@ Selectors and verification signals for the asset picker. All confirmed against t
    overlay text the script prints can be stale), then click the tile and its `Add to prompt`.
 4. Verify with the DOM (the chip row in the live box) and `chipcheck.py`, not with repeated vision reads of one picture.
 
+## Desktop picker at 1280 px (run 2026-12-15, confirmed coordinates)
+- The trigger sat at about (327, 697). The character rows render below the viewport inside the list: `scrollTop = scrollHeight` on every scrollable `.cdk-overlay-container` element brings the tail (น้องพลอย at about y 567 after scroll) into view. Read the row's rect after scrolling, then one real click, then `Add to prompt` in the preview pane.
+- A chip in the live box can be correct-looking but unidentified: read its `img` `alt` and rect and require it to sit INSIDE the box (its rect at the prompt bar's y, not a picker tile). Do not conclude "attached" from a chip whose rect is in the list.
+- Close with CDP Escape and confirm the overlay text is empty before the next step; a click that lands on the backdrop closes the picker silently.
+
 ## Desktop-layout upload (1280 px viewport, confirmed)
 - Open the picker with a real click on the `Add ingredients to the prompt box` trigger (re-read its rect first; it sat at about (359, 700) at 1280 px).
 - The upload control is the leaf SPAN whose innerText is exactly `Upload media`, inside the picker's side-nav footer. The project-level `Add media` menu's `Upload` item does NOT open a file input: a DOM query after it returned nodeId 0. Use the picker's span.

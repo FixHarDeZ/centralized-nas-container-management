@@ -143,7 +143,8 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
   drops repeated frames (`copies_cut`, back to 24 fps) before it reads model, seconds and credits (`scripts/adtail.py`); `ready` refuses a take that
   still ends on the card, `deliver` a black tail. A card it missed: cut the file at the last real frame with ffmpeg, `ingest` that, note the job.
 - Name every thin part (rod, strap, hook) in the prompt's structure block.
-- 📝: the pack tells Fix to set `360p`. A raw 360x640 (`ingest` scales it) and Flow's `720p Upscaled` are both taken.
+- 📝: the pack tells Fix to set `360p`. A raw 360x640 (`ingest` scales it) and Flow's `720p Upscaled` are both taken. On the phone that choice shows
+  only in an account with Gemini AI Pro (Fix 2026-12-15).
 - 🤖: IU sets 360p and saves Flow's free `720p Upscaled` copy herself (0 credits): `submitted` prints the
   command; `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
 - An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →

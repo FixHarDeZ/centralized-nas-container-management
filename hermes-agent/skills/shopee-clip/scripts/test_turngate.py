@@ -150,6 +150,35 @@ def test_shall_i_go_on_is_no_wait_on_fix():
     assert ask(rec("pending", events=[{"ts": "150", "msg": real}]))["allow"]
 
 
+YUEDPAO = ("Flow: ช็อต 1 ยังไม่ได้กด Start (0 เครดิต). แนบน้องพลอยได้แล้ว แต่ยืนยันชิปในช่องพรอมป์ไม่ได้ชัด และยังไม่ได้แนบ ref1 "
+           "(ภาพเสื้อ) ทำต่อด้วยชิปที่ตรวจแล้วไหมคะ (ทำต่อ / ยกเลิกช็อตนี้)")
+
+
+def test_shall_i_go_on_before_start_is_no_wait_on_fix():
+    """yuedpao-xmas-tee 12-15 12:51, word for word: nothing was sent yet and the go was already his."""
+    res = ask(rec("submitting", events=[{"ts": "150", "msg": "wait: " + YUEDPAO}]))
+    assert "chipcheck.py" in res["continue"]
+
+
+@pytest.mark.parametrize("real", [
+    "คลิปเสร็จแล้วแต่ไม่มีที่วาง pill/headline บนช็อต 1: จะให้ใส่ pill ทับบริเวณขอบบน, ให้ไอยู gen ใหม่ 1 ช็อต (~8 เครดิต), หรือยกเลิกงานนี้?",
+    "เปลี่ยนเป็นน้องมุกยังทำในงานนี้ไม่ได้ — ส่ง prompt ของน้องมิ้นท์ให้ใช้ต่อ (ส่งซ้ำแล้ว) หรือให้ไอยูเปิดงานใหม่ sleep-lace-2 ให้น้องมุกพร้อมขออนุมัติบอร์ดใหม่?",
+    "ไม่มี render ขึ้นในโปรเจกต์: รอต่อ / ถือว่าไม่ผ่านแล้ว gen ใหม่ (+10 เครดิต) / ฟิกเช็คใน Flow เอง",
+    "เครดิตเหลือ 4 ไม่พอ ทำต่อด้วย Lite พรุ่งนี้ไหมคะ", "Flow ปฏิเสธเพราะนโยบาย ทำต่อด้วย Lite ไหมคะ (ทำต่อ / ยกเลิก)",
+    "Flow ให้ล็อกอิน Google ใหม่ ต้องใช้รหัสจากมือถือฟิก"])
+def test_the_real_waits_of_the_past_still_hold(real):
+    assert ask(rec("pending", events=[{"ts": "150", "msg": "wait: " + real}]))["allow"]
+    assert tg.wait_refusal(rec("pending"), real) is None
+
+
+def test_wait_refuses_shall_i_go_on_at_once(live, capsys):
+    live.put(rec("submitting", shots=[{"k": 1, "state": "submitting", "attempts": [], "seconds": 8}], workdir="/nonexistent"))
+    assert cj.main(["wait", "al14", YUEDPAO]) != 0
+    assert "submitted al14 1" in capsys.readouterr().err
+    assert not [e for e in cj.load("al14")["events"] if e["msg"].startswith("wait:")]
+    assert tg.wait_refusal(rec("in_review"), YUEDPAO) is None               # his move already: nothing to order
+
+
 @pytest.mark.parametrize("text,about", [("ใช่ทำต่อให้จบเลย", True), ("โอเค ต่อ", True), ("ลุยเลย", True), ("ทำให้เสร็จ", True),
                                         ("ต่อ", True), ("ต่อเน็ตบ้านยังไง", True), ("วันนี้อากาศเป็นไง", False),
                                         ("ขอรูปแมวหน่อย", False)])
@@ -287,6 +316,25 @@ def test_turn_state_a_new_message_means_the_turn_is_not_over(live):
     assert not cj.turn_state("s")["ended"]
     live.rows(("user", "ต่อ", None, None), ("assistant", "", call("ls"), None))
     assert not cj.turn_state("s")["ended"]
+
+
+def test_turn_state_reads_past_the_session_meta_row(live):
+    """Hermes writes a `session_meta` row right after the answer that ends a session's FIRST turn. The board tap always
+    sits in that turn: 2026-12-15 rx6500 / ultra5-225 / yuedpao all stopped there, the gate read "a new turn is already
+    running" and Fix typed "ต่อ" each time."""
+    tap = json.dumps({"responses": [{"status": "answered", "user_response": "ผ่าน + ให้ไอยูกด 🤖 (Omni 360p ≈8 เครดิต)"}]})
+    first = (("user", "ทำคลิป shopee 8 วิ", None, None), ("tool", tap, None, "clarify"),
+             ("assistant", "", call("clipjob.py shots al14"), None), ("tool", "{}", None, "terminal"),
+             ("assistant", "ยังไม่ได้ gen … ถ้าฟิกโอเค ไอยูจะเปิด Chrome", None, None), ("session_meta", "", None, None))
+    live.put(rec("pending"))
+    live.rows(*first)
+    assert cj.turn_state("s")["ended"] and "reserve al14 1" in cj.turn_gate("s")["continue"]
+    live.rows(*first, ("user", "ok", None, None))                           # he typed inside the pause: his turn runs
+    assert cj.turn_gate("s") == {"allow": True, "why": "a new turn is already running"}
+
+
+def test_the_order_to_gen_says_chrome_down_is_hers_to_start():
+    assert "start it yourself" in ask(rec("pending"))["continue"]
 
 
 def test_turn_gate_end_to_end_counts_before_it_is_sent(live, capsys):

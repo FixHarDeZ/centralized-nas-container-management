@@ -1282,8 +1282,10 @@ def turn_state(session, db=None):
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
         try:
+            # Hermes appends a `session_meta` row after the answer that ends a session's first turn, the one the board
+            # tap sits in: read as the newest row it looked like "a new turn is already running" (12-15, 3 jobs)
             rows = c.execute("SELECT role, content, tool_calls, tool_name, timestamp FROM messages WHERE session_id=? "
-                             "ORDER BY id DESC LIMIT 600", (session,)).fetchall()
+                             "AND role IN ('user', 'assistant', 'tool') ORDER BY id DESC LIMIT 600", (session,)).fetchall()
         finally:
             c.close()
     except sqlite3.Error:
@@ -2052,7 +2054,8 @@ def prompt_messages(job, k, total, prompt, seconds, chain="", model="omni"):
 
 
 # CapCut left the flow (Fix 2026-12-14: "capcut เลิกใช้ใน flow เราไปเลย"): its export blurs and repeats frames (adtail.py)
-UPSCALE_TIP = ("ตอนโหลดจาก Flow เลือก 720p Upscaled (ฟรี ชัดสุด) ถ้าไม่มีให้เลือก ส่งไฟล์ 360p มาได้เลย "
+UPSCALE_TIP = ("ตอนโหลดจาก Flow เลือก 720p Upscaled (ฟรี ชัดสุด มีเฉพาะบัญชีที่มี Gemini AI Pro) ถ้าไม่มีให้เลือก "
+               "ส่งไฟล์ 360p มาได้เลย "
                "ไอยูขยายให้เองค่ะ")
 
 
@@ -3793,8 +3796,15 @@ def cmd_shots(j, spec_path):
     warns = {k: w for k, w in shotbuild.negation_warnings(spec).items() if k in ks}
     return {"job": j["job"], "wrote": [os.path.join(j["workdir"], f"shot{k}.txt") for k in ks],
             **({"warnings": warns} if warns else {}),
-            **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": ("clipjob.py pack (📝) / reserve (🤖)" if ok else
+            **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": (shots_next(j) if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
+
+
+def shots_next(j):
+    if j.get("production") != "auto":
+        return "clipjob.py pack (📝) / reserve (🤖)"
+    return (f"skill flow-driver, now, in this turn: {turngate.CHROME}; then chips, prompt, `clipjob.py reserve`, Start once. "
+            "Fix's tap covers all of it: no status report, no \"shall I go on?\"")
 
 
 def cmd_pack(j, only, no_send, no_start_frame=False):
@@ -5143,6 +5153,8 @@ def main(argv=None):
             return out({"job": a.job, "plate": p, "next": "reserve shot 1 (Video tab, credit line = clipjob.py cost)"})
         if a.cmd in ("note", "wait", "stage"):
             need_open(j)
+            if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text)):
+                raise Refused(no)
             if a.cmd == "stage":
                 j["stage"] = a.text
             log(j, f"{a.cmd}: {a.text}"); save(j)
