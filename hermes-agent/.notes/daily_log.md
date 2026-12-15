@@ -4145,3 +4145,9 @@ Tests 813 Mac / 835 container. Synced ~11:20 with no open job, scripts + docs, n
 **Watch:** first board with the new buttons; first 🤖 job that takes Omni 360p by default (the Flow project may still open on Lite: the panel must read `Omni 1.2 Flash`); a use beat (เสียบ / ขันสกรู) on Omni; the next policy refusal.
 **Second sync `77490c0b`:** a use beat on the board carries no hold-and-show สำรอง any more (step 7 would have written the สำรอง and the clip would not match the board he approved); hold-and-show = the 🔁 retake.
 `reserve` also says "10 credits = the panel is still on Veo Lite". The plugin runs `clipjob.py` as a subprocess, so no gateway restart is needed.
+
+## 2026-12-15 (5) ↩️ — Fix: "เอาให้มี Lite เหมือนเดิมดีกว่าลืมนึกถึงกรณี gen ไม่ได้ติดนโยบาย" · **live `e663b4f1`** (undoes (4))
+- `ca978946` and `77490c0b` reverted: buttons, defaults, seconds, Lite gates and `literule.py` are back as of `d75e4f24`; the diff against it is only IU's ported live edits. The Watch list of (4) is void.
+- `prompt-pack.md` → Flow refuses a generation now says why Lite stays. No job ran in between, 0 credits.
+- Dropped with the revert: the buttons pricing the board's real seconds (Omni still shows n x 8 s). Can come back on its own if Fix orders odd lengths.
+Tests 813 Mac / 835 container. Smoke on the box: the 4 old buttons, 🤖 = Lite, 📝 = Omni 360p, `model … lite --shot 1` works.
