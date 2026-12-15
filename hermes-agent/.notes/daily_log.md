@@ -4154,7 +4154,7 @@ Tests 813 Mac / 835 container. Smoke on the box: the 4 old buttons, 🤖 = Lite,
 **Closed 2026-12-15 ~12:35 ("จบงาน"):** live = repo `e663b4f1` (dry sync: 0 files differ), no open job, no unpulled live edit, nothing waits for a sync. Left on purpose: clone stashes `iu-live-12-15-pull`, `iu-live-12-15-1109`.
 **Next session:** `/hermes-clip-review`. Watch lines of (3) are still open: first 📝 360p job (AI `done`, `took_min`, `ai-wait` woke IU), first `FORCED sticker`, first pill/sub note. Open from earlier: has Shopee taken the 720p files; does phone Flow offer `720p Upscaled`.
 
-## 2026-12-15 (6) 🛠 — Fix: "ล่าสุดหลังบอร์ดผ่าน ยังถามผมให้กดต่ออยู่เลย" · **live `b86e475f`** (synced 13:08, no open job)
+## 2026-12-15 (6) 🛠 — Fix: "ล่าสุดหลังบอร์ดผ่าน ยังถามผมให้กดต่ออยู่เลย" · **live `b86e475f`** (synced ~13:08)
 - **Cause 1, the turn gate was blind at the board:** Hermes appends a `session_meta` row after the answer that ends a session's FIRST turn, and the board tap always sits in that turn. `turn_state` read it as the newest row and answered
   "a new turn is already running" (logged 9 times on 12-14, 6 on 12-15). rx6500-advice, advice-ultra5-225 and yuedpao-xmas-tee stopped there and Fix typed ok / ต่อ / ต่อ. Now only user / assistant / tool rows count.
 - **Cause 2, what she stopped on:** all three probed Chrome on :9222, found it down (normal: it is closed after every clip) and reported it. `shots` → `next` and the gate's order now say: down is normal, start it yourself, go on.
@@ -4165,3 +4165,8 @@ Tests 813 Mac / 835 container. Smoke on the box: the 4 old buttons, 🤖 = Lite,
 - **Fix's answers:** Shopee accepts the 720p files (closed). Phone Flow offers `720p Upscaled` only in an account with Gemini AI Pro (closed; in the pack text and `prompt-pack.md`).
 Tests 823 Mac / 845 container, 0 credits, plugin unchanged, no restart.
 **Watch:** next 🤖 board tap: `agent.log` must show `turn gate: … continues job=` ~12 s after a first-turn stop, or no stop at all; first `wait` refusal; nudges BEFORE the board (`ยังไม่ได้ส่งบอร์ดให้ฟิก`) can now fire in a first turn too. Watch lines of (3) still open.
+**Correction:** the box had no open job at 13:05:00, but Fix ordered `yuedpao-xmas-tee-2` at 13:05:40, so the sync landed while that job was running. No harm seen in its log.
+**`yuedpao-xmas-tee-2` (🤖 Omni 360p):** board tap 13:06:56 → she started Chrome herself → submitted 13:11 → file down 13:19 → idcheck ok, `ready` running 13:21, all in one turn, no "ต่อ". **Not proof of the fix:** `shots` ran 13:07, before the new files were
+copied, and the gate was never needed. Its board question carried 3 buttons (📝 Lite missing); the 4 of `approval_question` should go out word for word. Not looked into.
+**Closed 2026-12-15 ~13:25 ("จบงาน"):** live = repo `b86e475f` (0 files differ), nothing waits for a sync, no unpulled live edit. `yuedpao-xmas-tee-2` was still OPEN (IU at the review step). Left on purpose: clone stashes `iu-live-12-15-*`.
+**Next session:** `/hermes-clip-review`: result of `yuedpao-xmas-tee-2`, then the Watch lines above and of (3).
