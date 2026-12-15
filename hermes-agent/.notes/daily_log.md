@@ -4131,3 +4131,15 @@ the full run used a scratch copy), tail `logs/ai-upscale.log`, set the Status li
 Tests 813 Mac / 835 container. 0 credits.
 **Watch:** first 📝 360p job (AI `done`, `took_min`, `ai-wait` woke IU), first `FORCED sticker` frame (on the product, not the face), first pill/sub note instead of a flag.
 **Closed 2026-12-15 ~07:15 ("จบงาน"):** live = repo `bc1ef3af` (notes `98a2891f`), no open job, no unpulled live edit, NAS scratch `aismoke` removed. Left on the NAS on purpose: `work/advice-a298/flow720/`, `work/rework-*/ai720|p720/`, clone stashes `iu-live-12-14-*`. Open from earlier: has Shopee taken the 720p files; does phone Flow offer `720p Upscaled`.
+
+## 2026-12-15 (4) 🛠 — Fix: "งาน Omni ดีมากเลย ผมจะยกเลิก option ที่ถามให้ทำ veo lite model แล้วเอาออกจาก choice ไปเลย" · **live `56f62491`**
+- **Lite is off the menu (`ca978946`):** board buttons = 📝/🤖 x Omni 360p / Omni 720p (720p took Lite's slot: 360p draws small print wrong). Default = Omni 360p for BOTH drivers
+  (🤖 was Lite), so `driver_model` / `model_pin` are gone. `new` / `board` / `cost` / `model` refuse `lite`; a typed "lite" or an order word `veo` / `lite` picks nothing; bare "omni" in an order = 360p, "720p" = 720p first.
+- **Seconds:** no `--seconds` = the board's `[… N วิ]` lines, else 8 (Omni's old default was 10). The buttons price the board's real seconds; before it was always n x 8.
+- **Lite-only gates removed:** contact moves (เสียบ / ขันสกรู …) are allowed on the board again; `literule.py` → `modelrule.py` (`advice` = small print / fine parts → a warning in the board question, plus the negation count).
+- **Lost with it:** "switch the shot to the other model" after a policy refusal. `pitfalls.md` / `prompt-pack.md` now go straight to attachments, then one prompt edit.
+- "lite" stays readable for old jobs: 181 job files on the box read with no error.
+- **IU's live edits ported** twice (she edited again while this was built; the sync refused, as designed): 🤖 run order, never `ingest` a 🤖 file, guard the character name before `Add to prompt`,
+  one `pick-character` run, cover hero = the file `assemble-check` prints. Router detail moved to references (15,321 B). Originals = clone stashes `iu-live-12-15-pull`, `iu-live-12-15-1109`.
+Tests 813 Mac / 835 container. Synced ~11:20 with no open job, scripts + docs, no restart, 0 credits. Smoke on the box in a scratch folder: 4 new buttons, `--model lite` refused.
+**Watch:** first board with the new buttons; first 🤖 job that takes Omni 360p by default (the Flow project may still open on Lite: the panel must read `Omni 1.2 Flash`); a use beat (เสียบ / ขันสกรู) on Omni; the next policy refusal.
