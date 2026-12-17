@@ -104,7 +104,10 @@ if [[ -n "${NAS_SSH_ALIAS}" ]]; then
   SSH_BASE="-o ConnectTimeout=15"
 else
   SSH_DEST="${NAS_USER}@${NAS_HOST}"
-  SSH_BASE="-o StrictHostKeyChecking=no -o ConnectTimeout=15 -p ${NAS_PORT} -i ${NAS_SSH_KEY}"
+  # IdentitiesOnly: without it ssh offers every ssh-agent key before -i, and
+  # an agent holding >=6 keys (Teleport certs) trips the NAS's MaxAuthTries
+  # ("Too many authentication failures") before NAS_SSH_KEY is ever tried.
+  SSH_BASE="-o StrictHostKeyChecking=no -o ConnectTimeout=15 -p ${NAS_PORT} -i ${NAS_SSH_KEY} -o IdentitiesOnly=yes"
 fi
 
 # ServerAlive* lets the mux notice a TCP path silently dropped (NAT/firewall

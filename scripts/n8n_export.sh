@@ -33,7 +33,7 @@ err()  { printf "${C_RED}✘ %s${C_RESET}\n" "$*" >&2; }
 
 # ── SSH wrapper: run curl on NAS (n8n is localhost:5678 inside NAS) ──
 remote_curl() {
-  ssh -n -o StrictHostKeyChecking=no -i "${SSH_KEY}" -p "${SSH_PORT}" "${SSH_DEST}" \
+  ssh -n -o StrictHostKeyChecking=no -i "${SSH_KEY}" -o IdentitiesOnly=yes -p "${SSH_PORT}" "${SSH_DEST}" \
     "curl -sf $1 http://localhost:5678/api/v1$2 -H 'X-N8N-API-KEY: ${N8N_API_KEY}'"
 }
 

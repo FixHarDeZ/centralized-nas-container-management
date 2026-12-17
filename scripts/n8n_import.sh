@@ -42,14 +42,14 @@ remote_api() {
   if [[ -n "${payload_file}" ]]; then
     local b64
     b64=$(base64 -w0 < "${payload_file}")
-    ssh -n -o StrictHostKeyChecking=no -i "${SSH_KEY}" -p "${SSH_PORT}" "${SSH_DEST}" \
+    ssh -n -o StrictHostKeyChecking=no -i "${SSH_KEY}" -o IdentitiesOnly=yes -p "${SSH_PORT}" "${SSH_DEST}" \
       "echo '${b64}' | base64 -d > /tmp/_n8n_payload.json && \
        curl -sf -X ${method} 'http://localhost:5678/api/v1${path}' \
          -H 'X-N8N-API-KEY: ${N8N_API_KEY}' \
          -H 'Content-Type: application/json' \
          -d @/tmp/_n8n_payload.json; rm -f /tmp/_n8n_payload.json"
   else
-    ssh -n -o StrictHostKeyChecking=no -i "${SSH_KEY}" -p "${SSH_PORT}" "${SSH_DEST}" \
+    ssh -n -o StrictHostKeyChecking=no -i "${SSH_KEY}" -o IdentitiesOnly=yes -p "${SSH_PORT}" "${SSH_DEST}" \
       "curl -sf -X ${method} 'http://localhost:5678/api/v1${path}' \
          -H 'X-N8N-API-KEY: ${N8N_API_KEY}'"
   fi
