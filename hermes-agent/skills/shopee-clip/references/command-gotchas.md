@@ -49,4 +49,5 @@
 - **`--comment`:** grep the clip-log for the last few comments and take an angle none uses; it must address the viewer
   (ไหม / บ้าง / คะ / ?) or the gate refuses it, and each refusal is a full deliver rerun.
 - A gate's constant is never edited to let a file through (samsung-g31h 12-17 edited `MIN_KBPS` and restored it): stop
-  and report the gate line; a wrong gate is fixed in the repo.
+  and report the gate line; a wrong gate is fixed in the repo. The bitrate check now stops only a file Fix sent through
+  Telegram; your own 🤖 download gets a note (`probe.info`), not a flag.

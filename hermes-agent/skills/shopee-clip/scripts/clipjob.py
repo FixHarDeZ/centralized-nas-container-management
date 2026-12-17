@@ -2525,11 +2525,16 @@ def sweep_closes():
         print(f"close sweep skipped: {e}", file=sys.stderr)
 
 
-def probe_verdict(info):
-    """ffprobe dict -> gate. info: {w,h,dur,kbps,vcodec,has_audio}."""
+def probe_verdict(info, telegram=True):
+    """ffprobe dict -> gate. info: {w,h,dur,kbps,vcodec,has_audio}. telegram=False: IU's own download from Flow, which
+    Telegram never compressed, so a low bitrate is a note, not a stop (samsung-g31h 12-17: a 🤖 Lite file at 1169 kbps
+    held Fix 21 min, and IU edited MIN_KBPS live to get past it)."""
     if not info:
         return {"ok": False, "note": "ffprobe failed"}
     probs = []
+    low = info.get("kbps") and info["kbps"] < MIN_KBPS and info["w"] >= MIN_W and info["h"] >= MIN_H
+    if low and not telegram:
+        info = {**info, "kbps": None}
     if info["dur"] <= 1.0:
         probs.append(f"สั้น {info['dur']:.1f} วิ")
     if info["w"] < MIN_W or info["h"] < MIN_H:
@@ -2538,7 +2543,10 @@ def probe_verdict(info):
         probs.append(f"bitrate {info['kbps']} kbps ต่ำ (Telegram บีบไฟล์? ส่งแบบไฟล์แทน)")
     if info["h"] and info["w"] and abs(info["w"] / info["h"] - 9 / 16) > 0.02:
         probs.append(f"สัดส่วน {info['w']}x{info['h']} ไม่ใช่ 9:16")
-    return {"ok": not probs, "dur": round(info["dur"], 2), "note": "; ".join(probs)}
+    res = {"ok": not probs, "dur": round(info["dur"], 2), "note": "; ".join(probs)}
+    if low and not telegram:
+        res["info"] = "bitrate ต่ำแต่เป็นไฟล์ที่โหลดตรงจาก Flow (ไม่ผ่าน Telegram) ไม่ใช่ปัญหา"
+    return res
 
 
 def cta_order_check(j, k):
@@ -4151,7 +4159,7 @@ def auto_gates(j, k, raw):
         upscale_360(up)
         raw = up
     info = ffprobe(raw)
-    gates = {"probe": probe_verdict(info)}
+    gates = {"probe": probe_verdict(info, telegram=fix_reviewed(j, k))}   # 🤖 = IU's own download, never compressed
     if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw)):
         gates["text"] = tg_
     if j["mode"] in FLOW_MODES and (sg := scale_gate(j, raw, fix_reviewed(j, k))):

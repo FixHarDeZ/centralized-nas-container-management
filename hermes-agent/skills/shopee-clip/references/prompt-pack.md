@@ -99,7 +99,8 @@ nothing to attach in Ingredients. `--shot` is a resend of prompts only — the r
   the shot), approves the shot and sends NO ✅/🔁 keyboard; a message goes to Fix only when one of them found
   something (ℹ️, no buttons — kiiz/cal-d 2026-11-25 shipped box drift with no product read at all). When every shot is approved, go straight to post.
 - A new file for an already-approved shot (Fix re-gens on his own) replaces it: `ingest` it the same way.
-- `ready` notes anything below 720×1280 or a low bitrate: Telegram re-encoded a "video" send. Tell Fix once to
+- `ready` notes anything below 720×1280 or a low bitrate on HIS file: Telegram re-encoded a "video" send (a 🤖 download
+  from Flow is never checked for bitrate). Tell Fix once to
   send shots as a **file** (📎 → File); a file keeps Flow's original 720p.
 - The Bot API download cap is 20 MB. A 10 s 720p shot is far below it. A bigger file fails to download,
   so ask Fix to export at 720p.

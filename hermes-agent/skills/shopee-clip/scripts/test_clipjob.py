@@ -275,6 +275,27 @@ def test_probe_verdict_flags_telegram_reencode():
     assert not cj.probe_verdict(None)["ok"]
 
 
+def test_low_bitrate_stops_only_a_file_that_came_through_telegram(monkeypatch):
+    """samsung-g31h 12-17: IU's own Lite download at 1169 kbps was flagged as Telegram compression; Fix waited 21 min."""
+    info = {"w": 720, "h": 1280, "dur": 8.0, "kbps": 1169, "vcodec": "h264", "has_audio": True}
+    fixs = cj.probe_verdict(info)
+    assert not fixs["ok"] and "bitrate 1169" in fixs["note"]
+    own = cj.probe_verdict(info, telegram=False)
+    assert own["ok"] and own["note"] == "" and "Flow" in own["info"]
+    small = cj.probe_verdict({**info, "w": 480, "h": 854}, telegram=False)
+    assert not small["ok"]                                       # a small frame is still wrong, whoever downloaded it
+    seen = []
+    monkeypatch.setattr(cj, "ffprobe", lambda raw: info)
+    monkeypatch.setattr(cj, "probe_verdict", lambda i, telegram=True: seen.append(telegram) or {"ok": True})
+    monkeypatch.setattr(cj, "text_gate", lambda raw: None)
+    j = lite_job(1); j["mode"] = "product"
+    j["shots"][0]["attempts"] = [{"via": "auto"}]
+    cj.auto_gates(j, 1, "/x.mp4")
+    j["shots"][0]["attempts"] = [{"via": "prompt"}]
+    cj.auto_gates(j, 1, "/x.mp4")
+    assert seen == [False, True]
+
+
 # ---------------------------------------------------------------- review + assembly
 def test_decision_text():
     assert cj.parse_decision_text("✅ ผ่าน ช็อต 2 · t-1") == ("t-1", 2, "approve")
