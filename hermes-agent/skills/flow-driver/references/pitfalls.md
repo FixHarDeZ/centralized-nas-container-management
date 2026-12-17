@@ -58,3 +58,30 @@ Grep this file for the symptom before debugging any failure (Flow DOM, chips, re
     - **A `Something went wrong` Failed card is not a verdict on the prompt, the product or the account, and submits can die this way several times in a row.** Each failed attempt charges nothing (credits never move), so the remedy is the same deliberate resubmit every time: re-attach image + character, retype the prompt, submit again, and repeat until one lands. **This repeat-until-it-lands rule does NOT cover the `We noticed some unusual activity` card.** That card is a bot or rate signal: check the browser UA first (`HeadlessChrome` means relaunch headful), and on a submit burst stop after one retry. Both cases are covered in `references/flow-browser-env.md` → `unusual activity`. Keep exactly ONE submit in flight at a time — waiting for the verdict before the next attempt — because a retry issued while an earlier one is still pending is the only way this loop costs double. **When it is always the FIRST submit of a run that dies, plan for it as the normal path**: budget the extra chip-attach cycle and the ~1 min confirm-before-resubmit into the run, and never go hunting for a defect in the prompt, the chips or the layout on the strength of one Failed card — nothing about them differs between the submit that died and the one that lands.
   - **Third stalled-run tell: NO TRACE — your prompt never becomes a chat bubble.** Prompt cleared, yet after the first `Page.reload` your prompt text is absent from the DOM entirely (not in any `flow-chat-bubble`, not in `body.innerText`) — **and, on that same reloaded page, no grid tile carries your prompt or the agent's rewrite of it.** Check the tile BEFORE reading the absence of chat surfaces: an agent-mode start can render ONLY as a grid card (`play_circle` + the agent's REWRITE as its body — an English structured restatement naming product and presenter, NOT your prompt's opening words, so test that text for your PRODUCT NAME) with no chat bubble, no `a2ui-surface` and no confirm card ever appearing, so "prompt cleared + nothing in chat" on the live DOM is an unresolved verdict, not a failed send — one reload resolves it. Only when the prompt text AND that tile are both absent after the reload does this tell apply — and it stays absent across several reloads, which is a send that never registered server-side, not a slow render: polling cannot resolve it. Wait one full poll cycle (~10 min of short reloads) to be sure, then RESUBMIT deliberately with the same recipe (re-attach image + character, retype, submit ONCE) and say in the report that the first attempt left no trace. **Cheapest early reading: on the live DOM your prompt becomes a new `flow-chat-bubble` within seconds of the click — its presence confirms the run is real; its absence is only a cue to reload once and read the grid tile, never a verdict on its own.**
 - **Agent-panel submit traps** (rect reads off-viewport while the button is painted on screen, re-parenting triggers `unusual activity`, the agent asks R2V vs first-frame before rendering) live in SKILL.md step 5. The picker trigger reading off-viewport right after load is handled in `templates/picker-attach-helpers.md` → `close_open`.
+
+## IU's live notes 12-15 → 12-17 (ported 2026-12-17 from flow-driver SKILL.md, budget)
+- **`ready` values with a space are quoted** (`--identity "drift:acer logo missing in tiles 2-7"`); an unquoted tail exits 2
+  as an extra argument before any gate runs.
+- **360p Omni file from the editor:** run `flow_upscale.py` on the raw file (720x1280, free) **before** `idcheck`, so the
+  review and the post both see the upscaled file. Keep a copy of the 360p raw first: `flow_upscale.py` overwrites its
+  argument. `idcheck`'s pixel `no-match` on an ad-card reference is noise; the vision read on its sheet is the verdict.
+- **Attach, check, submit — the sequence that worked:**
+  - Scope chips to the prompt box, never the page: the live editor (`div.ProseMirror`, width > 0) →
+    `closest('.base-prompt-box')` → count `img` alts inside it. Media-grid tiles carry `Ingredient` chips with an `add`
+    hover icon; a page-wide count reads them as box chips.
+  - Chips survive a reload and a select-delete of the editor text. Check the in-box alts before attaching; with strays,
+    prefer a fresh project tab over hunting a remove control.
+  - A card click can attach directly (chip appears, no `Add to prompt`): read the chip count after the click first.
+  - Chip rects move when the prompt expands (y 575 → 278): re-read rects right before every `cdp_shot.py` crop; a stale
+    rect = `chipcheck` exit 4 (capture off).
+  - **Stopping after `reserve`** (settings wrong, Fix must answer, Chrome lost) leaves the shot in `submitting`, which
+    blocks the next `reserve`: `clipjob.py submit-failed <job> K --reason "<why>"` with NO `--credits-spent`.
+  - `Page.captureScreenshot` can hang on the Flow tab: `Page.bringToFront` on that target, then retry.
+  - Settings panel: real presses may no-op; read the state (panel text, `Generating will use N credits`), then one JS
+    `.click()` on the trigger; close by clicking the trigger again, not Escape. The duration slider exists only while
+    the panel is open: open, set and read it in ONE `Runtime.evaluate` (hyundai-pliers-1217: 10 s never stuck).
+  - Before Start, gate in ONE read: prompt normalised-equal to `shotK.txt`, in-box chip alts, trigger reads
+    `Video · 360p · <N>s` with `x1`, `elementFromPoint` on Start hits the button; then one real press/release; prompt
+    length back to 1 = submitted.
+  - Tile open + download: `click` then `dblclick` on the tile's `img`; edit id from `location.href`; the signed URL from
+    the editor's `<video>.currentSrc` (base64 out of `js()`, decode in the terminal, `curl -sL`).

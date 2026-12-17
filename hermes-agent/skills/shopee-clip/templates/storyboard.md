@@ -79,7 +79,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   - `R` result / before-after (product in place, wide).
 - **The order text's own selling points go on the FIRST board** — the counts, specs and compatibility Fix pasted with the link ("175เกมส์", "(PC/PS2)", "2.5 นิ้ว"): each one is in a พากย์ line or a shot, or the board says why not; price / promo words never. ps2-hdd-175 11-24: the first board left out 175 games and plugged the drive into a PS2 instead of a PC, and both came back as revision rounds.
 - Hook line = the template's own form, e.g. `<ตอนทำอะไร>ทีไร <ปัญหา>ทุกที`; 💳 line = `board --check`'s `credits_line`, copied verbatim (IU 2026-12-15: a retyped one gave Fix the wrong figure).
-- Hook category = a heading of `templates/hooks.md`: `gadget` covers PCs / คอม / electronics (`pick-hook --category computer` finds no id).
+- Hook category = a heading of `templates/hooks.md`: `gadget` covers PCs / คอม / electronics AND hand tools / เครื่องมือช่าง (`pick-hook --category tool` or `computer` finds no id: use `gadget`).
   `pick-hook` can return the hook a job of the same product class used today: look at today's `clip-log.jsonl` rows before taking it.
 - `clipjob.py size` takes figures with a unit only; a phrase ("as tall as a child's torso") = `--unknown`, and the phrase goes in the spec's `size` words.
 - Voiceover line per shot must describe what is on screen in that shot. Count it: ~3.5-4.5 Thai syllables/s, **it fills the shot: 8 s = 76–92 chars, aim ~84 (Fix 2026-12-14: "บังคับบทพูดให้เต็ม 8 วิ"); `board --check` refuses a 🧑 line outside the window: short = add one true selling point from the listing, never filler.** H shots may carry no speech (music + SFX, our sub/pill only).

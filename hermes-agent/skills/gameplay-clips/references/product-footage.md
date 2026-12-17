@@ -98,6 +98,12 @@ and `hook_id: "pft-N"`.
   appearance, no crop saves it (the label sits between the product and the frame edge) → stop and offer Fix:
   footage with the product carried as a sticker cut from his photos / footage he supplies / a different mode
   (📦 or 🧑). Checking three official sources is normal here; fetching a fourth on your own is not.
+- **Fast gate for short official films (≤ 35 s), run before any other work:** `windows.py <file>` on each
+  candidate (about 1–2 min each; a `STOP: 0.0 s clean` line = no usable run). Do it on every official
+  candidate first, then answer Fix with the real clean-second sum. Vision sheets alone overestimate
+  cleanliness: a 1-fps read can look usable where the OCR still finds floating supers. A product whose
+  official films all show floating supers (model name, year, promo) through the whole runtime yields 0 s;
+  stop there and offer Fix another mode or his own footage, do not build.
 - **Brand films run 8–18 s, so `windows.py` prints its per-source `STOP: … < 15 s` on nearly every source —
   normal for a product, not a dead end.** Run it on every official source and sum the clean windows; ask Fix
   only when the SUM of the *unique* clean seconds is under 15. Markets re-cut the same film into near-identical
@@ -130,6 +136,14 @@ and `hook_id: "pft-N"`.
   discarding those seconds — only floating supers (brand names, feature words, outline type) are dirty, and they
   usually leave clean runs between them. The same rule the cover OCR uses applies: a screen's time/date is not a
   price and not a claim.
+  - **A device date present for the WHOLE runtime makes the table say `STOP: 0.0 s clean in 0 windows` — that is
+  this rule firing on a usable source, not a dead source.** After the one read settles SCREEN, build the table
+  yourself instead of hunting a fourth film: `segplan` reads only `wash` (exit 2 if the key is missing) and
+  `windows`, so carry the tool's real `speech` / `dark` / `wash` spans across, set `text: []`, keep the date under
+  `date_reveal` carrying the SCREEN verdict, and measure what the tool would have measured —
+  `scripts/motion_scan.py SRC <dur>` prints per-0.5 s luma and mean |Δ|, so the window bounds come from pixels.
+  Vision mislabels static vs moving on a sheet; pixels do not. Cap the window at the range a sheet read already
+  confirmed shows the product, and name the hand-built table plus its verdict in `deliver --notes`.
 - **A music-only film's table can be wrong in BOTH directions — verify before discarding seconds.** A flagged
   `speech` span is proved with `vad_check.py SRC START DUR` first: no speech there = a false VAD on the music →
   re-run `windows.py … --song` to drop the speech spans instead of cutting those seconds away. The OCR side is
@@ -141,7 +155,11 @@ and `hook_id: "pft-N"`.
   centred hit on the end card pins the boxes' pixel scale), `ffmpeg -vf crop=W:H:X:Y` the band plus ~12 px, then
   re-run `windows.py` on the cropped file so the clean table is measured, not hand-edited. Intermittent legal
   micro-captions inside a window are dodged by moving the seg in/out off their timestamps (re-check at the
-  planned in points, per footage-sourcing §5d).
+  planned in points, per footage-sourcing §5d). Cropping a band off a 16:9 film leaves a NON-16:9 file and that is
+  fine for `build_v5`: every seg scales to height 1080 before its own crop (hero = 608 px wide, window = the
+  centre 1080), and `master`-src segs are redirected to the trailer for their picture — only the master's own
+  picture band changes height (a 2.0:1 source pads to 720×356 at y320), which the scene-cut detection still
+  reads correctly; keep every seg `snap:false` as usual and no gate cares.
 - **Shorts are vertical: use `product_build.py` directly.** They are 9:16 already, so skip the 16:9 window
   path. A short can yield a clean run with zero speech while ASR reports one segment; that is a music-only
   film, not a failed ASR.
@@ -217,6 +235,16 @@ and `hook_id: "pft-N"`.
 ## Step 8 — build: `product_build.py` when the footage spans several files
 Mixing orientations (a 16:9 brand film plus vertical listing videos) does not fit `build_v5`'s single
 master/trailer pair — pre-cut each seg to its own file and drive `product_build.py` instead.
+- **Several sources but all landscape-ish → stay on `build_v5` with a MULTI-TABLE plan; do not switch builders:**
+  `segplan.py <tableA> <tableB> … --dur D --picks "A:W1@2.0:hero,B:W1,A:W2,B:W1@4.4" --audio B=master --write plan.json`
+  (tables are A, B, C… in the order given; the `A:` prefix is optional). A pick whose table's `src` is the plan's
+  `trailer` becomes `src: "trailer"`, any other becomes `src: <that file>`, and `--audio B=master` re-keys that
+  table's music to the master — so picture can come from three official files while ONE continuous bed runs under
+  the whole clip (`audio_in` runs on across tables; the bed is keyed by audio source, not by table). That is what
+  satisfies "one source per clip, the music must not jump at a seam": the seam rule is about audio, not picture.
+  A source with no audio stream is refused (exit 4) unless `--audio` points at its master — point the
+  silence-muxed PDP loops at the master too, and note the multi-source build in `deliver --notes`. Reach for
+  `product_build.py` only when the orientations really differ (vertical shorts, a full-frame 9:16 bed).
 - **Product on screen (2026-12-08, amazfit-helio-ring: the ring in ~40 % of the runtime, `กันน้ำ 10 ATM` over a man
   in bed, the last 3.6 s a blurry nightstand):** every seg in `segs.json` carries `"shows": "product"` (the product
   is on screen) or `"context"` (people / place, no product), read off the product-location sheet — `product_build`

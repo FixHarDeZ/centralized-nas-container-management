@@ -127,13 +127,12 @@ on a face, short 🎬 footage.
       element at `--at <start+0.3>=<label>` (`references/frame-check.md`), then the cover:
       `S/hero_pick.py <raw shot>` + `S/make_poster_cover.py` (`references/poster-cover.md`; a hero cut from the finished clip is refused).
 12. **Deliver — one command, nothing else sends the final clip:**
-    `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<short Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
+    `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     It refuses on any failed gate, a black tail, or an open report flag. `notes` in the report are no flags: nothing to ask.
     `--identity` is required with refs; 📝 = one `postsheet.py --ref` read (`references/frame-check.md` → Product identity).
     `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (a rephrasing is refused).
-    Open flag: ask once with its frame time; as-is = `--ack "<flag>=<his call>"` (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`. Run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`).
-    No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end the turn (🤖: close
-    Chrome first). A 🏁 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
+    Open flag: ask once with its frame time; as-is = `--ack "<flag>=<his call>"` (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`; run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`, `command-gotchas.md`).
+    No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end turn (🤖: Chrome down). A 🏁 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
 12b. **Close-out with no clip** (Fix orders the skip, no shot file; never imply a clip) or 12c. **re-send of a delivered
    package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Close-out / Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,

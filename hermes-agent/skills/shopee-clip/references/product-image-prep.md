@@ -12,6 +12,9 @@ is on it in every picture (a child's pixels never go to Flow):
 `clipjob.py photo <job> --none "<what is missing>"`, then one `clarify`. The gateway refuses the question without it.
 One photo of the product alone beats an ad card; an ad card beats a tiny crop. A person's face in it: crop the face out when
 the product survives whole; when Flow refuses the picture, take the next best one.
+**A Flow error the moment a shot is submitted (unproven cause, deli-battery-1216 12-16).** A "creation failed" toast, nothing generated, credits returned, twice, with the prompt cleaned in between; the job was cancelled before a cropped ref was tried, so the card is a suspect, not a finding: an ad card with promo copy, or a crop still carrying a logo or badge, has been refused on submit. Fix: crop the bare product out of the card (no printed copy inside the crop, verified with free OCR), `clipjob.py photo <job> --use <crop>`, then re-send that shot with `clipjob.py pack <job> --shot K` after the spec rebuild. Before blaming the prompt, check that the failed submit carried this reference. Do not re-send the unchanged card.
+**Keep the model code in the spec consistent with the picture.** When the order's model code differs from the printed label (CR2032 vs CR2025), the spec and the picture must match the model Fix picked, and a changed model means a fresh board confirmation before paying for a generation.
+
 **Everything below is craft for a better cutout or sticker, for when one command does it; it is not a gate.** Where it
 says a check failed: take the best candidate and go on. No clean cutout = no sticker.
 

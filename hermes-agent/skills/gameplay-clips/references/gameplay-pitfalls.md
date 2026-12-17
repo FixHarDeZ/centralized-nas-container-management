@@ -151,3 +151,27 @@ frame check: แผ่นเดียว (cold open / seam / hero / ending / loo
 **build_v5 export stems ที่ `work/music_v5.wav`, `work/sfx_v5.wav`, `work/vo_v5.wav` แต่เป็น raw ก่อน gain** (เปลี่ยน `music_gain` แล้วค่าใน `music_v5.wav` ไม่เปลี่ยน) → กราฟ gate ต้องใส่ `volume={music_gain}` หลัง amix ดนตรี+sfx และ `volume={vo_gain}` ที่ VO key เอง รัน `scripts/duck_stem_gate.py` (สูตรเต็มใน `references/look-v5.md`) → Duck-only render. **วัดโดยไม่คูณ gain = ต่ำกว่าจริง 20·log10(music_gain) → FAIL ปลอม** (music 0.5 วัดได้ 5.3 dB ทั้งที่จริง 9.7) แล้วจะไปลดดนตรีเกินจำเป็น; ตัวเลือกอื่น `scripts/duck_gate.py` (rebuild จาก master ตาม `--segs` แต่ไม่รวม SFX ที่ seam).
 
 ข้อความ 3 คำขึ้นไปหรือยาว ใส่ `sub_text` แบ่งบรรทัดด้วย `\N` เอง (ไทยไม่มีช่องว่างให้ libass ตัด; sub_linecheck `bands=N+1 want=N` (เช่น bands=3 want=2 จาก event 2 บรรทัด) = บรรทัดยาวเกิน — ทั้งไทยไม่มีช่องว่างให้ libass ตัด และบรรทัดละตินยาวเกิน ~22 อักขระ (Itim 48 ในกรอบใช้การ 520px) libass ตัดเอง → แก้ที่ข้อความซับให้สั้น/แบ่งบรรทัด ห้ามแตะบท VO);
+
+## IU's live notes 12-15 → 12-17 (ported 2026-12-17 from SKILL.md, budget)
+- **Step 0 fonts:** `cp /opt/data/skills/gameplay-clips/fonts/*.ttf fonts/` — the .ttf files live in gameplay-clips, not
+  shopee-clip; an empty `fonts/` = `PLAN ERROR: no .ttf/.otf in fonts_dir`.
+- **Step 1 hook:** `perf.py pick-hook` LRU can return an id that is not a row of `hooks.md` (registry and table differ):
+  check the row exists; if not, write your own problem opener and log `custom-<slug>-N`.
+- **Step 2 subs:** `Sign in to confirm you're not a bot` on `--write-auto-subs` after the video downloaded = subs blocked;
+  do not chase cookies / player_client: run `windows.py` without `--vtt` (whisper) and note "no subs".
+- **Step 4 `windows.py`** lives in `gameplay-clips/scripts/`. Run it in the background
+  (`terminal(background=true, notify_on_complete=true)`, `> windows.out 2>&1`): whisper on a trailer can pass the
+  foreground cap and die with `EXIT=124` and no table.
+- **Step 4b plan.json from picks:** `segplan.py --write` patches an existing file, so write the base plan first (every
+  build_v5 key but `segs`). The picks cover `dur − end-card length`; `DOES NOT FIT` prints the longest DUR — add picks,
+  never stretch. Append the end-card seg by hand (`{"src":"trailer","in":T,"dur":D,"mode":"window","endcard":true,
+  "wide":true,"snap":false}`) and set `dur` to the sum. `PLAN ERROR: seg N audio … not inside a no-speech gap` = point
+  that seg's `audio_src: "trailer"`, `audio_in` = a gap start + 0.1 (gaps: `vtt_gaps()` on `trailer_speech.vtt`); re-run
+  `--check` after each edit.
+- **`send_status.py`** takes the message as argv[1] and has no `--help`: `--help` is sent to the chat as text.
+- **Step 10 cover:** `--cover` must be the poster (`cover_spec.json` → `make_poster_cover.py … --out poster.jpg`);
+  deliver refuses a raw frame.
+- **`post hook: repeats a hooks.md line`** matches template SHAPES (`<อาการ> อาจเพราะ<ของเดิม>`), not only verbatim
+  text: rewrite around the shape; never edit the stock / BANNED list.
+- **`check_delivery` exit 1 naming ANOTHER job's stale row:** read the file it names; not this job's = this delivery is
+  clean, report the stale row as a loose end, do not resend.

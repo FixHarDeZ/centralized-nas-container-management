@@ -4209,3 +4209,36 @@ Fix: "ทำต่อเลย ให้ up ปิดแท็บเก่าเ
 - **NAS:** first run closed 10 tabs, each later run 1 (the home tab it opens); project page loaded, login kept, `up` ~3 s (was ~1 s). Container +386 MB 15 s after `up` (one reading; +474 MB with 9 tabs earlier the same night), Chrome itself 595 MB PSS.
 - Tests: Mac 852 / 32 skipped, container 874 / 10. Docs: `flow-steps.md` step 0, `flow-browser-env.md` → Environment.
 - **Closed 2026-12-16:** everything committed and pushed, live = `48f1eb99`, nothing waits for a sync. Left to watch on the next real jobs: the `chrome` field in the heavy-log `start` row of a real post build, IU's own first `up`, a Chrome older than 35 min, `up <project url>` with two projects (unit-tested only).
+
+## 2026-12-17 🔎 — review 12-15 13:00 → 12-17 12:28 (35 jobs) + IU's live edits ported (nothing built, nothing synced)
+- **Window:** the `mark.py` mark sat at 12-16 01:39, but nothing after 12-15 13:00 had been reviewed, so the window starts there. 35 jobs: 26 Flow clips + 6 🎬 delivered, 3 cancelled
+  (huawei-watch-d3 no clean footage, deli-battery-1216 + its presenter retry). Fix approved every Flow shot on the first look; no complaint about a delivered clip.
+- **Pull:** 12 live edits + new `gameplay-clips/scripts/motion_scan.py`. Routers were over budget after `git apply` (shopee-clip 22,061 / flow-driver 11,494 / gameplay 35,107 B):
+  all three reset to HEAD, IU's lines moved to `shopee-clip/references/command-gotchas.md` (new, router points at it), `flow-driver/references/pitfalls.md`, `gameplay-clips/references/gameplay-pitfalls.md`.
+  **Not ported as written:** "time box blocks read-only calls too" (that was the plugin timeout below), "browser_exec cannot see the flow_chrome tab" (agent.log: browser_exec resolves :9222, 🤖 jobs ran on it),
+  "10 วิ = `board --check --model omni` + plain-text ask" (this produced the 720p spend below), "a headline skipped under the chin still ships, note it as lost" (it ships ON the product; notes lied),
+  "ad card = first suspect for an instant Flow error" (softened: deli was cancelled before the crop was tried). `test_hermes_skills.py` 8 passed.
+- **Findings (measured):**
+  1. **Board question is always n × 8 s:** `approval_question` (clipjob.py ~2730) prices `gen_credits(m, LITE_SECONDS) * n`. 4 orders of 9–10 s in the window (chuuchop, pliers, adjwrench, spirit-level):
+     pliers was approved as 🤖 8 s, the 10 s slider never stuck, Fix took it over (10:21); adjwrench + spirit-level got a plain-text board; adjwrench ran as Omni 720p (`model omni`, 30 cr logged; 360p ≈10).
+  2. **`pack --shot K` never re-sends refs:** the photo loop sits under `not only`. cuktech shot 2: Fix "ช็อต 2 gen ไป 2 รอบแล้วสินค้าไม่ตรง", then "รูปพัดลมล้วนไม่มา".
+  3. **Plugin `pre_tool_call` timeouts fail CLOSED:** `hermes_cli/plugins_dispatch.py` 30 s cap, then "skipped" + a block for 60 s / while still running. 12-16 09:02:33 (screw, right after Chrome start): every tool refused ~1 min,
+     the turn gate spent 3/3 nudges in 54 s, IU asked Fix to "fix the plugin", Fix typed "ต่อ" 09:06. 12-17 07:40:45 (insta360, `windows.py` whisper started 07:40:38) same. `tool-gate` takes 0.35 s idle; the 30 s is load, cause not proven.
+  4. **Headline shipped while notes say skipped, on the product:** adjwrench `gfx.json` "Adjustable Wrench" y 512, hammer "Claw Hammer" y 562, both over the held tool in frames 0–2; clip-log notes say "headline skipped".
+  5. **IU edited a gate constant live:** samsung-g31h `sed` `MIN_KBPS` 1500 → lower in clipjob.py after Fix's ✅ "ข้ามเกต bitrate รอบนี้", then restored (state.db 09:35). The flag is aimed at Telegram compression but fired on a 🤖 direct
+     Lite download (1169 kbps; airnub 1416 too). Fix waited 21 min on it (ready 09:13 → his tap 09:34). Same job: his 📝 Omni 360p board became Lite on the 🤖 tap (`driver_model`, by design since 12-15 (5)).
+  6. **Scale gate reads a monitor's diagonal as its size:** "27 นิ้ว" → `max_cm` 68.6; asus flagged "1.9× small (37 vs 68.6 cm)", but a 27" 16:9 panel is ~34 cm tall. pee-pad `max_cm` 90 = the XL of an S–XL range → "2.1× small".
+     3 scale flags in the window, ≥2 false. hinge drawn ≈15 cm vs 10.2 cm (≈1.5×, under 1.7, same as 12-11).
+  7. **🤖 driving:** 14 🤖 taps; 10 ran to a delivered render without Fix. Takeovers: classy-denim (submitted 8 cr, render never found in the grid after ~30 min → Fix ran it, **16 cr logged**), classy-tank (upload: no
+     `input[type=file]`), pliers (10 s slider). cuktech: Fix tapped 🤖 for shot 2, IU switched it back to 📝 4 min later.
+  8. **Model:** 21 of 27 Telegram sessions since 12-15 09:02 ran on `claude-haiku-5-5[1m]` (session `model_config` carries it across `_reset_from`); config default is mimo, fallback order mimo → gemini → Haiku. 12-17 11:35 is back on mimo. Asked Fix.
+  9. Monitors (6 clips): the monitor is cut by the frame edge (samsung, acer, asus) and legion 34W-2C is drawn as a plain flat screen, not a 34" curved ultrawide. Fix approved all; noted, no proposal.
+- **Watch items:** AI upscale ✅ 7 📝 360p runs, 23.9–30.3 min each (it is ~65 % of a 📝 job's minutes); 12-17 📝 files came in at 720p (no AI). 🤖 360p + Flow upscale ✅ 10/10 (yuedpao-2 plain scale). heavy-log `chrome` ✅ ("closed" on acer post).
+  Pill/sub flags → notes ✅ (lg sub over product 68 % "left in"; lenovo / cuktech / tape / script-tee pill dropped for a face). Turn gate at the board tap ✅ (`continues` for legion, hori, lenovo, classy-tank; screw = the plugin case).
+  FORCED sticker: no case. `wait` refusal: none seen. Chrome older than 35 min: not seen.
+- **ข้อเสนอ (NOT built):** (1) `approval_question` / `board --check` price the board's real seconds; a shot over 8 s drops the Lite buttons and defaults to Omni 360p, never 720p. (2) `pack --shot` re-sends refs whose hash changed
+  since the last pack. (3) plugin: gate subprocess in `Popen` + hard 5 s wall clock that never waits on pipes, log any gate call over 2 s; turn gate does not nudge while the last tool results are plugin-timeout errors.
+  (4) `deliver` refuses notes that call a headline skipped while `gfx.json` carries it, and `graphics_layer --check` flags a headline over the product box. (5) bitrate check only on files that came through Telegram; a 🤖
+  download gets a note, not a stop. (6) `size`: "N นิ้ว" on a screen = diagonal → height/width from 16:9 / 21:9; a range keeps min..max and flags only outside it. (7) `flow_settings.py --seconds N` (open, set, read in one
+  `Runtime.evaluate`) + a "no tile 5 min after submit" check that tells Fix before credits are spent again.
+- Scratch: Mac `/private/tmp/claude-501/review1217/` (sheets, jobs, msgs, live.diff); NAS `/opt/data/cache/scratch/review1217` (removed at close). Live = `48f1eb99`; repo port waits for commit + sync (no job open at 12:40).

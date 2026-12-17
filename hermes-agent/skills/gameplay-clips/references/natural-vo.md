@@ -21,6 +21,9 @@ A/B demo sent 2026-11-05 (LEGO Batman, msg 6244 = edge, 6245 = Gemini).
 ```
 uv run --with edge-tts --with faster-whisper --with numpy python <skill_dir>/scripts/gen_vo_natural.py plan.json
 ```
+Pass `--with numpy --with faster-whisper` on every run, including `--from-take`: a bare `uv run --with edge-tts python ...` saves the Gemini take and then dies with `No module named 'numpy'` during alignment, which looks like a failed VO run.
+- If the edge side throws `ConnectionClosedBeforeAudio` (a service/network block on the edge endpoint), set `"engine": "gemini"` in plan.json and run again; the gemini take is saved (`gemini_take.wav`) before alignment.
+- Missing `numpy` / `faster_whisper` after the take is saved: the run exits with a traceback that looks like a crash but the take is kept. Re-run with the deps in `uv run --with numpy --with faster-whisper …` plus `--from-take gemini_take.wav` (0 requests).
 - Write the plan with `"engine": "gemini"`, `"voice": "Leda"`, `"style": "cheerful, casual, like telling a friend"`.
   Give every phrase `say/sub/mood/gap_after` **plus** edge `rate/pitch`; the fallback needs them.
 - The model chain `3.8-flash → 3.1-flash-preview → 3.8-flash-lite → 2.5-flash` moves to the next model

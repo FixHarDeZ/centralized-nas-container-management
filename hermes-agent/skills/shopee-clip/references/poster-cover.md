@@ -82,7 +82,7 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
    beat plus the beat where she lifts or shows the product) — 3 moments, ~1 per beat. Space-separated values die in argparse with `unrecognized arguments` → sharpest frame wins, a tie (within 85 %) goes to
    the LOWEST skin share (less face, more product); dark / white-flash frames never win. On 11-23 data it chose
    chihuahua 3.2 s (= the shipped hero) and pepita 5.5 s (the sharp back print, shipped 2.5 s = her face + small
-   front print). `hero_pick` takes ONE source: on a multi-shot clip run it once per raw shot with that shot's own
+   front print). `hero_pick` takes a VIDEO (`trailer.mp4` or the raw shot `.mp4`) plus `--times`, never an extracted PNG frame: a PNG exits 2 with `unreadable` and reads as a broken file. `hero_pick` takes ONE source: on a multi-shot clip run it once per raw shot with that shot's own
    product-forward `--times`, then take the best row across the runs under the same rule (sharpness first; ties
    within 85 % → lowest skin share). Detail slots come from listing / official photos first (no read needed); a crop box INSIDE a photo
    comes from the pixel probe in `frame-check.md` → Locating a crop before cutting. Only when a slot has no listing

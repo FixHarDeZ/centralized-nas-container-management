@@ -38,6 +38,8 @@ and put the failure in the job's `note` so the next session knows why no offer b
   for ANY shot not yet in review, reserved or submitted in your Flow included: `ingest` it at once, then `ready`
   (his review, no vision). His file wins; your attempt stays on record with its credits.
 - `takeover: false` + `why` = nothing changed (closed job, already auto, fallback, no shot left): end the turn.
+- **A 🤖 takeover that cannot finish in the same turn** (Chrome, chips and settings not ready, a shot left half-reserved): `flow_chrome.py down`, `clipjob.py production <job> prompt`, then a bare `pack <job>`. The reserved shot goes back to `pending` and the bare pack sends it with the header, refs and character. A reservation left open blocks the next `reserve`.
+- **The first 🤖 step is the setup, not the render.** Opening the project, switching to Omni 360p and attaching the ref and character chips take several browser calls: plan the whole run before `flow_chrome.py up`, or switch to 📝 at once.
 
 ## Fix changes his mind: he runs Flow himself (🤖 → 📝)
 "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง", "ขอ prompt", "credit ไม่พอ" on a 🤖 job, at ANY state, a render already sent included:
@@ -53,13 +55,14 @@ block, no reference photos, no character, no `[ช็อต K · job]` tag to re
 ให้ และรอรับคลิปที่ผมไป gen เอง"). An edit after the pack = shots.json → `shots` → `pack --shot K`, the same way.
 
 `pack <job> --shot K` resends a single shot. Use it after a 🔁 tap, or when Fix asks for one prompt again.
+`--shot` re-sends the prompt message only: a reference photo that changed after the first pack is NOT re-sent. Send the new photo yourself first (`S/send_photo.py <photo> "<caption naming the shot>"`), tell Fix to attach it with that shot's prompt, and only then re-pack; a photo he never receives cannot be attached, so the render ignores it.
 **A job's FIRST pack must be a bare `pack <job>`** (no `--shot`): the flag suppresses the header AND the
 reference photos along with the other shots, so a first pack run with `--shot 1` leaves Fix with a prompt and
 nothing to attach in Ingredients. `--shot` is a resend of prompts only — the refs must already be in his chat.
 
 ## Taking the files back
 - **Tries:** the pack asks Fix to write how many gens the file took (`รอบ 3`) in its caption: pass the caption
-  verbatim, `ingest … --caption "<his caption>"` (or `--tries N`); no count = unknown, never 1. Fix never captions
+  verbatim, `ingest … --caption "<his caption>"` (or `--tries N`); no count = unknown, never 1. `tries` refuses a shot with no ingested file, so the count is recorded only after its file arrives. Fix never captions
   (0/5, 12-10): the 📝 'รับแล้ว' note carries `🔢 1/2/3/4+ รอบ` buttons (removed and restored 12-12 on Fix's word);
   a tap → `clipjob.py tries <job> --tap "<text>"`, Fix saying a count → `clipjob.py tries <job> N`. `clipjob.py genrate
   [--since D]` = gens per approved shot by model (🤖 attempts + 📝 tries) — the Lite vs Omni measure (2026-12-10).
