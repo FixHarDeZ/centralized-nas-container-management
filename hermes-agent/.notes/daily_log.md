@@ -4241,4 +4241,4 @@ Fix: "ทำต่อเลย ให้ up ปิดแท็บเก่าเ
   (4) `deliver` refuses notes that call a headline skipped while `gfx.json` carries it, and `graphics_layer --check` flags a headline over the product box. (5) bitrate check only on files that came through Telegram; a 🤖
   download gets a note, not a stop. (6) `size`: "N นิ้ว" on a screen = diagonal → height/width from 16:9 / 21:9; a range keeps min..max and flags only outside it. (7) `flow_settings.py --seconds N` (open, set, read in one
   `Runtime.evaluate`) + a "no tile 5 min after submit" check that tells Fix before credits are spent again.
-- Scratch: Mac `/private/tmp/claude-501/review1217/` (sheets, jobs, msgs, live.diff); NAS `/opt/data/cache/scratch/review1217` (removed at close). Live = `48f1eb99`; repo port waits for commit + sync (no job open at 12:40).
+- Scratch: Mac `/private/tmp/claude-501/review1217/` (sheets, jobs, msgs, live.diff); NAS `/opt/data/cache/scratch/review1217` (removed at close). Port committed `9375a1c7` and **synced 13:58** (`make hermes-skills`: container 874 passed, 8 files updated, no restart; NAS clone reset with `git checkout -- hermes-agent/skills` first). Review mark 12-17 13:55.
