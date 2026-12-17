@@ -3416,6 +3416,44 @@ def test_new_takes_the_driver_from_the_board_answer_whatever_the_advice(tmp_path
         assert cj.shot_model(j["shots"][0]) == model
 
 
+def test_a_longer_board_is_priced_and_opened_on_its_own_seconds(tmp_path, monkeypatch, capsys):
+    """12-17 review: 4 orders of 9-10 s got a board question of n x 8 s; pliers was approved as 🤖 8 s, adjwrench ran as
+    Omni 720p. The buttons price the board's lines, Lite stays (Fix 12-15) and says it renders 8 s."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_NO_PORTRAIT_OK", "1")
+    wd = tmp_path / "w"; wd.mkdir()
+    assert cj.main(["intake", "pl", "--product", "คีมปากจิ้งจก", "--workdir", str(wd)]) == 0
+    (wd / "board.txt").write_text("1. [P 10 วิ] ถือโชว์คีม — พากย์: \"...\"\n📊 สรุป: 1 ช็อต · รวม 10 วิ\n", encoding="utf-8")
+    q = cj.approval_question(cj.load("pl"))
+    assert "1 ช็อต 10 วิ" in q["question"]
+    assert q["choices"] == ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈10 เครดิต)", "ผ่าน + ฟิกกดเอง 📝 (Lite ช็อตละ 8 วิ ≈10 เครดิต)",
+                            "ผ่าน + ให้ไอยูกด 🤖 (Omni 360p ≈10 เครดิต)", "ผ่าน + ให้ไอยูกด 🤖 (Lite ช็อตละ 8 วิ ≈10 เครดิต)"]
+    assert [cj.model_of(c) for c in q["choices"]] == ["omni360", "lite"] * 2
+    assert "ช็อตละ" not in "".join(cj.approval_question(cj.intake_job("c", "หมวก", workdir=str(tmp_path / "c")))["choices"])
+    said = {"answer": q["choices"][2]}
+    monkeypatch.setattr(cj, "board_gate", lambda old, mode: {"sent": "x", "hook_id": "h", "answer_at": "2026-12-17T10:00:00",
+                                                              **said})
+    ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"r")
+    args = ["--mode", "product", "--product", "คีมปากจิ้งจก", "--shots", "1", "--ref", str(ref), "--workdir", str(wd)]
+    assert cj.main(["new", "pl", *args]) == 0
+    j = cj.load("pl")
+    assert (j["production"], cj.shot_model(j["shots"][0]), j["shots"][0]["seconds"]) == ("auto", "omni360", 10)
+    assert cj.job_cost(j)["credits"] == [10]
+    shutil.rmtree(tmp_path / "jobs")
+    assert cj.main(["intake", "pl", "--product", "คีมปากจิ้งจก", "--workdir", str(wd)]) == 0
+    said["answer"] = q["choices"][3]                                       # he picked Lite: 8 s, as the button said
+    assert cj.main(["new", "pl", *args]) == 0
+    j = cj.load("pl")
+    assert (cj.shot_model(j["shots"][0]), j["shots"][0]["seconds"]) == ("lite", 8)
+
+
+def test_a_robot_tap_never_moves_a_shot_longer_than_lite_to_lite():
+    j = lite_job(2)
+    cj.set_production(j, "prompt")
+    j["shots"][0]["seconds"] = 10
+    cj.set_production(j, "auto")
+    assert [cj.shot_model(s) for s in j["shots"]] == ["omni360", "lite"] and j["shots"][0]["seconds"] == 10
+
+
 def test_the_model_follows_who_runs_flow_unless_fix_named_one():
     j = lite_job(2)
     cj.set_production(j, "prompt")

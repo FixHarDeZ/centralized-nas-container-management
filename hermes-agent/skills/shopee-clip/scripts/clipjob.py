@@ -1658,6 +1658,8 @@ def driver_model(s, prod):
     m = shot_model(s)
     if s.get("model_pin") or s["state"] not in SWITCHABLE:
         return m
+    if prod == "auto" and m == "omni360" and shot_seconds(s) > LITE_SECONDS:
+        return m        # Lite renders ~8 s: a longer shot he approved stays Omni 360p (pliers 12-17: 10 s became 8 s)
     return "omni360" if prod == "prompt" and m == "lite" else "lite" if prod == "auto" and m == "omni360" else m
 
 
@@ -2712,6 +2714,29 @@ def model_advice(j):
     return literule.advice(j.get("product") or "", refs or j.get("refs") or [])
 
 
+def board_seconds(j):
+    """The seconds each shot line of board.txt promises (`1. [P 8 วิ]`; `8–10 วิ` = 8). [] = no board, or a shot line
+    without a length."""
+    try:
+        with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+            found = [BOARD_SECS_RE.search(ln) for ln in f.read().splitlines() if BOARD_SHOT_RE.match(ln)]
+    except (OSError, KeyError, TypeError):
+        return []
+    return [int(m.group(1)) for m in found] if found and all(found) else []
+
+
+def plan_seconds(j, n):
+    """Per-shot seconds the board question prices: the job's shots, else board.txt's shot lines, else the order's
+    length on every shot, else 8 each."""
+    if j.get("shots") and len(j["shots"]) == n:
+        return [s.get("seconds") or LITE_SECONDS for s in j["shots"]]
+    secs = board_seconds(j)
+    if len(secs) == n:
+        return secs
+    named = (j.get("order") or {}).get("seconds")
+    return [int(named) if named and SHOT_MIN <= int(named) <= SHOT_SECONDS else LITE_SECONDS] * n
+
+
 def board_shots(j):
     """How many shots the board sells: the job's, else the count on its 📊 line."""
     if j.get("shots"):
@@ -2732,16 +2757,20 @@ def approval_question(j, model=None, adv=None):
     Flow + the model, in one tap ("ขอเพิ่ม choice ผ่าน กดเอง กับให้ไอยูกด มีทั้ง 2 model"). Hermes shows 4 choices at most,
     so a change / cancel is typed behind ✏️ Other. `model` = one he named in the order: it stands first."""
     n = board_shots(j)
+    secs = plan_seconds(j, n)
     both = ["omni" if model == "omni" else "omni360", "lite"]
     if model == "lite":
         both.reverse()
-    name = {"lite": "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
-    cr = lambda m: gen_credits(m, LITE_SECONDS) * n                                         # noqa: E731
+    # 12-17 review: the buttons priced n x 8 s whatever the board said (4 orders of 9-10 s). Omni = the board's real
+    # seconds; Lite stays a choice (a policy refusal needs it, Fix 12-15) but says it renders 8 s a shot
+    longer = any(x > LITE_SECONDS for x in secs)
+    name = {"lite": f"Lite ช็อตละ {LITE_SECONDS} วิ" if longer else "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
+    cr = lambda m: sum(gen_credits(m, LITE_SECONDS if m == "lite" else x) for x in secs)   # noqa: E731
     warn = ""
     if (adv or {}).get("recommend") == "omni":
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
-    return {"question": f"บอร์ด {title} · {n} ช็อต {n * LITE_SECONDS} วิ ผ่านไหมคะ{warn}\n"
+    return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n"
                         "แก้ / ยกเลิก: กด ✏️ Other แล้วพิมพ์บอกได้เลยค่ะ",
             "choices": [f"ผ่าน + {who} ({name[m]} ≈{cr(m)} เครดิต)" for who in (DRIVER_FIX, DRIVER_IU) for m in both]}
 
@@ -4853,10 +4882,16 @@ def main(argv=None):
                               "or pick a roster name that has one")
             if a.mode == "presenter" and a.character:
                 character_check(a.character)
-            j = new_job(a.job, a.mode, a.product, a.link, a.shots, a.ref, a.workdir, a.character, a.seconds,
-                        a.cast, a.kid, a.model)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
+            if old and not a.seconds and a.mode in FLOW_MODES and len(bs := board_seconds(old)) == a.shots \
+                    and any(x != LITE_SECONDS for x in bs):
+                # the lengths he approved on the board (pliers / adjwrench 12-17: 10 s boards opened as 8 s Lite)
+                picked = a.model or model_of((board or {}).get("answer"), (old.get("order") or {}).get("model"))
+                if picked != "lite":
+                    a.seconds, a.model = ",".join(map(str, bs)), picked or "omni360"
+            j = new_job(a.job, a.mode, a.product, a.link, a.shots, a.ref, a.workdir, a.character, a.seconds,
+                        a.cast, a.kid, a.model)
             if old and a.mode == "presenter" and a.character:
                 cast_board_check({**old, "mode": a.mode}, a.character)
             if old:
