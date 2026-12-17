@@ -4,7 +4,7 @@
 # file. Single files (nginx.conf, .htpasswd) are fine because the master
 # process reads them as root, so those stay as binds in docker-compose.yml.
 # Pinned by digest; `make desk-latest` bumps it with the desk pins.
-FROM nginx:alpine@sha256:15306c4d74667b1bc983f3683fd35331b2eceb1325c860df6905b568b3a0ebbb
+FROM nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
 COPY ui/ /usr/share/nginx/html/
 # The tar|ssh upload lands files as 0700; COPY keeps that, the worker runs
 # as uid 101 → 403 on everything. Normalise here instead of on the NAS.
