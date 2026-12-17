@@ -507,3 +507,53 @@ def test_plugin_flows_chrome_is_not_a_background_wait(tmp_path, monkeypatch):
     assert m._waited_on("k") is None
     procs["4"] = ("python3 post_presenter.py", True, "running")
     assert m._waited_on("k") == "python3 post_presenter.py"
+
+
+BLOCKED = ('{"error": "pre_tool_call plugin \'clip-vision-gate\' timed out or is still running (disable or fix plugin '
+           '\'clip-vision-gate\' if tools remain blocked)"}')
+
+
+def test_a_turn_that_ended_on_the_plugin_timeout_block_is_waited_out_not_nudged(live):
+    """screw-extractor 12-16 09:02: every tool refused ~1 min after a hook timeout; 3 nudges in 54 s, then Fix's "ต่อ"."""
+    live.put({"job": "screw", "status": "open", "mode": "presenter", "shots": [], "board": None})
+    live.rows(("user", "ทำคลิป screw", None, None), ("assistant", "", call("clipjob.py status screw"), None),
+              ("tool", BLOCKED, None, "execute_code"), ("assistant", "ฟิกช่วยแก้ plugin ให้หน่อยค่ะ", None, None))
+    assert cj.turn_state("s")["blocked"] is True
+    res = cj.turn_gate("s")
+    assert res["allow"] and res["retry"] == cj.PLUGIN_BLOCK_S and "continue" not in res
+    assert "retry" not in cj.turn_gate("s", retry=False)
+    live.rows(("user", "ทำคลิป screw", None, None), ("assistant", "", call("clipjob.py status screw"), None),
+              ("tool", "{}", None, "terminal"), ("assistant", "…", None, None))
+    assert cj.turn_state("s")["blocked"] is False and "retry" not in cj.turn_gate("s")
+
+
+def test_the_plugin_asks_once_more_after_the_block(shim):
+    shim.answers["turn-gate"] = {"allow": True, "why": "block", "retry": 0.01}
+    seen = []
+    first = shim._clipjob
+
+    def clipjob(cmd, *a):
+        seen.append((cmd, a))
+        if a[-1:] == ("--no-retry",):
+            return {"continue": NUDGE, "job": "al14", "sig": "x", "n": 1, "tell": "▶️"}
+        return first(cmd, *a)
+    shim._clipjob = clipjob
+    ctx = types.SimpleNamespace(in_delegated_child=lambda: False, fork_origin=lambda: None, sent=[],
+                                inject_message=lambda text, session_key=None: ctx.sent.append(text) or True)
+    shim._on_turn_end(ctx, **END)
+    assert [c for c, _ in seen][:2] == ["turn-gate", "turn-gate"] and seen[1][1][-1] == "--no-retry"
+    assert ctx.sent == [NUDGE]
+
+
+def test_a_gate_past_its_wall_clock_lets_the_call_run(monkeypatch, tmp_path):
+    """The hook must return before Hermes' 30 s cap whatever the subprocess does (a stalled spawn under load)."""
+    if not os.path.exists(PLUGIN):
+        pytest.skip("plugin source lives in the repo")
+    import time as _t
+    m = _load("cvg_wall", PLUGIN)
+    monkeypatch.setattr(m, "WALL_S", 0.3); monkeypatch.setattr(m, "JOBS", str(tmp_path))
+    (tmp_path / "a.json").write_text(json.dumps({"status": "open", "mode": "presenter"}))
+    monkeypatch.setattr(m.subprocess, "run", lambda cmd, **k: _t.sleep(2) or None)
+    t0 = _t.monotonic()
+    assert m._pre_tool_call("terminal", {"command": "ls"}) is None
+    assert _t.monotonic() - t0 < 1.0

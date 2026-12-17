@@ -34,3 +34,10 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
   note, "ทำต่อไหม" / "deliver ไหม") and returns the command that answers it. Rules: `skills/shopee-clip/scripts/askgate.py`; two
   refusals per job and kind, the third ask goes out (`/opt/data/clips/ask-gate.json`). Every clarify logs one `ask gate:`
   line (`grep "ask gate" /opt/data/logs/agent.log`).
+
+  0.6.0 (2026-12-17) puts every gate under a **hard wall clock**: Hermes caps a `pre_tool_call` callback at 30 s and fails a
+  timeout CLOSED (every tool refused ~60 s; screw-extractor 12-16 09:02, insta360 12-17 07:40). Each gate now runs on a
+  4-worker pool; past `WALL_S` (5 s tool-gate, timeout + 1 s vision / ask) the hook returns "allow" and logs
+  `gate … over its … wall clock`; any gate over 2 s logs `gate … took N s` (and a slow jobs-dir read its own line). The
+  subprocess starts in its own session. The turn gate no longer nudges into that block: when the turn's last tool result
+  is Hermes' timeout refusal, `turn-gate` answers `retry` and the shim asks once more 65 s later (`--no-retry`).

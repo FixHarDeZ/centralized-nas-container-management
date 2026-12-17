@@ -23,7 +23,14 @@ line after. One log line per turn end says what was decided.
 
 2026-12-14 (2): Fix: "ด่านตรวจให้ confirm หลายรอบเกินไปงานไม่ flow". Before a ``clarify`` the shim asks ``clipjob.py ask-gate``; a
 question his order, the board or a check already settled is refused with the command that answers it.
+
+2026-12-17: twice (screw-extractor 12-16 09:02, insta360 12-17 07:40, both right after a heavy start) the hook ran past
+Hermes' 30 s cap although its subprocess timeout is 4-8 s. Hermes fails a ``pre_tool_call`` timeout CLOSED: every
+tool was refused for ~1 min and the turn gate spent its nudges on it. Each gate now runs on a worker with a hard wall
+clock (WALL_S): past it the call runs (fail open) and the hook still returns in time. A gate over SLOW_S is logged
+with its time. The turn gate waits out such a block (``retry``) instead of nudging into it.
 """
+import concurrent.futures
 import glob
 import json
 import logging
@@ -39,6 +46,9 @@ TIMEOUT_S = 8
 TOOL_TIMEOUT_S = 4
 TURN_TIMEOUT_S = 20
 TURN_DELAY_S = float(os.environ.get("CLIP_TURN_DELAY_S", "12"))
+WALL_S = 5.0               # the hook's own deadline for tool-gate (vision / ask: their timeout + 1); Hermes' cap is 30
+SLOW_S = 2.0               # tool-gate takes ~0.35 s idle: anything over this is logged
+_POOL = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="clip-gate")
 WORK_TOOLS = ("terminal", "execute_code", "write_file", "patch")
 log = logging.getLogger("hermes_plugins.clip_vision_gate")
 _cache = {"mtime": None, "open": False}
@@ -71,7 +81,23 @@ def _job_open():
 
 
 def _ask(cmd, timeout):
-    r = subprocess.run([sys.executable, SCRIPT, *cmd], capture_output=True, text=True, timeout=timeout)
+    """One gate question under a hard wall clock: a stalled spawn or a pipe held open can never hold the hook."""
+    t0, wall = time.monotonic(), (WALL_S if timeout <= TOOL_TIMEOUT_S else timeout + 1)
+    fut = _POOL.submit(_ask_now, cmd, timeout)
+    try:
+        return fut.result(timeout=wall)
+    except concurrent.futures.TimeoutError:
+        log.warning("gate %s over its %.0f s wall clock: the call runs (fail open)", cmd[0], wall)
+        return None
+    finally:
+        took = time.monotonic() - t0
+        if took > SLOW_S:
+            log.warning("gate %s took %.1f s", cmd[0], took)
+
+
+def _ask_now(cmd, timeout):
+    r = subprocess.run([sys.executable, SCRIPT, *cmd], capture_output=True, text=True, timeout=timeout,
+                       start_new_session=True)
     res = json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {}
     if r.returncode or res.get("error") or not res:   # a broken gate must be told apart from "allow"
         print(f"clip-vision-gate: gate broken rc={r.returncode} error={res.get('error')!r} "
@@ -92,8 +118,13 @@ def _pre_tool_call(tool_name=None, args=None, session_id="", tool_call_id="", **
                        TIMEOUT_S)
             log.info("ask gate: session=%s %s", session_id, "refused: " + res["message"][:300] if res else "asked")
             return res
-        if tool_name in WORK_TOOLS and _job_open():
-            return _ask(["tool-gate", "--tool", tool_name], TOOL_TIMEOUT_S)
+        if tool_name in WORK_TOOLS:
+            t0 = time.monotonic()
+            hit = _job_open()
+            if time.monotonic() - t0 > SLOW_S:
+                log.warning("gate: reading the jobs dir took %.1f s", time.monotonic() - t0)
+            if hit:
+                return _ask(["tool-gate", "--tool", tool_name], TOOL_TIMEOUT_S)
     except Exception as e:  # fail open
         print(f"clip-vision-gate: {e}", file=sys.stderr)
     return None
@@ -152,6 +183,12 @@ def _continue(ctx, session_id, key):
             log.info("turn gate: session=%s waits on a background command: %s", session_id, busy)
             return
         res = _clipjob("turn-gate", "--session", session_id)
+        if res.get("retry"):                     # the turn ended on Hermes' plugin-timeout block: wait it out, once
+            log.info("turn gate: session=%s %s; asking again in %s s", session_id, res.get("why"), res["retry"])
+            time.sleep(float(res["retry"]))
+            if _waited_on(key):
+                return
+            res = _clipjob("turn-gate", "--session", session_id, "--no-retry")
         if not (res.get("continue") or res.get("capped")):
             log.info("turn gate: session=%s ends: %s", session_id, res.get("why") or res.get("error") or res)
             return

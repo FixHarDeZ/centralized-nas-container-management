@@ -1294,9 +1294,11 @@ def turn_state(session, db=None):
         return None
     turn = {"ended": rows[0][0] == "assistant" and not json.loads(rows[0][2] or "[]"), "calls": "", "nudged": False,
             "unanswered": False, "said": [], "fix_at": 0}
-    inside, asked = True, False
+    inside, asked, tool_seen = True, False, False
     for role, content, calls, tool, ts in rows:                 # newest first
         text = None
+        if role == "tool" and inside and not tool_seen:         # the turn's last tool result
+            tool_seen, turn["blocked"] = True, PLUGIN_BLOCK in (content or "") and "pre_tool_call" in (content or "")
         if role == "assistant" and inside:
             turn["calls"] += calls or ""
         elif role == "tool" and tool == "clarify":
@@ -1342,7 +1344,11 @@ def turn_log():
     return read_dict(TURN_LOG)
 
 
-def turn_gate(session, t=None, db=None):
+PLUGIN_BLOCK = "timed out or is still running"     # Hermes' pre_tool_call timeout refusal (hermes_cli/plugins_dispatch)
+PLUGIN_BLOCK_S = 65                                  # it refuses every tool for 60 s after the timeout
+
+
+def turn_gate(session, t=None, db=None, retry=True):
     """The plugin's question at a turn end: may IU stop here? Read-only."""
     jobs = open_jobs(t)
     if not jobs:
@@ -1350,6 +1356,9 @@ def turn_gate(session, t=None, db=None):
     turn = turn_state(session, db)
     if turn is None:
         return {"allow": True, "why": "session rows unreadable"}
+    if retry and turn.get("blocked"):
+        # screw-extractor 12-16: 3 nudges in 54 s into a refused-tool window, then "ต่อ" from Fix
+        return {"allow": True, "why": "the turn ended on Hermes' plugin-timeout block", "retry": PLUGIN_BLOCK_S}
     for j in jobs:
         j["_repack"] = [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)]
         j["_ai"] = {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None
@@ -4815,7 +4824,7 @@ def main(argv=None):
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
     s = sub.add_parser("tool-gate", help=argparse.SUPPRESS); s.add_argument("--tool", default="")   # the plugin's
-    s = sub.add_parser("turn-gate", help=argparse.SUPPRESS); s.add_argument("--session", default="")    # the plugin's
+    s = sub.add_parser("turn-gate", help=argparse.SUPPRESS); s.add_argument("--session", default=""); s.add_argument("--no-retry", action="store_true")    # the plugin's
     s = sub.add_parser("ask-gate", help=argparse.SUPPRESS); s.add_argument("--session", default="")     # the plugin's
     s.add_argument("--args", required=True)
     s = sub.add_parser("turn-count", help=argparse.SUPPRESS); s.add_argument("--verdict", required=True)
@@ -4860,7 +4869,7 @@ def main(argv=None):
     if a.cmd in ("turn-gate", "turn-count", "turn-tell"):      # the plugin, after a turn ended: never an error
         try:
             if a.cmd == "turn-gate":
-                res = turn_gate(a.session)
+                res = turn_gate(a.session, retry=not a.no_retry)
             elif a.cmd == "turn-count":
                 res = turn_count(json.loads(a.verdict))
             else:                                               # no reply_markup: a keyboard may be up
