@@ -20,7 +20,7 @@ face cascade.
    Each candidate is one `gfx` + one `--check` run; run them in sequence within one terminal call, not in parallel.
    **Every `gfx` run overwrites `gfx.json`:** the last candidate tried wins the file, even when an earlier one passed `layout OK`. After a candidate loop, re-run the winning `--headline` alone and `--check` again before `render`, or a losing candidate's plan ships (its headline is then left out with no flag).
    No window passes and the log says `headline … left out`: keep the forced sticker (`layout OK`), never place the headline by hand, and name the lost pill in deliver's `--notes`.
-   A headline `gfx` lists under `skipped` can still be in `gfx.json` and ship (adjwrench, hammer 12-16/17, notes said skipped): before `deliver`, read `gfx.json` `headlines` and write the notes from that file.
+   A headline `gfx` lists under `skipped` can still be in `gfx.json` and ship (adjwrench, hammer 12-16/17, notes said skipped): before `deliver`, read `gfx.json` `headlines` and write the notes from that file; `deliver` refuses notes that call a drawn headline skipped.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
 5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <hero source> --times 2.0,4.0,6.5 --out <workdir>/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),

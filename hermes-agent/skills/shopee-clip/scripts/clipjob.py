@@ -3438,6 +3438,30 @@ def open_flags(flags, acks):
     return left
 
 
+HEADLINE_SKIP_RE = re.compile(r"skip|left out|\blost\b|drop|not placed|ไม่ได้วาง|ไม่ติด|ไม่ได้ใส่|ตัดออก|ข้าม", re.I)
+
+
+def headline_note_problems(notes, gfx):
+    """hyundai-hammer 12-16 / -adjwrench 12-17: the notes (and the line to Fix) said "headline skipped" while gfx.json
+    drew it, on the tool in his hand. autogfx's "under the chin" note means PLACED there, not left out."""
+    drawn = {re.sub(r"\s+", " ", h.get("text") or "").replace("\\N", " ").strip().lower(): h.get("text")
+             for h in gfx.get("headlines") or []}
+    if not drawn:
+        return []
+    out = []
+    for seg in re.split(r"[|;\n·]", notes or ""):
+        low = seg.lower()
+        if "headline" not in low or "pill" in low or not HEADLINE_SKIP_RE.search(seg):
+            continue
+        named = [t for k, t in drawn.items() if k and k in re.sub(r"\s+", " ", low)]
+        quoted = re.search(r"['\"“‘]([^'\"”’]{2,})['\"”’]", seg)
+        if named or not quoted:
+            out.append(f"--notes say {seg.strip()[:80]!r}, but gfx.json draws headline(s) "
+                       f"{', '.join(map(repr, named or drawn.values()))}: it ships in the clip. Fix the notes and the line "
+                       "to Fix, or take it out of gfx.json and re-render (`under the chin` = placed, not skipped)")
+    return out
+
+
 def deliver_problems(j, report, gfx, tags, acks=()):
     probs = []
     if j["status"] != "open":
@@ -4557,6 +4581,7 @@ def cmd_deliver(j, a):
         probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += identity_problems(j, a.identity)
+    probs += headline_note_problems(a.notes, gfx)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
     rc, out, err = run(["python3", os.path.join(HERE, "verify-clip.py"), a.final])

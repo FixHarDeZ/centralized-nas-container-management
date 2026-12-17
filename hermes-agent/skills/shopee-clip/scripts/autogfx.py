@@ -707,6 +707,16 @@ def cmd_gfx(a):
         elif md is None:
             notes.append("product boxes: post_presenter's vision read (report `product_boxes`), no hue in the ref")
     seen = [(float(t), b) for t, b in report.get("product_boxes") or [] if b] if md is None else []
+    if ref and md is None and not seen and not os.environ.get("NO_VISION_BOXES"):
+        # adjwrench / hammer 12-16/17: a silver tool, no hue, no boxes -> the headline went "under the chin", onto the
+        # tool in his hand. The same frames the hue would read go to vision instead (one call per VISION_BATCH)
+        times = [round(t0 + 0.1 + (t1 - t0 - 0.2) * k / 4, 2) for _, t0, t1 in scene_windows(report) for k in range(5)]
+        try:
+            vb, calls, secs = vision_boxes(a.video, ref, times)
+            seen = [(t, b) for t, b in zip(times, vb) if b]
+            notes[-1:] = [f"product boxes: vision read ({calls} call(s), {secs} s), no hue in the ref"]
+        except Exception as e:                      # no key / network: as before, said why
+            notes.append(f"product boxes: vision read failed ({str(e)[:100]})")
     wins = []
     for scene, t0, t1 in scene_windows(report):
         p = probe(a.video, t0, t1, 0.4)
@@ -736,6 +746,8 @@ def cmd_gfx(a):
     skipped += notes
     placed = []
     held = [(w["t0"], w["t1"], b) for w in wins for b in w["product"]]
+    if held:                  # graphics_layer --check keeps every headline off these (an edit by hand included)
+        plan["product_boxes"] = [{"start": round(t0, 2), "end": round(t1, 2), "rect": list(b)} for t0, t1, b in held]
     if a.product_sticker:
         from presenter_fx import cut_aspect
         # the product's own aspect as the sticker draws it (cropped to the product), not the photo's: a thin

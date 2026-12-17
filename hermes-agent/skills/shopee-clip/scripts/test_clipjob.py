@@ -3853,3 +3853,16 @@ def test_shotbuild_refuses_a_product_at_chest_height(monkeypatch):
     assert not chest("holds it at chest height", mode="product")
     monkeypatch.setenv("CLIPJOB_CHEST_OK", "1")
     assert not chest("holds the PC case at chest height")
+
+
+def test_deliver_refuses_notes_that_call_a_drawn_headline_skipped():
+    """hyundai-hammer 12-16 / -adjwrench 12-17: the notes and the line to Fix said "headline skipped"; gfx.json drew it."""
+    g = {"headlines": [{"text": "Claw Hammer", "start": 0.3, "end": 2.0}]}
+    assert cj.headline_note_problems("Omni 360p, 1 shot 8 s; headline skipped (no clear window), sticker only", g)
+    wrench = {"headlines": [{"text": "Adjustable Wrench"}]}
+    p = cj.headline_note_problems("Headline 'Adjustable Wrench' skipped (under the chin, layout OK); pill dropped", wrench)
+    assert len(p) == 1 and "'Adjustable Wrench'" in p[0] and "under the chin" in p[0]
+    assert cj.headline_note_problems("pill 'Claw Hammer' DROPPED: put it in gfx.json as a headline", g) == []
+    assert cj.headline_note_problems("headline 'NON SLIP' left out (no window)", g) == []      # another text: true
+    assert cj.headline_note_problems("headline skipped", {"headlines": []}) == []
+    assert cj.headline_note_problems("headline 'Claw Hammer' under the chin, layout OK", g) == []

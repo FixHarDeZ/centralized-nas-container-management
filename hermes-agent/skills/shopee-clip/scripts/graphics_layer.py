@@ -306,6 +306,20 @@ def layout_check(plan, report, fonts):
                     break
 
 
+def product_problems(plan, fonts):
+    """A headline drawn on the product in his hand (hyundai-adjwrench / -hammer 12-16/17: "Adjustable Wrench" y 512 and
+    "Claw Hammer" y 562 across the held tool). `product_boxes` = what autogfx found (hue or vision). A sticker may
+    overlap it (Fix 12-15: no free spot -> overlap is fine); a headline may not."""
+    for h in plan.get("headlines", []):
+        r = text_rect(h["text"], int(h.get("size", 58)), 360, int(h.get("y", 300)), fonts=fonts)
+        h0, h1 = float(h["start"]), float(h["end"])
+        for pb in plan.get("product_boxes", []):
+            if float(pb["start"]) < h1 and h0 < float(pb["end"]) and overlap(r, tuple(pb["rect"])):
+                yield (f"headline '{h['text'][:14]}' sits on the product {tuple(pb['rect'])} at "
+                       f"{pb['start']}-{pb['end']}s - another y / beat, or leave it out and say so in --notes")
+                break
+
+
 def face_items(plan, fonts):
     """Every element that may not sit on a face, as (name, t0, t1, rect) in final-clip seconds. The cover
     sticker (Flow's watermark corner) and small stickers are left out."""
@@ -441,7 +455,8 @@ def main():
             sys.exit(f"PLAN ERROR: headline '{y['text']}' overlaps '{x['text']}'")
     for err in cut_errors(plan):
         sys.exit(f"PLAN ERROR: {err}")
-    probs = list(layout_check(plan, report, a.fonts)) + list(echo_problems(plan, report))
+    probs = (list(layout_check(plan, report, a.fonts)) + list(echo_problems(plan, report))
+             + list(product_problems(plan, a.fonts)))
     if report and "scenes" in report and not os.environ.get("FACE_OK"):   # presenter clips (post_presenter report)
         faces = face_problems(a.src, plan, a.fonts, all_faces=report.get("cast") == "family")
         if faces is None:

@@ -151,7 +151,9 @@ the prompt's exactly-ONE lock. Judge from the background itself, not from "lifes
   face; size 58→46, y measured clear of faces, the product, live pills/subs (where `report.json` `sub_rects` says
   each sub is drawn) and the sticker, and clear of the chin / neck (0.3 × face height under the face box; hyundai-
   hand-saw 2026-12-08: SK5 BLADE sat on the collar right under the chin) — only when nothing else fits it goes
-  there with a note `under the chin`. An older report's
+  there with a note `under the chin` (= PLACED, it ships). A ref with no hue (silver / black / white) gets the
+  product boxes from one vision call; gfx.json keeps them as `product_boxes` and `graphics_layer --check` refuses a
+  headline on them (adjwrench / hammer 12-16/17: the headline sat across the held tool). An older report's
   `headlines` (a pill post could not draw) are added the same way. **`graphics_layer` aborts with `PLAN ERROR:
   headline … overlaps …` on TIME alone, before any layout test.** No link CTA as a headline (Fix 2026-12-04:
   `deliver` refuses link text anywhere in gfx.json).

@@ -412,3 +412,37 @@ def test_an_opencv_without_the_face_cascade_names_the_pin(monkeypatch):
     s.loader.exec_module(lp)
     with pytest.raises(SystemExit, match="opencv-python-headless<4.11"):
         lp.faces(np.zeros((8, 8, 3), np.uint8))
+
+
+def test_a_ref_with_no_hue_gets_vision_boxes_and_the_headline_stays_off_the_tool(monkeypatch, tmp_path):
+    """hyundai-adjwrench 12-17 / -hammer 12-16: a silver tool = no hue = no product box, so "Adjustable Wrench" went
+    under his chin, across the wrench in his hand, and the notes called it skipped. Vision finds the tool now, the
+    headline is placed off it (or left out) and gfx.json carries the boxes for graphics_layer --check."""
+    import json
+    import sys
+    import types
+    monkeypatch.setitem(sys.modules, "cv2", types.SimpleNamespace(imread=lambda p: None))
+    monkeypatch.setattr(ag, "hue_model", lambda img: None)
+    free = np.zeros((ag.H // ag.S, ag.W // ag.S), np.uint8)
+    monkeypatch.setattr(ag, "lp", lambda: types.SimpleNamespace(probe=lambda v, t0, t1, st: {"busy": free, "face": None},
+                                                                frame=lambda v, t: None))
+    monkeypatch.setattr(ag, "detail_mask", lambda img: free)
+    tool = [160, 380, 560, 900]
+    asked = []
+    monkeypatch.setattr(ag, "vision_boxes", lambda v, r, ts: asked.append(ts) or ([tool] * len(ts), 1, 3.0))
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"scenes": [{"global_start": 0}], "v_dur": 3.0, "pills": [], "subs": []}))
+    a = types.SimpleNamespace(report=str(report), product="ref1.jpg", product_sticker=None, video="out.mp4", fx1=None,
+                              headline=["Adjustable Wrench@0.2-2.0"], sticker_at=None, sticker_cut=None)
+    plan, skipped = ag.cmd_gfx(a)
+    assert asked and any("vision read" in n for n in skipped)
+    assert plan["product_boxes"] and plan["product_boxes"][0]["rect"] == tool
+    for h in plan.get("headlines", []):
+        assert not ag.overlap(ag.graphics_layer().text_rect(h["text"], h["size"], 360, h["y"]), tool)
+    gl = _gl()
+    on_tool = {**plan, "headlines": [{"text": "Adjustable Wrench", "start": 0.2, "end": 2.0, "y": 512, "size": 58}]}
+    assert any("sits on the product" in p for p in gl.product_problems(on_tool, gl.FONTS))
+    assert list(gl.product_problems(plan, gl.FONTS)) == []
+    monkeypatch.setenv("NO_VISION_BOXES", "1"); asked.clear()
+    plan, _ = ag.cmd_gfx(a)
+    assert not asked and "product_boxes" not in plan
