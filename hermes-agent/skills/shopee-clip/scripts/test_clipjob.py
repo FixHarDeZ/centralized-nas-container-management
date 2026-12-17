@@ -3384,6 +3384,11 @@ def test_a_screen_is_sized_by_its_width_and_a_range_by_its_smallest(monkeypatch)
     for title in ("ASUS TUF GAMING VG27AQ5F 27 นิ้ว 2K 220Hz", "LENOVO LOQ 27Q-10 27 นิ้ว IPS 180Hz"):   # live titles
         j["product"] = title
         assert cj.set_real_size(j, "27 นิ้ว")["max_cm"] == 59.8
+    j["product"] = "จักรยานทรงตัวเด็ก Happybaby Balance Bike 2-7 ขวบ"                         # live 12-17
+    assert cj.set_real_size(j, "ยาว 80cm, สูงเบาะ 32-40cm, สูงแฮนด์ 52-60cm") == {
+        "text": "ยาว 80cm, สูงเบาะ 32-40cm, สูงแฮนด์ 52-60cm", "max_cm": 80.0}             # the seat moves, the bike does not
+    j["product"] = "HYUNDAI คีมช่างอเนกประสงค์ ขนาด 6-9 นิ้ว"
+    assert cj.set_real_size(j, "6-9 นิ้ว")["min_cm"] == 15.2
     j["product"] = "พัดลมตั้งพื้น 16 นิ้ว 220V 50Hz"
     assert cj.set_real_size(j, "16 นิ้ว")["max_cm"] == 40.6                    # a fan's 16" is its blade, not a panel
     j["product"] = "Lenovo Legion 34W-2C ultrawide 21:9"

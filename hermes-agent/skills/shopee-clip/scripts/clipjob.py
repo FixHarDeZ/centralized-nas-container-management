@@ -2205,18 +2205,24 @@ def screen_width_cm(text, product=""):
     return round(inches[0] * 2.54 * w / (w * w + h * h) ** 0.5, 1)
 
 
-def size_range_cm(text):
-    """The smallest of a size range (S..XL rows, or '60-90 cm') in cm, or None for one size."""
-    m = RANGE_RE.search(text or "")
-    if m:
-        return round(float(m.group(1)) * SIZE_UNITS[m.group(3).lower().rstrip(".")], 1)
+def size_range_cm(text, top=None):
+    """The smallest of a size range (S..XL rows, or '60-90 cm') in cm, or None for one size. With `top` (the longest
+    side) only a range that reaches it counts: balance bike 12-17 "ยาว 80cm, สูงเบาะ 32-40cm" is one bike whose
+    seat moves, not a bike that comes 32 cm long."""
+    reach = lambda hi: top is None or hi >= 0.95 * top                                    # noqa: E731
+    for m in RANGE_RE.finditer(text or ""):
+        unit = SIZE_UNITS[m.group(3).lower().rstrip(".")]
+        if reach(float(m.group(2)) * unit):
+            return round(float(m.group(1)) * unit, 1)
+    if RANGE_RE.search(text or ""):
+        return None
     units = {SIZE_UNITS[x.group(2).lower().rstrip(".")] for x in SIZE_RE.finditer(text or "")}
     if not LABEL_RE.search(text or "") or len(units) != 1:
         return None
     unit = units.pop()                           # "S 33x45, M 45x60 … XL 60x90 cm": one unit at the end
     sides = [max(float(n) for n in re.findall(r"\d+(?:\.\d+)?", g)) * unit
              for g in re.findall(r"\d+(?:\.\d+)?(?:\s*[x×*]\s*\d+(?:\.\d+)?)+", text)]
-    return round(min(sides), 1) if len(sides) >= 2 and min(sides) < max(sides) else None
+    return round(min(sides), 1) if len(sides) >= 2 and min(sides) < max(sides) and reach(max(sides)) else None
 
 
 def set_real_size(j, text, unknown=None):
@@ -2240,7 +2246,7 @@ def set_real_size(j, text, unknown=None):
         j["real_size"] = {"text": text.strip(), "max_cm": wide, "diagonal": True}
         log(j, f"real size: {text.strip()} (a screen's diagonal: {wide} cm wide)")
         return j["real_size"]
-    low = size_range_cm(text)
+    low = size_range_cm(text, cm)
     j["real_size"] = {"text": text.strip(), "max_cm": cm, **({"min_cm": low} if low and low < cm else {})}
     log(j, f"real size: {text.strip()} (longest {cm} cm" + (f", range from {low} cm)" if low and low < cm else ")"))
     return j["real_size"]
