@@ -692,6 +692,9 @@ def board_punches(a, probe, dur, hook_end, skipped):
     return sorted(out, key=lambda p: p["start"]), skipped
 
 
+HUE_WEAK = 0.5                  # a hue under half the ref, or boxes in under half the frames = vision reads them too
+
+
 def cmd_gfx(a):
     probe, grab = lp().probe, lp().frame
     with open(a.report, encoding="utf-8") as f:
@@ -707,17 +710,7 @@ def cmd_gfx(a):
         elif md is None:
             notes.append("product boxes: post_presenter's vision read (report `product_boxes`), no hue in the ref")
     seen = [(float(t), b) for t, b in report.get("product_boxes") or [] if b] if md is None else []
-    if ref and md is None and not seen and not os.environ.get("NO_VISION_BOXES"):
-        # adjwrench / hammer 12-16/17: a silver tool, no hue, no boxes -> the headline went "under the chin", onto the
-        # tool in his hand. The same frames the hue would read go to vision instead (one call per VISION_BATCH)
-        times = [round(t0 + 0.1 + (t1 - t0 - 0.2) * k / 4, 2) for _, t0, t1 in scene_windows(report) for k in range(5)]
-        try:
-            vb, calls, secs = vision_boxes(a.video, ref, times)
-            seen = [(t, b) for t, b in zip(times, vb) if b]
-            notes[-1:] = [f"product boxes: vision read ({calls} call(s), {secs} s), no hue in the ref"]
-        except Exception as e:                      # no key / network: as before, said why
-            notes.append(f"product boxes: vision read failed ({str(e)[:100]})")
-    wins = []
+    wins, hits, frames = [], 0, 0
     for scene, t0, t1 in scene_windows(report):
         p = probe(a.video, t0, t1, 0.4)
         busy, prod = p["busy"], []
@@ -726,10 +719,32 @@ def cmd_gfx(a):
             if k in (0, 2, 4):
                 busy = busy | detail_mask(img)
             box = product_box(img, md) if md else None
+            frames, hits = frames + 1, hits + bool(box)
             if box:
                 prod.append(box)                # the cut-out and the headlines never cover the real product
-        prod += [b for t, b in seen if t0 - 0.05 <= t <= t1 + 0.05 and (b[2] - b[0]) * (b[3] - b[1]) <= 0.3 * W * H]
         wins.append({"scene": scene, "t0": t0, "t1": t1, "face": p["face"], "busy": busy, "product": prod})
+    # 12-17 replay: adjwrench (hue share 0.23) and hammer (0.39) DID get a hue box in 20/20 and 14/15 frames, but
+    # round the blue grip only, and "Adjustable Wrench" / "Claw Hammer" sat on the silver heads above it. A hue that
+    # is under half the ref, or that misses the product in most frames, gets vision's boxes too (1-2 calls)
+    part = md is not None and md.get("share", 1) < HUE_WEAK
+    weak = md is not None and (part or (frames and hits < HUE_WEAK * frames))
+    if ref and (md is None or weak) and not seen and not os.environ.get("NO_VISION_BOXES"):
+        # adjwrench / hammer 12-16/17: a silver tool, no hue, no boxes -> the headline went "under the chin", onto the
+        # tool in his hand. The same frames the hue would read go to vision instead (one call per VISION_BATCH)
+        times = [round(t0 + 0.1 + (t1 - t0 - 0.2) * k / 4, 2) for _, t0, t1 in scene_windows(report) for k in range(5)]
+        try:
+            vb, calls, secs = vision_boxes(a.video, ref, times)
+            seen = [(t, b) for t, b in zip(times, vb) if b]
+            if weak:
+                why = f"the hue is {md['share']:.0%} of the ref" if part else f"hue found it in {hits}/{frames} frames"
+                notes.append(f"product boxes: {why}, vision read added ({calls} call(s), {secs} s)")
+            else:
+                notes[-1:] = [f"product boxes: vision read ({calls} call(s), {secs} s), no hue in the ref"]
+        except Exception as e:                      # no key / network: as before, said why
+            notes.append(f"product boxes: vision read failed ({str(e)[:100]})")
+    for w in wins:
+        w["product"] += [b for t, b in seen if w["t0"] - 0.05 <= t <= w["t1"] + 0.05
+                         and (b[2] - b[0]) * (b[3] - b[1]) <= 0.3 * W * H]
     if not wins:
         sys.exit("report.json has no scene long enough to probe")
     hook = None

@@ -2178,7 +2178,11 @@ def parse_size(text):
 # 12-17 review: asus "27 นิ้ว" became max_cm 68.6 (the diagonal) and was flagged 1.9x small; a 27" 16:9 panel is
 # 59.8 cm wide (the gate's box side is the longest side). A screen product's lone inch size is its diagonal.
 SCREEN_RE = re.compile(r"จอ|มอนิเตอร์|monitor|display|ทีวี|\btv\b|television|notebook|laptop|โน้ตบุ๊[กค]|โน๊ตบุ๊[กค]|"
-                       r"แท็บเล็ต|แทปเล็ต|tablet|ipad", re.I)
+                       r"แท็บเล็ต|แทปเล็ต|tablet|ipad|"
+                       # the live monitor titles name no screen word: "ASUS TUF GAMING VG27AQ5F 27 นิ้ว 2K 220Hz",
+                       # "LENOVO LOQ 27Q-10 27 นิ้ว IPS 180Hz" (a 50/60Hz appliance spec is not a panel)
+                       r"\b(?:75|90|100|120|144|155|165|170|180|200|220|240|280|300|360|480|500)\s*hz\b|"
+                       r"\b(?:ips|oled|qled|w?qhd|uhd|fhd|[245]k)\b", re.I)
 INCH_RE = re.compile(r"(?<![\dx×*.])(\d{1,3}(?:\.\d)?)\s*(?:นิ้ว|inches|inch|in\b|\"|″)", re.I)
 WIDE_RE = re.compile(r"21\s*:\s*9|ultra\s*-?wide|อัลตร้าไวด์|3440|2560\s*[x×]\s*1080", re.I)
 # pee-pad 12-17: "S ... XL 60x90 cm" became max_cm 90 and the clip of the S pad was "2.1x small"

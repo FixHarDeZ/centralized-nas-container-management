@@ -446,3 +446,39 @@ def test_a_ref_with_no_hue_gets_vision_boxes_and_the_headline_stays_off_the_tool
     monkeypatch.setenv("NO_VISION_BOXES", "1"); asked.clear()
     plan, _ = ag.cmd_gfx(a)
     assert not asked and "product_boxes" not in plan
+
+
+def test_a_hue_that_covers_part_of_the_tool_gets_vision_too(monkeypatch, tmp_path):
+    """12-17 replay: the adjwrench (hue share 0.23) and hammer (0.39) refs DO have a hue, so the no-hue vision read
+    never ran on the two jobs it was written for; the hue boxed the blue grip in 20/20 and 14/15 frames and the
+    headline sat on the silver head. A hue under half the ref, or boxes in under half the frames = vision too."""
+    import json
+    import sys
+    import types
+    monkeypatch.setitem(sys.modules, "cv2", types.SimpleNamespace(imread=lambda p: None))
+    monkeypatch.setattr(ag, "hue_model", lambda img: {"hue": 15, "share": 0.6})
+    free = np.zeros((ag.H // ag.S, ag.W // ag.S), np.uint8)
+    n = iter(range(100))
+    monkeypatch.setattr(ag, "lp", lambda: types.SimpleNamespace(probe=lambda v, t0, t1, st: {"busy": free, "face": None},
+                                                                frame=lambda v, t: next(n)))
+    monkeypatch.setattr(ag, "detail_mask", lambda img: free)
+    handle, tool = [300, 700, 380, 800], [160, 380, 560, 900]
+    asked = []
+    monkeypatch.setattr(ag, "vision_boxes", lambda v, r, ts: asked.append(ts) or ([tool] * len(ts), 1, 3.0))
+    report = tmp_path / "report.json"
+    report.write_text(json.dumps({"scenes": [{"global_start": 0}], "v_dur": 3.0, "pills": [], "subs": []}))
+    a = types.SimpleNamespace(report=str(report), product="ref1.jpg", product_sticker=None, video="out.mp4", fx1=None,
+                              headline=["Hammer@0.2-2.0"], sticker_at=None, sticker_cut=None)
+    monkeypatch.setattr(ag, "product_box", lambda img, md: handle if img % 5 == 0 else None)     # 1 frame in 5
+    plan, skipped = ag.cmd_gfx(a)
+    assert asked and any("hue found it in 1/5 frames" in s for s in skipped)
+    rects = [b["rect"] for b in plan["product_boxes"]]
+    assert handle in rects and tool in rects
+    asked.clear()
+    monkeypatch.setattr(ag, "product_box", lambda img, md: handle)                                # every frame
+    plan, skipped = ag.cmd_gfx(a)
+    assert not asked and not any("vision" in s for s in skipped)
+    monkeypatch.setattr(ag, "hue_model", lambda img: {"hue": 101, "sat": 45, "share": 0.23})       # adjwrench
+    plan, skipped = ag.cmd_gfx(a)
+    assert asked and any("the hue is 23% of the ref" in s for s in skipped)
+    assert tool in [b["rect"] for b in plan["product_boxes"]]

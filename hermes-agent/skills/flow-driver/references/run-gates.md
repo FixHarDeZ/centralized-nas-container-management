@@ -44,5 +44,6 @@ Mechanism: scene N+1 starts from scene N's last frame, so re-gen'ing scene N sil
 - **The wrap-up that asks only for the posting assets (`จบงานดีกว่า ขอ hashtag และปักตะกร้า`) is a close-out, not a request to finish the run**: hand over the two fenced blocks from steps 10–11 immediately, write the `state` note for whatever actually shipped, kill Chrome as the last act, and submit NO remaining scene. Ending a run is not a command to complete it.
 - **`edit-id` is also the "it is rendering" signal:** run `clipjob.py edit-id <job> K <id>` as soon as the new tile opens
   (it opens while rendering, `Total duration 00:00:00`). 22 🤖 shots 12-09..12-17 got it 1-11 min after the submit; a shot
-  still `submitted` with no edit id 12 min after it makes the heartbeat tell Fix once (classy-denim 12-16: no tile for
-  ~30 min, nobody told him). Never re-submit on your own: `reserve` refuses a `submitted` shot.
+  still `submitted` with no edit id 22 min after it makes the heartbeat tell Fix once, as a note to look in Flow (classy-
+  denim 12-16: no tile for ~30 min, nobody told him; 5 shots that never got an id were still ready after 10-20 min).
+  Never re-submit on your own: `reserve` refuses a `submitted` shot.
