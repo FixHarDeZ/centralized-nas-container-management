@@ -19,7 +19,9 @@
 - **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
   that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย.
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in
-  shots.json's `size` words.
+  shots.json's `size` words. Give the listing text as it is: a screen's lone `27 นิ้ว` is read as its diagonal (→ width,
+  21:9 for an ultrawide), and a whole size table (`S 33x45 … XL 60x90 cm`, `60-90 cm`) keeps its range, so the gate
+  flags only a product drawn outside it. Never pick one row of a range by hand.
 
 ## shots.json and pack
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not

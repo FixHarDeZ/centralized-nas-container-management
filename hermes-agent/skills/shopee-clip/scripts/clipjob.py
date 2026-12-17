@@ -2166,6 +2166,46 @@ def parse_size(text):
     return round(best, 1) if best else None
 
 
+# 12-17 review: asus "27 นิ้ว" became max_cm 68.6 (the diagonal) and was flagged 1.9x small; a 27" 16:9 panel is
+# 59.8 cm wide (the gate's box side is the longest side). A screen product's lone inch size is its diagonal.
+SCREEN_RE = re.compile(r"จอ|มอนิเตอร์|monitor|display|ทีวี|\btv\b|television|notebook|laptop|โน้ตบุ๊[กค]|โน๊ตบุ๊[กค]|"
+                       r"แท็บเล็ต|แทปเล็ต|tablet|ipad", re.I)
+INCH_RE = re.compile(r"(?<![\dx×*.])(\d{1,3}(?:\.\d)?)\s*(?:นิ้ว|inches|inch|in\b|\"|″)", re.I)
+WIDE_RE = re.compile(r"21\s*:\s*9|ultra\s*-?wide|อัลตร้าไวด์|3440|2560\s*[x×]\s*1080", re.I)
+# pee-pad 12-17: "S ... XL 60x90 cm" became max_cm 90 and the clip of the S pad was "2.1x small"
+LABEL_RE = re.compile(r"(?<![A-Za-z])(?:XXS|XS|S|M|L|XL|XXL|[2-6]XL)(?![A-Za-z])|ไซ[สซ]์", re.I)
+RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-|–|~|ถึง)\s*(\d+(?:\.\d+)?)\s*"
+                      r"(มิลลิเมตร|เซนติเมตร|inches|inch|mm|cm|มม\.?|ซม\.?|เซน|นิ้ว|in\b|\"|″|เมตร|m\b)", re.I)
+
+
+def screen_width_cm(text, product=""):
+    """A screen product sized by one inch figure (7-100) -> the panel's width in cm (16:9, or 21:9 for an ultrawide),
+    else None. A charger's 2.8" display is not the product's size."""
+    both = f"{product} {text}"
+    inches = [float(m.group(1)) for m in INCH_RE.finditer(text or "")]
+    if not (SCREEN_RE.search(both) or WIDE_RE.search(both)) or len(set(inches)) != 1 or not 7 <= inches[0] <= 100:
+        return None
+    rest = INCH_RE.sub("", text or "")
+    if SIZE_RE.search(rest):                     # the listing's own width x height: those, not the diagonal
+        return parse_size(rest)
+    w, h = (21, 9) if WIDE_RE.search(both) else (16, 9)
+    return round(inches[0] * 2.54 * w / (w * w + h * h) ** 0.5, 1)
+
+
+def size_range_cm(text):
+    """The smallest of a size range (S..XL rows, or '60-90 cm') in cm, or None for one size."""
+    m = RANGE_RE.search(text or "")
+    if m:
+        return round(float(m.group(1)) * SIZE_UNITS[m.group(3).lower().rstrip(".")], 1)
+    units = {SIZE_UNITS[x.group(2).lower().rstrip(".")] for x in SIZE_RE.finditer(text or "")}
+    if not LABEL_RE.search(text or "") or len(units) != 1:
+        return None
+    unit = units.pop()                           # "S 33x45, M 45x60 … XL 60x90 cm": one unit at the end
+    sides = [max(float(n) for n in re.findall(r"\d+(?:\.\d+)?", g)) * unit
+             for g in re.findall(r"\d+(?:\.\d+)?(?:\s*[x×*]\s*\d+(?:\.\d+)?)+", text)]
+    return round(min(sides), 1) if len(sides) >= 2 and min(sides) < max(sides) else None
+
+
 def set_real_size(j, text, unknown=None):
     """Fix 2026-12-11: Lite drew small rigid products ~1.4-2x too big — no prompt carried the size, and the photo
     gate dropped the listing's dimensions with the size-number rule (that rule is for the CLIP, not the prompt).
@@ -2182,8 +2222,14 @@ def set_real_size(j, text, unknown=None):
     if not cm:
         raise Refused(f"no size with a unit in {text!r} — give the listing's size like '4x3x2.5 นิ้ว' / '12 x 8 x 5 cm', "
                       "or --unknown '<why: no size in the title or the images>'")
-    j["real_size"] = {"text": text.strip(), "max_cm": cm}
-    log(j, f"real size: {text.strip()} (longest {cm} cm)")
+    wide = screen_width_cm(text, j.get("product") or "")
+    if wide:
+        j["real_size"] = {"text": text.strip(), "max_cm": wide, "diagonal": True}
+        log(j, f"real size: {text.strip()} (a screen's diagonal: {wide} cm wide)")
+        return j["real_size"]
+    low = size_range_cm(text)
+    j["real_size"] = {"text": text.strip(), "max_cm": cm, **({"min_cm": low} if low and low < cm else {})}
+    log(j, f"real size: {text.strip()} (longest {cm} cm" + (f", range from {low} cm)" if low and low < cm else ")"))
     return j["real_size"]
 
 
@@ -4137,6 +4183,8 @@ def scale_gate(j, raw, fix_review=False):
     real = (j.get("real_size") or {}).get("max_cm")
     if real:
         cmd += ["--real-cm", str(real)]
+        if (j.get("real_size") or {}).get("min_cm"):
+            cmd += ["--min-cm", str(j["real_size"]["min_cm"])]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
         v = json.loads(p.stdout.strip().splitlines()[-1])

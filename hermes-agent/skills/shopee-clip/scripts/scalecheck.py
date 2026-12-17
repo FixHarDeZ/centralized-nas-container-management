@@ -39,8 +39,9 @@ def sustained_jump(sides):
     return max(1.0, max(min(w) for w in wins) / min(max(w) for w in wins))
 
 
-def verdict(rows, real_cm=None):
-    """rows: [{"t", "side" (px, 720x1280 frame) or None, "face" (px) or None}] -> the summary dict (no cv2)."""
+def verdict(rows, real_cm=None, min_cm=None):
+    """rows: [{"t", "side" (px, 720x1280 frame) or None, "face" (px) or None}] -> the summary dict (no cv2).
+    min_cm: the smallest size of a range (S..XL): too small is judged against it, too big against real_cm."""
     sides = [r["side"] for r in rows if r.get("side")]
     res = {"rows": rows, "real_cm": real_cm, "est_cm": None, "ratio": None, "jump": None, "ok": None, "note": ""}
     if len(sides) < 3:
@@ -53,13 +54,16 @@ def verdict(rows, real_cm=None):
         res["est_cm"] = round(statistics.median(per) * FACE_CM, 1)
     notes = []
     if real_cm and res["est_cm"]:
+        low = min_cm if min_cm and min_cm < real_cm else real_cm
+        real = f"{low:g}–{real_cm:g}" if low != real_cm else f"{real_cm:g}"
         res["ratio"] = round(res["est_cm"] / real_cm, 2)
         if res["ratio"] > BIG:
             notes.append(f"สินค้าใหญ่กว่าของจริง ~{res['ratio']:.1f} เท่า (วาดราว {res['est_cm']:.0f} ซม. ของจริง "
-                         f"{real_cm:g} ซม.)")
-        elif res["ratio"] < SMALL:
+                         f"{real} ซม.)")
+        elif res["est_cm"] / low < SMALL:
+            res["ratio"] = round(res["est_cm"] / low, 2)
             notes.append(f"สินค้าเล็กกว่าของจริง ~{1 / res['ratio']:.1f} เท่า (วาดราว {res['est_cm']:.0f} ซม. ของจริง "
-                         f"{real_cm:g} ซม.)")
+                         f"{real} ซม.)")
     if res["jump"] > JUMP:
         notes.append(f"ขนาดสินค้าเปลี่ยนในช็อต ×{res['jump']:.2f}")
     res["ok"] = not notes
@@ -96,6 +100,7 @@ def main(argv=None):
     ap.add_argument("video")
     ap.add_argument("--ref", required=True)
     ap.add_argument("--real-cm", type=float)
+    ap.add_argument("--min-cm", type=float, help="smallest size of a range (S..XL); too small is judged against it")
     a = ap.parse_args(argv)
     dur = duration(a.video)
     times = [round(dur * (i + 0.5) / N, 2) for i in range(N)] if dur else []
@@ -104,7 +109,7 @@ def main(argv=None):
     except Exception as e:                                   # never blocks: the caller treats it as not measured
         print(json.dumps({"ok": None, "note": f"not measured ({str(e)[:160]})"}))
         return 0
-    res = verdict(rows, a.real_cm)
+    res = verdict(rows, a.real_cm, a.min_cm)
     if why and res["ok"] is None:
         res["note"] += f"; {why}"
     print(json.dumps(res, ensure_ascii=False))

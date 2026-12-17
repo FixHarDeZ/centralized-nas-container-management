@@ -3345,6 +3345,36 @@ def test_a_title_that_sells_tiers_needs_them_in_the_product_lines():
     assert shotbuild.parts_problems(zen, "หัวชาร์จ 90W") == []
 
 
+def test_a_screen_is_sized_by_its_width_and_a_range_by_its_smallest(monkeypatch):
+    """12-17 review: asus "27 นิ้ว" = max_cm 68.6 (the diagonal) -> "1.9x small" at 37 cm; the pee-pad S..XL range took
+    the XL 90 cm -> "2.1x small"."""
+    import scalecheck as sc
+    j = lite_job(1); j["product"] = "ASUS VA27 จอมอนิเตอร์ 27 นิ้ว IPS 100Hz"
+    assert cj.set_real_size(j, "27 นิ้ว") == {"text": "27 นิ้ว", "max_cm": 59.8, "diagonal": True}
+    j["product"] = "Lenovo Legion 34W-2C ultrawide 21:9"
+    assert cj.set_real_size(j, "34 นิ้ว")["max_cm"] == 79.4
+    assert cj.set_real_size(j, "34 นิ้ว 80.5 x 36.2 cm")["max_cm"] == 80.5      # the listing's own width wins
+    j["product"] = "CUKTECH 120W charger จอ 2.8 นิ้ว"
+    assert cj.set_real_size(j, "2.8 นิ้ว")["max_cm"] == 7.1                     # a small display is not the product
+    j["product"] = "แผ่นรองฉี่สุนัข"
+    rs = cj.set_real_size(j, "S 33x45 cm, M 45x60 cm, L 60x60 cm, XL 60x90 cm")
+    assert (rs["max_cm"], rs["min_cm"]) == (90.0, 45.0)
+    assert cj.set_real_size(j, "60-90 cm")["min_cm"] == 60.0
+    assert "min_cm" not in cj.set_real_size(j, "กว้าง 250 มม. สูง 90 มม.")
+    assert "min_cm" not in cj.set_real_size(j, "ขนาด M 45x60cm")
+    rows = [{"t": t, "side": 400, "face": 220} for t in range(6)]               # ≈27 cm drawn: 0.30 of 90 cm
+    assert sc.verdict(rows, real_cm=90)["ok"] is False
+    v = sc.verdict(rows, real_cm=90, min_cm=45)
+    assert v["ok"] is True and v["note"] == ""
+    small = sc.verdict([{"t": t, "side": 150, "face": 220} for t in range(6)], real_cm=90, min_cm=45)
+    assert small["ok"] is False and "45–90" in small["note"]
+    seen = []
+    monkeypatch.delenv("CLIPJOB_NO_SCALE")
+    monkeypatch.setattr(cj.subprocess, "run", lambda cmd, **k: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0, '{"ok": true}', ""))
+    j["refs"] = ["/r.jpg"]; cj.set_real_size(j, "S 33x45 cm, XL 60x90 cm"); cj.scale_gate(j, "/x.mp4")
+    assert seen[-1][-4:] == ["--real-cm", "90.0", "--min-cm", "45.0"]
+
+
 def test_scalecheck_verdict_flags_a_wrong_size_and_an_in_shot_jump():
     import scalecheck as sc
     rows = [{"t": t, "side": 345, "face": 220} for t in range(6)]           # hinge 12-10: ≈23.5 cm drawn
