@@ -12,9 +12,10 @@
   blocked 🎬 job asks in plain text with the measured number and the options on one line.
 - **A direct question from Fix** ("ใช้ได้กี่วิ", "ทำยังไงต่อ") is answered in plain text with the real number, not a `clarify`.
 - **`approval_question`:** send it byte-for-byte from the `--check` output (Thai, emoji variation selectors included); a
-  reworded question is refused and printed back. It prices the board's own `[… N วิ]` lines (12-17); on a board over
-  8 s a shot the Lite buttons read `Lite ช็อตละ 8 วิ` (Lite renders 8 s). Never pass `--model omni` (720p) just to get
-  10 s: `new` takes the board's seconds itself and opens a longer board on Omni 360p unless he tapped Lite.
+  reworded question is refused and printed back. It prices the board's own `[… N วิ]` lines (12-17); a board with a
+  shot over 8 s has no Lite button (Fix 12-17, Lite renders 8 s: 2 buttons 📝/🤖 Omni). Never pass `--model omni`
+  (720p) just to get 10 s: `new` takes the board's seconds itself and opens a longer board on Omni 360p unless he
+  typed Lite (then 8 s a shot).
 - **💳 line** = the `credits_line` value pasted verbatim (`--check` warns when it is missing).
 - **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
   that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย.

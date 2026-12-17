@@ -2834,13 +2834,16 @@ def approval_question(j, model=None, adv=None):
     both = ["omni" if model == "omni" else "omni360", "lite"]
     if model == "lite":
         both.reverse()
-    # 12-17 review: the buttons priced n x 8 s whatever the board said (4 orders of 9-10 s). Omni = the board's real
-    # seconds; Lite stays a choice (a policy refusal needs it, Fix 12-15) but says it renders 8 s a shot
+    # 12-17 review: the buttons priced n x 8 s whatever the board said (4 orders of 9-10 s); Omni prices the board's
+    # real seconds. Fix 12-17: "a เอาออกเลย" = a board with a shot over 8 s has no Lite button (Lite renders 8 s).
+    # Every other board keeps Lite (the policy-refusal fallback, Fix 12-15); typed "Lite" behind ✏️ still opens 8 s
     longer = any(x > LITE_SECONDS for x in secs)
-    name = {"lite": f"Lite ช็อตละ {LITE_SECONDS} วิ" if longer else "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
-    cr = lambda m: sum(gen_credits(m, LITE_SECONDS if m == "lite" else x) for x in secs)   # noqa: E731
+    if longer:
+        both = [m for m in both if m != "lite"]
+    name = {"lite": "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
+    cr = lambda m: sum(gen_credits(m, x) for x in secs)                                    # noqa: E731
     warn = ""
-    if (adv or {}).get("recommend") == "omni":
+    if (adv or {}).get("recommend") == "omni" and not longer:
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
     return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n"
