@@ -33,8 +33,7 @@
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
 - 🧑: the product beside the cheek at shoulder height, never chest height (sub band). Exactly ONE `hands` row per `action`.
 - A packed prompt is refused by plain `pack`: rebuild with `shots`, then `clipjob.py pack <job> --shot K` (never
-  hand-edit `shot<K>.txt`). `--shot` does NOT re-send reference photos changed since the first pack
-  (`prompt-pack.md`): send the new photo yourself first.
+  hand-edit `shot<K>.txt`). `--shot` re-sends a changed ref itself; a NEW ref file (a crop) goes with `--ref <file>`.
 
 ## Ingest, ready, deliver
 - `ingest` refuses a paraphrased / cut reply ("not a reply to a shot prompt"): when the quoted tag names the shot, rerun

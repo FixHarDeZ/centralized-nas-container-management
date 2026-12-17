@@ -55,10 +55,10 @@ block, no reference photos, no character, no `[ช็อต K · job]` tag to re
 ให้ และรอรับคลิปที่ผมไป gen เอง"). An edit after the pack = shots.json → `shots` → `pack --shot K`, the same way.
 
 `pack <job> --shot K` resends a single shot. Use it after a 🔁 tap, or when Fix asks for one prompt again.
-`--shot` re-sends the prompt message only: a reference photo that changed after the first pack is NOT re-sent. Send the new photo yourself first (`S/send_photo.py <photo> "<caption naming the shot>"`), tell Fix to attach it with that shot's prompt, and only then re-pack; a photo he never receives cannot be attached, so the render ignores it.
+`--shot` also sends every reference photo Fix does not hold yet: one whose picture changed since the last pack (`photo --use` rewrote `ref1.jpg`), and a new one named with `--ref <file>` (a re-crop such as the bare product without the ad card), which joins the job's refs. Never make a new ref file without `--ref`: a photo he never receives cannot be attached, so the render ignores it (cuktech-bp01-1216: "รูปพัดลมล้วนไม่มา"). The output row lists `refs_sent`.
 **A job's FIRST pack must be a bare `pack <job>`** (no `--shot`): the flag suppresses the header AND the
 reference photos along with the other shots, so a first pack run with `--shot 1` leaves Fix with a prompt and
-nothing to attach in Ingredients. `--shot` is a resend of prompts only — the refs must already be in his chat.
+nothing to attach in Ingredients (a job never packed whole has no record of what he holds).
 
 ## Taking the files back
 - **Tries:** the pack asks Fix to write how many gens the file took (`รอบ 3`) in its caption: pass the caption

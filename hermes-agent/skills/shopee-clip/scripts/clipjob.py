@@ -32,7 +32,7 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py trouble JOB --step NAME --reason "..."  # picker/chip/CDP failure; 2nd on a step -> fallback
   clipjob.py fallback JOB --reason "..."            # switch to prompt pack from the first shot not rendered
   # prompt pack (Fix runs Flow, replies to each shot's prompt message with the mp4)
-  clipjob.py pack JOB [--shot K] [--no-send]
+  clipjob.py pack JOB [--shot K] [--no-send] [--ref IMG]   # --shot re-sends refs Fix does not hold (new or changed)
   clipjob.py ingest JOB FILE (--reply-text "<replied-to message text>" | --shot K) [--caption "<Fix's caption>"] [--tries N]
   clipjob.py genrate [--since YYYY-MM-DD]          # gens per approved shot by model (🤖 attempts, 📝 Fix's tries)
   # both
@@ -3890,10 +3890,41 @@ def shots_next(j):
             "Fix's tap covers all of it: no status report, no \"shall I go on?\"")
 
 
-def cmd_pack(j, only, no_send, no_start_frame=False):
+def ref_sig(path):
+    try:
+        with open(path, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()[:16]
+    except OSError:
+        return None
+
+
+def add_refs(j, paths):
+    """`pack --ref IMG`: a new / re-cropped reference picture joins the job's refs (cuktech-bp01-1216: IU cropped the bare
+    fan for shot 2, re-packed it, and the picture never reached Fix: "รูปพัดลมล้วนไม่มา")."""
+    missing = [p for p in paths if not os.path.exists(p)]
+    if missing:
+        raise Refused(f"--ref not found: {missing}")
+    for p in map(os.path.abspath, paths):
+        if p not in j["refs"]:
+            j["refs"].append(p)
+            log(j, f"ref added: {os.path.basename(p)}")
+
+
+def changed_refs(j, new=()):
+    """Refs Fix does not hold yet: added since the last pack, or whose picture changed. A job packed before 12-17 has no
+    record: only the ones named now."""
+    held = j.get("refs_sent")
+    if held is None:
+        return [r for r in j["refs"] if r in set(map(os.path.abspath, new))]
+    return [r for r in j["refs"] if held.get(r) != ref_sig(r)]
+
+
+def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
     """no_start_frame: this pack attaches NO start frame (a Flow refusal test, a scene plate): the chain line
     says so and no frame photo goes out. ps2-hdd-175-pres 2026-11-24: the 'no start frame' re-pack still told
     Fix to attach it, so that round never tested what Hermes said it tested."""
+    if new_refs:
+        add_refs(j, new_refs)
     targets = pack_targets(j, only)
     no_frame_text = set()
     if not targets:
@@ -3951,9 +3982,20 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
         for i, r in enumerate(j["refs"], 1):
             tg("sendPhoto", {"chat_id": CHAT, "caption": f"รูปอ้างอิง {i}/{len(j['refs'])} · {j['job']}"},
                files={"photo": r})
+        j["refs_sent"] = {r: ref_sig(r) for r in j["refs"]}
         if char_img:
             tg("sendPhoto", {"chat_id": CHAT, "caption": f"ตัวละคร {j['character']} · ใช้เมื่อ account นี้ไม่มีตัวละครนี้ "
                                                          "(แนบเป็น Ingredient ทุกช็อต)"}, files={"photo": char_img})
+    refs_out = []
+    if only and not no_send:
+        for r in changed_refs(j, new_refs):
+            i = j["refs"].index(r) + 1
+            tg("sendPhoto", {"chat_id": CHAT, "caption": f"รูปอ้างอิงใหม่ {i}/{len(j['refs'])} · ช็อต {only} · {j['job']} — "
+                                                         "แนบรูปนี้ใน Ingredients ของช็อตนี้"}, files={"photo": r})
+            j["refs_sent"] = {**(j.get("refs_sent") or {}), r: ref_sig(r)}
+            refs_out.append(os.path.basename(r))
+        if refs_out:
+            log(j, f"shot {only}: re-sent ref(s) {refs_out}")
     for k in targets:
         prompt = open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8").read().strip()
         prev = shot(j, k - 1) if k > 1 else None
@@ -3979,7 +4021,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False):
                 mid = mid or r["message_id"]
         s = shot(j, k)
         s.update({"state": "packed", "pack_msg": mid, "pack_sig": hashlib.sha256(prompt.encode()).hexdigest()[:16]})
-        row = {"shot": k, "message_id": mid}
+        row = {"shot": k, "message_id": mid, **({"refs_sent": refs_out} if refs_out else {})}
         if "แนบรูปเฟรมเริ่ม" in chain and k in no_frame_text:
             row["warn"] = (f"shot {k}: Fix was told to attach the start frame, but shot{k}.txt never mentions one — "
                            "if this round is meant to run WITHOUT it (a refusal test), re-pack with --no-start-frame")
@@ -4716,6 +4758,8 @@ def main(argv=None):
     s = sub.add_parser("fallback"); s.add_argument("job"); s.add_argument("--reason", required=True)
     s = sub.add_parser("pack"); s.add_argument("job"); s.add_argument("--shot", type=int)
     s.add_argument("--no-send", action="store_true")
+    s.add_argument("--ref", action="append", default=[],
+                   help="a new / re-cropped reference picture: joins the job's refs and goes out with this pack")
     s.add_argument("--no-start-frame", action="store_true",
                    help="attach no start frame this round (the chain line says so; the prompt must not ask for one)")
     s = sub.add_parser("ingest"); s.add_argument("job"); s.add_argument("file")
@@ -5301,7 +5345,7 @@ def main(argv=None):
             todo = fallback(j, a.reason); save(j)
             return out({**summary(j), "pack_shots": todo, "next": f"clipjob.py pack {a.job}"})
         if a.cmd == "pack":
-            sent = cmd_pack(j, a.shot, a.no_send, a.no_start_frame); save(j)
+            sent = cmd_pack(j, a.shot, a.no_send, a.no_start_frame, a.ref); save(j)
             return out({"packed": sent, "next": "wait for Fix's replies; each reply -> clipjob.py ingest"})
         if a.cmd == "ingest":
             if a.shot:

@@ -893,6 +893,36 @@ def test_pack_sends_the_character_portrait_for_an_account_without_it(tmp_path, m
     assert "Ingredient แทน" not in calls[0][1]["text"] and len([c for c in calls if c[0] == "sendPhoto"]) == 1
 
 
+def test_a_shot_repack_sends_the_reference_pictures_fix_does_not_hold(tmp_path, monkeypatch):
+    """cuktech-bp01-1216 12-16: shot 2 re-packed with a bare-fan crop as its ref; only the prompt went out and Fix wrote
+    "รูปพัดลมล้วนไม่มา"."""
+    calls = []
+    monkeypatch.setattr(cj, "tg", lambda m, d, files=None: calls.append((m, d, files)) or {"message_id": 1})
+    ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"card")
+    j = job(2, prod="prompt"); j["workdir"] = str(tmp_path); j["refs"] = [str(ref)]
+    for k in (1, 2):
+        (tmp_path / f"shot{k}.txt").write_text(LEDGER, encoding="utf-8")
+    cj.cmd_pack(j, None, False)
+    photos = lambda: [f["photo"] for m, _, f in calls if m == "sendPhoto"]              # noqa: E731
+    assert photos() == [str(ref)]
+    calls.clear(); j["shots"][1]["state"] = "pending"
+    assert "refs_sent" not in cj.cmd_pack(j, 2, False)[0] and photos() == []          # nothing new: prompt only
+    crop = tmp_path / "ref_fan_crop.jpg"; crop.write_bytes(b"fan")
+    calls.clear(); j["shots"][1]["state"] = "pending"
+    row = cj.cmd_pack(j, 2, False, new_refs=[str(crop)])[0]
+    assert photos() == [str(crop)] and row["refs_sent"] == ["ref_fan_crop.jpg"] and j["refs"][-1] == str(crop)
+    assert "ช็อต 2" in [d for m, d, _ in calls if m == "sendPhoto"][0]["caption"]
+    ref.write_bytes(b"re-cut card")                                                    # `photo --use` rewrote ref1
+    calls.clear(); j["shots"][1]["state"] = "pending"
+    cj.cmd_pack(j, 2, False)
+    assert photos() == [str(ref)]
+    calls.clear(); j["shots"][1]["state"] = "pending"; j.pop("refs_sent")             # packed before 12-17: no record
+    cj.cmd_pack(j, 2, False)
+    assert photos() == []
+    with pytest.raises(cj.Refused, match="--ref not found"):
+        cj.cmd_pack(j, 2, False, new_refs=[str(tmp_path / "nope.jpg")])
+
+
 def test_cli_ingest_sends_the_next_shots_start_frame(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path))
     j = job(shots=2, prod="prompt"); j["workdir"] = str(tmp_path / "w")
