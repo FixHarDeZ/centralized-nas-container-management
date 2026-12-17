@@ -1,7 +1,8 @@
-## 2026-12-17 — desk-latest (`f80182f6` pushed + deployed)
+## 2026-12-17 — desk-latest (`f80182f6` + `1f68bfcb` pushed + deployed — closed)
 - First run died at NAS connect: `Too many authentication failures` — ssh-agent held 6 Teleport keys, offered before `id_ed25519`, tripped NAS MaxAuthTries. Fixed `IdentitiesOnly yes` in workstation `~/.ssh/config` `Host nas` (+ `-o IdentitiesOnly=yes` in deploy.sh non-alias path and n8n_export/import.sh — committed with these notes).
 - Re-run: pins Claude Code 2.1.346→**2.1.351**, Codex 0.177.4→**0.178.0**, agy 1.5.30→**1.5.32**, nginx:alpine digest `25a0e…`. Deploy 381 s rc 0; ai-deck / ai-deck-code / ai-deck-nginx healthy, RestartCount 0; versions confirmed inside container.
 - `git push` in the target 403: gh active account = work account. Pushed with FixHarDeZ token for that one command (gh active account left as is). Next desk-latest will hit the same 403 unless `gh auth switch -u FixHarDeZ` or a repo-scoped credential.
+- Closed 12-17 (user: "จบงาน"). SSH fix + notes = `1f68bfcb` pushed (scripts not deploy-relevant: NAS side unchanged). Open: gh active account on workstation is the work account → next `make desk-latest` push step 403s unless `gh auth switch -u FixHarDeZ` or a repo-scoped credential. Not touched: pre-existing uncommitted `shopee-analyst/.notes/*`, `uv.lock`.
 
 ## 2026-12-11 — archify v3 HTML pages, sandboxed `/files/` (`f4e28a9`…`c75c4e8` pushed + deployed)
 - archify 2.16.0 → 3.3.4 (Explainer pages). v3 diagram `finalize` has a mandatory browser gate → image gets Debian `chromium` + `ARCHIFY_CHROME_NO_SANDBOX=1` (both workers), compose `shm_size: 512m`. Explainer needs no browser. `make desk-skills ARGS=archify` refreshes one skill (full run blocked: to-prd/to-issues/writing-great-skills gone from workstation).
