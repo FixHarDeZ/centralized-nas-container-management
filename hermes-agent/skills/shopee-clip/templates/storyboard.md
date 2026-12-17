@@ -30,10 +30,18 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   list (the item sits on a shelf, then appears in a hand with no transition) is refused even when the story is right.
   **The product is in her hand from the first frame; no หยิบขึ้นมา beat in a set full of its kind (Fix 2026-12-14).**
   `ยืนหน้าชั้นโน้ตบุ๊ก … แล้วหยิบเครื่องนี้ขึ้นมา` came back wrong on 3 of 4 takes (acer, msi ×2): the spot she lifted it from
-  still had a laptop, or one popped up in her hand; the clean one (dell) got a bare counter by luck. Write `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเลถามคนดู → หันจอ/พลิกโชว์ →
+  still had a laptop, or one popped up in her hand; the clean one (dell) got a bare counter by luck. Write `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเลถามคนดู → หันจอ/เอียงโชว์ →
   ยิ้ม`, `มือ: ซ้าย ถือ<สินค้า>` from beat 1 (the ledger then needs no resting place); the problem is her face and the พากย์,
   never an old one on the shelf. The shop itself may stay as the backdrop. A clip that needs the lift: `เคาน์เตอร์โล่ง มีเครื่องเดียว`. `board --check` refuses the line
   (`scripts/liftrule.py`), `shots` refuses the same beat in shots.json; `clip-prompt.md` → Lifting the product.
+  **A product held in BOTH hands is never turned to its back on camera (Fix 2026-12-17).** acer-predator-atlas shot 2
+  `พลิกด้านหลังเครื่องเกมโชว์ช่องระบายอากาศ`: Flow tumbled the two-grip handheld end over end and drew the back from the
+  back photo upright ("หมุนไปด้านหลังตีลังกา แต่ด้านหลังโชว์เห็นไม่ตีลังกา"); 3 gens, and "turn it left to right, the top edge
+  stays up" came back the same. One-hand turns (pliers, cutter, hinge, phone cases) passed. Write the front to the camera
+  first frame to last, `→ เอียงโชว์เล็กน้อย →`; the back = its photo as a sticker in post over the พากย์ that names it
+  (0 credits; say `ด้านหลัง = รูปสินค้าแปะตอนตัดต่อ` on the board), or leave it out. A shot that STARTS on the back does
+  not help: its start frame is the front-facing last frame of the shot before. `board --check` / `shots` refuse the
+  turn (`liftrule.py`, `FLIP_OK=1` only when Fix asks for it on camera).
   **A laptop is open from the first frame to the last (Fix 2026-12-14):** `ถือโน้ตบุ๊กที่เปิดฝาไว้แล้ว หันจอเข้ากล้อง ตั้งแต่เฟรมแรกจนจบ`, never เปิดฝา /
   ปิดฝา / ฝาหลัง as an action (Flow invents the back of the lid). `LID_OK=1` only with a photo of the closed lid.
 - **Write a hand that holds nothing as what it does** (`rests on her knee`, `rubs her neck`), never the bare word `free`.

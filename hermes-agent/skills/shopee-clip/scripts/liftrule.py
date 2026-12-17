@@ -16,6 +16,12 @@ the only reference was the open front, the prompt began with the lid closed, so 
 every take. His take of the open-from-the-start prompt came back clean. So: lid open, screen to the camera, first frame
 to last, unless a reference photo shows the closed lid (LID_OK=1).
 
+A product held in BOTH hands is not turned over to its back on camera (Fix 2026-12-17, acer-predator-atlas: "หมุน
+เครื่องไปด้านหลังตีลังกา แต่ด้านหลังโชว์เห็นไม่ตีลังกา"): Flow tumbled the two-grip handheld end over end and drew the
+back from the back photo upright, a turn no hand can make; 3 gens, "turn it left to right, the top edge stays up"
+came back the same. One-hand turns (pliers, cutter, hinge, phone cases) passed. So: the front to the camera first
+frame to last, a small tilt; the back = its photo as a sticker in post, or left out (FLIP_OK=1).
+
   python3 liftrule.py spec <shots.json>      # exit 1 + the hits
   python3 liftrule.py board <board.txt>      # the same for the board's Thai shot lines
 """
@@ -36,6 +42,26 @@ LID_RE = re.compile(
     r"\b(?:back|rear|outside)\s+of\s+(?:the|its)\s+(?:lid|laptop|screen)\b|\blid'?s?\s+(?:back|logo)\b", re.I)
 BOARD_LID_RE = re.compile(r"เปิดฝา|ปิดฝา|กางจอ|พับจอ|พับเครื่อง|เปิดเครื่องออก|เปิดจอ(?!ไว้|อยู่|ค้าง|ตั้งแต่)|ฝาหลัง|หลังเครื่อง|หลังจอ")
 BOARD_LID_OPEN_RE = re.compile(r"(?:เปิดฝา|กางจอ)(?:จอ)?(?:ไว้|อยู่|ค้าง|ตั้งแต่)")
+FLIP_OVERRIDE = "FLIP_OK"
+# the held product turned to its back (not a person turning, not a camera orbit, not a fold / hinge / lid mechanism)
+FLIP_RE = re.compile(
+    r"\b(?:flip|turn|rotat|spin|twist)\w*\b[^.;:]{0,50}?\b(?:over\b|around\b|upside[- ]down|180|"
+    r"(?:its|the)\s+(?:[\w-]+\s+){0,3}?(?:back|rear|underside|reverse)\b(?!\s+(?:to|toward|towards|into|at)\b)|"
+    r"back\s*side|rear\s+side|other\s+side)|"
+    r"\b(?:show|reveal|display)\w*\s+(?:off\s+)?(?:its|the)\s+(?:[\w-]+\s+){0,3}?(?:back|rear|underside)\b"
+    r"(?!\s+(?:to|toward|towards|of\s+(?:her|his|the\s+(?:shirt|dress|jacket|hoodie|outfit))))|"
+    # acer 12-17 17:02: "turns it horizontally left-to-right (keeping the top edge on top) so the rear side faces the camera"
+    r"\b(?:back|rear|underside)(?:\s+(?:side|panel))?\s+(?:faces|facing|turned|toward|towards)\s+(?:the\s+)?camera", re.I)
+NOT_FLIP_RE = re.compile(r"\b(?:never|not|no|without|don'?t)\b[^.;:]{0,25}\b(?:flip|turn|rotat|spin)", re.I)
+# the presenter or the camera turning: no object after the verb ("she slowly turns around", "turns toward the camera")
+PERSON_TURN_RE = re.compile(r"\b(?:she|he|they|presenter|camera)\s+(?:\w+ly\s+)?(?:turns?|spins?|rotates?|orbits?)\s+"
+                            r"(?:\w+ly\s+)?(?:around\b(?!\s+(?:the|its|it)\b)|toward|to\s+face|away|back\s+to|"
+                            r"on\s+the\s+spot|her(?:self)?\b|his(?:self)?\b)", re.I)
+GRIP_RE = re.compile(r"\b(?:hold|grip|grasp|clasp|cradl|carr)\w*", re.I)
+BOTH_HANDS_RE = re.compile(r"\b(?:both|two)\s+hands\b", re.I)
+BOARD_FLIP_RE = re.compile(r"(?:พลิก|หมุน(?!ตัว|รอบตัว)|กลับด้าน|ตีลังกา)[^→—/]{0,25}?(?:ด้าน)?หลัง|"
+                           r"(?<!หัน)หลัง[^→—/]{0,20}?(?:พลิก|หมุน(?!ตัว))|กลับด้าน|ตีลังกา")
+BOARD_TWO_HANDS_RE = re.compile(r"สองมือ|2\s*มือ")
 IN_HAND = ("left", "right", "both")
 # lifted off / taken from a named surface (the ledger's surface -> hand step is the other sign)
 PICKUP_RE = re.compile(
@@ -151,7 +177,7 @@ def board_why(text):
     return ("; ".join(f'shot line {n} picks the product up ("{u}") in a set full of its kind ("{w}")' for n, u, w in h)
             + " — Flow refills the spot it left, or the product pops up in her hand (3 of 4 laptop takes 12-14). Write "
               "the shot line with the product in her hands from the start: `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเลถามคนดู "
-              "→ หันจอ/พลิกโชว์ → ยิ้ม`, and `มือ:` = `ซ้าย ถือ<สินค้า>` from the first beat; the clip needs the lift = "
+              "→ หันจอ/เอียงโชว์ → ยิ้ม`, and `มือ:` = `ซ้าย ถือ<สินค้า>` from the first beat; the clip needs the lift = "
               "`เคาน์เตอร์โล่ง มีเครื่องเดียว` as the scene (templates/storyboard.md → Hand plan). "
               f"Fix asked for the pick-up in that very set: {OVERRIDE}=1")
 
@@ -188,6 +214,79 @@ def lid_board_why(text, product=""):
             + " — a laptop that opens, closes or shows its back on camera: Flow invents the back of the lid (al14 12-14). "
               "Write `ถือโน้ตบุ๊กที่เปิดฝาไว้แล้ว หันจอเข้ากล้อง ตั้งแต่เฟรมแรกจนจบ → เอียงจอเล็กน้อย → ยิ้ม`. Only when a reference photo "
               f"shows the closed lid: {LID_OVERRIDE}=1")
+
+
+STOP = set("left right hand hands the a an its her his of at in on with to and it grip grips side sides edge edges bottom "
+           "top height shoulder chest camera facing toward towards up front back gently firmly".split())
+
+
+def _held(seg):
+    m = GRIP_RE.search(seg)
+    return {w for w in re.findall(r"[a-z]+", seg[m.end():].lower()) if w not in STOP and len(w) > 2} if m else set()
+
+
+def two_hands(act, row):
+    """The product is in BOTH hands at this beat: "both / two hands", or left and right both hold the same item
+    (zfold8's free right hand and slimcase-combo's case-left / glass-right are one-hand turns)."""
+    if BOTH_HANDS_RE.search(f"{act} {row}"):
+        return True
+    left = re.search(r"\bleft\s*=\s*([^;]*)", str(row), re.I)
+    right = re.search(r"\bright\s*=\s*([^;]*)", str(row), re.I)
+    return bool(left and right and _held(left.group(1)) & _held(right.group(1)))
+
+
+def flip_hits(spec):
+    """-> [(shot, beat, words)]: a beat that turns a product held in both hands to its back."""
+    res = []
+    for k, shot in enumerate(spec.get("shots") or [], 1):
+        rows = shot.get("hands") or []
+        for b, act in enumerate(shot.get("actions") or [], 1):
+            act = str(act)
+            m = FLIP_RE.search(act)
+            if (m and not NOT_FLIP_RE.search(act) and not PERSON_TURN_RE.search(act[max(0, m.start() - 30):m.end()])
+                    and two_hands(act, rows[b - 1] if b <= len(rows) else "")):
+                res.append((k, b, m.group(0)))
+    return res
+
+
+def flip_why(spec):
+    h = flip_hits(spec)
+    if not h:
+        return ""
+    return ("; ".join(f'shot {k} beat {b}: "{w}"' for k, b, w in h[:4])
+            + " — a product held in both hands is turned over to its back on camera. Flow tumbles it end over end and "
+              "draws the back from the back photo upright (acer-predator-atlas 12-17: 3 gens; \"turn it left to right, "
+              "the top edge stays up\" came back the same). Write the front to the camera from the first frame to the "
+              "last: `she holds the <product> upright in both hands, the front facing the camera, then tilts it a "
+              "little`. The back = its reference photo as a sticker in post over the line that names it (autogfx "
+              "`--product-sticker <back ref> --sticker-at T0-T1`, 0 credits), or leave the back out. "
+              f"Fix asked for the turn on camera anyway: {FLIP_OVERRIDE}=1")
+
+
+def flip_board_why(text):
+    """The same on the board's Thai shot lines: a two-hand product turned to its back."""
+    res = []
+    for ln in text.splitlines():
+        m = BOARD_SHOT_RE.match(ln)
+        if not m:
+            continue
+        scene = re.split(r"—\s*พากย์", ln, 1)[0]
+        hit = BOARD_FLIP_RE.search(scene)
+        hands = re.search(r"มือ\s*:\s*ซ้าย(.*?)/\s*ขวา(.*?)(?:·|—|$)", ln)
+        # both hands turn it (acer: "ซ้าย จับด้ามซ้าย → พลิกโชว์หลัง … / ขวา จับด้ามขวา → พลิกโชว์หลัง"), or the scene says
+        # สองมือ; a free / pointing hand = a one-hand turn (zfold8, standout: "ขวา ว่าง→แตะชี้")
+        both = BOARD_TWO_HANDS_RE.search(scene) or (hands and (
+            all(re.search(r"พลิก|หมุน", h) for h in hands.groups())
+            or all(re.match(r"\s*(?:จับ|ถือ|ประคอง)", h) and not re.search(r"ว่าง|ชี้|แตะ|ผาย|โบก", h) for h in hands.groups())))
+        if hit and both:
+            res.append((int(m.group(1)), hit.group(0)))
+    if not res:
+        return ""
+    return ("; ".join(f'shot line {n} "{w}"' for n, w in res)
+            + " — a product held in both hands turned to its back on camera: Flow tumbles it and draws the back upright "
+              "from the photo (acer-predator-atlas 12-17, 3 gens). Write `ถือ<สินค้า>สองมือ หันด้านหน้าเข้ากล้องตั้งแต่ต้นจนจบ "
+              "→ เอียงโชว์เล็กน้อย → ยิ้ม`; the back = รูปด้านหลังแปะเป็นสติกเกอร์ตอนตัดต่อ (0 เครดิต) — say so on the board — or "
+              f"leave it out. Fix asked for the turn on camera anyway: {FLIP_OVERRIDE}=1")
 
 
 def main(argv):

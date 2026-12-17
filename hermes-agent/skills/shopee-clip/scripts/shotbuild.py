@@ -139,6 +139,9 @@ def spec_problems(spec, mode, n_shots):
     lid = "" if os.environ.get(liftrule.LID_OVERRIDE) else liftrule.lid_why(spec)
     if lid:
         probs.append(lid)
+    flip = liftrule.flip_why(spec) if mode in ("presenter", "hands") and not os.environ.get(liftrule.FLIP_OVERRIDE) else ""
+    if flip:
+        probs.append(flip)
     for k, s in enumerate(shots, 1):
         acts = s.get("actions") or []
         if not acts:

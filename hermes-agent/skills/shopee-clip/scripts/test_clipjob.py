@@ -3241,6 +3241,62 @@ def test_lid_rule_on_the_board(tmp_path, monkeypatch):
     board("เปิดฝากล่องโชว์ข้างใน")
 
 
+# ---------------------------------------------------------------- a two-hand product is not turned to its back (acer 12-17)
+ACER_ROW = ("left = holds the left grip of the black handheld gaming PC at shoulder height; right = holds the right grip "
+            "of the black handheld gaming PC at shoulder height; products = the black handheld gaming PC held in both hands")
+
+
+@pytest.mark.parametrize("action,row,bad", [
+    # acer-predator-atlas shot 2, IU's 16:52 and 17:02 texts (Fix: "หมุนไปด้านหลังตีลังกา แต่ด้านหลังโชว์ไม่ตีลังกา")
+    ("(2.5-5.5 วิ) smoothly tilts and flips the black handheld gaming PC to show the back side with its dual cooling "
+     "vents and glowing cyan emblem toward the camera", ACER_ROW, True),
+    ("(2.5-5.5 วิ) smoothly turns the black handheld gaming PC horizontally left-to-right (keeping the top edge on top, "
+     "never upside down) so the rear side faces the camera upright with its dual cooling vents", ACER_ROW, True),
+    ("she turns the console over in both hands to reveal its back", "left = holds it", True),
+    # passes: no turn, a one-hand turn, a person turning, a camera orbit, the front turned to the camera
+    ("(2.5-5.5 วิ) keeps the black handheld gaming PC upright facing forward in both hands (never flipping or turning it "
+     "around), gently tilting it slightly side to side", ACER_ROW, False),
+    ("(2.5-5.5 วิ) turns cheerfully toward the camera, angling the front screen of the black handheld gaming PC forward",
+     ACER_ROW, False),
+    ("she flips the pliers over to show the white-black grip", "left = holds the pliers; right = points at the jaw", False),
+    ("she slowly turns around to show the back of the wine-red shirt", "left = holds the hem; right = holds the hem", False),
+    ("the camera orbits slowly around the shaver in both hands", ACER_ROW, False),
+    # zfold8 12-11 (free right hand) and slimcase-iphone-combo (case left, glass right): one-hand turns, both passed
+    ("She brightens with a smile and tilts the phone smoothly to show the crystal-clear back with the white ring",
+     "left = holds and tilts the phone to show the clear back; right = lightly taps beside the case edge", False),
+    ("she turns the clear case in her left hand so its back and slim clear edge face the camera",
+     "left = holds the clear slim case in left hand, turned to show its back; right = holds the glass screen protector "
+     "in right hand", False)])
+def test_a_product_in_both_hands_is_not_turned_to_its_back(action, row, bad):
+    import liftrule
+    spec = {"product": ["x"], "pitch": "p", "shots": [{"actions": [action], "hands": [row]}]}
+    assert bool(liftrule.flip_why(spec)) is bad
+
+
+def test_the_board_line_that_turned_the_handheld_is_refused(tmp_path, monkeypatch):
+    j = lite_job(1, prod="prompt"); j["workdir"] = str(tmp_path); j["mode"] = "presenter"
+    j["product"] = "ACER Predator Atlas PA08-I51-G5XU/T002 (Shale Black)"
+    def board(scene, hands="ซ้าย จับด้ามซ้ายเครื่องเกม / ขวา จับด้ามขวาเครื่องเกม · สินค้า อยู่ในสองมือหันหน้าจอเข้ากล้องจนจบ"):
+        (tmp_path / "board.txt").write_text(f'2. [P 8 วิ] {scene} — พากย์: "ด้านหลังมีช่องระบายอากาศ" — มือ: {hands}\n',
+                                            encoding="utf-8")
+        return cj.lift_board_check(j)
+    real = ("ต่อเนื่องจากช็อต 1 ในห้องเล่นเกมเดิม น้องมิลค์พลิกด้านหลังเครื่องเกมโชว์ช่องระบายอากาศและโลโก้เรืองแสงสีฟ้า "
+            "แล้วพลิกกลับมาถือหันหน้าจอเข้ากล้องพร้อมยิ้มอย่างถูกใจ")
+    with pytest.raises(cj.Refused, match="FLIP_OK"):
+        board(real, hands="ซ้าย จับด้ามซ้ายเครื่องเกม → พลิกโชว์หลัง → จับด้ามซ้าย / ขวา จับด้ามขวาเครื่องเกม → พลิกโชว์หลัง → "
+                          "จับด้ามขวา · สินค้า อยู่ในสองมือหันหน้าจอเข้ากล้องจนจบ")              # the real line
+    with pytest.raises(cj.Refused, match="FLIP_OK"):
+        board(real)                                                     # both hands grip it, neither is free
+    board("ถือเครื่องเกมสองมือ หันด้านหน้าเข้ากล้องตั้งแต่ต้นจนจบ → เอียงโชว์เล็กน้อย → ยิ้ม")
+    board("ถือคีมในมือซ้าย → พลิกโชว์ด้านหลังด้ามจับ → ยิ้ม", hands="ซ้าย ถือคีม / ขวา ชี้ปากคีม")   # one hand: passes
+    board("สวมเสื้อสีแดง หมุนตัวช้าๆ ให้เห็นหลังเสื้อ", hands="ซ้าย จับชายเสื้อ / ขวา จับชายเสื้อ")        # she turns
+    board("ถือมือถือใส่เคสใสไว้ในมือ → พลิกโชว์ด้านหลังเคสใส → ยกเครื่องหันโชว์ (closer)",          # zfold8 12-11
+          hands="ซ้าย ถือมือถือใส่เคสใสระดับอก→พลิกโชว์ด้านหลังและขอบข้าง / ขวา ว่าง→แตะชี้เบาๆ ข้างเคส→ประคองด้านล่าง "
+                "· สินค้า มือถือใส่เคสใสอยู่ในมือทั้งสองข้างระดับอกตอนจบ")
+    monkeypatch.setenv("FLIP_OK", "1")
+    board(real)
+
+
 def test_the_frame_question_asks_for_a_leftover_product():
     assert "flag:leftover:" in cj.id_question(1, [0.5, 3.0], body=True)
     assert "leftover" not in cj.id_question(1, [0.5], body=False)

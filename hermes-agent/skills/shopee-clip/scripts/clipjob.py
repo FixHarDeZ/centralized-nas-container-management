@@ -2898,7 +2898,9 @@ def lift_board_check(j):
     with open(path, encoding="utf-8") as f:
         text = f.read()
     why = [w for w in (liftrule.board_why(text) if j["mode"] in HANDS_MODES and not os.environ.get(liftrule.OVERRIDE) else "",
-                       "" if os.environ.get(liftrule.LID_OVERRIDE) else liftrule.lid_board_why(text, j.get("product") or ""))
+                       "" if os.environ.get(liftrule.LID_OVERRIDE) else liftrule.lid_board_why(text, j.get("product") or ""),
+                       liftrule.flip_board_why(text) if j["mode"] in HANDS_MODES and not os.environ.get(
+                           liftrule.FLIP_OVERRIDE) else "")
            if w]
     if why:
         raise Refused(f"{path}: " + "; ".join(why))
