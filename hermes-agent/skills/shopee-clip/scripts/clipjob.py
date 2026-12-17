@@ -3898,6 +3898,7 @@ def cmd_shots(j, spec_path):
     spec = shotbuild.load_spec(spec_path)
     n = len(j["shots"])
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
+    probs += shotbuild.outline_problems(spec, j.get("product"))
     if "real_size" not in j:
         probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
                      "infographic — the photo gate reads it) or --unknown \"<why>\"; the spec's `size` words come from it")

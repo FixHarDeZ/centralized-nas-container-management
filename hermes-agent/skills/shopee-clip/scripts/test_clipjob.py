@@ -3431,6 +3431,31 @@ def test_a_title_that_sells_tiers_needs_them_in_the_product_lines():
     assert shotbuild.parts_problems(zen, "หัวชาร์จ 90W") == []
 
 
+def test_a_phone_case_states_its_outline_in_words():
+    """caspace 12-17: the iPhone Duo case came back a tall slab (gen 1, one re-gen); its lines named the print only."""
+    import shotbuild
+    real = {**SPEC, "product": [
+        "Product structure (keep exact): ONE short, wide, compact nearly-square clear foldable phone case (noticeably "
+        "shorter and wider than a regular tall smartphone — NOT a tall rectangular phone, shaped like a compact folded "
+        "pocketbook) with a retro white click-wheel music player graphic, a small blue-highlighted menu list on the "
+        "upper right, four small round icon buttons along the bottom, and a horizontal dual-camera oval cutout at the "
+        "top, nothing else"],
+        "size": "short, wide, and compact — nearly square, noticeably shorter than a standard tall smartphone"}
+    title = "CAS:PACE Music Player Collection เคสสำหรับ iPhone Duo รองรับ MagSafe"
+    assert "outline" in shotbuild.outline_problems(real, title)[0]
+    for title2 in ("เคส Galaxy ZFold8 Slimcase Duo", "Combo 2in1 เคส & ฟิล์มกระจก iPhone 18/17/16 SLIMCASE",
+                   "Smart Case for iPad Air 11"):
+        assert shotbuild.outline_problems(real, title2)
+    for words in ("about three-quarters as wide as it is tall, a clear hinge spine along its right long side",
+                  "about half as wide as it is tall", "its outline is one and a half times as tall as it is wide",
+                  "a little taller than it is wide"):
+        ok = {**real, "product": real["product"] + ["Outline: " + words]}
+        assert shotbuild.outline_problems(ok, title) == [], words
+    for other in ("Computer Set AMD Ryzen 5 5500GT (Cold Cool Case M8 white)", "เคสคอมเซต Intel i7-14700",
+                  "Promom Cal-D Protein Shake (7 ซอง/กล่อง)", "หัวชาร์จ 90W"):
+        assert shotbuild.outline_problems(real, other) == [], other
+
+
 def test_a_screen_is_sized_by_its_width_and_a_range_by_its_smallest(monkeypatch):
     """12-17 review: asus "27 นิ้ว" = max_cm 68.6 (the diagonal) -> "1.9x small" at 37 cm; the pee-pad S..XL range took
     the XL 90 cm -> "2.1x small"."""

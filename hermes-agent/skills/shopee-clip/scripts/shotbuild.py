@@ -65,6 +65,17 @@ DIGIT_RE = re.compile(r"[0-9\u0E50-\u0E59]")
 # title and the pitch only -> Flow drew one deep box, the tray never shown)
 TIERS_RE = re.compile(r"\d+\s*(?:ชั้น|tiers?\b|layers?\b|levels?\b|decks?\b)", re.I)
 TIER_WORDS = re.compile(r"tier|layer|level|tray|shelf|shelves|deck|compartment|ชั้น|ถาด", re.I)
+# A case for a phone / tablet: the model draws the phone it knows, a tall slab with rounded corners (caspace 12-17,
+# iPhone Duo case: gen 1 "สัดส่วนสูงเกินไป iphone duo เตี้ยกว่านี้" = one paid re-gen; the prompt named the print and
+# the camera cutout, never the outline). The product lines must say the outline as a measured fraction in words.
+DEVICE_CASE_RE = re.compile(r"(?:เคส|ซอง|ฝาพับ|\bcase\b|\bcover\b)", re.I)
+DEVICE_RE = re.compile(r"iphone|ipad|galaxy|samsung|oppo|vivo|xiaomi|redmi|realme|pixel|huawei|honor|infinix|tecno|"
+                       r"\bfold|\bflip|มือถือ|โทรศัพท์|\bphone\b|แท็บเล็ต|tablet", re.I)
+OUTLINE_RE = re.compile(
+    r"\b(?:half|a third|two[- ]thirds|a quarter|three[- ]quarters|(?:one and a half|twice|two|three) times)\b"
+    r"[^.;]{0,25}?\b(?:as )?(?:wide|tall|long|high)\b"
+    r"|\bas (?:wide|tall|long) as it is (?:tall|wide|long|high)\b"
+    r"|\b(?:wider|taller|longer) than (?:it is )?(?:tall|wide|long)\b", re.I)
 # The subs are burned at y 700-835 = her chest (venita 11-16: the label sat under them 7 s). clip-prompt.md said so
 # since 11-16 and 5 of 5 hand-held specs of 12-09..13 still wrote "at chest height": a rule in prose only.
 CHEST_RE = re.compile(
@@ -195,6 +206,21 @@ def parts_problems(spec, title):
         return []
     return [f"the title sells '{m.group(0)}' but no product line names the tiers / tray / layers — describe each part "
             "in `Product structure` (zentor 12-11: Flow drew one deep box, the 2nd tier never shown)"]
+
+
+def outline_problems(spec, title):
+    """A phone / tablet case whose product lines never state its outline -> one problem line, else []."""
+    if not (DEVICE_CASE_RE.search(title or "") and DEVICE_RE.search(title or "")):
+        return []
+    text = " ".join(str(x) for x in spec.get("product") or []) + " " + str(spec.get("size") or "")
+    if OUTLINE_RE.search(text):
+        return []
+    return ["a phone / tablet case: no product line states its outline, so Flow draws the phone it knows (a tall "
+            "slab; caspace 12-17, iPhone Duo: gen 1 too tall, one re-gen). Measure the case's width ÷ height on the "
+            "front-on ref and write it in words in `Product structure` (`about three-quarters as wide as it is tall`, "
+            "`about half as wide as it is tall`), then name each part that differs from a plain slab phone (a hinge "
+            "spine along one long side, a stepped corner, how much of the width the camera bar covers). No digits, "
+            "and not `nearly square` unless it measures square (templates/clip-prompt.md → Outline of a case)"]
 
 
 def style_word_hits(text, blocks=None):
