@@ -11,14 +11,12 @@ metadata:
 ---
 # Flow driver (🤖 auto)
 
-The browser mechanics from the retired `flow-shopee-clips` skill are kept intact in `references/`.
 This file covers only how a 🤖 run is wrapped by `clipjob.py` (S = `/opt/data/skills/shopee-clip/scripts`).
 The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites this skill. Flow project state:
 `/opt/data/clips/flow-state/<project-id>.json` (read it in step 0, write it during the run).
 
 ## Before anything
-- **Read `references/flow-browser-env.md`** for the Chrome launch flags, profile, layout detection and
-  download dirs. It is mandatory every session.
+- **Read `references/flow-browser-env.md`** (launch flags, profile, layout, download dirs) every session.
 - The mechanics, step by step: `references/flow-steps.md` steps 0–8: project state, character pick, attaching
   references, typing the prompt, Start generation, wait, download, verify.
   - Its delivery steps 9–12 are **replaced by `clipjob.py deliver`**.
@@ -27,13 +25,14 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   `references/pitfalls.md`. Tool-call cap: `references/session-cuts.md`. Flow-UI production facts moved from the
   house rules: `references/flow-production-notes.md`.
 - To SEE a page region (chip row, zoom for vision): `scripts/cdp_shot.py <out.jpg> <x> <y> <w> <h> [scale]` to a
-  file — never `Page.captureScreenshot` through a tool result (huge base64).
+  file — never `Page.captureScreenshot` through a tool result.
 - **TRIAL (Fix 2026-11-24, next 🧑 / ✋ order only): a scene plate before shot 1** — Image tab, 0 credits,
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
   Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped --why "…"`.
 - **Model check before every `reserve`:** panel model = the shot's (`clipjob.py status` → `model`); credit line =
   `clipjob.py cost <job>` (Lite 10, no Length; Omni 3/s, `omni360` 1/s). A fresh project opens on Omni (30 cr):
-  switch BEFORE typing (`references/flow-browser-env.md` → Model switch, Omni 360p); `reserve` cannot see it.
+  switch BEFORE typing (`references/flow-browser-env.md` → Model switch); `reserve` cannot see it. Omni length:
+  `scripts/flow_settings.py --seconds N` (exit 0 = Flow shows N; never set the slider by hand).
 - **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
   attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.

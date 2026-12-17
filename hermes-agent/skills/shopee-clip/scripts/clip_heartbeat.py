@@ -35,6 +35,8 @@ QUIET_MIN = 15                          # replayed on ps2-hdd-175: 10 min = 17 l
 STUCK_MIN = 20
 GAMEPLAY_CAP_MIN = 150                  # 🎬 normal 70-120 min; ittw 349, rs3 351, gta6 498 never said so (12-02)
 AI_IDLE_MIN = 10
+NO_TILE_MIN = 12                        # 🤖 submit -> `edit-id` took 1.3-10.9 min on 22 shots 12-09..12-17; classy-denim
+#                                         12-16 never got a tile and Fix heard nothing for ~30 min (16 credits logged)
 PREP_CAP_MIN = 30                       # intake -> board; cal-d-protein-1mo 2026-11-25 spent 191 min on one photo
 DB = os.environ.get("HERMES_STATE_DB", "/opt/data/state.db")
 JOBS = os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
@@ -131,12 +133,32 @@ def ai_over(job, now):
     return max(ends, default=None)
 
 
+def no_tile(job, now):
+    """(k, minutes, key) of a 🤖 shot still `submitted` with no Flow edit id NO_TILE_MIN after its submit, else None."""
+    for s in job.get("shots") or []:
+        a = (s.get("attempts") or [{}])[-1]
+        if s.get("state") != "submitted" or a.get("via") == "prompt" or a.get("edit_id") or a.get("ready_at"):
+            continue
+        try:
+            m = (now - dt.datetime.fromisoformat(a.get("submitted_at") or "").timestamp()) / 60
+        except (TypeError, ValueError):
+            continue
+        if m >= NO_TILE_MIN:
+            return s["k"], m, f"{job['job']}:{s['k']}:{a['submitted_at']}"
+    return None
+
+
 def decide(now, job, msgs, stamp, sent=0, gate=None, ai=None):
     """now: epoch s, msgs: newest first [{role, content, tool_calls, tool_name, timestamp}], stamp: dict,
     sent: epoch of the last send_status / send_photo, gate: clipjob.queue_gate (a queued job's own clock starts
     there), ai: ai_over. -> (line or None, new stamp)."""
     if not job or not msgs:
         return None, stamp
+    nt = no_tile(job, now)
+    if nt and stamp.get("no_tile") != nt[2]:
+        return (f"⚠️ {job['job']} · ช็อต {nt[0]} ส่งเข้า Flow ไป {int(nt[1])} นาทีแล้ว ไอยูยังไม่เห็นคลิปนี้ใน Flow "
+                "(ปกติ 1-11 นาที) — ไอยูจะไม่กด gen ซ้ำเอง ถ้าเปิด Flow แล้วไม่มีคลิปนี้ ตอบได้เลย: ฟิกกดเอง 📝 / ให้ไอยูลองใหม่",
+                {**stamp, "sent": now, "no_tile": nt[2], "job": job["job"]})
     last = msgs[0]
     if (ai and last["role"] == "assistant" and not calls(last) and now - max(ai, last["timestamp"]) > AI_IDLE_MIN * 60
             and stamp.get("ai_idle") != ai):

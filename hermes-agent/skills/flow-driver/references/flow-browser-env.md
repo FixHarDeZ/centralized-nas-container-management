@@ -50,6 +50,9 @@ Use these in `browser_exec`, steps 3-9 above in detail. Each step has a read-bac
 - **A browser_exec call is cut at ~420 s wall clock regardless of `timeout_s`** (a 1500 s poll loop died at 420 s). Keep each poll loop under ~360 s and call again; a cut loses Python state but Chrome and the chips survive, so re-run the state probe before assuming anything.
 - A stale `SingletonLock` (Chrome exits with `The profile appears to be in use by another Chromium process`) is cleared by `flow_chrome.py up` when no Chrome runs on the profile.
 - Chrome stopped answering mid-run: `flow_chrome.py status`, then `up`. `up` says when a Chrome runs but does not answer (`down`, then `up`). Chips and typed text are page state and are gone after a restart; nothing was spent before Start.
+- **Omni length = `scripts/flow_settings.py --seconds N`** (12-17, checked live: 8 → 10 → 8 s, credits line 8 → 10 → 8,
+  0 credits). It does the open-set-read below in one evaluate, falls back to the saved settings + reload, and exits 0
+  only when Flow itself shows N (`--read` = read only). Exit 2 = do not `reserve`; tell Fix. The detail below is why.
 - **Two `Settings` controls exist and only one of them sets generation options.** The header `Settings` button
   opens view preferences (Grid/Batch, grid size, clear-prompt-on-submit) — no Video, no Length, no credits line
   in it. The prompt bar's `Settings trigger` opens Image/Video, aspect, model, resolution, the Length slider and

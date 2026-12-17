@@ -174,3 +174,20 @@ def test_a_lost_ai_wait_is_told_once(tmp_path):
     assert hb.decide(5000, job, [final(4900)], {}, ai=4000)[0] is None                # IU just spoke
     side.write_text(json.dumps({"state": "done", "ended": 4000, "settled": True}))
     assert hb.ai_over(job, 5000) is None
+
+
+def test_a_robot_shot_with_no_tile_after_twelve_minutes_is_told_once():
+    """classy-denim 12-16: submitted, no tile in Flow for ~30 min, Fix heard nothing; 16 credits logged in the end."""
+    import datetime as dt
+    t0 = dt.datetime(2026, 12, 16, 14, 0, tzinfo=dt.timezone.utc)
+    sub = {"via": "auto", "submitted_at": t0.isoformat()}
+    job = {"job": "classy-denim", "status": "open", "shots": [{"k": 1, "state": "submitted", "attempts": [sub]}]}
+    at = lambda m: t0.timestamp() + m * 60                               # noqa: E731
+    msgs = [final(at(1))]                                                # her turn ended: the line goes out anyway
+    assert hb.decide(at(11), job, msgs, {})[0] is None
+    line, st = hb.decide(at(13), job, msgs, {})
+    assert line and "ช็อต 1" in line and "13 นาที" in line and "ไม่กด gen ซ้ำ" in line
+    assert hb.decide(at(20), job, msgs, st)[0] is None                   # once per submit
+    for done in ({"edit_id": "00f9"}, {"ready_at": "x"}, {"via": "prompt"}):
+        j = {**job, "shots": [{"k": 1, "state": "submitted", "attempts": [{**sub, **done}]}]}
+        assert hb.decide(at(13), j, msgs, {})[0] is None

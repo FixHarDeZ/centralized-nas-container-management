@@ -42,3 +42,7 @@ Mechanism: scene N+1 starts from scene N's last frame, so re-gen'ing scene N sil
 ## Credit questions — gates before spending
 - **Never write a spending default INTO the question text.** A `clarify` that ends with `ไม่ตอบ = ทำต่อ scene 2` promises a purchase for silence, and a future run inherits two conflicting promises (the written default vs. the zero-spend rule). State what each option costs, let silence resolve to zero spend, and execute the no-spend path without re-asking — a clip is never generated on the strength of an answer he did not give.
 - **The wrap-up that asks only for the posting assets (`จบงานดีกว่า ขอ hashtag และปักตะกร้า`) is a close-out, not a request to finish the run**: hand over the two fenced blocks from steps 10–11 immediately, write the `state` note for whatever actually shipped, kill Chrome as the last act, and submit NO remaining scene. Ending a run is not a command to complete it.
+- **`edit-id` is also the "it is rendering" signal:** run `clipjob.py edit-id <job> K <id>` as soon as the new tile opens
+  (it opens while rendering, `Total duration 00:00:00`). 22 🤖 shots 12-09..12-17 got it 1-11 min after the submit; a shot
+  still `submitted` with no edit id 12 min after it makes the heartbeat tell Fix once (classy-denim 12-16: no tile for
+  ~30 min, nobody told him). Never re-submit on your own: `reserve` refuses a `submitted` shot.
