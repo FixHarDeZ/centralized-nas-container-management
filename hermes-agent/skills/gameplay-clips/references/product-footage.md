@@ -84,13 +84,13 @@ and `hook_id: "pft-N"`.
     same part) settles identity in a single call; separate part-count reads of those same two images do not.
 - **Product films are often narrated all the way through.** Rank the sources by the total ASR gap
   (footage-sourcing.md), exactly as for trailers. Music-only brand films and "design" films work best.
-  When no source has enough gap for the length Fix named (or 15 s when he named none; SKILL.md "Length"), stop and tell him, and offer 📦 (Flow b-roll)
-  or a shorter clip. Do not lay Thai VO over English narration.
+  When no source has enough gap for the length Fix named, stop and tell him, and offer 📦 (Flow b-roll)
+  or a shorter clip. He named none: over 5 s clean = build at that length without asking, 5 s or less = ask (SKILL.md "Length", Fix 2026-12-18). Do not lay Thai VO over English narration.
 - **Measure the text-free runs before committing to a length (brand films are caption-heavy).** Run a 1 fps
   contact sheet over the whole source and count the longest continuous run with no on-screen text and no
-  people. A 50 s 16:9 brand film had only a ~6 s clean run; a 60 s vertical short had a 9 s one. If the longest
-  clean run is shorter than the length Fix named (or 15 s), stop and offer Fix a shorter clip or another source (shorts are
-  often the cleaner option). Do not paper over it with brand captions.
+  people. A 50 s 16:9 brand film had only a ~6 s clean run; a 60 s vertical short had a 9 s one. If the clean
+  seconds are shorter than the length Fix named, stop and offer Fix a shorter clip or another source (shorts are
+  often the cleaner option); with no length named, over 5 s = build the short clip, 5 s or less = ask. Do not paper over it with brand captions.
 - **Locate the product itself before counting those clean seconds.** Text-free seconds of *other* hardware do
   not make a product clip: map where the exact model appears (the OCR map plus one framesheet pass) and require
   at least one moving, supers-free window of it for the hero. Brand films routinely park an accessory in a static
@@ -104,9 +104,9 @@ and `hook_id: "pft-N"`.
   cleanliness: a 1-fps read can look usable where the OCR still finds floating supers. A product whose
   official films all show floating supers (model name, year, promo) through the whole runtime yields 0 s;
   stop there and offer Fix another mode or his own footage, do not build.
-- **Brand films run 8–18 s, so `windows.py` prints its per-source `STOP: … < 15 s` on nearly every source —
-  normal for a product, not a dead end.** Run it on every official source and sum the clean windows; ask Fix
-  only when the SUM of the *unique* clean seconds is under 15. Markets re-cut the same film into near-identical
+- **Brand films run 8–18 s, so `windows.py` prints its per-source `SHORT`/`STOP: … < 15 s` on nearly every source —
+  normal for a product, not a dead end.** Run it on every official source and sum the clean windows; build a short clip
+  without asking when the SUM of the *unique* clean seconds is over 5 and under 15 (`SHORT`), ask Fix only at 5 s or less. Markets re-cut the same film into near-identical
   edits, so count a single copy of shared windows. Two free pre-checks, in order: (1) two sources whose
   `windows.json` in-points match to the frame are the same upload → count its windows once, skip the sheet;
   (2) regional uploads are frequently RE-TIMED, so the in-points differ while the footage is identical — when
@@ -217,7 +217,7 @@ and `hook_id: "pft-N"`.
   does, not ad copy: "ใส่แล้วเหมือนมีจอยักษ์ลอยอยู่ตรงหน้าเลยอะ". Specs are spoken as words.
 - **The clip's length is DERIVED from the VO, so the segs come first and the script is sized to their window.**
   `product_build` sets `total = vo_end + tail` and trims longer footage to the VO (or holds the last frame), so a
-  script that ends early silently ships a clip under the 🎬 floor (15 s) — run `segplan.py … --write` BEFORE the
+  script that ends early silently ships a clip under the 🎬 floor (15 s, or the clean count when that is 5–15 s) — run `segplan.py … --write` BEFORE the
   first TTS request: it prints `last seg t0` and the `vo_end <= DUR − 1.6` ceiling, and those two numbers bound
   `vo_end` on both sides (`15 − tail` below, the ceiling above), with the closer starting at/after `last seg t0`.
   Aim the first draft at the middle of that window, not at either edge.

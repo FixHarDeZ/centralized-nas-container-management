@@ -47,7 +47,8 @@ popups, title supers), big glyphs, dates and the date reveal. Measured on the TG
 runs 1.7-4.1 % of the frame height (p10-p99) and the dialogue lines sit in the same 3.5-6 % band as the labels, so
 length, not size, splits them. Replay: default STOP 1.2 s; --hud-ok USABLE 21.5 s in 8 battle windows.
 --rebase S: the master was encoded from `-ss S`; table and JSON also give master times (t - S).
-Exit 0 always when it ran; the last line says USABLE (>= 15 s) or STOP (ask Fix, SKILL.md rule).
+Exit 0 always when it ran; the last line says USABLE (>= 15 s), SHORT (> 5 s: enough to build a short clip, no question
+to Fix, Fix 2026-12-18) or STOP (<= 5 s). SKILL.md "Length" sums the unique seconds over the official sources.
 """
 import argparse
 import json
@@ -96,6 +97,7 @@ TIMER_RE = re.compile(r"\d{1,2}\s*[:：]\s*\d{2}\s*/\s*\d{1,3}\s*[:：]\s*\d{2}|
 STATIC = 1.5        # mean abs frame diff (0-255, 160x90 gray) under this = static card / still
 CUT_MIN = 20.0      # a frame diff above max(CUT_MIN, 6 x median) = hard cut
 USABLE_S = 15.0
+SHORT_S = 5.0       # Fix 2026-12-18: "ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม confirm"
 LONG_SRC = 420.0    # s: a source longer than this is scanned in parts (a 27-min capture took 2 h 48 m in one pass)
 CHUNK_S = 300.0     # s per part
 ENOUGH_S = 60.0     # moving clean s that end the part scan (a clip uses 15-50 s; the rest is choice)
@@ -627,9 +629,22 @@ def scan_parts(a, dur):
     print(f"PARTS: {len(parts)} scanned{left} -> {stem}_parts.json. Each part is a source of its own: segplan tables "
           "A/B… = the part files, trailer/master = that part (never the full file); read only the sheet of a part you "
           "build from (one vision call each)")
-    verdict = "USABLE" if moving >= USABLE_S else "STOP"           # the last line, as for one source
-    print(f"{verdict}: {moving:.1f} s moving clean in {len(parts)} part(s)"
-          + ("" if verdict == "USABLE" else f" < {USABLE_S:.0f} s -> try the next official source or ask Fix"))
+    print(f"{verdict_of(moving)}: {moving:.1f} s moving clean in {len(parts)} part(s){advice(moving)}")   # as for one source
+
+
+def verdict_of(moving):
+    """The last line's word: USABLE (>= 15 s), SHORT (> 5 s, build without asking), STOP (<= 5 s)."""
+    return "USABLE" if moving >= USABLE_S else "SHORT" if moving > SHORT_S else "STOP"
+
+
+def advice(moving):
+    v = verdict_of(moving)
+    if v == "SHORT":
+        return (f" < {USABLE_S:.0f} s -> sum the unique seconds over the official sources (next one if any is left); a sum over "
+                f"{SHORT_S:.0f} s = build the short clip at that length now, do not ask Fix (Fix 2026-12-18)")
+    if v == "STOP":
+        return f" <= {SHORT_S:.0f} s -> try the next official source; the sum still <= {SHORT_S:.0f} s = ask Fix"
+    return ""
 
 
 def scan(a):
@@ -733,10 +748,8 @@ def scan(a):
     if a.vtt and not a.song and vtt_is_song(a.vtt):
         print(f"SONG? {a.vtt} has [Music]/♪ cues and no >> speaker mark = lyrics, not narration (footage-sourcing §0). "
               f"If no one speaks over the music, re-run with --song (speech-free = the whole song)")
-    verdict = "USABLE" if moving >= USABLE_S else "STOP"
-    print(f"{verdict}: {usable:.1f} s clean{' (HUD accepted)' if a.hud_ok else ''} in {len(wins)} windows, "
-          f"{moving:.1f} s moving"
-          + ("" if verdict == "USABLE" else f" < {USABLE_S:.0f} s -> try the next official source or ask Fix"))
+    print(f"{verdict_of(moving)}: {usable:.1f} s clean{' (HUD accepted)' if a.hud_ok else ''} in {len(wins)} windows, "
+          f"{moving:.1f} s moving{advice(moving)}")
     return res
 
 

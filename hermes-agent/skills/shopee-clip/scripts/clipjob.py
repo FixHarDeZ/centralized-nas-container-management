@@ -1224,7 +1224,7 @@ def timebox(j, t=None):
                 "(report, sheet, cover, deliver); a doubt left open goes into deliver --notes with its frame time, "
                 "or ONE line to Fix (he answers ส่งเลย / แก้).")
     return (f"🎬 {work} min of work, past the {TIMEBOX_MIN}-min time box: no new sources, downloads or experiments. "
-            "Build from the best footage already counted (DUR down to that count, 15 s floor), name what was cut "
+            "Build from the best footage already counted (DUR down to that count; over 5 s clean = build it, no question to Fix), name what was cut "
             "in deliver --notes, and send Fix one status line now (he can answer ส่งเท่าที่มี / ทำต่อ).")
 
 

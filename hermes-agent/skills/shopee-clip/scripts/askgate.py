@@ -4,7 +4,8 @@
 question is refused with the command that answers it. Pure functions, stdlib only.
 
 Always his: the board (approve / revise / cancel), mode when his order names none, where a 🎬 clip goes when clean
-footage is short, what to do with a render he saw go wrong, anything that spends credits again, price / variant facts.
+footage is 5 s or less (over 5 s = build it at that length: Fix 2026-12-18 "ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม confirm"),
+what to do with a render he saw go wrong, anything that spends credits again, price / variant facts.
 Unknown wording = let it through: a missed block costs one tap, a wrong one costs an order.
 """
 import re
@@ -20,6 +21,8 @@ MODE_RE = {"presenter": re.compile(r"🧑|👩|presenter", re.I), "product": re.
            "hands": re.compile(r"✋|มือ\s*\+"), "gameplay": re.compile(r"🎬|footage|ฟุตเ", re.I)}
 MODE_Q_RE = re.compile(r"โหมด|แบบไหน")
 SHORT_RE = re.compile(r"คลีน|สะอาด(?:รวม|จริง)|ต่ำกว่า|ไม่พอ|ไม่ถึง|สลับ|เปลี่ยนเป็น|ส่งฟุต|ยกเลิก")
+CLEAN_RE = re.compile(r"(?:คลีน|สะอาด|clean)\D{0,30}?(\d{1,2}(?:\.\d+)?)\s*(?:วิ|s\b|sec)", re.I)
+SHORT_S = 5.0                 # windows.py SHORT_S: more clean seconds than this = build, no question
 SECS_RE = re.compile(r"^\W*\d{1,2}\s*(?:วิ|s\b)", re.I)
 FLAG_RE = re.compile(r"\bASR\b|whisper|\bFLAG\b|ถอดเสียง|ได้ยิน|ตรวจเสียง|ตรวจจับได้|เสียงสั้น|แจ้งเตือน|ซับ(?:ขาด)?คำว่า|ไม่มีเสียงให้จับ|"
                      r"เสียงพูดว่า", re.I)
@@ -49,8 +52,11 @@ def questions(args):
 
 
 def kind(text, choices):
-    """board / letters / model / driver / length / mode / flag / photo / go, or None = not a settled kind."""
+    """board / letters / model / driver / length / short / mode / flag / photo / go, or None = not a settled kind."""
     both = text + " " + " ".join(choices)
+    clean = CLEAN_RE.search(text)
+    if clean and SHORT_RE.search(both) and float(clean.group(1)) > SHORT_S:
+        return "short"
     if len(choices) >= 8 and sum(len(c) <= 1 for c in choices) > len(choices) / 2:
         return "letters"
     four = len(choices) >= 2 and all(BOARD_RE.search(c) and DRIVER_RE.search(c) for c in choices)    # driver x model
@@ -90,6 +96,10 @@ def verdict(k, ctx):
             return f"who runs Flow is on the job already: {ctx['production']}. Go on with that"
         return ("who runs Flow is part of the ONE board question: send a single `clarify` with exactly the "
                 f"`approval_question` of `clipjob.py board {job} --check` (question + its 4 choices)")
+    if k == "short" and not ctx.get("secs"):
+        return (f"over {SHORT_S:.0f} s of clean footage is enough (Fix 2026-12-18: «ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม "
+                "confirm»): build the clip at the counted length now (SKILL.md Short clip path, no padding, no held frame), "
+                f"write `DUR <n> s: <clean> s clean` with `clipjob.py note {job}` and put the count on deliver --notes")
     if k == "length":
         return f"length is settled: {ctx.get('secs') or 8} s. Write it on the board; he can tap แก้ there"
     if k == "mode" and ctx.get("mode"):

@@ -45,14 +45,16 @@ metadata:
 - No fixed 10/20/30 menu and no Q2 for 🎬. DUR = any whole number of seconds from 15 to 50 that the content
   carries: the usable seconds (speech-free AND text/logo-free, counted in step 2 / footage-sourcing §2a) and the
   story (hook + 4–8 shots of 1.5–3 s + the real end card ~2.5–3 s, and selling points worth a VO line).
-- **Usable footage is proven first**: under 15 s of text-/speech-free windows = HUD TRIAL (footage-sourcing §2), else ask Fix (other source / his footage / cancel) BEFORE bg/logo/VO/subs (Octopath 11-14 built all four, cancelled).
+- **Usable footage is proven first**: under 15 s of text-/speech-free windows = next official source / HUD TRIAL (footage-sourcing §2), BEFORE bg/logo/VO/subs (Octopath 11-14 built all four, cancelled).
+- **Over 5 s clean = build, never ask** (Fix 2026-12-18): sources done, unique sum over 5, under 15 s
+  (`windows.py` `SHORT`) = DUR from those seconds, Short clip path; ask-gate refuses that question (pitfalls §Footage).
 - Lock DUR after the footage count and before the VO script; write it in the plan, `clipjob.py note <job>
   "DUR <n> s: <usable> s clean, <why>"` and in the status line. Do not wait for Fix to confirm it.
 - Thin content → the shorter clip, never padding: no repeated shot, held frame, stretched footage or filler VO
   to reach a longer number. Rich content → go longer, up to 50 s (Shopee allows 10–60 s).
 - A length Fix names in the order wins over this rule (the older "below DUR → clarify" rules apply to it).
-- Usable seconds < 15 → clarify with the real number and options (shorter clip at the usable length / another
-  source / footage Fix sends) and stop, as in `references/gameplay-pitfalls.md`.
+- Usable seconds 5 or less → clarify with the real number and options (another source / footage Fix sends / another
+  mode) and stop, as in `references/gameplay-pitfalls.md`.
 - Scale with DUR: VO char budget (deadline − lead − Σgaps) × 10–16 ch/s, the gap gate (one gap >0.25 s per 5 s, `vo_gates.gap_need`),
   and the shot count. A clip of 15 s or less may use the short-clip path below.
 

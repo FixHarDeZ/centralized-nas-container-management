@@ -269,3 +269,9 @@ def test_a_weak_multi_char_read_is_listed_never_silent():
     d = w.describe(4.0, 7.0, [4.0, 5.0, 6.0, 7.0], [100] * 4, [5.0] * 4, [], ocr, set())
     assert d["weak"] == ["wmsuuunI asus unosiw aw"]
     assert "weak" not in w.describe(4.0, 7.0, [4.0, 5.0], [100] * 2, [5.0] * 2, [], {"4.0": []}, set())
+
+
+def test_over_five_clean_seconds_is_built_without_asking():
+    # Fix 2026-12-18: "ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม confirm"; acer-gp 12-17 asked over 7 s
+    assert [w.verdict_of(s) for s in (0.0, 5.0, 5.1, 7.4, 14.9, 15.0)] == ["STOP", "STOP", "SHORT", "SHORT", "SHORT", "USABLE"]
+    assert "do not ask Fix" in w.advice(7.4) and "ask Fix" in w.advice(0.0) and w.advice(21.5) == ""
