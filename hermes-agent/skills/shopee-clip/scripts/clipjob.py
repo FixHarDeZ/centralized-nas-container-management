@@ -1143,6 +1143,38 @@ def budget_text(b):
             + (f" · 📝 ยังไม่ระบุบัญชี {len(b['unknown'])} งาน ≈{b['unknown_credits']} (ยังไม่นับ)" if b["unknown"] else ""))
 
 
+def credit_head(left):
+    """The one number he reads first: left today, used up, or over."""
+    return (f"💳 วันนี้ใช้ได้อีก ≈{left} เครดิต" if left > 0 else "💳 วันนี้ใช้ครบแล้ว เหลือ 0 เครดิต" if left == 0
+            else f"⚠️ วันนี้ใช้เกินไปแล้ว ≈{-left} เครดิต")
+
+
+def credit_day_end(b, t):
+    """'21:16 วันนี้' / '21:16 พรุ่งนี้': when the credit day (or the month) turns."""
+    end = dt.datetime.fromtimestamp(min(day_start(t, credits_plan(credits_load())) + 86400, _epoch(b["next_reset"])), BKK)
+    return f"{end:%H:%M} " + ("วันนี้" if end.date() == dt.datetime.fromtimestamp(t, BKK).date() else "พรุ่งนี้")
+
+
+def credit_question_line(iu_costs, t=None):
+    """Fix 2026-12-18, on the board question: "อยากให้แสดง credit ที่ยังเหลือ หรือที่เกินมาแล้วในจังหวะนี้ให้ด้วย". iu_costs =
+    [(model name, credits)] of the 🤖 buttons: 🤖 always spends the main account, 📝 may be a free one, so only 🤖 gets
+    the "would go over" half. -> (line, goes over?) ; ("", False) with no reading. Never raises. It goes into the
+    question, never into a choice (model_of / driver_of / askgate read the choices)."""
+    try:
+        t = now() if t is None else t
+        b = credits_budget(t=t)
+        if not b:
+            return "", False
+        left = b["left_today"]
+        over = [(n, c - left) for n, c in iu_costs if c > left]
+        line = credit_head(left)
+        if over and left >= 0:
+            line += " · ให้ไอยูกดจะเกินงบวันนี้: " + ", ".join(f"{n} ≈{x}" for n, x in over)
+        return line + (f" · งบใหม่ {credit_day_end(b, t)}" if over else ""), bool(over)
+    except Exception:
+        return "", False
+
+
 def credit_left_text(t=None):
     """Fix 2026-12-18: "อยากให้ส่งข้อความแยกจากอันเดิมบอกสรุปให้เลยว่าวันนี้ … ยังเหลือ credit ให้ใช้อีกเท่าไร เพื่อให้ผมอ่านง่ายๆ" — the one
     number first, after every delivery. "" with no reading; never raises (a credit line never blocks a delivery)."""
@@ -1151,13 +1183,7 @@ def credit_left_text(t=None):
         b = credits_budget(t=t)
         if not b:
             return ""
-        left = b["left_today"]
-        end = dt.datetime.fromtimestamp(min(day_start(t, credits_plan(credits_load())) + 86400,
-                                            _epoch(b["next_reset"])), BKK)
-        when = "วันนี้" if end.date() == dt.datetime.fromtimestamp(t, BKK).date() else "พรุ่งนี้"
-        head = (f"💳 วันนี้ใช้ได้อีก ≈{left} เครดิต" if left > 0 else "💳 วันนี้ใช้ครบแล้ว เหลือ 0 เครดิต" if left == 0
-                else f"⚠️ วันนี้ใช้เกินไปแล้ว ≈{-left} เครดิต")
-        return (f"{head}\nใช้ไป {b['today']} จาก {b['per_day']} · เริ่มนับใหม่ {end:%H:%M} {when}"
+        return (f"{credit_head(b['left_today'])}\nใช้ไป {b['today']} จาก {b['per_day']} · เริ่มนับใหม่ {credit_day_end(b, t)}"
                 + (f"\n📝 ยังไม่ได้หัก ≈{b['unknown_credits']} ของงานที่ยังไม่บอกบัญชี" if b["unknown"] else ""))
     except Exception:
         return ""
@@ -1658,6 +1684,8 @@ def ask_gate(session, args, db=None, t=None):
         ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
     key = j["job"] if j else session or "-"
     log_ = read_dict(ASK_LOG)
+    if j and j.get("mode") in FLOW_MODES and not j.get("shots") and (j.get("board") or {}).get("sent"):
+        ctx["credit_line"] = credit_question_line([])[0]
     msg, kinds = askgate.gate(args, ctx, log_.get(key) or ())
     if msg:
         log_[key] = (log_.get(key) or []) + kinds
@@ -3130,7 +3158,8 @@ def approval_question(j, model=None, adv=None):
     if squat:
         warn = " (เคสทรงป้อม ถือในมือได้เฉพาะ Lite · อยากได้ Omni = แบบ graphic ล้วน ไม่มีคนถือ)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
-    return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n"
+    line, _ = credit_question_line([(name[m], cr(m)) for m in both])
+    return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n" + (line + "\n" if line else "") +
                         "แก้ / ยกเลิก: กด ✏️ Other แล้วพิมพ์บอกได้เลยค่ะ",
             "choices": [f"ผ่าน + {who} ({name[m]} ≈{cr(m)} เครดิต)" for who in (DRIVER_FIX, DRIVER_IU) for m in both]}
 

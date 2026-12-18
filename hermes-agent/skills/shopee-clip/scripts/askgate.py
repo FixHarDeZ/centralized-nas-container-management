@@ -31,6 +31,7 @@ SCRIPT_RE = re.compile(r"ต่างจาก(?:บอร์ด|บท|สค�
 PHOTO_RE = re.compile(r"(?:ส่ง|ขอ|ใช้|หา)\s*รูป|รูป(?:สินค้า|อ้างอิง|โฆษณา|การ์ด)|การ์ดโปร|ภาพอ้างอิง")
 PHOTO_BAD_RE = re.compile(r"สะอาด|ลายน้ำ|โปรโม|ราคา|ตัวหนังสือ|ข้อความ|ความละเอียด|รูปเล็ก|\d{2,4}\s*[x×]\s*\d{2,4}|โลโก้|ชัด")
 GO_RE = re.compile(r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้ย|มั๊ย|หรือ)|(?:ส่ง|deliver)\S*(?:\s\S+)?\s*(?:ไหม|มั้ย|ได้ไหม)|หรือ\s*deliver", re.I)
+CREDIT_RE = re.compile(r"วันนี้ใช้(?:ได้อีก|ครบแล้ว|เกินไปแล้ว)")        # clipjob.credit_head
 GEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen|ไม่ตรงกับ|เพี้ยน|failed|error|เครดิตอีก", re.I)
 
 
@@ -51,6 +52,11 @@ def questions(args):
     return [q for q in out if q[0] or q[1]]
 
 
+def board_buttons(choices):
+    """The board question's own buttons: every one is "ผ่าน + who runs Flow (model)"."""
+    return len(choices) >= 2 and all(BOARD_RE.search(c) and DRIVER_RE.search(c) for c in choices)
+
+
 def kind(text, choices):
     """board / letters / model / driver / length / short / mode / flag / photo / go, or None = not a settled kind."""
     both = text + " " + " ".join(choices)
@@ -59,7 +65,7 @@ def kind(text, choices):
         return "short"
     if len(choices) >= 8 and sum(len(c) <= 1 for c in choices) > len(choices) / 2:
         return "letters"
-    four = len(choices) >= 2 and all(BOARD_RE.search(c) and DRIVER_RE.search(c) for c in choices)    # driver x model
+    four = board_buttons(choices)
     if (four or any(BOARD_RE.search(c) for c in choices) and any(REVISE_RE.search(c) for c in choices)) and not GEN_RE.search(both) \
             and not FLAG_RE.search(text):
         return "board"
@@ -82,9 +88,12 @@ def kind(text, choices):
 
 
 def verdict(k, ctx):
-    """The refusal for one question of kind `k`, or None. ctx: {job, photo, secs, mode, flags, production}: `mode` = named by
+    """The refusal for one question of kind `k`, or None. ctx: {job, photo, secs, mode, flags, production, credit_line}: `mode` = named by
     his order; `flags` = the open flags of the newest report.json (None = no report)."""
     job = ctx.get("job") or "<job>"
+    if k == "credit":
+        return ("the board question lost its 💳 line (what is left of today's credits: Fix 2026-12-18 wants it at this very "
+                "tap). Send the board question exactly as printed")
     if k == "letters":
         return "the choices came out as single letters: pass `choices` as a JSON list of strings, not one string"
     if k == "model":
@@ -125,6 +134,8 @@ def gate(args, ctx, blocked=()):
     msgs, kinds = [], []
     for i, (text, choices) in enumerate(questions(args), 1):
         k = kind(text, choices)
+        if ctx.get("credit_line") and board_buttons(choices) and not CREDIT_RE.search(text):
+            k = "credit"
         why = verdict(k, ctx) if k else None
         if why and list(blocked).count(k) < BLOCK_MAX:
             msgs.append(f"Q{i} ({k}): {why}")

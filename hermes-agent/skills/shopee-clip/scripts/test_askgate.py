@@ -60,6 +60,20 @@ def test_board_model_and_driver_in_one_call_come_back_as_one_question():
     assert ag.gate(call(BOARD), {"job": "a"}) == (None, [])
 
 
+def test_the_board_question_keeps_its_credit_line():
+    """Fix 2026-12-18: "อยากให้แสดง credit ที่ยังเหลือ หรือที่เกินมาแล้วในจังหวะนี้ให้ด้วย" — a question retyped without it goes back."""
+    buttons = [f"ผ่าน + {w} ({m})" for w in ("ฟิกกดเอง 📝", "ให้ไอยูกด 🤖") for m in ("Omni 360p ≈8 เครดิต", "Lite ≈10 เครดิต")]
+    for left in (18, 0, -12):
+        line = cj.credit_head(left) + " · ให้ไอยูกดจะเกินงบวันนี้: Lite ≈2 · งบใหม่ 21:16 วันนี้"
+        q = (f"บอร์ด cear · 1 ช็อต 8 วิ ผ่านไหมคะ\n{line}\nแก้ / ยกเลิก: กด ✏️ Other แล้วพิมพ์บอกได้เลยค่ะ", buttons)
+        assert ag.kind(*q) == "board" and ag.gate(call(q), {"job": "a", "credit_line": line}) == (None, [])
+    bare = ("บอร์ด cear · 1 ช็อต 8 วิ ผ่านไหมคะ", buttons)
+    msg, kinds = ag.gate(call(bare), {"job": "a", "credit_line": "💳 x"})
+    assert kinds == ["credit"] and "board question" in msg
+    assert ag.gate(call(bare), {"job": "a", "credit_line": ""}) == (None, [])                        # no reading: nothing to show
+    assert ag.gate(call(bare), {"job": "a", "credit_line": "💳 x"}, ["credit"] * 2) == (None, [])     # the third goes out
+
+
 @pytest.mark.parametrize("q,ctx,blocked", [
     (MODE, {"mode": "presenter"}, True), (MODE, {"mode": None}, False),
     (PHOTO, {}, True), (PHOTO, {"photo": {"verdict": "card"}}, True), (PHOTO, {"photo": {"verdict": "none"}}, False),

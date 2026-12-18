@@ -4091,6 +4091,29 @@ def test_what_is_left_today_is_one_easy_message(tmp_path, monkeypatch):
     assert cj.credit_left_text(noon) == ""                                         # never blocks a delivery
 
 
+def test_the_board_question_says_what_is_left_and_what_iu_would_go_over(tmp_path, monkeypatch):
+    noon = E("2026-12-18T12:50:00+07:00")
+    _credit_desk(tmp_path, monkeypatch)
+    costs = [("Omni 360p", 8), ("Lite", 10)]
+    j = cj.intake_job("cap", "หมวกแก๊ป", workdir=str(tmp_path / "c")); j["mode"] = "product"
+    assert cj.credit_question_line(costs, noon) == ("", False) and "💳" not in cj.approval_question(j)["question"]
+    cj.credits_set(720, src="Fix", t=E("2026-12-18T00:30:00+07:00"), reset="2027-01-06")
+    real = cj.credits_budget
+
+    def left(n):
+        monkeypatch.setattr(cj, "credits_budget", lambda c=None, t=None: {**real(c, t), "left_today": n})
+        return cj.credit_question_line(costs, noon)
+    assert left(18) == ("💳 วันนี้ใช้ได้อีก ≈18 เครดิต", False) and left(10)[1] is False
+    assert left(9) == ("💳 วันนี้ใช้ได้อีก ≈9 เครดิต · ให้ไอยูกดจะเกินงบวันนี้: Lite ≈1 · งบใหม่ 21:16 วันนี้", True)
+    assert left(0)[0].startswith("💳 วันนี้ใช้ครบแล้ว เหลือ 0 เครดิต · ให้ไอยูกดจะเกินงบวันนี้: Omni 360p ≈8, Lite ≈10")
+    assert left(-12) == ("⚠️ วันนี้ใช้เกินไปแล้ว ≈12 เครดิต · งบใหม่ 21:16 วันนี้", True)
+    q = cj.approval_question(j)
+    assert q["question"].splitlines()[1].startswith("⚠️ วันนี้ใช้เกินไปแล้ว ≈12") and "✏️ Other" in q["question"].splitlines()[2]
+    assert not any("💳" in c or "⚠️" in c for c in q["choices"])
+    monkeypatch.setattr(cj, "credits_budget", lambda c=None, t=None: 1 / 0)
+    assert cj.credit_question_line(costs, noon) == ("", False)
+
+
 def test_the_morning_line_says_yesterday_against_its_share(tmp_path, monkeypatch):
     _credit_desk(tmp_path, monkeypatch, [_billed("a", "2026-12-17T15:00:00+07:00", 60)])
     cj.credits_set(600, src="live read", t=E("2026-12-17T00:10:00+07:00"))
