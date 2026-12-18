@@ -2611,23 +2611,25 @@ def test_credits_line_says_a_passed_reset_is_unread(tmp_path, monkeypatch):
         cj.credits_set(144, "2026-11-26", "2026-11-29", "")
     cj.credits_set(144, "2026-11-26", "2026-11-29", "board 11-26")
     t = cj._epoch("2026-12-05T09:00:00+07:00")
-    assert cj.credits_line(t=t) == ("เครดิตที่เหลือจากบัญชี Flow: ยอดหลังรีเซ็ต 29 พ.ย. ยังไม่ได้อ่าน "
-                                    "(อ่านล่าสุด 144 เมื่อ 26 พ.ย.)")
+    line = cj.credits_line(t=t)                  # Fix 2026-12-18: the refill is added, not left "unread"
+    assert line.startswith("เครดิตที่เหลือจากบัญชี Flow: ≈1144 (อ่าน 144 เมื่อ 26 พ.ย. · รีเซ็ต 29 พ.ย. +1000 ยังไม่ได้อ่านสด)\n")
+    assert "ใช้ได้วันละ ≈95 (ฟรี 50 + บัญชีหลัก 45) ถึงรีเซ็ต 29 ธ.ค. 21:16 (อีก 25 วัน) · วันนี้ใช้ 0 → เหลือ 95" in line
 
 
 def test_credits_line_subtracts_what_was_billed_after_the_read(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
-    j = {"job": "a", "status": "delivered", "shots": [{"attempts": [
-        {"submitted_at": "2026-12-05T10:00:00+07:00", "credits": 30},
+    j = {"job": "a", "status": "delivered", "production": "auto", "shots": [{"attempts": [
+        {"submitted_at": "2026-12-05T10:00:00+07:00", "credits": 80},                       # 50 of it free that day
         {"submitted_at": "2026-12-04T10:00:00+07:00", "credits": 30},                       # before the read
         {"submitted_at": "2026-12-05T11:00:00+07:00", "credits": 30, "failed": True}]}]}    # refunded card
     with open(os.path.join(cj.DIR, "a.json"), "w") as f:
         json.dump(j, f)
     assert cj.main(["credits", "--set", "260", "--read", "2026-12-05", "--reset", "2026-12-29", "--src", "live read"]) == 0
     t = cj._epoch("2026-12-05T12:00:00+07:00")
-    assert cj.credits_line(t=t) == ("เครดิตที่เหลือจากบัญชี Flow: 260 (อ่าน 5 ธ.ค. · รีเซ็ต 29 ธ.ค.) "
-                                    "· หลังอ่านใช้ไป ≈30 → เหลือ ≈230")
+    assert cj.credits_line(t=t) == ("เครดิตที่เหลือจากบัญชี Flow: ≈230 (อ่าน 260 เมื่อ 5 ธ.ค. · หลังอ่านหักไป ≈30)\n"
+                                    "💳 ใช้ได้วันละ ≈60 (ฟรี 50 + บัญชีหลัก 10) ถึงรีเซ็ต 29 ธ.ค. 21:16 (อีก 25 วัน) "
+                                    "· วันนี้ใช้ 80 → ⚠️ เกินแล้ว 20")
     cj.credits_set(200, src="Fix")
     assert cj.credits_load()["reset"] == "2026-12-29" and cj.credits_load()["history"][-1]["balance"] == 260
 
@@ -3811,11 +3813,11 @@ def test_a_same_day_reading_already_holds_the_jobs_before_it(tmp_path, monkeypat
     monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR)
     with open(os.path.join(cj.DIR, "a.json"), "w") as f:
-        json.dump({"job": "a", "status": "delivered", "shots": [{"attempts": [
+        json.dump({"job": "a", "status": "delivered", "production": "auto", "shots": [{"attempts": [
             {"submitted_at": "2026-12-14T09:00:00+07:00", "credits": 70},
             {"submitted_at": "2026-12-14T16:00:00+07:00", "credits": 10}]}]}, f)
     cj.credits_set(761, src="live read", t=cj._epoch("2026-12-14T15:28:00+07:00"))
-    assert "เหลือ ≈751" in cj.credits_line(t=cj._epoch("2026-12-14T18:00:00+07:00"))
+    assert "≈751 (" in cj.credits_line(t=cj._epoch("2026-12-14T18:00:00+07:00"))     # the day's free 50 went at 09:00
 
 
 def test_tries_tap_sets_the_count_and_the_credit_estimate(tmp_path):
@@ -3957,3 +3959,121 @@ def test_deliver_refuses_notes_that_call_a_drawn_headline_skipped():
     assert cj.headline_note_problems("headline 'NON SLIP' left out (no window)", g) == []      # another text: true
     assert cj.headline_note_problems("headline skipped", {"headlines": []}) == []
     assert cj.headline_note_problems("headline 'Claw Hammer' under the chin, layout OK", g) == []
+
+
+
+# ---------------------------------------------------------------- credit budget (Fix 2026-12-18)
+def _credit_desk(tmp_path, monkeypatch, jobs=()):
+    monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(cj.DIR, exist_ok=True)
+    for jj in jobs:
+        with open(os.path.join(cj.DIR, jj["job"] + ".json"), "w") as f:
+            json.dump(jj, f)
+
+
+def _billed(job, when, credits, production="auto", via=None, **extra):
+    at = {"submitted_at": when, "credits": credits, **({"via": via} if via else {})}
+    return {"job": job, "status": "delivered", "production": production, "shots": [{"attempts": [at]}], "events": [], **extra}
+
+
+E = cj._epoch
+
+
+def test_the_refill_lands_at_21_16_on_the_6th_not_at_midnight(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch)
+    cj.credits_set(100, src="Fix", t=E("2027-01-05T10:00:00+07:00"))
+    b = cj.credits_budget(t=E("2027-01-06T21:15:00+07:00"))
+    assert (b["balance"], b["days"], b["next_reset"]) == (100, 1, "2027-01-06T21:16+07:00")
+    b = cj.credits_budget(t=E("2027-01-06T21:17:00+07:00"))
+    assert (b["balance"], b["refills"], b["next_reset"], b["days"]) == (1100, ["2027-01-06"], "2027-02-06T21:16+07:00", 32)
+    cj.credits_plan_set(["refill_mode=set"])
+    assert cj.credits_budget(t=E("2027-01-06T21:17:00+07:00"))["balance"] == 1000
+    cj.credits_plan_set(["reset_time=20:00"])
+    assert cj.credits_budget(t=E("2027-01-06T20:30:00+07:00"))["balance"] == 1000
+    with pytest.raises(cj.Refused):
+        cj.credits_plan_set(["refill_mode=maybe"])
+
+
+def test_spend_before_the_reset_leaves_the_old_pool_and_today_starts_at_the_reset(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch, [_billed("a", "2027-01-06T20:00:00+07:00", 60),
+                                         _billed("b", "2027-01-06T22:00:00+07:00", 10)])
+    cj.credits_set(100, src="Fix", t=E("2027-01-06T08:00:00+07:00"))
+    b = cj.credits_budget(t=E("2027-01-06T23:00:00+07:00"))
+    assert b["balance"] == 100 - 10 + 1000 - 10 and b["today"] == 10     # 20:00 = old month past the free 50
+
+
+def test_a_free_account_job_is_not_counted_and_an_unanswered_one_is(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch, [
+        _billed("bot", "2026-12-18T09:00:00+07:00", 8),                                   # 🤖 = main
+        _billed("fix-free", "2026-12-18T10:00:00+07:00", 30, "prompt", "prompt", account="free"),
+        _billed("fix-main", "2026-12-18T11:00:00+07:00", 10, "prompt", "prompt", account="main"),
+        _billed("fix-unk", "2026-12-18T12:00:00+07:00", 16, "prompt", "prompt"),
+        _billed("took-over", "2026-12-18T13:00:00+07:00", 8, "prompt", "auto")])       # 🤖 takeover on a 📝 job
+    cj.credits_set(500, src="live read", t=E("2026-12-18T00:30:00+07:00"))
+    b = cj.credits_budget(t=E("2026-12-18T14:00:00+07:00"))
+    assert b["today"] == 8 + 10 + 8 and b["unknown"] == ["fix-unk"] and b["unknown_credits"] == 16
+    assert b["days"] == 20 and b["share"] == 500 // 20 and b["per_day"] == 75 and b["left_today"] == 75 - 26
+    assert "เหลือ 49 · 📝 ยังไม่ระบุบัญชี 1 งาน ≈16 (ยังไม่นับ)" in cj.budget_text(b)
+
+
+def test_a_live_read_records_how_far_the_books_were_off(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch, [_billed("a", "2026-12-14T09:00:00+07:00", 70)])
+    cj.credits_set(867, src="live read", t=E("2026-12-14T00:04:00+07:00"))
+    c = cj.credits_set(761, src="live read", t=E("2026-12-14T16:22:00+07:00"))
+    assert c["drift"] == 761 - (867 - 20) and c["history"][-1]["balance"] == 867          # 70 billed, 50 of it free
+
+
+def test_the_account_buttons_parse_and_work_after_the_job_closed(tmp_path, monkeypatch):
+    j = _billed("cear-wipes", "2026-12-18T10:00:00+07:00", 30, "prompt", "prompt", close={"state": "closed"})
+    _credit_desk(tmp_path, monkeypatch, [j])
+    sent = []
+    monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append((text, kb)) or True)
+    assert cj.parse_account_text("🆓 บัญชีฟรี · cear-wipes") == ("cear-wipes", "free")
+    assert cj.parse_account_text("💳 บัญชีหลัก · cear-wipes") == ("cear-wipes", "main")
+    assert cj.parse_account_text("🆓 ฟรี · cear-wipes") is None
+    assert cj.needs_account(j) and not cj.needs_account(_billed("b", "2026-12-18T10:00:00+07:00", 8))
+    cj.credits_set(500, src="Fix", t=E("2026-12-18T00:30:00+07:00"))
+    assert cj.main(["decide", "--text", "🆓 บัญชีฟรี · cear-wipes"]) == 0
+    j2 = cj.load("cear-wipes")
+    assert j2["account"] == "free" and not cj.needs_account(j2)
+    assert "ไม่นับเครดิต" in sent[-1][0] and sent[-1][1] is None                     # closed: no 🏁 row again
+    assert cj.credits_estimate()["spent"] == 0
+
+
+def test_the_delivery_reads_live_after_a_bot_job_and_asks_after_a_fix_job(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch)
+    cj.credits_set(500, src="Fix")
+    monkeypatch.setattr(cj, "live_credit_read", lambda: {"balance": 480, "drift": -12})
+    bot = _billed("bot", cj.iso(), 8)
+    text = cj.delivery_credit_text(bot, cj.needs_account(bot))
+    assert "อ่านสดหลังจบงาน: 480 (บัญชีคาดไว้ 492, ต่าง -12)" in text and "ใช้ได้วันละ" in text
+    fix = _billed("fix", cj.iso(), 8, "prompt", "prompt")
+    text = cj.delivery_credit_text(fix, cj.needs_account(fix))
+    assert "อ่านสด" not in text and "กด 💳 บัญชีหลัก / 🆓 บัญชีฟรี" in text
+    kb = cj.close_keyboard("fix", True)["keyboard"]
+    assert kb[0][0]["text"] == "🏁 จบงาน · fix" and [b["text"] for b in kb[1]] == ["💳 บัญชีหลัก · fix", "🆓 บัญชีฟรี · fix"]
+    monkeypatch.setattr(cj, "live_credit_read", lambda: {"error": "no Chrome on :9222"})
+    assert "อ่านเครดิตสดไม่สำเร็จ (no Chrome on :9222)" in cj.delivery_credit_text(bot, False)
+
+
+def test_the_morning_line_says_yesterday_against_its_share(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch, [_billed("a", "2026-12-17T15:00:00+07:00", 60)])
+    cj.credits_set(600, src="live read", t=E("2026-12-17T00:10:00+07:00"))
+    text = cj.daily_credit_text(t=E("2026-12-18T08:00:00+07:00"))
+    assert text.splitlines()[0] == "💳 เครดิต Flow บัญชีหลัก ≈590 (วันนับ 07:00 ถึง 07:00)"
+    assert "เมื่อวานใช้ 60 จากงบ 78 → เหลือ 18" in text                       # 50 free + 600 / 21 days = 78
+    assert "อ่านสดล่าสุด" not in text
+    assert "อ่านสดล่าสุด 17 ธ.ค. (4 วันก่อน)" in cj.daily_credit_text(t=E("2026-12-21T08:00:00+07:00"))
+
+
+
+def test_the_daily_free_credits_replay_the_live_drop_of_12_14_to_12_18(tmp_path, monkeypatch):
+    """Menu 761 (12-14 16:22) -> 721 (12-18 10:17) while 🤖 billed 194: only what passed 50 a day left the pool."""
+    days = {"2026-12-14T23:07:50": [8], "2026-12-15T01:09:07": [8]}
+    days.update({f"2026-12-15T{h}:00:00": [8] for h in ("08", "09", "10", "11", "12", "13", "14", "15", "16", "17")})
+    jobs = [_billed(f"j{i}", f"{k}+07:00", c) for i, (k, v) in enumerate(sorted(days.items())) for c in v]
+    _credit_desk(tmp_path, monkeypatch, jobs)
+    cj.credits_set(761, src="live read", t=E("2026-12-14T16:22:15+07:00"))
+    est = cj.credits_estimate(t=E("2026-12-15T18:00:00+07:00"))
+    # credit day from 12-14 07:00 holds 23:07 + 01:09 = 16 (free); the day from 12-15 07:00 holds 10 x 8 = 80 -> 30
+    assert est["balance"] == 761 - 30 and est["spent"] == 96

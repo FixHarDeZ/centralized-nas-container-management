@@ -19,12 +19,11 @@
   new framing) on either model (SSIM 0.10–0.51, 5 jobs): not a Lite defect.
 - A regen that repeats the same defect = stop and ask (router step 10); a product Flow cannot hold (new game cover,
   rigid rack) is not fixed by rewording: offer 🎬/📦 or a post insert of the real photo.
-- **The board's quota line = `clipjob.py credits` → `line`, verbatim** (Fix 2026-12-05: 12-04 boards quoted a stale
-  144 past its reset; the line says a passed reset is unread). A live read (account menu → `Account details` → `N Google Flow credits`, `Resets <date>`;
-  `flow-driver` → `flow-browser-env.md`) or Fix's figure → `credits --set N --src 'live read'|'Fix' [--reset
-  YYYY-MM-DD]` at once. Never launch Chrome pre-approval for that number; the account pools far above 50/day, so
-  never write "ต้องรอรอบโควต้า" from a 50/day sum.
-  Spend per job: clipjob records it (📝 = `credits_est` in the row), so no figure in `--notes`.
+- **The board's quota line = `clipjob.py credits` → `line`, verbatim** (main-account estimate + today's budget, Fix
+  2026-12-18). Live read = `flow-driver/scripts/flow_credits.py --save` (`deliver` runs it after a 🤖 job) or Fix's
+  figure → `credits --set N --src 'live read'|'Fix'` at once. Never launch Chrome pre-approval for it; never write
+  "ต้องรอรอบโควต้า". 📝: Fix taps 💳/🆓 on the delivery (free = not counted); in words → `clipjob.py account <job>
+  main|free`. Plan (6th 21:16, +1000, free 50/day): `credits --plan K=V`. No spend figure in `--notes`.
 - Never edit inside Flow (40 credits per edit). Never retry a failed submit with his credits without saying so.
 - **Do not pre-run `verify-clip.py` before `deliver`** (`deliver` runs it; the copy it leaves in Downloads can make
   `deliver` refuse as a resend). If `deliver` refuses so, delete that copy from both Downloads dirs and re-run it.

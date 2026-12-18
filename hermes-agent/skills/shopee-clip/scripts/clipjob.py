@@ -967,6 +967,177 @@ def credits_load():
         return None
 
 
+# Fix 2026-12-18: the main account is Google AI Pro, +1000 credits on the 6th of each month ~21:15 (Flow's menu, live
+# 12-18: `721 Google Flow credits` / `Resets Jan 6 at 9:16 PM`; a live read's date and time win over the plan), and Flow
+# gives 50 free credits a day that go first: 12-14 16:22 -> 12-18 10:17 the menu fell 761 -> 721 = 40 while 🤖 billed
+# 194; per day only what passes 50 counts = 38 with days starting 07:00 Bangkok (UTC midnight), 46 at 00:00. The same
+# window shows 📝 files mostly come from his free accounts (counting them = 270), so an unanswered 📝 job is NOT counted. 🤖 = always the
+# main account; 📝 = Fix says main / free with the delivery buttons (free = not counted, unanswered = counted as main).
+# The budget spreads what is left over the days to the reset, and every 🤖 delivery re-reads the balance live.
+BKK = dt.timezone(dt.timedelta(hours=7))
+CREDIT_PLAN = {"reset_day": 6, "reset_time": "21:16", "refill": 1000, "refill_mode": "add", "daily_free": 50,
+               "day_start": "07:00"}
+ACCOUNT_BTN = {"main": "💳 บัญชีหลัก", "free": "🆓 บัญชีฟรี"}
+ACCOUNT_RE = re.compile(r"^(💳 บัญชีหลัก|🆓 บัญชีฟรี) · ([a-z0-9][a-z0-9-]{0,40})$")
+FLOW_CREDITS_PY = os.environ.get("CLIPJOB_FLOW_CREDITS", "/opt/data/skills/flow-driver/scripts/flow_credits.py")
+
+
+def credits_plan(c=None):
+    c = c if c is not None else (credits_load() or {})
+    plan = {**CREDIT_PLAN, **(c.get("plan") or {})}
+    if c.get("reset"):
+        plan["reset_day"] = int(c["reset"][8:10])
+    return plan
+
+
+def _reset_at(year, month, plan):
+    import calendar
+    h, m = map(int, plan["reset_time"].split(":"))
+    day = min(int(plan["reset_day"]), calendar.monthrange(year, month)[1])
+    return dt.datetime(year, month, day, h, m, tzinfo=BKK).timestamp()
+
+
+def resets_between(a, b, plan):
+    """Reset instants r with a < r <= b."""
+    d = dt.datetime.fromtimestamp(a, BKK)
+    y, mo, out = d.year, d.month, []
+    while (r := _reset_at(y, mo, plan)) <= b:
+        if r > a:
+            out.append(r)
+        y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+    return out
+
+
+def next_reset(t, plan):
+    d = dt.datetime.fromtimestamp(t, BKK)
+    y, mo = d.year, d.month
+    while (r := _reset_at(y, mo, plan)) <= t:
+        y, mo = (y + 1, 1) if mo == 12 else (y, mo + 1)
+    return r
+
+
+def attempt_account(j, at):
+    """main / free / unknown. A 🤖 render is the main account; a 📝 file is what Fix tapped (none yet = unknown, not
+    counted)."""
+    if at.get("via") == "auto" or j.get("production") == "auto":
+        return "main"
+    return j.get("account") or "unknown"
+
+
+def credit_rows(t_from, t_to=None):
+    """Every billed attempt submitted in [t_from, t_to): 🤖 submits and 📝 ingests; a refunded Failed card is not."""
+    rows = []
+    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
+        if not f.endswith(".json") or f == "pacing.json":
+            continue
+        try:
+            with open(os.path.join(DIR, f), encoding="utf-8") as fh:
+                jj = json.load(fh)
+            for sh in jj.get("shots") or []:
+                for at in sh.get("attempts") or []:
+                    if not at.get("submitted_at") or (at.get("failed") and not at.get("credits_spent")):
+                        continue
+                    e = _epoch(at["submitted_at"])
+                    if e >= t_from and (t_to is None or e < t_to):
+                        rows.append({"t": e, "credits": int(at.get("credits") or 0), "job": jj.get("job"),
+                                     "account": attempt_account(jj, at)})
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return rows
+
+
+def _main_spend(rows):
+    return sum(r["credits"] for r in rows if r["account"] == "main")
+
+
+def day_start(t, plan):
+    """Start of the credit day holding t (the daily free credits and the budget both count by it)."""
+    h, m = map(int, plan["day_start"].split(":"))
+    d = dt.datetime.fromtimestamp(t, BKK)
+    s = d.replace(hour=h, minute=m, second=0, microsecond=0)
+    return (s if s.timestamp() <= t else s - dt.timedelta(days=1)).timestamp()
+
+
+def pool_used(rows, a, b, plan):
+    """What the main account's pool lost to the rows billed in [a, b): per credit day only the spend past the daily free
+    allowance; spend of the same day before `a` used its share of the allowance first."""
+    by = collections.defaultdict(lambda: [0, 0])
+    for r in rows:
+        if r["account"] == "main" and r["t"] < b:
+            by[day_start(r["t"], plan)][r["t"] >= a] += r["credits"]
+    free = plan["daily_free"]
+    return sum(max(0, pre + inw - free) - max(0, pre - free) for pre, inw in by.values())
+
+
+def _read_floor(c):
+    """A reading of another day counts from that day's start; one saved the same day already holds the jobs before
+    it (2026-12-14: 761 read at 15:28 was shown as 691, the morning's 70 subtracted twice)."""
+    floor = dt.datetime.combine(dt.date.fromisoformat(c["read"]), dt.time()).timestamp()
+    if c.get("at") and c["at"][:10] == c["read"]:
+        floor = max(floor, _epoch(c["at"]))
+    return floor
+
+
+def credits_spent_since(read, t=None, at=None):
+    """Main-account credits billed after a reading (free-account and unanswered 📝 jobs left out)."""
+    return _main_spend(credit_rows(_read_floor({"read": read, "at": at}), t))
+
+
+def credits_estimate(c=None, t=None):
+    """The main account's pool now: the last reading - what passed the daily free credits since, + the refill at every
+    reset in between."""
+    c = c if c is not None else credits_load()
+    if not c or c.get("balance") is None:
+        return None
+    t = now() if t is None else t
+    plan = credits_plan(c)
+    floor = _read_floor(c)
+    rows = credit_rows(day_start(floor, plan), t)
+    bal, cur, refills = c["balance"], floor, []
+    for r in resets_between(floor, t, plan):
+        bal = max(0, bal - pool_used(rows, cur, r, plan))
+        bal = bal + plan["refill"] if plan["refill_mode"] == "add" else plan["refill"]
+        cur = r
+        refills.append(dt.datetime.fromtimestamp(r, BKK).date().isoformat())
+    after = [r for r in rows if r["t"] >= floor]
+    unknown = [r for r in after if r["account"] == "unknown"]
+    return {"balance": max(0, bal - pool_used(rows, cur, t, plan)), "pool_spent": pool_used(rows, floor, t, plan),
+            "spent": _main_spend(after), "refills": refills, "unknown": sorted({r["job"] for r in unknown}),
+            "unknown_credits": sum(r["credits"] for r in unknown)}
+
+
+def credits_budget(c=None, t=None):
+    """Today's share (Fix's formula): the pool at the start of the credit day / days left to the reset (both ends
+    counted: the reset day is usable until 21:16) + the daily free credits. -> None with no reading."""
+    c = c if c is not None else credits_load()
+    t = now() if t is None else t
+    est = credits_estimate(c, t)
+    if not est:
+        return None
+    plan = credits_plan(c)
+    nr = next_reset(t, plan)
+    day0 = day_start(t, plan)
+    start = max([day0, *resets_between(day0, t, plan)])
+    rows = credit_rows(day0, t)
+    today = _main_spend([r for r in rows if r["t"] >= start])
+    days = round((day_start(nr, plan) - day0) / 86400) + 1
+    share = (est["balance"] + pool_used(rows, start, t, plan)) // days
+    per_day = share + plan["daily_free"]
+    return {**est, "next_reset": dt.datetime.fromtimestamp(nr, BKK).isoformat(timespec="minutes"), "days": days,
+            "share": share, "per_day": per_day, "today": today, "left_today": per_day - today,
+            "daily_free": plan["daily_free"], "day_start": plan["day_start"]}
+
+
+def budget_text(b):
+    """One line: what a day may use and where today stands."""
+    nr = dt.datetime.fromisoformat(b["next_reset"])
+    over = b["left_today"] < 0
+    return (f"💳 ใช้ได้วันละ ≈{b['per_day']} (ฟรี {b['daily_free']} + บัญชีหลัก {b['share']}) ถึงรีเซ็ต "
+            f"{_th_date(nr.date().isoformat())} {nr:%H:%M} (อีก {b['days']} วัน) · วันนี้ใช้ {b['today']} → "
+            + (f"⚠️ เกินแล้ว {-b['left_today']}" if over else f"เหลือ {b['left_today']}")
+            + (f" · 📝 ยังไม่ระบุบัญชี {len(b['unknown'])} งาน ≈{b['unknown_credits']} (ยังไม่นับ)" if b["unknown"] else ""))
+
+
 def credits_set(balance, read=None, reset=None, src="", t=None):
     if balance is None or balance < 0:
         raise Refused("--set takes the balance Flow shows (0 or more)")
@@ -979,10 +1150,16 @@ def credits_set(balance, read=None, reset=None, src="", t=None):
     if not src.strip():
         raise Refused("--src says where the number came from: 'live read' (Flow panel) or 'Fix' (his message)")
     old = credits_load() or {}
-    cur = {"balance": balance, "read": read or dt.date.fromtimestamp(now() if t is None else t).isoformat(),
+    t = now() if t is None else t
+    est = credits_estimate(old, t) if old.get("balance") is not None else None
+    cur = {"balance": balance, "read": read or dt.date.fromtimestamp(t).isoformat(),
            "reset": reset if reset is not None else old.get("reset"), "src": src.strip(), "at": iso(t)}
-    hist = (old.get("history") or []) + ([{k: old[k] for k in ("balance", "read", "reset", "src", "at") if k in old}]
-                                         if old.get("balance") is not None else [])
+    if est:                       # Fix 2026-12-18 "กลัวแต้ม credit คาดเคลื่อน": what the books said vs what Flow shows
+        cur["drift"] = balance - est["balance"]
+    if old.get("plan"):
+        cur["plan"] = old["plan"]
+    hist = (old.get("history") or []) + ([{k: old[k] for k in ("balance", "read", "reset", "src", "at", "drift")
+                                           if k in old}] if old.get("balance") is not None else [])
     cur["history"] = hist[-20:]
     os.makedirs(os.path.dirname(CREDITS_FILE) or ".", exist_ok=True)
     tmp = CREDITS_FILE + ".tmp"
@@ -992,43 +1169,105 @@ def credits_set(balance, read=None, reset=None, src="", t=None):
     return cur
 
 
-def credits_spent_since(read, t=None, at=None):
-    """Credits billed on every job's attempts submitted after the reading (🤖 submits and 📝 ingests). `at` = when it
-    was saved: a reading taken the same day already holds the jobs before it (2026-12-14: 761 read at 15:28 was shown
-    as 691, the morning's 70 subtracted twice). A reading of another day counts from that day's start."""
-    floor = dt.datetime.combine(dt.date.fromisoformat(read), dt.time()).timestamp()
-    if at and at[:10] == read:
-        floor = max(floor, _epoch(at))
-    total = 0
-    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
-        if not f.endswith(".json") or f == "pacing.json":
-            continue
-        try:
-            with open(os.path.join(DIR, f), encoding="utf-8") as fh:
-                jj = json.load(fh)
-            for sh in jj.get("shots") or []:
-                for at in sh.get("attempts") or []:
-                    if (at.get("submitted_at") and _epoch(at["submitted_at"]) >= floor
-                            and not (at.get("failed") and not at.get("credits_spent"))):
-                        total += int(at.get("credits") or 0)
-        except (OSError, ValueError, KeyError, TypeError):
-            continue
-    return total
-
-
 def credits_line(c=None, t=None):
-    """The board's 💳 balance half, verbatim."""
+    """The board's 💳 line, verbatim: the estimate, the last reading, then today's budget."""
     c = c if c is not None else credits_load()
     if not c or c.get("balance") is None:
         return ("เครดิตที่เหลือจากบัญชี Flow: ยังไม่มีตัวเลข (อ่านสดตอนเปิด Flow ครั้งถัดไป)")
-    today = dt.date.fromtimestamp(now() if t is None else t).isoformat()
-    if c.get("reset") and today >= c["reset"] and c["read"] < c["reset"]:
-        return (f"เครดิตที่เหลือจากบัญชี Flow: ยอดหลังรีเซ็ต {_th_date(c['reset'])} ยังไม่ได้อ่าน "
-                f"(อ่านล่าสุด {c['balance']} เมื่อ {_th_date(c['read'])})")
-    spent = credits_spent_since(c["read"], t, c.get("at"))
-    return (f"เครดิตที่เหลือจากบัญชี Flow: {c['balance']} (อ่าน {_th_date(c['read'])}"
-            + (f" · รีเซ็ต {_th_date(c['reset'])}" if c.get("reset") else "") + ")"
-            + (f" · หลังอ่านใช้ไป ≈{spent} → เหลือ ≈{max(0, c['balance'] - spent)}" if spent else ""))
+    b = credits_budget(c, t)
+    return (f"เครดิตที่เหลือจากบัญชี Flow: ≈{b['balance']} (อ่าน {c['balance']} เมื่อ {_th_date(c['read'])}"
+            + (f" · หลังอ่านหักไป ≈{b['pool_spent']}" if b["pool_spent"] else "")
+            + "".join(f" · รีเซ็ต {_th_date(r)} +{credits_plan(c)['refill']} ยังไม่ได้อ่านสด" for r in b["refills"])
+            + ")\n" + budget_text(b))
+
+
+def credits_plan_set(pairs):
+    """`credits --plan refill_mode=set daily_free=0 ...`: kept in the credits file, survives every --set."""
+    c = credits_load()
+    if not c:
+        raise Refused("no reading yet: credits --set N --src ... first")
+    plan = dict(c.get("plan") or {})
+    for kv in pairs:
+        k, _, v = kv.partition("=")
+        if k not in CREDIT_PLAN or not v:
+            raise Refused(f"--plan takes KEY=VALUE with KEY in {', '.join(CREDIT_PLAN)}")
+        if k == "refill_mode" and v not in ("add", "set"):
+            raise Refused("refill_mode is add (the refill lands on top of what is left) or set (back to the refill)")
+        if k == "reset_time" and not re.fullmatch(r"\d{1,2}:\d{2}", v):
+            raise Refused("reset_time is HH:MM")
+        plan[k] = v if k in ("refill_mode", "reset_time") else int(v)
+    c["plan"] = plan
+    tmp = CREDITS_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(c, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, CREDITS_FILE)
+    return credits_plan(c)
+
+
+def daily_credit_text(t=None):
+    """The morning message (cron 07:05, right after the credit day turns): yesterday against its share, today's share, how
+    old the last live read is. '' = no reading."""
+    c = credits_load()
+    t = now() if t is None else t
+    b = credits_budget(c, t)
+    if not b:
+        return ""
+    y = credits_budget(c, day_start(t, credits_plan(c)) - 1)
+    lines = [f"💳 เครดิต Flow บัญชีหลัก ≈{b['balance']} (วันนับ {b['day_start']} ถึง {b['day_start']})", budget_text(b)]
+    if y:
+        lines.append(f"เมื่อวานใช้ {y['today']} จากงบ {y['per_day']} → "
+                     + (f"เกิน {-y['left_today']}" if y["left_today"] < 0 else f"เหลือ {y['left_today']}"))
+    age = (dt.datetime.fromtimestamp(t, BKK).date() - dt.date.fromisoformat(c["read"])).days
+    if age >= 3:
+        lines.append(f"อ่านสดล่าสุด {_th_date(c['read'])} ({age} วันก่อน) — ตัวเลขเป็นยอดประมาณ")
+    return "\n".join(lines)
+
+
+def needs_account(j):
+    """A 📝 job whose files Fix generated (billed attempts not rendered by 🤖) and that has no account answer yet."""
+    return not j.get("account") and any(at.get("submitted_at") and attempt_account(j, at) == "unknown"
+                                        for sh in j.get("shots") or [] for at in sh.get("attempts") or [])
+
+
+def account_row(job):
+    return [{"text": f"{ACCOUNT_BTN['main']} · {job}"}, {"text": f"{ACCOUNT_BTN['free']} · {job}"}]
+
+
+def parse_account_text(text):
+    m = ACCOUNT_RE.match((text or "").strip())
+    return (m.group(2), "main" if m.group(1) == ACCOUNT_BTN["main"] else "free") if m else None
+
+
+def set_account(j, account, t=None):
+    """Fix's answer for a 📝 job, any time after delivery (a closed job too): free = its credits leave the books."""
+    if account not in ACCOUNT_BTN:
+        raise Refused("account is main or free")
+    j["account"] = account
+    j["account_at"] = iso(t)
+    log(j, f"account {account} (Fix)")
+    return account
+
+
+def live_credit_read(timeout=120):
+    """flow_credits.py on the Chrome that is still up after a 🤖 delivery -> {balance, reset, text} or {error}.
+    Never raises: a failed read leaves the books as they are and says so."""
+    if os.environ.get("CLIPJOB_NO_CREDIT_READ"):
+        return {"error": "off (CLIPJOB_NO_CREDIT_READ)"}
+    try:
+        p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "websocket-client", "python", "-I",
+                            FLOW_CREDITS_PY], capture_output=True, text=True, timeout=timeout)
+        res = json.loads((p.stdout.strip().splitlines() or ["{}"])[-1])
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return {"error": f"{type(e).__name__}: {e}"[:200]}
+    if res.get("balance") is None:
+        return {"error": res.get("error") or "no balance in the menu", "text": res.get("text")}
+    try:
+        c = credits_set(int(res["balance"]), reset=res.get("reset"), src="live read (after a 🤖 delivery)")
+        if res.get("reset_time"):
+            credits_plan_set([f"reset_time={res['reset_time']}"])
+    except Refused as e:
+        return {"error": str(e)}
+    return {"balance": c["balance"], "reset": c.get("reset"), "drift": c.get("drift"), "text": res.get("text")}
 
 
 # ---------------------------------------------------------------- presenter pick (🧑)
@@ -2384,8 +2623,14 @@ def keep_final(label, final, cover, t=None):
 
 
 # ---------------------------------------------------------------- close (🏁 tap or 5 min after deliver)
-def close_keyboard(job):
-    return {"keyboard": [[{"text": f"{CLOSE_BTN} · {job}"}]], "one_time_keyboard": True, "resize_keyboard": True}
+def close_keyboard(job, account=False):
+    """🏁 (+ the 💳 / 🆓 row while a 📝 job's account is unanswered)."""
+    return {"keyboard": [[{"text": f"{CLOSE_BTN} · {job}"}]] + ([account_row(job)] if account else []),
+            "one_time_keyboard": True, "resize_keyboard": True}
+
+
+def account_keyboard(job):
+    return {"keyboard": [account_row(job)], "one_time_keyboard": True, "resize_keyboard": True}
 
 
 def arm_close(j, t=None):
@@ -4699,11 +4944,35 @@ def cmd_deliver(j, a):
                                "post_hook": a.post_hook.strip(), "comment": a.comment.strip()}
     arm_close(j)
     first = (j.get("timing_earlier") or [None])[0]
+    ask = needs_account(j)
     notify(f"ส่งงาน {j['job']} ครบแล้วค่ะ\n{timeline_text(j['timing'])}\n"
-           + (f"(รอบแรก {timeline_text(first).removeprefix('⏱ ')})\n" if first else "") +
+           + (f"(รอบแรก {timeline_text(first).removeprefix('⏱ ')})\n" if first else "")
+           + delivery_credit_text(j, ask) +
            f"กด {CLOSE_BTN} เพื่อปิดงาน · ไม่กดภายใน {CLOSE_S // 60} นาที ปิดให้เอง",
-           close_keyboard(j["job"]))                  # replaces the review reply keyboard
+           close_keyboard(j["job"], ask))             # replaces the review reply keyboard
     return j["delivery"]
+
+
+def delivery_credit_text(j, ask):
+    """Fix 2026-12-18: a 🤖 job re-reads the balance live while Chrome is still up (drift shown), a 📝 job asks which
+    account its files came from (buttons, never a wait), and both end with today's budget. Never raises."""
+    lines = []
+    try:
+        if any(attempt_account(j, at) == "main" and at.get("submitted_at")
+               for sh in j.get("shots") or [] for at in sh.get("attempts") or []):
+            r = j["credit_read"] = {**live_credit_read(), "at": iso()}
+            lines.append(f"💳 อ่านสดหลังจบงาน: {r['balance']}"
+                         + (f" (บัญชีคาดไว้ {r['balance'] - r['drift']}, ต่าง {r['drift']:+d})" if r.get("drift") else "")
+                         if r.get("balance") is not None else f"💳 อ่านเครดิตสดไม่สำเร็จ ({r['error'][:80]}) · ใช้ยอดประมาณ")
+        if ask:
+            lines.append("📝 ไฟล์งานนี้ gen จากบัญชีไหนคะ? กด 💳 บัญชีหลัก / 🆓 บัญชีฟรี ตอนไหนก็ได้ "
+                         "(ไม่กด = ไม่นับ)")
+        b = credits_budget()
+        if b:
+            lines.append(budget_text(b))
+    except Exception as e:                            # a credit line never blocks a delivery
+        lines.append(f"💳 คำนวณเครดิตไม่สำเร็จ ({type(e).__name__})")
+    return "".join(ln + "\n" for ln in lines)
 
 
 def cmd_reel(j, again=False):
@@ -4852,6 +5121,11 @@ def main(argv=None):
     s.add_argument("--read", help="YYYY-MM-DD the number was read (default today)")
     s.add_argument("--reset", help="YYYY-MM-DD of the next credit reset, when Flow shows it")
     s.add_argument("--src", default="", help="'live read' or 'Fix'")
+    s.add_argument("--daily", action="store_true", help="the morning budget message (the credit-daily cron)")
+    s.add_argument("--plan", nargs="+", metavar="KEY=VALUE", help=f"change the plan: {', '.join(CREDIT_PLAN)}")
+    s = sub.add_parser("account")
+    s.add_argument("job")
+    s.add_argument("account", choices=sorted(ACCOUNT_BTN))
     s = sub.add_parser("pick-character"); s.add_argument("--seed", type=int)
     s.add_argument("--male", action="store_true", help="the order asks for a man (characters/male.txt)")
     s = sub.add_parser("wait"); s.add_argument("job"); s.add_argument("text")
@@ -5076,12 +5350,24 @@ def main(argv=None):
         if a.cmd == "vision-more":
             j = load(a.job); res = vision_more(j, a.fix); save(j)
             return out({**res, "next": "one more look is allowed now; settle it, then answer Fix"})
+        if a.cmd == "account":
+            j = load(a.job)
+            set_account(j, a.account)
+            save(j)
+            return out({"job": a.job, "account": a.account, "line": credits_line()})
+        if a.cmd == "credits" and a.daily:
+            text = daily_credit_text()
+            if text:
+                print(text)
+            return 0
+        if a.cmd == "credits" and a.plan:
+            return out({"plan": credits_plan_set(a.plan), "line": credits_line()})
         if a.cmd == "credits":
             if a.balance is not None:
                 c = credits_set(a.balance, a.read, a.reset, a.src)
                 return out({"saved": {k: c[k] for k in ("balance", "read", "reset", "src")}, "line": credits_line(c)})
             return out({"credits": {k: v for k, v in (credits_load() or {}).items() if k != "history"},
-                        "line": credits_line(),
+                        "budget": credits_budget(), "line": credits_line(),
                         "next": "quote `line` on the board's 💳 line verbatim; a live read in Flow or Fix's figure -> "
                                 "credits --set N --src 'live read'|'Fix' [--reset YYYY-MM-DD]"})
         if a.cmd == "pick-character":
@@ -5193,18 +5479,31 @@ def main(argv=None):
             j = load(a.job); c = j.get("close") or {}
             if j["status"] != "delivered" or c.get("state") != "pending" or c.get("token") != a.token:
                 return out({"job": a.job, "skipped": "closed, reopened or re-delivered since this timer started"})
-            res = close_job(j, "auto"); save(j); notify(close_text(j))
+            res = close_job(j, "auto")
+            save(j)
+            notify(close_text(j), account_keyboard(j["job"]) if needs_account(j) else None)
             return out(res)
         if a.cmd == "close" or (a.cmd == "decide" and parse_close_text(a.text)):
             jobs = [a.job or parse_close_text(a.text)] if (a.job or a.cmd == "decide") else due_closes(now() + CLOSE_S + CLOSE_GRACE_S)
             done = []
             for job in jobs:
                 j = load(job); res = close_job(j, "tap" if a.cmd == "decide" else "manual"); save(j)
-                notify(close_text(j) if "closed" in res else f"งาน {job} ปิดไปแล้วค่ะ")
+                notify(close_text(j) if "closed" in res else f"งาน {job} ปิดไปแล้วค่ะ",
+                       account_keyboard(job) if needs_account(j) else None)
                 done.append(res)
             q = queue_next(jobs[0]) if len(jobs) == 1 else None
             return out({"closed": done, "next": (f"one short line, no cleanup of your own; then {q}" if q else
                                                  "end the turn: one short line, no cleanup of your own")})
+        if a.cmd == "decide" and parse_account_text(a.text):
+            job, acc = parse_account_text(a.text)
+            j = load(job)
+            set_account(j, acc)
+            save(j)
+            b = credits_budget()
+            pending = j["status"] == "delivered" and (j.get("close") or {}).get("state") == "pending"
+            notify(f"รับทราบค่ะ {job} = {ACCOUNT_BTN[acc]}" + (" (ไม่นับเครดิต)" if acc == "free" else "")
+                   + (f"\n{budget_text(b)}" if b else ""), close_keyboard(job) if pending else None)
+            return out({"job": job, "account": acc, "next": "end the turn: no message of your own (Fix got the line)"})
         if a.cmd == "decide" and parse_takeover_text(a.text):
             j = load(parse_takeover_text(a.text)); res = takeover(j)
             if "why" in res:
@@ -5224,7 +5523,7 @@ def main(argv=None):
                 parsed = parse_decision_text(a.text)
                 if not parsed:
                     raise Refused("text is not a review button (✅ ผ่าน / 🔁 gen ใหม่ ช็อต K · job, "
-                                  f"{TAKEOVER_BTN} · job, {CLOSE_BTN} · job)")
+                                  f"{TAKEOVER_BTN} · job, {CLOSE_BTN} · job, 💳 บัญชีหลัก / 🆓 บัญชีฟรี · job)")
                 job, k, dec = parsed
             else:
                 if not (a.job and a.shot and a.decision):

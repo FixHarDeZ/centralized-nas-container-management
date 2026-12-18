@@ -16,7 +16,7 @@
 #   reported and left in place.
 # - A file that was synced before and is no longer tracked is deleted (manifest .repo-synced; its first
 #   line records the synced commit, the baseline for drift detection).
-# - shopee-clip/scripts/check_delivery.py + clip_heartbeat.py are also copied to /opt/data/scripts/ (the cron
+# - shopee-clip/scripts/check_delivery.py + clip_heartbeat.py + credit_daily.py are also copied to /opt/data/scripts/ (the cron
 #   can only run scripts from there).
 # - hermes-agent/locales/*.yaml (i18n overlay: the gateway's Thai busy ack "📥 รับคิวแล้วค่ะ") is copied to
 #   $HERMES_HOME/locales/. The gateway caches catalogs per process: a changed file shows after a gateway restart.
@@ -155,7 +155,7 @@ for s in "${SKILLS[@]}"; do
     "$HERMES" curator pin "$s" >/dev/null 2>&1 || echo "WARN: curator pin $s failed" >&2
   fi
 done
-for cron_script in check_delivery.py clip_heartbeat.py; do     # Hermes' no-agent cron runs scripts from here only
+for cron_script in check_delivery.py clip_heartbeat.py credit_daily.py; do     # Hermes' no-agent cron runs scripts from here only
   if ! cmp -s "$SRC/shopee-clip/scripts/$cron_script" "$SCRIPTS_DST/$cron_script" 2>/dev/null; then
     run mkdir -p "$SCRIPTS_DST"
     run cp -p "$SRC/shopee-clip/scripts/$cron_script" "$SCRIPTS_DST/$cron_script"

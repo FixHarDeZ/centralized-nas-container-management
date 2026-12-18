@@ -139,6 +139,7 @@ Use these in `browser_exec`, steps 3-9 above in detail. Each step has a read-bac
 - **Picker search box:** `Input.insertText` works. To clear it, send Ctrl+A (`Input.dispatchKeyEvent` keyDown with `modifiers=2`, key `a`), then Backspace. A plain Backspace key event left the text in place. A filename search returned no rows for a file that was visibly listed a minute earlier, so scroll the list instead of trusting the search.
 - A submit clears the chips AND the prompt text (the box read length 1 afterwards). Re-attach and retype before any retry.
 - **After a fresh page load the first click on `Add ingredients to the prompt box` may not open the picker.** Confirm the picker opened (the card's leaf text is present) before clicking any card; click the trigger again if it did not.
+- **The balance = `scripts/flow_credits.py --save`** (2026-12-18, live: `721 Google Flow credits` / `Resets Jan 6 at 9:16 PM`; the home page's control is the `.header-user-button` DIV with no aria-label): it opens, reads and closes the menu and records it with `clipjob.py credits --set`. The recipe it runs, for when it fails:
 - **Read the credit balance from the account header, not from the page body:** the control carries aria-label
   `Account details` (≈(1195,38) at 1280 px) and may be a DIV rather than a `button`, so match the aria-label
   across ALL elements and take the LAST visible match instead of `button[aria-label=…]`, then open it with a
