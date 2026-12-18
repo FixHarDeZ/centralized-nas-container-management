@@ -10,6 +10,8 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import flow_chrome as fc  # noqa: E402
 
+os.environ["FLOW_CHROME_NO_CREDITS"] = "1"          # no test runs the account-menu read; its own test unsets it
+
 WS = "ws://127.0.0.1:9222/devtools/browser/"
 
 
@@ -218,3 +220,20 @@ def test_up_reports_why_chrome_died(box, monkeypatch):
     monkeypatch.setattr(fc, "FLAGS", ["-c", "echo the profile is broken; exit 7"])
     with pytest.raises(SystemExit, match="exited with 7.*the profile is broken"):
         fc.up()
+
+
+def test_down_reads_the_credits_first_and_never_fails_on_it(monkeypatch):
+    monkeypatch.delenv("FLOW_CHROME_NO_CREDITS")
+    monkeypatch.setattr(fc, "pages", lambda: ["https://flow.google.com/project/x"])
+    runs = []
+
+    class P:
+        stdout = '{"balance": 721, "reset": "2027-01-06", "saved": true}\n'
+
+    monkeypatch.setattr(fc.subprocess, "run", lambda cmd, **kw: runs.append(cmd) or P())
+    assert fc.read_credits() == {"balance": 721, "saved": True}
+    assert runs[0][-3:] == ["--save", "--src", "live read (flow_chrome down)"]
+    monkeypatch.setattr(fc.subprocess, "run", lambda cmd, **kw: (_ for _ in ()).throw(fc.subprocess.TimeoutExpired(cmd, 40)))
+    assert "TimeoutExpired" in fc.read_credits()["error"]
+    monkeypatch.setattr(fc, "pages", lambda: ["about:blank"])
+    assert fc.read_credits() is None                                   # no Flow tab: nothing to read

@@ -4,8 +4,9 @@ but the account control and the menu's close).
 
   uv run -q --no-project --with websocket-client python -I flow_credits.py [--save]
 
-Fix 2026-12-18: "หลังจบงานมีการเข้าไป check credit เพื่อ update ให้ปัจจุบันสุดอยู่เสมอ". `clipjob.py deliver` runs it
-after every 🤖 job while Chrome is still up; by hand, `--save` also writes the reading with `clipjob.py credits --set`.
+Fix 2026-12-18: "หลังจบงานมีการเข้าไป check credit เพื่อ update ให้ปัจจุบันสุดอยู่เสมอ". `flow_chrome.py down` runs it
+with `--save` before it closes a Chrome with a Flow tab (the post build and the end of a job both close it), so every
+🤖 job leaves a fresh reading for `deliver` to quote; `--save` writes it with `clipjob.py credits --set`.
 The menu recipe is flow-browser-env.md's (account header `Account details` / `.header-user-button`, LAST visible match;
 click, then a real mouse press, then keyboard Enter; close with the menu's own close leaf, Escape is not reliable).
 Prints {"balance", "reset" (YYYY-MM-DD or null), "text" (the whole menu, so a second figure such as a daily allowance
@@ -87,7 +88,8 @@ def pick_tab(targets):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("--save", action="store_true", help="also clipjob.py credits --set N --src 'live read'")
+    ap.add_argument("--save", action="store_true", help="also clipjob.py credits --set N --src <src>")
+    ap.add_argument("--src", default="live read", help="what --save records as the source")
     a = ap.parse_args(argv)
     import websocket  # from `uv run --with websocket-client`
     try:
@@ -152,7 +154,7 @@ def main(argv=None):
     finally:
         ws.close()
     if a.save and res.get("balance") is not None:
-        cmd = [sys.executable, CLIPJOB, "credits", "--set", str(res["balance"]), "--src", "live read"]
+        cmd = [sys.executable, CLIPJOB, "credits", "--set", str(res["balance"]), "--src", a.src]
         p = subprocess.run(cmd + (["--reset", res["reset"]] if res.get("reset") else []), capture_output=True, text=True)
         res["saved"] = p.returncode == 0
         if at := res.get("reset_time"):

@@ -1249,7 +1249,8 @@ def set_account(j, account, t=None):
 
 
 def live_credit_read(timeout=120):
-    """flow_credits.py on the Chrome that is still up after a 🤖 delivery -> {balance, reset, text} or {error}.
+    """flow_credits.py on a Chrome still up at a 🤖 delivery (no reading since the job's last render) -> {balance, reset,
+    text} or {error}.
     Never raises: a failed read leaves the books as they are and says so."""
     if os.environ.get("CLIPJOB_NO_CREDIT_READ"):
         return {"error": "off (CLIPJOB_NO_CREDIT_READ)"}
@@ -4958,9 +4959,13 @@ def delivery_credit_text(j, ask):
     account its files came from (buttons, never a wait), and both end with today's budget. Never raises."""
     lines = []
     try:
-        if any(attempt_account(j, at) == "main" and at.get("submitted_at")
-               for sh in j.get("shots") or [] for at in sh.get("attempts") or []):
-            r = j["credit_read"] = {**live_credit_read(), "at": iso()}
+        main = [_epoch(at["submitted_at"]) for sh in j.get("shots") or [] for at in sh.get("attempts") or []
+                if at.get("submitted_at") and attempt_account(j, at) == "main"]
+        if main:
+            c = credits_load() or {}             # flow_chrome.py down read it when the post build closed Chrome
+            fresh = c.get("at") and str(c.get("src", "")).startswith("live read") and _epoch(c["at"]) >= max(main)
+            r = j["credit_read"] = ({"balance": c["balance"], "drift": c.get("drift"), "at": c["at"], "how": "Chrome close"}
+                                    if fresh else {**live_credit_read(), "at": iso()})
             lines.append(f"💳 อ่านสดหลังจบงาน: {r['balance']}"
                          + (f" (บัญชีคาดไว้ {r['balance'] - r['drift']}, ต่าง {r['drift']:+d})" if r.get("drift") else "")
                          if r.get("balance") is not None else f"💳 อ่านเครดิตสดไม่สำเร็จ ({r['error'][:80]}) · ใช้ยอดประมาณ")

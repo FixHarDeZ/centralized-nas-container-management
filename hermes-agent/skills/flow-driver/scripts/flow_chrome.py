@@ -268,10 +268,30 @@ def up(url=HOME_URL, wait=45):
                                                     if len(tabs) > 1 else "")}
 
 
+CREDITS_PY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "flow_credits.py")
+
+
+def read_credits(timeout=40):
+    """Fix 2026-12-18: the balance is re-read after IU's Flow work. Chrome is closed before every post build (heavylock)
+    and at a job's end, so the read rides `down`: one account-menu read with `--save` while a Flow tab is open.
+    Never blocks the close: a failure is a line in the result."""
+    if os.environ.get("FLOW_CHROME_NO_CREDITS") or not any("flow.google" in u for u in pages()):
+        return None
+    try:
+        p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "websocket-client", "python", "-I", CREDITS_PY,
+                            "--save", "--src", "live read (flow_chrome down)"],
+                           capture_output=True, text=True, timeout=timeout)
+        res = json.loads((p.stdout.strip().splitlines() or ["{}"])[-1])
+    except (OSError, ValueError, subprocess.SubprocessError) as e:
+        return {"error": f"{type(e).__name__}: {e}"[:160]}
+    return {k: res[k] for k in ("balance", "saved", "error") if k in res}
+
+
 def down(for_post=False):
     v, pids = version(), chrome_pids()
     if for_post and (v or pids) and (busy := busy_shots()):
         return {"chrome": "kept", "why": busy}
+    credits = read_credits() if v else None
     how = "was down"
     if v or pids:
         how = "closed"
@@ -293,7 +313,7 @@ def down(for_post=False):
         else:
             raise SystemExit(f"Chrome still answers on :{PORT} (pids {chrome_pids()})")
     gone = stop_daemons()
-    return {"chrome": how, **({"daemons_stopped": gone} if gone else {})}
+    return {"chrome": how, **({"daemons_stopped": gone} if gone else {}), **({"credits": credits} if credits else {})}
 
 
 def main(argv=None):

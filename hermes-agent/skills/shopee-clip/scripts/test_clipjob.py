@@ -4054,6 +4054,8 @@ def test_the_delivery_reads_live_after_a_bot_job_and_asks_after_a_fix_job(tmp_pa
     assert kb[0][0]["text"] == "🏁 จบงาน · fix" and [b["text"] for b in kb[1]] == ["💳 บัญชีหลัก · fix", "🆓 บัญชีฟรี · fix"]
     monkeypatch.setattr(cj, "live_credit_read", lambda: {"error": "no Chrome on :9222"})
     assert "อ่านเครดิตสดไม่สำเร็จ (no Chrome on :9222)" in cj.delivery_credit_text(bot, False)
+    cj.credits_set(470, src="live read (flow_chrome down)")              # the post build closed Chrome after the render
+    assert "อ่านสดหลังจบงาน: 470" in cj.delivery_credit_text(bot, False) and bot["credit_read"]["how"] == "Chrome close"
 
 
 def test_the_morning_line_says_yesterday_against_its_share(tmp_path, monkeypatch):
