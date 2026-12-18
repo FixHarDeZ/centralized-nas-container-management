@@ -49,7 +49,10 @@ def test_a_ref_it_cannot_read_abstains(tmp_path):
 
 
 SHAPE = {"aspect": 0.73, "protrude": 0.23, "side": "left"}
+PRESENTER = ("The presenter is a WOMAN, the attached character chip. She is reviewing the tall, slim rectangular "
+             "brushed silver-white iPhone case with a white MagSafe ring attached firmly on the back")
 REAL = {   # caspace-duo 12-18 as IU wrote it
+    "presenter": PRESENTER,
     "product": ["Product structure (keep exact): ONE tall, slim vertical rectangular brushed silver-white iPhone case "
                 "with standard iPhone proportions — about twice as tall as it is wide, NOT wide or squat — featuring a "
                 "white MagSafe ring firmly attached to the back of the case (never floating or detached), nothing else"],
@@ -127,3 +130,22 @@ def test_shots_measures_only_a_device_case_with_a_clean_photo(tmp_path):
     assert clipjob.ref_shape({**j, "product": "หัวชาร์จ 90W"}, shotbuild) is None
     assert clipjob.ref_shape({**j, "photo": {"verdict": "card", "file": ref}}, shotbuild) is None
     assert clipjob.ref_shape({**j, "photo": {"verdict": "clean", "file": str(tmp_path / "gone.jpg")}}, shotbuild) is None
+
+
+def test_the_opening_presenter_line_is_read_too(monkeypatch):
+    """caspace-duo: `She is reviewing the tall, slim rectangular … case … ring attached firmly on the back` sat in
+    the `presenter` key, the prompt's opening line; fixing product / size / beats alone left it there."""
+    monkeypatch.delenv(shotbuild.OUTLINE_OVERRIDE, raising=False)
+    monkeypatch.delenv(shotbuild.PART_OVERRIDE, raising=False)
+    half = {**FIXED, "presenter": PRESENTER}
+    assert "`tall, slim`" in " ".join(shotbuild.outline_problems(half, TITLE, SHAPE))
+    assert "opening line says the part sits flat" in " ".join(shotbuild.part_problems(half, TITLE, SHAPE))
+    her = {**FIXED, "presenter": "Thai woman, tall, slim build, holding the compact case with its ring standing open"}
+    assert shotbuild.outline_problems(her, TITLE, SHAPE) == []
+    assert shotbuild.part_problems(her, TITLE, SHAPE) == []
+
+
+def test_worry_is_not_a_ring():
+    calm = {"pitch": "คุณแม่เป็นห่วงลูกน้อย ห่วงใยผิวเด็ก", "product": ["Product structure: a soft baby blanket"],
+            "size": "a blanket", "shots": [{"actions": ["holds it"], "hands": ["right = holds it"]}]}
+    assert shotbuild.part_problems(calm, "ผ้าห่มเด็ก นุ่ม") == []

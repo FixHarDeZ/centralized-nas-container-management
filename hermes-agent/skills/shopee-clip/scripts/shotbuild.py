@@ -90,6 +90,9 @@ SELF_OUTLINE_RE = re.compile(
 SLAB_RE = re.compile(r"\btall,?\s+(?:and\s+)?(?:slim|slender|narrow|thin)\b|\b(?:slim|slender|narrow),?\s+tall\b|"
                      r"\bstandard\s+(?:[\w-]+\s+){0,2}proportions\b|\btall\s+rectangular\b|\btall\s+slab\b|"
                      r"\bnot\s+(?:wide|squat|short)\b", re.I)
+# a slab word describes the case only when the case noun follows in the same phrase (no comma): `the tall, slim
+# rectangular … iPhone case` yes, her `tall, slim build, holding the case` no
+CASE_AFTER_RE = re.compile(r"[\w\s-]{0,50}?\b(?:case|cover|phone|iphone|smartphone|galaxy|ipad|tablet)\b", re.I)
 OUTLINE_TOL = 1.2       # written vs measured w/h, either way (two-thirds and three-quarters both pass at 0.73)
 OUTLINE_OVERRIDE = "OUTLINE_OK"   # the ref is shot at an angle / lying sideways: the measure does not apply
 # A part that moves on the product (a MagSafe ring, a kickstand, a lanyard): caspace-duo 12-18 — the ref shows the
@@ -98,10 +101,10 @@ OUTLINE_OVERRIDE = "OUTLINE_OK"   # the ref is shot at an angle / lying sideways
 # negated move as the move, and a pose the ref contradicts leaves it guessing.
 # trigger (title or anywhere in the spec, VO included): a word that only a MOVING part uses — a plain `MagSafe
 # magnetic ring` is a flat magnet print (iphone-duo hybrid), `RGB ring fans` are fans (advice-pc): no trigger
-PART_TRIGGER_RE = re.compile(r"ห่วง(?!ยาง)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|\bring[- ](?:holder|stand|grip)\b|"
+PART_TRIGGER_RE = re.compile(r"(?<!เป็น)ห่วง(?!ยาง|ใย|หา)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|\bring[- ](?:holder|stand|grip)\b|"
                              r"\b(?:finger|stand|holder|grip)[- ]ring\b|\bfinger\s+(?:grip|loop)\b", re.I)
 # once triggered, the part as the product lines name it (a bare `MagSafe ring` included)
-PART_RE = re.compile(r"\bring\b(?![- ](?:light|finger))|ห่วง(?!ยาง)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|"
+PART_RE = re.compile(r"\bring\b(?![- ](?:light|finger))|(?<!เป็น)ห่วง(?!ยาง|ใย|หา)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|"
                      r"\bfinger\s+(?:grip|loop)\b", re.I)
 PART_ACTS_RE = re.compile(r"\b(?:hinged?|stands?|standing|open\w*|unfold\w*|fold\w*|flip\w*|swing\w*|swung|"
                           r"rotat\w*|kick-?stand)\b|กาง|พับ|ตั้ง", re.I)    # a ring doing / holding any of these moves
@@ -114,6 +117,7 @@ PART_ATTACH_RE = re.compile(r"\b(?:hinged|hinge|attached|mounted|pivots?|pivotin
                             r"(?:back|rear|centre|center|middle|upper|lower|top|bottom|side|rim|edge|corner)", re.I)
 PART_OPEN_RE = re.compile(r"\b(?:open|opened|unfolded|extended|propped|swung\s+out|flipped\s+out|"
                           r"stands?\s+(?:open|out)|standing\s+(?:open|out)|sticks?\s+out|sticking\s+out)\b", re.I)
+PART_FLAT_RE = re.compile(r"\b(?:attached\s+firmly|firmly\s+attached|flat|flush|folded|closed|on\s+the\s+back)\b", re.I)
 PART_MOVE_RE = re.compile(r"\b(?:unfold|open|fold|flip|rotat|swing|swivel|pull|spin|twist|pop)(?:s|es|ing)\b|"
                           r"กาง|พับ|หมุน|ดึง", re.I)
 PART_PROTRUDE = 0.10    # measured on device-case refs: plain cases ≤ 0.02, caspace-duo's open ring 0.23
@@ -303,7 +307,12 @@ def outline_problems(spec, title, shape=None):
                      "(caspace-duo 12-18: `twice as tall as it is wide` on a 0.73 case = a tall slab on screen). Write "
                      f"{want} in `Product structure` and `size`")
     if m >= 0.65:
-        hits = sorted({h.group(0).lower() for t in [text, *_beats(spec)] for h in SLAB_RE.finditer(t)})
+        # the presenter / pitch / set sentence is the prompt's opening line (caspace-duo: `She is reviewing the tall,
+        # slim rectangular … case`); there a slab word counts only next to the case, not her `tall, slim build`
+        prose = [h.group(0) for t in _lines(spec, ("presenter", "pitch", "set")) for h in SLAB_RE.finditer(t)
+                 if CASE_AFTER_RE.match(t, h.end())]
+        hits = sorted({h.group(0).lower() for t in [text, *_beats(spec)] for h in SLAB_RE.finditer(t)}
+                      | {h.lower() for h in prose})
         if hits:
             probs.append(f"slab words on a case whose ref measures w/h ≈ {m:.2f}: {' / '.join(f'`{h}`' for h in hits)} — each one pulls "
                          "Flow back to a tall phone; use the case's own outline words (`compact`, `short and wide`, "
@@ -333,7 +342,8 @@ def part_problems(spec, title, shape=None):
         return []
     probs = []
     beats = _beats(spec)
-    negs = sorted({n for t in prod + beats for n in _near(t, PART_RE, PART_NEG_RE)})
+    prose = _lines(spec, ("presenter", "pitch", "set"))
+    negs = sorted({n for t in prod + beats + prose for n in _near(t, PART_RE, PART_NEG_RE)})
     if negs:
         probs.append(f"a negated move next to the moving part ({'; '.join(negs)}): Veo reads `never floating` / "
                      "`without moving the ring` as the move (caspace-duo 12-18: the ring came and went, then floated in "
@@ -347,6 +357,12 @@ def part_problems(spec, title, shape=None):
         probs.append("the moving part (ring / kickstand / lanyard) has no product line that says where it joins the "
                      "product AND the pose it holds as the ref shows it (`hinged at …`, `stands open …`, `folded flat "
                      f"into …`){seen}; without it Flow guesses, and a ring left to guess comes off the case")
+    flat = [x[max(0, m.start() - 30):m.end() + 40].strip() for x in prose for m in [PART_RE.search(x)]
+            if m and PART_FLAT_RE.search(x) and not PART_OPEN_RE.search(x)]
+    if p >= PART_PROTRUDE and flat:
+        probs.append(f"the opening line says the part sits flat / attached (`…{'…`; `…'.join(flat)}…`) but the ref shows it "
+                     f"standing out ≈{p:.0%} past the {shape.get('side')} edge: say it open there too, the same words "
+                     "as the pose line")
     if p >= PART_PROTRUDE and pose and not any(PART_OPEN_RE.search(x) for x in pose):
         probs.append(f"the ref shows a part standing out ≈{p:.0%} past the {shape.get('side')} edge of the outline (an "
                      "open ring / kickstand), but the pose line does not describe it open: write it open where the ref "
