@@ -4355,7 +4355,8 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - Local gate 907 passed / 32 skipped (+4 tests). First sync `63d1d12b` 929 passed, 0 open; the live check on the real jobs found a hole: a board whose shot line names no seconds but whose order says 10 s passed `board` and showed Omni buttons `new` would refuse. `board` now reads the same seconds the question prices (`plan_seconds`); second sync carries it.
 - **LIVE `7375b95c`:** status check 0 open before and after each sync, container gate 929 passed / 10 skipped, no restart. Live read-only check: duo2 ref 0.735 → 2 Lite buttons, Omni board refused, 📦 = 4 buttons, a 10 s order refused at the board. Nothing waits for a sync.
 
-## 2026-12-18 (7) 🛠 — Fix: "หลังส่งคลิป … อยากให้ส่งข้อความแยกจากอันเดิมบอกสรุปให้เลยว่าวันนี้ … ยังเหลือ credit ให้ใช้อีกเท่าไร เพื่อให้ผมอ่านง่ายๆ"
+## 2026-12-18 (7) ✅ — Fix: "หลังส่งคลิป … อยากให้ส่งข้อความแยกจากอันเดิมบอกสรุปให้เลยว่าวันนี้ … ยังเหลือ credit ให้ใช้อีกเท่าไร เพื่อให้ผมอ่านง่ายๆ"
 - **Built:** `clipjob.credit_left_text` = a second message after every `deliver` (🎬 too): `💳 วันนี้ใช้ได้อีก ≈N เครดิต` / `⚠️ วันนี้ใช้เกินไปแล้ว ≈N`, then `ใช้ไป X จาก Y · เริ่มนับใหม่ 21:16 วันนี้|พรุ่งนี้`, then the 📝 credits no account was named for. The long `ใช้ได้วันละ …` line left the delivery message (still on the board and in the 21:20 line); the 💳 / 🆓 tap answers with the same short text. No reading / any error = no message.
 - **Trap:** `notify` without a keyboard sends `remove_keyboard`, so the second message carries the 🏁 (+ 💳 / 🆓) keyboard again; the deliver test asserts it.
 - Local gate 908 passed / 32 skipped.
+- **LIVE `6970472c`** — container gate 930 passed / 10 skipped, no open job before, no restart. Text read live with today's reading, not sent to the chat; first real one = the next delivery.
