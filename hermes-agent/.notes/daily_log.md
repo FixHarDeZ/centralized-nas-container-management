@@ -4360,3 +4360,9 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - **Trap:** `notify` without a keyboard sends `remove_keyboard`, so the second message carries the 🏁 (+ 💳 / 🆓) keyboard again; the deliver test asserts it.
 - Local gate 908 passed / 32 skipped.
 - **LIVE `6970472c`** — container gate 930 passed / 10 skipped, no open job before, no restart. Text read live with today's reading, not sent to the chat; first real one = the next delivery.
+
+### 12-18 session closed ("จบงาน")
+- **Live:** skills `6970472c`, nothing unsynced or unpushed in `hermes-agent/`.
+- **Watch:** 21:20 credit line (first cron run tonight); first delivery with the separate 💳 message; next Duo/Fold case on Lite = measure its outline from the real clip.
+- **Unsolved:** unfolded ring floats apart from the case, even on the graphic-only clip Fix accepted (accepted for the case size, not the ring). No more trial gens for it without a surer way.
+- **Waiting for Fix's pick, not built:** `reserve` refusing after failed `shots` gates; YouTube download retry (`ytget.py`) + `wait` refused until retried; `size --unknown` refused when the title has a size; ≤5 s clean / blocked → presenter without asking; credit extras (over-budget warning at reserve, projection at reset, reminder for untapped 📝); `clip delivery watchdog` cron failing every 2 h since 12-10 (sackboy-ps4).
