@@ -14,13 +14,20 @@ Use this when picking the source video and the silent windows for a footage clip
 - **Word timestamps, not cue boundaries, are the speech map — `windows.py --vtt` does it itself (2026-12-03).** Auto-caps ROLL (each cue repeats the last line and runs to the next cue, through `[music]`), so a cue union marks a talky trailer as all speech (dqm 12-02: 0 usable s). `vtt_spans` reads the `<t><c>` word tags (untagged first word = cue start, `[music]`/`>>` dropped, ~10 ms echo cues skipped, hold 0.55 s, merge < 0.35 s); tag-less manual captions keep cue spans. Pass the raw `.en.vtt` to windows.py — no hand parser — and give build_v5 the `<stem>_speech.vtt` it writes, never the raw captions (`vtt_gaps` unions cues: the `>> [music]` cue reads as speech).
 
 ## 1. Getting the source
-- Default: `uv tool run yt-dlp -f '299+ba/bv*[height<=1080]+ba' --merge-output-format mp4 -o <name>.mp4 <url>`.
+- Default: `python3 <skill>/scripts/ytget.py get <url> -o <name>.mp4 --job <job>` (terminal, `timeout` 600). **`Sign in to confirm you're not
+  a bot` is a coin toss per request, not a blocked video**: ytget tries up to 8 times, spaced, default client and android_vr in
+  turn (garmin's film came on try 7, 3 min, 2026-12-18). One raw yt-dlp call that fails proves nothing: never drop a source or ask
+  Fix on it (`clipjob.py wait` and the question gate refuse it). `low: true` = a small copy: measure it with windows.py, then
+  `--hd` before the master encode (still low = it is the best this box gets). Exit 3 = really blocked for now, 4 = gone (age gate,
+  private): another official upload or Steam. Raw `uv tool run yt-dlp …` stays for options ytget does not have.
+- All official sources blocked, or 5 s clean or less in all: `clipjob.py to-presenter <job> --why "<ไทยสั้นๆ>"` turns the job into a 🧑
+  order (same slug, link, photo) and its board goes out with the reason on it. No question before it (Fix 2026-12-18).
 - **ffprobe the stream list right after any custom `-f`.** A numeric pair (`-f "398+399"`) selects two VIDEO formats: the merge reports success, the file is silent, and the break only surfaces minutes later as `windows.py` dying in `vad_spans`. `ffprobe -v error -show_entries stream=index,codec_type -of csv=p=0 f.mp4` must print an `audio` row before anything scans the file; when it does not, fetch audio separately (`-f ba -o cap_audio <url>`) and mux `ffmpeg -i f.mp4 -i cap_audio -map 0:v:0 -map 1:a:0 -c copy out.mp4`.
 - `Sign in to confirm your age` (age-gated trailers, common on violent titles): do NOT chase `player_client` variants — `tv_embedded` is blocked too, and a second attempt costs the same minutes as finding a new source. Take the gate as the signal to switch NOW: the Steam path below is official and never gated, or find another official upload of the same trailer (platform holder / localisation channel).
-- Subtitle fetch with the same client: `--write-auto-subs --sub-langs en --sub-format vtt --skip-download -o <prefix>`. **Every yt-dlp `-o` in an inline terminal call takes a literal name** (`-o main.mp4`, `-o subs`) — a `%(ext)s` template dies in the shell wrapper with `syntax error near '('`; for several downloads write a `.sh` in the workdir and run that.
+- Subtitles: `ytget.py subs <url> -o <prefix> --job <job>`. **Every yt-dlp `-o` in an inline terminal call takes a literal name** (`-o main.mp4`, `-o subs`) — a `%(ext)s` template dies in the shell wrapper with `syntax error near '('`; for several downloads write a `.sh` in the workdir and run that.
 - **YouTube's subtitle endpoint rate-limits with `HTTP 429` and stays blocked across retries** — burn at most one retry, then drop subs and go straight to ASR (§3): the gap map comes from ASR anyway, and the plan's `vtt` is written from ASR spans, so auto-subs were only ever a shortcut.
 - **Find a trailer by title when no URL is given:** `yt-dlp ... "ytsearch1:<official title> <platform> Nintendo of America"` downloads the top hit directly (no `results?search_query=` page, which hangs). Verify the channel and the duration after download.
-- **Long livestream/Direct (60+ min) → download only the part you need:** `--download-sections "*0:00-12:00"` (the whole file would take minutes and gigabytes; the ASR and sheets only need the window).
+- **Long livestream/Direct (60+ min) → download only the part you need:** `ytget.py get … --sections "*0:00-12:00"` (the whole file would take minutes and gigabytes; the ASR and sheets only need the window).
 - Run yt-dlp through `execute_code`/`subprocess` with an explicit `cwd`; the persistent terminal shell can get stuck on a stale cwd and fail every command (every command dies with the same `cd: <old dir>` line — pass `workdir=` on the next call to reset it).
 - **Steam is a second source path when YouTube yields too little clean footage** (no age gate, no yt-dlp):
   1. Trailer: `curl -s 'https://store.steampowered.com/api/appdetails?appids=<appid>'` → `data.movies[]` carries `hls_h264` / `dash_h264` master URLs; `ffmpeg -i <m3u8> -c copy out.mp4` pulls the whole trailer. The store page HTML itself only carries `capsule`/`header` images — the movie URLs are in the API, not the page.
@@ -67,7 +74,7 @@ Spending the master encode, the per-source sheets and the VO on a source that ca
 1. Contact sheets at 1 fps over the whole trailer (40 tiles per sheet, from the 16:9 source, not the master crop).
 2. Bottom-strip subtitle montage over the candidate gameplay tiles (§5b). Mark each tile: gameplay / cinematic / card, and subtitle yes/no.
 3. Count the seconds that are gameplay (or allowed cinematic) AND subtitle-free AND card/logo-free. Merge adjacent tiles into runs.
-4. Total < DUR → stop and send Fix the options via `clarify` (shorter clip at the real total / graphic-only build / footage he supplies). Do not encode or run ASR until he answers. A run that cannot reach DUR must not spend the encode, the ASR or the VO.
+4. Total < DUR → SKILL.md "Length": over 5 s = the short clip at the real total, 5 s or less = `to-presenter`; a length he named and cannot be reached = one `clarify`, nothing encoded before he answers. A run that cannot reach DUR must not spend the encode, the ASR or the VO.
 
 Measured on a 2:50 PS5 gameplay trailer: vision tiles gave roughly 5–8 s of gameplay with no subtitle, no card and no speech. The ASR-based gap list (~30 s opening) overstated this: the opening held logo/ESRB cards and cutscenes with on-screen subtitles that ASR did not catch.
 
@@ -108,7 +115,7 @@ Measured on a 2:50 PS5 gameplay trailer: vision tiles gave roughly 5–8 s of ga
   glyph is ≥ 12 % of the frame height (typography = text); the 10 s before any date / year hit = text (the
   release-date reveal: fate-extra-record-ps5 2026-11-27 shipped giant "2" / "02" / "JA" fragments from the two
   windows before "JAN 28, 2027", once read as `suspect=['7','8']`). A `STOP` after that is the honest count:
-  next official source, or ask Fix — never pull a seg back from the reveal;
+  next official source, or the Length rule — never pull a seg back from the reveal;
   `STATIC` = a card or a still; `cuts` = hard cuts inside the window.
 - Then ONE vision call on the sheet: per W, gameplay / cutscene / card / logo / UI. Pick segs inside the W's
   (cut at a listed cut for a seam), hero = the strongest moving W on the 1080p source. The end card has text by
@@ -121,8 +128,8 @@ Measured on a 2:50 PS5 gameplay trailer: vision tiles gave roughly 5–8 s of ga
 - **Prove the crop on the build, not at deliver**: right after `build_v5`, run `uv run -q --with rapidocr-onnxruntime --with numpy --with pillow python <skill>/scripts/endcard_check.py out.mp4 --rect <endcard_rect from work/timeline_v5.json>` — `deliver` runs the same check, and a refusal there costs a rebuild + master + every gate.
 - **That check judges RapidOCR's box, not the pixels**: on a stylised logo the box overruns the glyphs on BOTH edges — roughly 0.2 × the title's own source height below it (~100 px under a 500-px logo) and ~100 px above. So the title-only crop needs `≥0.2 × title height` of empty card background UNDER the title; with 18–50 px there the box crosses the picture's bottom edge and `endcard_check` returns `side: bottom` on every sample while every glyph is visibly inside. Size headroom from that box, never from a brightness probe (the probe reports the logo clear while the check refuses), and prove it by running `endcard_check` on the build. **If a line you must cut (legal, platform logo, date) sits inside that band, no crop of this card can pass — take another card moment or borrow a card from another official source (§2a). Text you are allowed to keep (the card's own tagline) may stay in the crop instead, provided it too clears both edges.**
 - **OCR the rendered end-card at several times, not only its start**: the next card in the source can begin inside the planned window and slide into the tail, shipping its platform row or promo line in the clip. Sample the start, the middle and the last 0.5 s.
-- `SHORT` (over 5, under 15 s moving) or `STOP` (5 s or less) on the last line = next official source, or a gameplay capture with `--hud-ok` (§2 TRIAL); after 3 sources the unique-seconds SUM over 5 s = build the short clip at that length, no question (Fix 2026-12-18); still 5 s or less → ask Fix with the
-  number (SKILL.md Length rule). Don't fetch a fourth and fifth trailer on your own.
+- `SHORT` (over 5, under 15 s moving) or `STOP` (5 s or less) on the last line = next official source, or a gameplay capture with `--hud-ok` (§2 TRIAL); after 3 sources the unique-seconds SUM over 5 s = build the short clip at that length, no question (Fix 2026-12-18); still 5 s or less →
+  `clipjob.py to-presenter` with the number, no question. Don't fetch a fourth and fifth trailer on your own.
 - Speech the VAD misses (whispered lines, sung lyrics) still shows in the captions — pass `--vtt` when
   yt-dlp has auto-subs. **Exception: a music-only source.** windows.py unions the caption cues into `speech`
   without reading their text, so a VTT whose cues are all `[music]` marks the whole film spoken and the table

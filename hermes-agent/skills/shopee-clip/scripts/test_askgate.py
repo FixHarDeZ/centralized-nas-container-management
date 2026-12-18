@@ -74,6 +74,23 @@ def test_the_board_question_keeps_its_credit_line():
     assert ag.gate(call(bare), {"job": "a", "credit_line": "💳 x"}, ["credit"] * 2) == (None, [])     # the third goes out
 
 
+GARMIN = ("YouTube ติดบล็อก bot (Sign in to confirm you're not a bot) ทำให้โหลดวิดีโอทางการของ Garmin HRM 200 ไม่ได้ค่ะ ฟิกอยากให้ทำยังไงต่อคะ?",
+          ["ส่งไฟล์วิดีโอทางการให้ไอยูทำต่อ", "เปลี่ยนเป็น 📦 graphic ล้วน", "เปลี่ยนเป็น 🧑 presenter + graphic", "ยกเลิกงานนี้"])
+GARMIN_0 = ("สแกนทั้ง 2 คลิปทางการของ Garmin HRM 200 แล้วได้ช่วงคลีน 0.0 วิค่ะ ทำยังไงต่อดีคะ", ["เปลี่ยนเป็น 📦 graphic ล้วน", "เปลี่ยนเป็น 🧑 presenter"])
+
+
+def test_footage_that_cannot_be_had_is_settled_on_a_footage_job_only():
+    """Fix 2026-12-18 "1-6 ทำมาเลย": retry the download first, then a 🧑 board; two questions to him became none."""
+    msg, kinds = ag.gate(call(GARMIN), {"job": "g", "footage": True, "yt": None})
+    assert kinds == ["ytblock"] and "ytget.py get" in msg
+    assert "to-presenter g" in ag.gate(call(GARMIN), {"job": "g", "footage": True, "yt": "blocked"})[0]
+    msg, kinds = ag.gate(call(GARMIN_0), {"job": "g", "footage": True, "yt": "ok"})
+    assert kinds == ["noclean"] and "to-presenter g" in msg
+    for q in (GARMIN, GARMIN_0):
+        assert ag.gate(call(q), {"job": "g"}) == (None, [])                                          # not a 🎬 job
+        assert ag.gate(call(q), {"job": "g", "footage": True}, ["ytblock", "noclean"] * 2) == (None, [])    # the third goes out
+
+
 @pytest.mark.parametrize("q,ctx,blocked", [
     (MODE, {"mode": "presenter"}, True), (MODE, {"mode": None}, False),
     (PHOTO, {}, True), (PHOTO, {"photo": {"verdict": "card"}}, True), (PHOTO, {"photo": {"verdict": "none"}}, False),

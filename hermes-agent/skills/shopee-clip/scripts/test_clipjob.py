@@ -4276,3 +4276,69 @@ def test_the_untapped_accounts_come_back_in_one_message_with_buttons(tmp_path, m
     assert [r[0]["text"] for r in sent[-1][1]["keyboard"]] == ["💳 บัญชีหลัก · bb"]          # the other row stays
     live = _billed("cc", cj.iso(), 8); live.update(status="open", updated=cj.iso()); cj.save(live)
     assert cj.account_reminder() is None                                                 # its buttons come first
+
+
+# ---------------------------------------------------------------- 🎬 footage that cannot be had
+def _footage_job(tmp_path, monkeypatch, *yt):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setattr(cj, "YT_LOG", str(tmp_path / "yt.jsonl"))
+    monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "none.json"))
+    j = cj.new_job("garmin", "gameplay", "Garmin HRM 200", "https://s.shopee.co.th/x", workdir=str(tmp_path / "w"))
+    j["order"] = {"mode": "gameplay"}; (tmp_path / "w").mkdir(exist_ok=True)
+    rows = [{"at": cj.time.strftime("%Y-%m-%dT%H:%M:%S%z"), "job": "garmin", "kind": k, "result": r} for k, r in yt]
+    (tmp_path / "yt.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    cj.save(j)
+    return j
+
+
+def _table(tmp_path, name, secs):
+    (tmp_path / "w" / f"{name}_windows.json").write_text(json.dumps({"moving_s": secs}))
+
+
+def test_a_youtube_block_is_a_wait_only_after_the_retries_and_then_a_board(tmp_path, monkeypatch, capsys):
+    """garmin-hrm200-1: 6 raw calls in 2 min, then 5 h 20 min waiting on Fix."""
+    said = "YouTube ติดบล็อก bot (not a bot) โหลดวิดีโอไม่ได้ รอฟิกเลือก"
+    j = _footage_job(tmp_path, monkeypatch)
+    assert cj.yt_state(j) is None and "ytget.py get" in cj.footage_wait_refusal(j, said)
+    assert cj.main(["wait", "garmin", said]) == 1 and "8 spaced tries" in capsys.readouterr().err
+    with pytest.raises(cj.Refused, match="nothing shows the footage is out"):
+        cj.to_presenter(j, "โหลดไม่ได้")
+    j = _footage_job(tmp_path, monkeypatch, ("meta", "ok"), ("get", "blocked"))
+    assert cj.yt_state(j) == "blocked" and "to-presenter garmin" in cj.footage_wait_refusal(j, said)
+    assert cj.main(["to-presenter", "garmin", "--why", "YouTube ไม่ให้โหลดทั้ง 2 คลิป"]) == 0
+    res = json.loads(capsys.readouterr().out)
+    assert "no question to Fix" in res["next"]
+    j = cj.load("garmin")
+    assert (j["mode"], j["stage"], j["order"]["mode"], j["status"]) == ("presenter", "intake", "presenter", "open")
+    q = cj.approval_question(j)["question"]
+    assert "เดิมสั่ง 🎬" in q and "YouTube ไม่ให้โหลด" in q
+    assert cj.yt_state(_footage_job(tmp_path, monkeypatch, ("get", "blocked"), ("get", "ok"))) == "ok"
+    new = cj.new_job("garmin", "presenter", "Garmin HRM 200", shots=1, refs=["/r.jpg"], character="น้องมุก")
+    assert cj.promote_intake(j, new)["switched"]["from"] == "gameplay"                 # kept through `new`
+
+
+def test_the_measured_seconds_decide_the_switch(tmp_path, monkeypatch):
+    j = _footage_job(tmp_path, monkeypatch, ("get", "ok"))
+    _table(tmp_path, "a", 1.7); _table(tmp_path, "b", 2.0)
+    assert cj.clean_seconds(j) == (3.7, ["a_windows.json", "b_windows.json"])
+    assert cj.to_presenter(dict(j, events=[]), "คลีน 3.7 วิ")["clean_s"] == 3.7
+    _table(tmp_path, "b", 5.7)
+    with pytest.raises(cj.Refused, match="over 5 s = build the clip"):
+        cj.to_presenter(j, "คลีนน้อย")
+    assert cj.to_presenter(dict(j, events=[]), "หนังเดียวกัน", unique=4.0)
+    with pytest.raises(cj.Refused, match="not found in Fix's messages"):
+        cj.to_presenter(j, "x", fix="เปลี่ยนเป็น presenter")
+    monkeypatch.setattr(cj, "fix_said", lambda *a, **k: True)
+    assert cj.to_presenter(dict(j, events=[]), "ฟิกสั่ง", fix="เปลี่ยนเป็น presenter")
+
+
+@pytest.mark.parametrize("text,kind", [                                   # IU's own `wait` lines, 11-19 .. 12-18
+    ("only 7.4s clean in official Predator Atlas 8 films (783HLDMrRDs); asking Fix: short ~7s clip / send footage", "short"),
+    ("footage clean 1.7s < 15s (3 official ads narrated throughout); waiting for Fix", "noclean"),
+    ("4 official ANESSA Mild Milk films have only 1.0s clean (narrated/burned text); asking Fix", "noclean"),
+    ("3 official sources < 15s clean (3.5s / 0s / 0s); waiting for Fix's call", "noclean"),
+    ("usable clean footage 14.5s (<15s) across 3 official @VITURE videos; asking Fix to choose", "short"),
+    ("footage gate: official clean windows sum < 15 s — Fix chooses short clip / 📦 Flow", None),
+    ("confirm duplicate of 2026-11-02 Pokopia clip", None), ("ทำใหม่หรือใช้คลิปเดิม (ถามไป 2 ครั้ง หมดเวลา)", None)])
+def test_what_a_footage_wait_is_about(text, kind):
+    import askgate
+    assert askgate.footage_kind(text, asks=False) == kind

@@ -22,7 +22,12 @@ MODE_RE = {"presenter": re.compile(r"🧑|👩|presenter", re.I), "product": re.
 MODE_Q_RE = re.compile(r"โหมด|แบบไหน")
 SHORT_RE = re.compile(r"คลีน|สะอาด(?:รวม|จริง)|ต่ำกว่า|ไม่พอ|ไม่ถึง|สลับ|เปลี่ยนเป็น|ส่งฟุต|ยกเลิก")
 CLEAN_RE = re.compile(r"(?:คลีน|สะอาด|clean)\D{0,30}?(\d{1,2}(?:\.\d+)?)\s*(?:วิ|s\b|sec)", re.I)
+# the count itself, either order ("only 7.4s clean in …", "คลีนรวม 1.0 วิ"), never the bar ("clean windows sum < 15 s")
+COUNT_RE = re.compile(r"(?<![<\d.])(?<!< )(\d{1,2}(?:\.\d+)?)\s*s(?:ec)?\s*(?:moving\s*)?clean|"
+                      r"(?:คลีน|สะอาด|clean)[^\d<]{0,30}(\d{1,2}(?:\.\d+)?)\s*(?:วิ|s\b|sec)", re.I)
 SHORT_S = 5.0                 # windows.py SHORT_S: more clean seconds than this = build, no question
+YT_RE = re.compile(r"you\s?tube|yt-dlp|ยูทู[บป]|วิดีโอทางการ|ฟุตเ", re.I)
+YT_BAD_RE = re.compile(r"บล็อก|not a bot|\bbot\b|sign in|โหลด[^\n]{0,60}ไม่(?:ได้|สำเร็จ)|block(?:ed|s)?\b|download[^\n]{0,40}(?:fail|refus)", re.I)
 SECS_RE = re.compile(r"^\W*\d{1,2}\s*(?:วิ|s\b)", re.I)
 FLAG_RE = re.compile(r"\bASR\b|whisper|\bFLAG\b|ถอดเสียง|ได้ยิน|ตรวจเสียง|ตรวจจับได้|เสียงสั้น|แจ้งเตือน|ซับ(?:ขาด)?คำว่า|ไม่มีเสียงให้จับ|"
                      r"เสียงพูดว่า", re.I)
@@ -33,6 +38,16 @@ PHOTO_BAD_RE = re.compile(r"สะอาด|ลายน้ำ|โปรโม|�
 GO_RE = re.compile(r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้ย|มั๊ย|หรือ)|(?:ส่ง|deliver)\S*(?:\s\S+)?\s*(?:ไหม|มั้ย|ได้ไหม)|หรือ\s*deliver", re.I)
 CREDIT_RE = re.compile(r"วันนี้ใช้(?:ได้อีก|ครบแล้ว|เกินไปแล้ว)")        # clipjob.credit_head
 GEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen|ไม่ตรงกับ|เพี้ยน|failed|error|เครดิตอีก", re.I)
+
+
+def footage_kind(text, asks=True):
+    """ytblock / noclean / short for a 🎬 question (asks) or `wait` text about its official footage, else None."""
+    if YT_RE.search(text) and YT_BAD_RE.search(text):
+        return "ytblock"
+    m = COUNT_RE.search(text)
+    if m and (SHORT_RE.search(text) or not asks):
+        return "short" if float(m.group(1) or m.group(2)) > SHORT_S else "noclean"
+    return None
 
 
 def questions(args):
@@ -109,6 +124,15 @@ def verdict(k, ctx):
         return (f"over {SHORT_S:.0f} s of clean footage is enough (Fix 2026-12-18: «ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม "
                 "confirm»): build the clip at the counted length now (SKILL.md Short clip path, no padding, no held frame), "
                 f"write `DUR <n> s: <clean> s clean` with `clipjob.py note {job}` and put the count on deliver --notes")
+    if k == "ytblock":
+        if ctx.get("yt") == "blocked":
+            return ("ytget gave up on it after its retries and Fix settled this case (2026-12-18): the other official sources first; none "
+                    f"left = `clipjob.py to-presenter {job} --why \"<ไทยสั้นๆ>\"` and send the 🧑 board, no question")
+        return ("a bot check is per request, not a block: run gameplay-clips/scripts/ytget.py get <url> -o main.mp4 "
+                f"--job {job} (terminal, timeout 600; up to 8 spaced tries), then windows.py. Only what ytget gives up on is blocked")
+    if k == "noclean" and ctx.get("footage"):
+        return (f"{SHORT_S:.0f} s clean or less over the official sources is settled (Fix 2026-12-18): `clipjob.py to-presenter {job} "
+                "--why \"<ไทยสั้นๆ: ช่วงคลีนรวม N วิ>\"`, then the 🧑 board. His tap on it is the one question")
     if k == "length":
         return f"length is settled: {ctx.get('secs') or 8} s. Write it on the board; he can tap แก้ there"
     if k == "mode" and ctx.get("mode"):
@@ -134,6 +158,8 @@ def gate(args, ctx, blocked=()):
     msgs, kinds = [], []
     for i, (text, choices) in enumerate(questions(args), 1):
         k = kind(text, choices)
+        if ctx.get("footage") and k != "board" and (fk := footage_kind(text + " " + " ".join(choices))):
+            k = fk
         if ctx.get("credit_line") and board_buttons(choices) and not CREDIT_RE.search(text):
             k = "credit"
         why = verdict(k, ctx) if k else None

@@ -937,6 +937,81 @@ def fix_said(words, since, db=None):
     return any(key in re.sub(r"\s+", "", t) for t in said if not by_system(t))
 
 
+# ---------------------------------------------------------------- 🎬 footage that cannot be had -> 🧑 without asking
+# Fix 2026-12-18 ("1-6 ทำมาเลย"): official footage with 5 s clean or less, or that cannot be fetched, becomes a 🧑 board with no
+# question first; the board tap is the one question. garmin-hrm200-1: 5 h 20 min on "YouTube is blocked, what now?", then
+# 0.0 s clean, asked again, then presenter.
+YT_LOG = os.environ.get("CLIP_YT_LOG", "/opt/data/clips/logs/yt-tries.jsonl")
+FOOTAGE_MIN_S = 5.0          # = windows.py SHORT_S / askgate.SHORT_S
+
+
+def yt_rows(j):
+    """ytget's finished calls for this job."""
+    start = _epoch(j["created"])
+    out = []
+    for r in read_jsonl(YT_LOG):
+        try:
+            if r.get("job") == j["job"] and dt.datetime.strptime(r["at"], "%Y-%m-%dT%H:%M:%S%z").timestamp() >= start - 60:
+                out.append(r)
+        except (KeyError, TypeError, ValueError):
+            continue
+    return out
+
+
+def yt_state(j):
+    """None = ytget never finished a fetch for this job, "blocked" = a fetch failed after its retries and none worked, else "ok"."""
+    rows = [r for r in yt_rows(j) if r.get("kind") in ("get", "meta", "search")]
+    if not rows:
+        return None
+    got = [r for r in rows if r.get("kind") == "get"]
+    return "ok" if any(r.get("result") == "ok" for r in got or rows) else "blocked"
+
+
+def clean_seconds(j):
+    """What windows.py measured in the workdir -> (sum of the moving clean seconds, files read). Re-cut films count twice here."""
+    total, files = 0.0, []
+    for f in sorted(glob.glob(os.path.join(j["workdir"], "**", "*_windows.json"), recursive=True)):
+        r = read_dict(f)
+        if isinstance(r.get("moving_s"), (int, float)):
+            total += r["moving_s"]; files.append(os.path.basename(f))
+    return round(total, 1), files
+
+
+def footage_wait_refusal(j, text):
+    """`wait` on a 🎬 job about a download or the clean seconds: what to do instead, else None."""
+    import askgate
+    if j.get("mode") != "gameplay":
+        return None
+    k = askgate.footage_kind(text, asks=False)
+    return askgate.verdict(k, {"job": j["job"], "yt": yt_state(j), "secs": (j.get("order") or {}).get("seconds")}) if k else None
+
+
+def to_presenter(j, why, unique=None, fix=None):
+    """A 🎬 job with no usable footage goes back to intake as 🧑 (same slug, link, photo): board next, nothing spent."""
+    need_open(j)
+    if j.get("mode") != "gameplay":
+        raise Refused(f"job {j['job']} is {j.get('mode')}, not 🎬")
+    s, files = clean_seconds(j)
+    said = bool(fix) and fix_said(fix, _epoch(j["created"]))
+    if fix and not said:
+        raise Refused(f"--fix {fix!r}: not found in Fix's messages since this job started")
+    if not said:
+        if not files and yt_state(j) != "blocked":
+            raise Refused("nothing shows the footage is out: no windows.py table in the workdir and no source that ytget.py gave up on. "
+                          "Fetch the official sources with gameplay-clips/scripts/ytget.py (it retries), run windows.py on each, then decide")
+        clean = s if unique is None else float(unique)
+        if files and clean > FOOTAGE_MIN_S:
+            raise Refused(f"{clean} s clean in {', '.join(files)}: over {FOOTAGE_MIN_S:.0f} s = build the clip at that length (Fix "
+                          "2026-12-18). The same film counted twice? give the unique seconds: --unique N")
+        if unique is not None and not 0 <= clean <= s:
+            raise Refused(f"--unique {unique}: the tables hold {s} s in all")
+    j.update(mode="presenter", stage="intake", board=None, switched={"at": iso(), "from": "gameplay", "why": why.strip()[:200],
+                                                                     "clean_s": s if files else None})
+    j["order"] = {**(j.get("order") or {}), "mode": "presenter"}
+    log(j, f"🎬 -> 🧑: {why.strip()[:200]}")
+    return j["switched"]
+
+
 def vision_more(j, words, t=None, db=None):
     """Fix asked for another look: +VISION_MORE reads and a fresh re-read count. Refused unless his words are in
     one of his messages since the job started (the agent cannot unlock itself)."""
@@ -1771,6 +1846,8 @@ def ask_gate(session, args, db=None, t=None):
     named = orderread.read(last) if last else (j.get("order") or {})
     ctx = {"job": j["job"] if j else None, "mode": named.get("mode"), "secs": named.get("seconds")}
     if j:
+        if j.get("mode") == "gameplay":
+            ctx.update(footage=True, yt=yt_state(j))
         ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
     key = j["job"] if j else session or "-"
     log_ = read_dict(ASK_LOG)
@@ -3279,6 +3356,8 @@ def approval_question(j, model=None, adv=None):
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
     if squat:
         warn = " (เคสทรงป้อม ถือในมือได้เฉพาะ Lite · อยากได้ Omni = แบบ graphic ล้วน ไม่มีคนถือ)"
+    if (j.get("switched") or {}).get("from") == "gameplay":
+        warn += f"\n(เดิมสั่ง 🎬 · ใช้ฟุตเทจทางการไม่ได้: {j['switched']['why'][:90]} เลยเปลี่ยนเป็นพรีเซนเตอร์)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
     line = credit_question_line([(name[m], cr(m)) for m in both])[0]
     return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n" + (line + "\n" if line else "") +
@@ -5389,6 +5468,10 @@ def main(argv=None):
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s.add_argument("--identity", help="📝 Flow job with refs: match | drift:<what>@<s> from the post sheet read")
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)
+    s = sub.add_parser("to-presenter"); s.add_argument("job")
+    s.add_argument("--why", required=True, help="Thai, short: goes on the board question (ฟุตเทจทางการ …)")
+    s.add_argument("--unique", type=float, help="unique clean seconds when windows.py counted one film twice")
+    s.add_argument("--fix", help="Fix's own words asking for 🧑")
     s = sub.add_parser("note"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
@@ -5937,7 +6020,7 @@ def main(argv=None):
             return out({"job": a.job, "plate": p, "next": "reserve shot 1 (Video tab, credit line = clipjob.py cost)"})
         if a.cmd in ("note", "wait", "stage"):
             need_open(j)
-            if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text)):
+            if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text) or footage_wait_refusal(j, a.text)):
                 raise Refused(no)
             if a.cmd == "stage":
                 j["stage"] = a.text
@@ -6095,6 +6178,13 @@ def main(argv=None):
                         "next": (f"one short line to Fix, then {q}. No cleanup" if (q := queue_next(j["job"])) else
                                  "one short line to Fix, then end the turn. No cleanup")
                                 + f": Fix's {CLOSE_BTN} tap or the timer runs clipjob.py close in {CLOSE_S // 60} min"})
+        if a.cmd == "to-presenter":
+            sw = to_presenter(j, a.why, a.unique, a.fix); save(j)
+            pic = "" if j.get("photo") else f"`clipjob.py photo {a.job} --use <the picture that shows it best>`, "
+            return out({**summary(j), "switched": sw,
+                        "next": f"no question to Fix, go on in this turn: {pic}`clipjob.py pick-character`, board.txt "
+                                f"(templates/storyboard.md, 🧑), `clipjob.py board {a.job} --check`, send it, stamp it, then the ONE "
+                                "clarify = `approval_question` (it says why the footage fell through)"})
         if a.cmd == "cancel":
             need_open(j)
             ai_stop(j, "job cancelled")

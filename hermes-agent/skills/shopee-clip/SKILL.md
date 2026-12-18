@@ -34,7 +34,7 @@ metadata:
 Mode (only when `intake` prints "ask Q1") and the ONE board question (step 6). Length, model, who runs Flow, a cleaner
 picture, an ASR note, "ทำต่อไหม" / "deliver ไหม" are settled in code: the gateway refuses such a `clarify` and prints the
 command that answers it; run that and go on. Still his: a regen (credits), a wrong product, a script Flow changed, a sub
-on a face, short 🎬 footage.
+on a face.
 
 ## Flow of an order
 0. `python3 S/clipjob.py status` lists open jobs — run it BEFORE inspecting any bare video from Fix

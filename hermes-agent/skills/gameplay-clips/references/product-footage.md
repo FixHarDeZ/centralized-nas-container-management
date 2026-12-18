@@ -25,7 +25,7 @@ and `hook_id: "pft-N"`.
   source a stand-in for it.
 
 ## Step 2 — footage source: official brand video of THIS model
-- Search with yt-dlp: `ytsearch8:<brand> <exact model>`, plus `official` / `film` / `introducing` /
+- Search with `source_check.py --search` (it retries a bot check): `ytsearch8:<brand> <exact model>`, plus `official` / `film` / `introducing` /
   `TVC`. Brand channels, the brand's Thai channel, and the brand's own site (CDN mp4s download
   directly with `curl`) are the only sources.
 - **Harvest the brand's PDP videos in the same pass as the channel search:** `curl -sL -A 'Mozilla/5.0' <product-page-url> -o page.html`, then extract every `.mp4` path AND every `videos/...` path that
@@ -85,28 +85,27 @@ and `hook_id: "pft-N"`.
 - **Product films are often narrated all the way through.** Rank the sources by the total ASR gap
   (footage-sourcing.md), exactly as for trailers. Music-only brand films and "design" films work best.
   When no source has enough gap for the length Fix named, stop and tell him, and offer 📦 (Flow b-roll)
-  or a shorter clip. He named none: over 5 s clean = build at that length without asking, 5 s or less = ask (SKILL.md "Length", Fix 2026-12-18). Do not lay Thai VO over English narration.
+  or a shorter clip. He named none: over 5 s clean = build at that length, 5 s or less = `clipjob.py to-presenter`, neither asks (SKILL.md "Length", Fix 2026-12-18). Do not lay Thai VO over English narration.
 - **Measure the text-free runs before committing to a length (brand films are caption-heavy).** Run a 1 fps
   contact sheet over the whole source and count the longest continuous run with no on-screen text and no
   people. A 50 s 16:9 brand film had only a ~6 s clean run; a 60 s vertical short had a 9 s one. If the clean
   seconds are shorter than the length Fix named, stop and offer Fix a shorter clip or another source (shorts are
-  often the cleaner option); with no length named, over 5 s = build the short clip, 5 s or less = ask. Do not paper over it with brand captions.
+  often the cleaner option); with no length named, over 5 s = build the short clip, 5 s or less = `to-presenter`. Do not paper over it with brand captions.
 - **Locate the product itself before counting those clean seconds.** Text-free seconds of *other* hardware do
   not make a product clip: map where the exact model appears (the OCR map plus one framesheet pass) and require
   at least one moving, supers-free window of it for the hero. Brand films routinely park an accessory in a static
   end-card block with its name and a date burned in across the whole shot — if that block is the product's only
-  appearance, no crop saves it (the label sits between the product and the frame edge) → stop and offer Fix:
-  footage with the product carried as a sticker cut from his photos / footage he supplies / a different mode
-  (📦 or 🧑). Checking three official sources is normal here; fetching a fourth on your own is not.
+  appearance, no crop saves it (the label sits between the product and the frame edge) → 0 s usable:
+  `clipjob.py to-presenter <job> --unique 0 --why "…"`, no question. Checking three official sources is normal here; fetching a fourth on your own is not.
 - **Fast gate for short official films (≤ 35 s), run before any other work:** `windows.py <file>` on each
   candidate (about 1–2 min each; a `STOP: 0.0 s clean` line = no usable run). Do it on every official
-  candidate first, then answer Fix with the real clean-second sum. Vision sheets alone overestimate
+  candidate first. Vision sheets alone overestimate
   cleanliness: a 1-fps read can look usable where the OCR still finds floating supers. A product whose
   official films all show floating supers (model name, year, promo) through the whole runtime yields 0 s;
-  stop there and offer Fix another mode or his own footage, do not build.
+  that is `to-presenter`, do not build.
 - **Brand films run 8–18 s, so `windows.py` prints its per-source `SHORT`/`STOP: … < 15 s` on nearly every source —
   normal for a product, not a dead end.** Run it on every official source and sum the clean windows; build a short clip
-  without asking when the SUM of the *unique* clean seconds is over 5 and under 15 (`SHORT`), ask Fix only at 5 s or less. Markets re-cut the same film into near-identical
+  without asking when the SUM of the *unique* clean seconds is over 5 and under 15 (`SHORT`), `to-presenter` at 5 s or less. Markets re-cut the same film into near-identical
   edits, so count a single copy of shared windows. Two free pre-checks, in order: (1) two sources whose
   `windows.json` in-points match to the frame are the same upload → count its windows once, skip the sheet;
   (2) regional uploads are frequently RE-TIMED, so the in-points differ while the footage is identical — when

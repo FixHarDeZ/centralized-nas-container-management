@@ -274,4 +274,4 @@ def test_a_weak_multi_char_read_is_listed_never_silent():
 def test_over_five_clean_seconds_is_built_without_asking():
     # Fix 2026-12-18: "ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม confirm"; acer-gp 12-17 asked over 7 s
     assert [w.verdict_of(s) for s in (0.0, 5.0, 5.1, 7.4, 14.9, 15.0)] == ["STOP", "STOP", "SHORT", "SHORT", "SHORT", "USABLE"]
-    assert "do not ask Fix" in w.advice(7.4) and "ask Fix" in w.advice(0.0) and w.advice(21.5) == ""
+    assert "do not ask Fix" in w.advice(7.4) and "to-presenter" in w.advice(0.0) and w.advice(21.5) == ""

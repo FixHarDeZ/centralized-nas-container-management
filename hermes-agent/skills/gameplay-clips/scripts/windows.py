@@ -643,7 +643,8 @@ def advice(moving):
         return (f" < {USABLE_S:.0f} s -> sum the unique seconds over the official sources (next one if any is left); a sum over "
                 f"{SHORT_S:.0f} s = build the short clip at that length now, do not ask Fix (Fix 2026-12-18)")
     if v == "STOP":
-        return f" <= {SHORT_S:.0f} s -> try the next official source; the sum still <= {SHORT_S:.0f} s = ask Fix"
+        return (f" <= {SHORT_S:.0f} s -> try the next official source; the sum still <= {SHORT_S:.0f} s = "
+                "`clipjob.py to-presenter <job> --why ...`, do not ask Fix (Fix 2026-12-18)")
     return ""
 
 

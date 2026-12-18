@@ -5,7 +5,6 @@ A brand video of the wrong model (VITURE Pro vs Pro 2 XR, a 10 kg vs 12 kg washe
 different product. Run this on every candidate source BEFORE downloading or cutting it.
 
 Usage:
-  uv tool run yt-dlp --version >/dev/null   # (yt-dlp comes from `uv tool run`)
   python3 source_check.py <url> --model "Pro 2 XR" [--model "VITURE"] [--brand VITURE] [--search "ytsearch5:VITURE Pro 2 XR"]
   --model   tokens that must ALL appear in the title or description (case/space/hyphen-insensitive:
             "Pro 2 XR" matches "Pro2 XR" and "PRO-2-XR")
@@ -13,15 +12,19 @@ Usage:
             and the video is a third-party upload (reviewers, resellers) = do not use without Fix's OK
   --search  instead of one url, list the first results of a yt-dlp search with a verdict each
 
-Prints JSON; exit 0 = model matches and official, 3 = mismatch or not official, 2 = error.
+Prints JSON; exit 0 = model matches and official, 3 = mismatch or not official, 2 = error (`result` blocked = YouTube refused
+every try of ytget.py, which says nothing about the video).
 A pass is necessary, not sufficient: still vision-check frames for the model (badge, shape, ports)
 against Fix's listing photos — titles can be generic ("VITURE XR glasses").
 """
 import argparse
 import json
+import os
 import re
-import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import ytget  # (the retries: a bot check is per request, never an answer about the video)
 
 
 def norm(s):
@@ -38,17 +41,21 @@ def verdict(meta, models, brand=None):
             "official": official}
 
 
-def fetch(target, many=False):
+def _has_rows(out):
+    return any(x.strip().startswith("{") for x in out.splitlines())
+
+
+def fetch(target, many=False, job=""):
     # metadata only: without --ignore-no-formats-error yt-dlp aborts on "Requested format is not available"
     # (no JS runtime in the container) before printing anything (seen 2026-11-10)
-    cmd = ["uv", "tool", "run", "yt-dlp", "--skip-download", "--no-warnings", "--ignore-no-formats-error",
-           "-J" if not many else "-j", target]
-    r = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
-    if r.returncode and not r.stdout.strip():
-        raise SystemExit(json.dumps({"ok": False, "error": r.stderr.strip()[-400:]}))
-    if many:
-        return [json.loads(line) for line in r.stdout.splitlines() if line.strip().startswith("{")]
-    return [json.loads(r.stdout)]
+    # a search keeps what it found: yt-dlp exits 1 when one hit of eight was refused
+    r = ytget.run(["--skip-download", "--ignore-no-formats-error", "-J" if not many else "-j"], target,
+                  "search" if many else "meta", job, have=_has_rows, deadline=240, call_s=180)
+    rows = [json.loads(x) for x in r["stdout"].splitlines() if x.strip().startswith("{")]
+    if not rows:
+        raise SystemExit(json.dumps({"ok": False, "result": r["result"], "tries": r["tries"], "error": r["error"],
+                                     "next": ytget.NEXT[r["result"]].format(job=job or "<job>")}, ensure_ascii=False))
+    return rows if many else rows[:1]
 
 
 def main():
@@ -57,11 +64,12 @@ def main():
     ap.add_argument("--model", action="append", required=True)
     ap.add_argument("--brand")
     ap.add_argument("--search")
+    ap.add_argument("--job", default="", help="the clip job (default: the workdir this runs in)")
     a = ap.parse_args()
     if not (a.url or a.search):
         ap.error("give a url or --search")
     try:
-        metas = fetch(a.search, many=True) if a.search else fetch(a.url)
+        metas = fetch(a.search, True, a.job) if a.search else fetch(a.url, job=a.job)
     except SystemExit as e:
         print(e.code)
         return 2
