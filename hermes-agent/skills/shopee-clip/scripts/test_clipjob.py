@@ -1983,10 +1983,17 @@ def test_deliver_refuses_without_a_post_hook_and_logs_it(tmp_path, monkeypatch, 
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     args = ["deliver", "g-9", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c"]
+    monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "cr" / "credits.json")); (tmp_path / "cr").mkdir()
+    cj.credits_set(700, src="Fix")
+    sent = []
+    monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append((text, kb)) or True)
     err = (cj.main(args), capsys.readouterr().err)
     assert err[0] == 1 and "missing --post-hook" in err[1] and "missing --comment" in err[1]
     assert cj.main([*args, "--post-hook", "ปลูกผักขายในหมู่บ้านกลางป่า",
                     "--comment", "ใครปลูกได้เยอะสุดมาอวดกันหน่อย"]) == 0
+    # the credits left today = its own message, last, with the 🏁 button on it (a bare one removes the keyboard)
+    assert "ครบแล้วค่ะ" in sent[-2][0] and "วันนี้ใช้" not in sent[-2][0]
+    assert sent[-1][0].startswith("💳 วันนี้ใช้ได้อีก ≈") and sent[-1][1] == sent[-2][1] == cj.close_keyboard("g-9")
     row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
     assert row["post_hook"] == "ปลูกผักขายในหมู่บ้านกลางป่า"
     assert row["comment"] == "ใครปลูกได้เยอะสุดมาอวดกันหน่อย"
@@ -4051,7 +4058,7 @@ def test_the_delivery_reads_live_after_a_bot_job_and_asks_after_a_fix_job(tmp_pa
     monkeypatch.setattr(cj, "live_credit_read", lambda: {"balance": 480, "drift": -12})
     bot = _billed("bot", cj.iso(), 8)
     text = cj.delivery_credit_text(bot, cj.needs_account(bot))
-    assert "อ่านสดหลังจบงาน: 480 (บัญชีคาดไว้ 492, ต่าง -12)" in text and "ใช้ได้วันละ" in text
+    assert "อ่านสดหลังจบงาน: 480 (บัญชีคาดไว้ 492, ต่าง -12)" in text and "ใช้ได้วันละ" not in text      # what is left = its own message
     fix = _billed("fix", cj.iso(), 8, "prompt", "prompt")
     text = cj.delivery_credit_text(fix, cj.needs_account(fix))
     assert "อ่านสด" not in text and "กด 💳 บัญชีหลัก / 🆓 บัญชีฟรี" in text
@@ -4061,6 +4068,27 @@ def test_the_delivery_reads_live_after_a_bot_job_and_asks_after_a_fix_job(tmp_pa
     assert "อ่านเครดิตสดไม่สำเร็จ (no Chrome on :9222)" in cj.delivery_credit_text(bot, False)
     cj.credits_set(470, src="live read (flow_chrome down)")              # the post build closed Chrome after the render
     assert "อ่านสดหลังจบงาน: 470" in cj.delivery_credit_text(bot, False) and bot["credit_read"]["how"] == "Chrome close"
+
+
+def test_what_is_left_today_is_one_easy_message(tmp_path, monkeypatch):
+    """Fix 2026-12-18: "ส่งข้อความแยกจากอันเดิม … วันนี้ … ยังเหลือ credit ให้ใช้อีกเท่าไร เพื่อให้ผมอ่านง่ายๆ"."""
+    noon = E("2026-12-18T12:50:00+07:00")
+    _credit_desk(tmp_path, monkeypatch)
+    assert cj.credit_left_text(noon) == ""                                         # no reading, no message
+    cj.credits_set(720, src="Fix", t=E("2026-12-18T00:30:00+07:00"), reset="2027-01-06")
+    b = cj.credits_budget(t=noon)
+    assert cj.credit_left_text(noon) == (f"💳 วันนี้ใช้ได้อีก ≈{b['per_day']} เครดิต\n"
+                                         f"ใช้ไป 0 จาก {b['per_day']} · เริ่มนับใหม่ 21:16 วันนี้")
+    assert cj.credit_left_text(E("2026-12-18T22:00:00+07:00")).endswith("เริ่มนับใหม่ 21:16 พรุ่งนี้")
+    real = cj.credits_budget
+    monkeypatch.setattr(cj, "credits_budget", lambda c=None, t=None: {**real(c, t), "left_today": -12, "unknown": ["x"],
+                                                                      "unknown_credits": 8})
+    text = cj.credit_left_text(noon)
+    assert text.startswith("⚠️ วันนี้ใช้เกินไปแล้ว ≈12 เครดิต\n") and text.endswith("ยังไม่ได้หัก ≈8 ของงานที่ยังไม่บอกบัญชี")
+    monkeypatch.setattr(cj, "credits_budget", lambda c=None, t=None: {**real(c, t), "left_today": 0})
+    assert "ใช้ครบแล้ว" in cj.credit_left_text(noon)
+    monkeypatch.setattr(cj, "credits_budget", lambda c=None, t=None: 1 / 0)
+    assert cj.credit_left_text(noon) == ""                                         # never blocks a delivery
 
 
 def test_the_morning_line_says_yesterday_against_its_share(tmp_path, monkeypatch):

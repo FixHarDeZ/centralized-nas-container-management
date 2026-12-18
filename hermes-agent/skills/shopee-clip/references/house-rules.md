@@ -23,7 +23,7 @@
   2026-12-18). Live read = `flow-driver/scripts/flow_credits.py --save` (`deliver` runs it after a 🤖 job) or Fix's
   figure → `credits --set N --src 'live read'|'Fix'` at once. Never launch Chrome pre-approval for it; never write
   "ต้องรอรอบโควต้า". 📝: Fix taps 💳/🆓 on the delivery (free = not counted); in words → `clipjob.py account <job>
-  main|free`. Plan (6th 21:16 back to 1000, free 50/day from 21:16): `credits --plan K=V`. No spend figure in `--notes`.
+  main|free`. Plan (6th 21:16 back to 1000, free 50/day from 21:16): `credits --plan K=V`. `deliver` sends what is left today itself: no spend figure in `--notes`.
 - Never edit inside Flow (40 credits per edit). Never retry a failed submit with his credits without saying so.
 - **Do not pre-run `verify-clip.py` before `deliver`** (`deliver` runs it; the copy it leaves in Downloads can make
   `deliver` refuse as a resend). If `deliver` refuses so, delete that copy from both Downloads dirs and re-run it.

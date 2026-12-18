@@ -1143,6 +1143,26 @@ def budget_text(b):
             + (f" · 📝 ยังไม่ระบุบัญชี {len(b['unknown'])} งาน ≈{b['unknown_credits']} (ยังไม่นับ)" if b["unknown"] else ""))
 
 
+def credit_left_text(t=None):
+    """Fix 2026-12-18: "อยากให้ส่งข้อความแยกจากอันเดิมบอกสรุปให้เลยว่าวันนี้ … ยังเหลือ credit ให้ใช้อีกเท่าไร เพื่อให้ผมอ่านง่ายๆ" — the one
+    number first, after every delivery. "" with no reading; never raises (a credit line never blocks a delivery)."""
+    try:
+        t = now() if t is None else t
+        b = credits_budget(t=t)
+        if not b:
+            return ""
+        left = b["left_today"]
+        end = dt.datetime.fromtimestamp(min(day_start(t, credits_plan(credits_load())) + 86400,
+                                            _epoch(b["next_reset"])), BKK)
+        when = "วันนี้" if end.date() == dt.datetime.fromtimestamp(t, BKK).date() else "พรุ่งนี้"
+        head = (f"💳 วันนี้ใช้ได้อีก ≈{left} เครดิต" if left > 0 else "💳 วันนี้ใช้ครบแล้ว เหลือ 0 เครดิต" if left == 0
+                else f"⚠️ วันนี้ใช้เกินไปแล้ว ≈{-left} เครดิต")
+        return (f"{head}\nใช้ไป {b['today']} จาก {b['per_day']} · เริ่มนับใหม่ {end:%H:%M} {when}"
+                + (f"\n📝 ยังไม่ได้หัก ≈{b['unknown_credits']} ของงานที่ยังไม่บอกบัญชี" if b["unknown"] else ""))
+    except Exception:
+        return ""
+
+
 def credits_set(balance, read=None, reset=None, src="", t=None):
     if balance is None or balance < 0:
         raise Refused("--set takes the balance Flow shows (0 or more)")
@@ -5022,12 +5042,16 @@ def cmd_deliver(j, a):
            + delivery_credit_text(j, ask) +
            f"กด {CLOSE_BTN} เพื่อปิดงาน · ไม่กดภายใน {CLOSE_S // 60} นาที ปิดให้เอง",
            close_keyboard(j["job"], ask))             # replaces the review reply keyboard
+    left = credit_left_text()
+    if left:
+        notify(left, close_keyboard(j["job"], ask))   # the same buttons again: a message without them removes 🏁
     return j["delivery"]
 
 
 def delivery_credit_text(j, ask):
     """Fix 2026-12-18: a 🤖 job re-reads the balance live while Chrome is still up (drift shown), a 📝 job asks which
-    account its files came from (buttons, never a wait), and both end with today's budget. Never raises."""
+    account its files came from (buttons, never a wait). What is left today goes out on its own (credit_left_text).
+    Never raises."""
     lines = []
     try:
         main = [_epoch(at["submitted_at"]) for sh in j.get("shots") or [] for at in sh.get("attempts") or []
@@ -5043,9 +5067,6 @@ def delivery_credit_text(j, ask):
         if ask:
             lines.append("📝 ไฟล์งานนี้ gen จากบัญชีไหนคะ? กด 💳 บัญชีหลัก / 🆓 บัญชีฟรี ตอนไหนก็ได้ "
                          "(ไม่กด = ไม่นับ)")
-        b = credits_budget()
-        if b:
-            lines.append(budget_text(b))
     except Exception as e:                            # a credit line never blocks a delivery
         lines.append(f"💳 คำนวณเครดิตไม่สำเร็จ ({type(e).__name__})")
     return "".join(ln + "\n" for ln in lines)
@@ -5582,10 +5603,10 @@ def main(argv=None):
             j = load(job)
             set_account(j, acc)
             save(j)
-            b = credits_budget()
+            left = credit_left_text()
             pending = j["status"] == "delivered" and (j.get("close") or {}).get("state") == "pending"
             notify(f"รับทราบค่ะ {job} = {ACCOUNT_BTN[acc]}" + (" (ไม่นับเครดิต)" if acc == "free" else "")
-                   + (f"\n{budget_text(b)}" if b else ""), close_keyboard(job) if pending else None)
+                   + (f"\n{left}" if left else ""), close_keyboard(job) if pending else None)
             return out({"job": job, "account": acc, "next": "end the turn: no message of your own (Fix got the line)"})
         if a.cmd == "decide" and parse_takeover_text(a.text):
             j = load(parse_takeover_text(a.text)); res = takeover(j)
