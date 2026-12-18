@@ -16,6 +16,18 @@ import sys
 SKILL = os.environ.get("CLIPJOB_SCRIPTS", "/opt/data/skills/shopee-clip/scripts")
 
 
+def remind():
+    """📝 jobs whose account he never tapped: one message of its own with a 💳 / 🆓 row per job (cron stdout cannot carry
+    buttons). Silent on any failure: the daily line above already counts them."""
+    try:
+        import clipjob
+        got = clipjob.account_reminder()
+        if got:
+            clipjob.tg("sendMessage", {"chat_id": clipjob.CHAT, "text": got[0], "reply_markup": got[1]})
+    except (Exception, SystemExit):           # read_token exits when there is no token
+        pass
+
+
 def main():
     sys.path.insert(0, SKILL)
     try:
@@ -25,6 +37,7 @@ def main():
         text = f"💳 เครดิต Flow: คำนวณไม่สำเร็จ ({type(e).__name__}: {e})"[:300]
     if text:
         print(text)
+    remind()
     return 0
 
 

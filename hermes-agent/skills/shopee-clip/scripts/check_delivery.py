@@ -10,9 +10,11 @@ logs/clip-log.jsonl (appended at SKILL.md step 9) and reports:
         verified delivery within that day — i.e. a clip we logged as
         shipped but that never left this box (the MEDIA: bug signature)
 
+Photos (covers, refs) are not checked: they are not the clip, and the step that sends one reports its own failure.
 Text-only review sends and probes are not checked; only clip deliveries are.
 Rows with "via" (a copy sent as another bot, e.g. the Secretary chat) are skipped:
 they are not Fix's delivery, and clipjob reports their failure itself.
+A send that never verified is reported for 7 days: after that the file is gone from this box and nobody can re-send it.
 
 Usage: check_delivery.py [--verbose]
 Exit 0 = clean, exit 1 = something needs re-sending or reporting.
@@ -32,6 +34,8 @@ CLIPLOG = os.environ.get(
     "CLIP_LOG",
     "/opt/data/clips/logs/clip-log.jsonl",
 )
+
+KEEP_DAYS = 7              # = clipjob.KEEP_DAYS, how long a delivered file stays on disk
 
 
 def load(path):
@@ -55,7 +59,7 @@ def day(ts):
 
 def main():
     verbose = "--verbose" in sys.argv
-    deliveries = [r for r in load(LEDGER) if not r.get("via")]
+    deliveries = [r for r in load(LEDGER) if not r.get("via") and r.get("kind") != "photo"]
     clips = load(CLIPLOG)
     problems = []
 
@@ -76,6 +80,8 @@ def main():
         if not r.get("ok"):
             if ok_ts.get(r.get("file"), "") > r.get("ts", ""):
                 continue  # superseded by a later successful send
+            if day(r.get("ts", "")) < (datetime.now() - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d"):
+                continue  # past the retention: reported every 2 h for a week already
             problems.append("delivery NOT verified %s file=%s reason=%s"
                             % (where, r.get("file"), r.get("reason")))
             continue
@@ -93,7 +99,7 @@ def main():
         # disk when we would have to RESEND it (row never verified).
         verified = bool(r.get("ok") and r.get("message_id"))
         if p and not verified \
-                and day(r.get("ts", "")) >= (datetime.now() - timedelta(days=7)).strftime("%Y-%m-%d") \
+                and day(r.get("ts", "")) >= (datetime.now() - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d") \
                 and not os.path.isfile(p):
             problems.append("delivered file missing on disk %s file=%s"
                             % (where, os.path.basename(p or "")))

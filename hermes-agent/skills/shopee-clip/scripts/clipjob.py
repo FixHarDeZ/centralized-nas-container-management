@@ -1259,6 +1259,91 @@ def credits_plan_set(pairs):
     return credits_plan(c)
 
 
+OVER_TOLD_KEY = "over_told"
+
+
+def over_budget_note(j, k, t=None):
+    """Before a 🤖 render that passes today's budget: one line to Fix, never a stop (he tapped it). "" when it fits, when the
+    board question of this credit day already said so, or with no reading. A re-render is a new spend: told again."""
+    try:
+        t = now() if t is None else t
+        b = credits_budget(t=t)
+        if not b:
+            return ""
+        s = shot(j, k)
+        need = est_credits(s)
+        over = need - b["left_today"]
+        # the attempt `reserve` just opened is not submitted yet, so it never counts itself
+        tries = sum(1 for at in s["attempts"] if at.get("submitted_at"))
+        key = f"{int(day_start(t, credits_plan(credits_load())))}"
+        if over <= 0 or (not tries and j.get(OVER_TOLD_KEY) == key):
+            return ""
+        j[OVER_TOLD_KEY] = key
+        return (f"⚠️ {j['job']} ช็อต {k}{' (gen ใหม่)' if tries else ''} ใช้ ≈{need} เครดิต → วันนี้จะเกินงบ ≈{over}\n"
+                f"ทำต่อตามที่กดไว้ ไม่หยุดรอ · งบใหม่ {credit_day_end(b, t)}")
+    except Exception:
+        return ""
+
+
+PROJECT_DAYS = 7
+
+
+def credits_projection(c=None, t=None):
+    """Where the pool lands at the next reset if the coming days spend like the last ones. Averages the finished credit days
+    that have data (7 at most, 3 at least: fewer says nothing). -> {days, per_day, at_reset | empty_on} or None."""
+    c = c if c is not None else credits_load()
+    t = now() if t is None else t
+    b = credits_budget(c, t)
+    if not b:
+        return None
+    plan = credits_plan(c)
+    day0 = day_start(t, plan)
+    rows = [r for r in credit_rows(day0 - PROJECT_DAYS * 86400, day0) if r["account"] == "main"]
+    if not rows:
+        return None
+    n = min(PROJECT_DAYS, round((day0 - day_start(min(r["t"] for r in rows), plan)) / 86400))
+    if n < 3:
+        return None
+    a = day0 - n * 86400
+    drain = pool_used(rows, a, day0, plan) / n
+    res = {"days": n, "per_day": round(_main_spend(rows) / n)}
+    left = b["balance"] - drain * b["days"]
+    if left >= 0:
+        return {**res, "at_reset": round(left)}
+    return {**res, "empty_on": dt.datetime.fromtimestamp(t + b["balance"] / drain * 86400, BKK).date().isoformat()}
+
+
+def unnamed_accounts(t=None):
+    """Delivered 📝 jobs since the last reading whose account Fix has not named (older ones sit inside the reading)."""
+    est = credits_estimate(t=t)
+    out = []
+    for name in (est or {}).get("unknown") or []:
+        try:
+            j = load(name)
+        except (Refused, OSError, ValueError):
+            continue
+        if needs_account(j) and j["status"] != "open":
+            out.append(name)
+    return out
+
+
+REMIND_MAX = 6              # a phone shows about six button rows
+
+
+def account_reminder(t=None):
+    """(text, keyboard) asking for the missing accounts in one message, or None. Only while nothing else may have buttons
+    up (an open job, a 🏁 still pending): a reply keyboard replaces the one on his screen."""
+    names = unnamed_accounts(t)
+    if not names or open_jobs(t) or due_closes(now() + CLOSE_S + CLOSE_GRACE_S):
+        return None
+    est = credits_estimate(t=t)
+    show = names[:REMIND_MAX]
+    return (f"📝 {len(names)} งานนี้ gen จากบัญชีไหนคะ? (≈{est['unknown_credits']} เครดิต ยังไม่ได้นับ)\n"
+            + "\n".join(f"• {n}" for n in show)
+            + "\nกดทีละงาน · ไม่กดก็ได้ = ไม่นับ",
+            {"keyboard": [account_row(n) for n in show], "one_time_keyboard": False, "resize_keyboard": True})
+
+
 def daily_credit_text(t=None):
     """The cron message right after the credit day turns (21:20): the day that ended against its share, the new day's
     share, how old the last live read is. '' = no reading."""
@@ -1272,6 +1357,11 @@ def daily_credit_text(t=None):
     if y:
         lines.append(f"รอบที่แล้วใช้ {y['today']} จากงบ {y['per_day']} → "
                      + (f"เกิน {-y['left_today']}" if y["left_today"] < 0 else f"เหลือ {y['left_today']}"))
+    p = credits_projection(c, t)
+    if p:
+        lines.append(f"📈 เฉลี่ย {p['days']} วันล่าสุดใช้วันละ ≈{p['per_day']} → "
+                     + (f"ถึงวันรีเซ็ตน่าจะเหลือ ≈{p['at_reset']}" if "at_reset" in p else
+                        f"⚠️ ถ้าใช้เท่านี้จะหมดราว {_th_date(p['empty_on'])} ก่อนรีเซ็ต"))
     age = (dt.datetime.fromtimestamp(t, BKK).date() - dt.date.fromisoformat(c["read"])).days
     if age >= 3:
         lines.append(f"อ่านสดล่าสุด {_th_date(c['read'])} ({age} วันก่อน) — ตัวเลขเป็นยอดประมาณ")
@@ -1955,7 +2045,7 @@ def promote_intake(old, new):
     return new
 
 
-INTAKE_KEEPS = ("spec", "queued_behind", "plate", "real_size", "order", "photo")
+INTAKE_KEEPS = ("spec", "queued_behind", "plate", "real_size", "order", "photo", OVER_TOLD_KEY, "switched")
 
 
 def driver_model(s, prod):
@@ -2086,6 +2176,7 @@ def reserve(j, k, last_reserve, t=None):
     lite_action_check(j, k)
     plate_check(j, k)
     squat_model_check(j, k)
+    shots_gate_check(j, k)
     if k > 1:
         prev = shot(j, k - 1)
         if prev["state"] not in ("in_review", "approved"):
@@ -2492,6 +2583,22 @@ RANGE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*(?:-|–|~|ถึง)\s*(\d+(?:\.\d+)?
                       r"(มิลลิเมตร|เซนติเมตร|inches|inch|mm|cm|มม\.?|ซม\.?|เซน|นิ้ว|in\b|\"|″|เมตร|m\b)", re.I)
 
 
+# deli-toolbox 12-17 "12/13/14/15 นิ้ว", zentor-sickle 12-18 "45 / 78.5 / 99 ซม.": one size per option. "ประแจ 1/4 นิ้ว" is a fraction:
+# a list climbs and starts at 5 or more
+SLASH_RE = re.compile(r"(?<![\d.])(\d+(?:\.\d+)?(?:\s*/\s*\d+(?:\.\d+)?)+)\s*"
+                      r"(มิลลิเมตร|เซนติเมตร|inches|inch|mm|cm|มม\.?|ซม\.?|เซน|นิ้ว|in\b|\"|″|เมตร|m\b)", re.I)
+
+
+def slash_sizes(text):
+    """[smallest, largest] in cm of a '12/13/14/15 นิ้ว' option list, else None."""
+    for m in SLASH_RE.finditer(text or ""):
+        v = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", m.group(1))]
+        if v[0] >= 5 and all(a < b for a, b in zip(v, v[1:])):
+            unit = SIZE_UNITS[m.group(2).lower().rstrip(".")]
+            return [round(v[0] * unit, 1), round(v[-1] * unit, 1)]
+    return None
+
+
 def screen_width_cm(text, product=""):
     """A screen product sized by one inch figure (7-100) -> the panel's width in cm (16:9, or 21:9 for an ultrawide),
     else None. A charger's 2.8" display is not the product's size."""
@@ -2517,6 +2624,9 @@ def size_range_cm(text, top=None):
             return round(float(m.group(1)) * unit, 1)
     if RANGE_RE.search(text or ""):
         return None
+    opts = slash_sizes(text)
+    if opts and reach(opts[1]):
+        return opts[0]
     units = {SIZE_UNITS[x.group(2).lower().rstrip(".")] for x in SIZE_RE.finditer(text or "")}
     if not LABEL_RE.search(text or "") or len(units) != 1:
         return None
@@ -2526,11 +2636,23 @@ def size_range_cm(text, top=None):
     return round(min(sides), 1) if len(sides) >= 2 and min(sides) < max(sides) and reach(max(sides)) else None
 
 
+TITLE_SIZE_MIN = 5.0
+
+
 def set_real_size(j, text, unknown=None):
     """Fix 2026-12-11: Lite drew small rigid products ~1.4-2x too big — no prompt carried the size, and the photo
     gate dropped the listing's dimensions with the size-number rule (that rule is for the CLIP, not the prompt).
     -> j["real_size"] = {text, max_cm} (scalecheck compares against it) or {unknown: why}."""
     if unknown:
+        title = j.get("product") or ""
+        cm = parse_size(title)
+        # 12-18 review, 50 unknowns replayed: 5 titles named the size (21.5 / 27 นิ้ว, 12/13/14/15 นิ้ว, 6-12 นิ้ว, 16 นิ้ว); the two
+        # mats' "2CM" is their thickness, hence the 5 cm floor
+        if cm and cm >= TITLE_SIZE_MIN and not os.environ.get("SIZE_OK"):
+            raise Refused(f"the title itself names a size (≈{cm} cm): {title[:90]!r}. Record it: clipjob.py size {j['job']} \"<the size "
+                          "words from the title>\" — a screen's diagonal, a range (6-12 นิ้ว) and an option list (12/13/14/15 นิ้ว) are "
+                          "all read right. SIZE_OK=1 only when that figure is not the product's own size (a charger's display, "
+                          "a cable's length, a capacity)")
         j["real_size"] = {"unknown": unknown.strip(), "max_cm": None}
         log(j, f"real size unknown: {unknown.strip()}")
         return j["real_size"]
@@ -3158,7 +3280,7 @@ def approval_question(j, model=None, adv=None):
     if squat:
         warn = " (เคสทรงป้อม ถือในมือได้เฉพาะ Lite · อยากได้ Omni = แบบ graphic ล้วน ไม่มีคนถือ)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
-    line, _ = credit_question_line([(name[m], cr(m)) for m in both])
+    line = credit_question_line([(name[m], cr(m)) for m in both])[0]
     return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n" + (line + "\n" if line else "") +
                         "แก้ / ยกเลิก: กด ✏️ Other แล้วพิมพ์บอกได้เลยค่ะ",
             "choices": [f"ผ่าน + {who} ({name[m]} ≈{cr(m)} เครดิต)" for who in (DRIVER_FIX, DRIVER_IU) for m in both]}
@@ -4256,6 +4378,8 @@ def cmd_shots(j, spec_path):
         probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
                      "infographic — the photo gate reads it) or --unknown \"<why>\"; the spec's `size` words come from it")
     if probs:
+        note_shots_gate(j, [s["k"] for s in j["shots"] if s["state"] in ("pending", "packed", "regen_approved")], "; ".join(probs))
+        log(j, "shots refused: " + os.path.basename(spec_path)); save(j)
         raise Refused(f"{spec_path}: " + "; ".join(probs))
     # a submitted / approved shot keeps its file: the approved artifact is the prompt that rendered it
     ks = [k for k in range(1, n + 1) if shot(j, k)["state"] in ("pending", "packed", "regen_approved")]
@@ -4274,6 +4398,7 @@ def cmd_shots(j, spec_path):
             except Refused as e:
                 bad.append(str(e))
         gates[k] = bad or "ok"
+    note_shots_gate(j, ks, gates=gates)
     log(j, "shots written from " + os.path.basename(spec_path)
         + ("" if all(v == "ok" for v in gates.values()) else " (gates failed)"))
     save(j)
@@ -4283,6 +4408,38 @@ def cmd_shots(j, spec_path):
             **({"warnings": warns} if warns else {}),
             **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": (shots_next(j) if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
+
+
+def shots_gate_check(j, k):
+    """Nothing is spent on a prompt its own gates refused. caspace-duo2 12-18 12:11: `shots` said gates failed, IU edited
+    the file and reserved ONE second later; caspace-music 12-17 and mini-mono 12-15 were packed the same way. Only a
+    passing `shots` run clears it, never a hand edit. A job without the record (older, or its file written by hand) =
+    allowed."""
+    if os.environ.get("SHOTS_OK"):
+        return
+    rec = (j.get("shots_gate") or {}).get(str(k)) or {}
+    if rec.get("bad"):
+        raise Refused(f"shot {k}: the last `shots` run ({rec['at'][11:16]}) refused its prompt: {rec['bad']} — fix shots.json "
+                      f"and run `clipjob.py shots {j['job']} --spec {j['workdir']}/shots.json` until its gates are ok; editing "
+                      f"shot{k}.txt by hand does not clear it (SHOTS_OK=1 only when Fix says to send it as it is)")
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if rec.get("sig") and os.path.exists(path) and ref_sig(path) != rec["sig"]:     # edited after it passed
+        sys.path.insert(0, HERE)
+        import shotbuild
+        with open(path, encoding="utf-8") as f:
+            hits = shotbuild.style_word_hits(f.read())
+        if hits:
+            raise Refused(f"shot{k}.txt was edited by hand after `shots` passed and now has style word(s) {', '.join(hits)} outside "
+                          "the ON-SCREEN block: make the change in shots.json and run `shots` again")
+
+
+def note_shots_gate(j, ks, bad=None, gates=None):
+    """What the last `shots` run said per shot: `bad` = the spec itself was refused (every shot of it)."""
+    rec = j.setdefault("shots_gate", {})
+    for k in ks:
+        why = bad or ("" if (gates or {}).get(k) == "ok" else "; ".join((gates or {}).get(k) or []))
+        rec[str(k)] = {"at": iso(), **({"bad": why[:400]} if why else
+                                       {"sig": ref_sig(os.path.join(j["workdir"], f"shot{k}.txt"))})}
 
 
 def ref_shape(j, shotbuild):
@@ -4364,6 +4521,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
         hands_check(j, k)
         lite_action_check(j, k)
         squat_model_check(j, k)
+        shots_gate_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
             asks_frame = START_FRAME_RX.search(f.read())
         if not asks_frame:
@@ -5403,6 +5561,8 @@ def main(argv=None):
             adv = model_advice(j).get("recommend") if j["mode"] in FLOW_MODES else None
             t = iso()
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
+            if j["mode"] in FLOW_MODES and "เกิน" in approval_question(j, a.model or (j.get("order") or {}).get("model"))["question"]:
+                j[OVER_TOLD_KEY] = f"{int(day_start(now(), credits_plan(credits_load())))}"     # reserve need not say it again
             j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **({"advice": adv} if adv else {})}
             log(j, f"board sent (hook {a.hook_id})")
             spec_scan(j); save(j)
@@ -5635,7 +5795,8 @@ def main(argv=None):
             left = credit_left_text()
             pending = j["status"] == "delivered" and (j.get("close") or {}).get("state") == "pending"
             notify(f"รับทราบค่ะ {job} = {ACCOUNT_BTN[acc]}" + (" (ไม่นับเครดิต)" if acc == "free" else "")
-                   + (f"\n{left}" if left else ""), close_keyboard(job) if pending else None)
+                   + (f"\n{left}" if left else ""),
+                   close_keyboard(job) if pending else (account_reminder() or (None, None))[1])
             return out({"job": job, "account": acc, "next": "end the turn: no message of your own (Fix got the line)"})
         if a.cmd == "decide" and parse_takeover_text(a.text):
             j = load(parse_takeover_text(a.text)); res = takeover(j)
@@ -5711,7 +5872,13 @@ def main(argv=None):
                 except Pacing as p2:             # the cap is shorter than the pacing window: call again
                     print(json.dumps({"pacing": True, "wait_s": p2.wait_s, "next": "run the same reserve --wait again"}))
                     return 4
+            over = over_budget_note(j, a.shot, t)
             pacing_set(t); save(j)
+            if over:
+                try:                                        # no reply_markup: a shot in review may have its ✅/🔁 up
+                    tg("sendMessage", {"chat_id": CHAT, "text": over})
+                except (Refused, OSError, ValueError, SystemExit):
+                    pass
             m360 = shot_model(shot(j, a.shot)) == "omni360"
             return out({"ok": True, "shot": a.shot, "next": (
                 "Settings must read Omni 1.2 Flash + 360p and `Generating will use "

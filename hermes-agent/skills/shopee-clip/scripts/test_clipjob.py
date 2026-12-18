@@ -4135,3 +4135,144 @@ def test_the_daily_free_credits_replay_the_live_drop_of_12_14_to_12_18(tmp_path,
     est = cj.credits_estimate(t=E("2026-12-15T18:00:00+07:00"))
     # the credit day 12-14 21:16 -> 12-15 21:16 holds all 12 renders = 96 -> 46 past the free 50
     assert est["balance"] == 761 - 46 and est["spent"] == 96
+
+
+# ---------------------------------------------------------------- 2026-12-18 (8): Fix picked the six open proposals
+def _flow_job(tmp_path, monkeypatch, prod="auto"):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    j = job(shots=1, mode="product", prod=prod); j["workdir"] = str(tmp_path)
+    (tmp_path / "shot1.txt").write_text("The box stands on the table.\n", encoding="utf-8")
+    return j
+
+
+def test_a_prompt_its_gates_refused_is_never_reserved_or_packed(tmp_path, monkeypatch):
+    """caspace-duo2 12-18 12:11:37 gates failed, 12:11:38 reserved after a hand edit; three 📝 packs went the same way."""
+    j = _flow_job(tmp_path, monkeypatch)
+    cj.shots_gate_check(j, 1)                                            # no record: an older job
+    cj.note_shots_gate(j, [1], gates={1: ["style word(s) outside the ON-SCREEN block: pill"]})
+    with pytest.raises(cj.Refused, match="pill"):
+        cj.reserve(j, 1, None)
+    (tmp_path / "shot1.txt").write_text("hand edited\n", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="by hand does not clear it"):
+        cj.reserve(j, 1, None)
+    p = _flow_job(tmp_path, monkeypatch, "prompt"); p["shots_gate"] = j["shots_gate"]
+    with pytest.raises(cj.Refused, match="refused its prompt"):
+        cj.cmd_pack(p, None, True)
+    monkeypatch.setenv("SHOTS_OK", "1"); cj.shots_gate_check(j, 1); monkeypatch.delenv("SHOTS_OK")
+    cj.note_shots_gate(j, [1], gates={1: "ok"})
+    cj.shots_gate_check(j, 1)
+    (tmp_path / "shot1.txt").write_text("a pill-shaped case\n", encoding="utf-8")     # edited after it passed
+    with pytest.raises(cj.Refused, match="style word"):
+        cj.reserve(j, 1, None)
+    (tmp_path / "shot1.txt").write_text("a rounded case\n", encoding="utf-8")
+    assert cj.reserve(j, 1, None)
+
+
+def test_a_refused_spec_is_remembered(tmp_path, monkeypatch):
+    j = _flow_job(tmp_path, monkeypatch)
+    (tmp_path / "shots.json").write_text(json.dumps({"shots": []}), encoding="utf-8")
+    with pytest.raises(cj.Refused):
+        cj.cmd_shots(j, str(tmp_path / "shots.json"))
+    assert cj.load(j["job"])["shots_gate"]["1"]["bad"]
+
+
+@pytest.mark.parametrize("title,refused", [
+    ("ACER Monitor 21.5 นิ้ว EK221QG3BI (IPS, VGA, HDMI) 120Hz", True),
+    ("Deli กล่องเครื่องมือ กล่องใส่เครื่องมือช่าง 12/13/14/15 นิ้ว Toolbox", True),
+    ("HYUNDAI ประแจปากปรับได้ 6-12 นิ้ว", True), ("SAMSUNG Essential G3 27 นิ้ว LS27HG310EEXXT 144Hz", True),
+    ("Zentor กระเป๋าเครื่องมือ 16 นิ้ว รองรับน้ำหนัก 12กก.", True),
+    ("แผ่นรองคลานเด็ก XPE 2CM พับได้ กันน้ำ กันลื่น", False), ("หมวกแก๊ป", False), ("CUKTECH 120W PD3.2", False)])
+def test_size_unknown_is_refused_when_the_title_names_one(title, refused, monkeypatch):
+    j = {"job": "x", "events": [], "product": title}
+    if not refused:
+        assert cj.set_real_size(j, "", unknown="listing gives no WxHxD")["max_cm"] is None
+        return
+    with pytest.raises(cj.Refused, match="the title itself names a size"):
+        cj.set_real_size(j, "", unknown="listing gives only one number")
+    assert cj.set_real_size(j, title)["max_cm"] > 15                    # the way out works for every one of them
+    monkeypatch.setenv("SIZE_OK", "1")
+    assert cj.set_real_size(j, "", unknown="a display")["unknown"]
+
+
+def test_an_option_list_has_a_smallest_size():
+    j = {"job": "x", "events": [], "product": "x"}
+    assert cj.set_real_size(j, "45 / 78.5 / 99 ซม.") == {"text": "45 / 78.5 / 99 ซม.", "max_cm": 99.0, "min_cm": 45.0}
+    assert cj.set_real_size(j, "12/13/14/15 นิ้ว")["min_cm"] == 30.5
+    assert cj.slash_sizes("ประแจ 1/4 นิ้ว") is None and cj.slash_sizes("3/8 นิ้ว") is None and cj.slash_sizes("24/7 ซม.") is None
+
+
+def test_the_watchdog_counts_clips_not_covers_and_stops_after_a_week(tmp_path):
+    """sackboy-ps4 12-10: one failed Secretary cover was reported every 2 h for 8 days."""
+    import datetime as _dt
+    ago = lambda d: (_dt.datetime.now() - _dt.timedelta(days=d)).strftime("%Y-%m-%dT10:00:00")      # noqa: E731
+    led = tmp_path / "d.jsonl"; clog = tmp_path / "c.jsonl"; clog.write_text("")
+    good = {"ts": ago(9), "file": "a.mp4", "ok": True, "message_id": 1, "size": 1, "remote_size": 1}
+    env = dict(os.environ, CLIP_LEDGER=str(led), CLIP_LOG=str(clog))
+
+    def check(*rows):
+        led.write_text("".join(json.dumps(r) + "\n" for r in (good, *rows)))
+        return subprocess.run([sys.executable, os.path.join(os.path.dirname(cj.__file__), "check_delivery.py")],
+                              env=env, capture_output=True, text=True)
+    cover = {"ts": ago(1), "kind": "photo", "file": "x_cover.jpg", "label": "x_cover_secretary", "ok": False}
+    assert check(cover).returncode == 0
+    lost = {"ts": ago(1), "file": "lost.mp4", "ok": False, "reason": "boom", "path": str(tmp_path / "lost.mp4")}
+    p = check(lost)
+    assert p.returncode == 1 and "lost.mp4" in p.stdout                  # a lost clip is still shouted about
+    assert check({**lost, "ts": ago(9)}).returncode == 0
+
+
+def _spend(monkeypatch, left, **more):
+    real = cj.credits_budget
+    monkeypatch.setattr(cj, "credits_budget", lambda c=None, t=None: {**real(c, t), "left_today": left, **more})
+
+
+def test_a_render_past_the_budget_says_so_once_and_never_stops(tmp_path, monkeypatch):
+    noon = E("2026-12-18T12:50:00+07:00")
+    _credit_desk(tmp_path, monkeypatch)
+    j = _flow_job(tmp_path, monkeypatch); cj.set_model(j, "omni360"); need = cj.est_credits(j["shots"][0])
+    assert cj.over_budget_note(j, 1, noon) == ""                         # no reading
+    cj.credits_set(720, src="Fix", t=E("2026-12-18T00:30:00+07:00"), reset="2027-01-06")
+    _spend(monkeypatch, need)
+    assert cj.over_budget_note(j, 1, noon) == ""
+    _spend(monkeypatch, need - 3)
+    text = cj.over_budget_note(j, 1, noon)
+    assert "จะเกินงบ ≈3" in text and "ไม่หยุดรอ" in text and "gen ใหม่" not in text
+    assert cj.over_budget_note(j, 1, noon) == ""                         # this credit day already said it
+    j["shots"][0]["attempts"].append({"submitted_at": cj.iso(noon), "credits": need})
+    assert "(gen ใหม่)" in cj.over_budget_note(j, 1, noon)               # a re-render is a new spend
+
+
+def test_the_daily_line_projects_the_pool_to_the_reset(tmp_path, monkeypatch):
+    t = E("2026-12-18T21:20:00+07:00")
+    _credit_desk(tmp_path, monkeypatch, [_billed(f"d{d}", f"2026-12-{d:02d}T12:00:00+07:00", 80) for d in (15, 16, 17, 18)])
+    cj.credits_set(700, src="live read", t=E("2026-12-18T21:17:00+07:00"), reset="2027-01-06")
+    p = cj.credits_projection(t=t)
+    # 4 finished credit days of 80 = 30 a day off the pool; the 19 credit days from 12-18 21:16 to 01-06 21:16
+    assert p == {"days": 4, "per_day": 80, "at_reset": 700 - 30 * 19}
+    assert "📈 เฉลี่ย 4 วันล่าสุดใช้วันละ ≈80 → ถึงวันรีเซ็ตน่าจะเหลือ ≈130" in cj.daily_credit_text(t=t)
+    cj.credits_set(300, src="live read", t=E("2026-12-18T21:18:00+07:00"), reset="2027-01-06")
+    assert cj.credits_projection(t=t)["empty_on"] == "2026-12-28"
+    assert "จะหมดราว 28 ธ.ค. ก่อนรีเซ็ต" in cj.daily_credit_text(t=t)
+
+
+def test_two_days_of_data_project_nothing(tmp_path, monkeypatch):
+    _credit_desk(tmp_path, monkeypatch, [_billed("d", "2026-12-17T12:00:00+07:00", 80)])
+    cj.credits_set(700, src="live read", t=E("2026-12-18T21:17:00+07:00"))
+    assert cj.credits_projection(t=E("2026-12-18T21:20:00+07:00")) is None
+
+
+def test_the_untapped_accounts_come_back_in_one_message_with_buttons(tmp_path, monkeypatch):
+    rows = [_billed(n, cj.iso(cj.now() - 600), 8, "prompt", "prompt") for n in ("aa", "bb")]
+    for j in rows:
+        j["status"] = "closed"
+    _credit_desk(tmp_path, monkeypatch, rows)
+    cj.credits_set(500, src="Fix", t=cj.now() - 3600)
+    text, kb = cj.account_reminder()
+    assert "2 งานนี้" in text and "≈16 เครดิต" in text
+    assert [r[0]["text"] for r in kb["keyboard"]] == ["💳 บัญชีหลัก · aa", "💳 บัญชีหลัก · bb"]
+    sent = []
+    monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append((text, kb)) or True)
+    assert cj.main(["decide", "--text", "🆓 บัญชีฟรี · aa"]) == 0
+    assert [r[0]["text"] for r in sent[-1][1]["keyboard"]] == ["💳 บัญชีหลัก · bb"]          # the other row stays
+    live = _billed("cc", cj.iso(), 8); live.update(status="open", updated=cj.iso()); cj.save(live)
+    assert cj.account_reminder() is None                                                 # its buttons come first

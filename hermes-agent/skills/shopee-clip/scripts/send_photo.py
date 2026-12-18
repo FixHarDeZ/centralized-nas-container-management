@@ -30,6 +30,10 @@ def main():
     row = {"ts": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "kind": "photo", "label": label, "file": os.path.basename(path),
            "path": os.path.abspath(path), "size": os.path.getsize(path), "chat": chat, "ok": ok,
            "message_id": j.get("result", {}).get("message_id")}
+    if not ok:
+        row["reason"] = str(j.get("description") or j.get("raw") or "no answer from Telegram")[:200]
+    if os.environ.get("TG_TOKEN_ENV"):                # a copy sent as another bot (Secretary): not Fix's delivery
+        row["via"] = os.environ["TG_TOKEN_ENV"]
     with open(os.environ.get("CLIP_LEDGER", "/opt/data/clips/logs/delivery-log.jsonl"), "a") as f:
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
     print(json.dumps({"ok": ok, "message_id": row["message_id"], "file": path}))
