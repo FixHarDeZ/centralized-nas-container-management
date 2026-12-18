@@ -7,7 +7,7 @@
 > (known edit ids, roster, last character), `/opt/data/clips/work/<job>` (job workdirs).
 
 ## Credits
-- **Model = his board button (📝/🤖 x Omni 360p/Lite, Fix 2026-12-14); none named: 📝 Omni 360p, 🤖 Veo 3.1 Lite.** Lite: 10 credits per
+- **Model = his board button (📝/🤖 x Omni 360p/Lite, Fix 2026-12-14); none named: 📝 Omni 360p, 🤖 Veo 3.1 Lite.** Squat phone case in a hand = Lite only (storyboard.md). Lite: 10 credits per
   generation, no Length control, every render ~8 s (190 frames = 7.917 s). Lite: every shot 8 s, N = round(length / 8), each VO line fills 8 s (`vofit
   --seconds 8,8`), no `--seconds` on `new`. 50 credits/day = 5 Lite shots.
 - **Omni 1.2 Flash:** 3–10 s, 720p 3 credits/s, 360p 1 credit/s (8 s = 24 / 8; `prompt-pack.md` → Omni 360p; 11–15 s bill

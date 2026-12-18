@@ -355,6 +355,8 @@ def set_model(j, model, k=None, seconds=None):
     """Fix's model pick for this job ("รอบนี้ใช้ Omni"), or for one shot (a refusal / a 🔁 on the other model).
     Only shots not rendered yet move; a rendered shot keeps the model it was billed on. -> the shots moved."""
     need_open(j); need_flow(j); need_model(model)
+    if model in OMNI and (a := squat_hold(j)):
+        raise Refused(squat_refusal(a))
     if k:
         moving = [shot(j, k)]
         if moving[0]["state"] not in SWITCHABLE:
@@ -1920,8 +1922,11 @@ def driver_model(s, prod):
 
 
 def follow_driver(j, prod):
+    squat = squat_hold(j)
     for s in j["shots"]:
         m = driver_model(s, prod)
+        if squat and m in OMNI and s["state"] in SWITCHABLE:
+            m = "lite"          # 📝 defaults to Omni 360p; a squat case in a hand stays on Lite
         if m != shot_model(s):
             log(j, f"shot {s['k']}: {MODELS[m]} ({'Fix runs Flow' if prod == 'prompt' else 'IU runs Flow'})")
             s["model"], s["seconds"] = m, LITE_SECONDS if m == "lite" else shot_seconds(s)
@@ -2032,6 +2037,7 @@ def reserve(j, k, last_reserve, t=None):
     hands_check(j, k)
     lite_action_check(j, k)
     plate_check(j, k)
+    squat_model_check(j, k)
     if k > 1:
         prev = shot(j, k - 1)
         if prev["state"] not in ("in_review", "approved"):
@@ -3093,11 +3099,16 @@ def approval_question(j, model=None, adv=None):
     longer = any(x > LITE_SECONDS for x in secs)
     if longer:
         both = [m for m in both if m != "lite"]
+    squat = squat_hold(j) if not longer else None
+    if squat:
+        both = ["lite"]
     name = {"lite": "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}
     cr = lambda m: sum(gen_credits(m, x) for x in secs)                                    # noqa: E731
     warn = ""
     if (adv or {}).get("recommend") == "omni" and not longer:
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
+    if squat:
+        warn = " (เคสทรงป้อม ถือในมือได้เฉพาะ Lite · อยากได้ Omni = แบบ graphic ล้วน ไม่มีคนถือ)"
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
     return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n"
                         "แก้ / ยกเลิก: กด ✏️ Other แล้วพิมพ์บอกได้เลยค่ะ",
@@ -3157,6 +3168,45 @@ def lift_board_check(j):
            if w]
     if why:
         raise Refused(f"{path}: " + "; ".join(why))
+
+
+SQUAT_CASE = 0.65            # w/h on the ref; a plain slab phone case measures ~0.5
+SQUAT_OVERRIDE = "SQUAT_OK"
+SQUAT_WHY = ("in a hand Omni draws a tall phone whatever the prompt says (caspace-duo 12-18: 5 hand-held gens ≈0.5 on a 0.73 "
+             "case; the product-only gen passed)")
+
+
+def squat_hold(j):
+    """The ref's w/h when this is a squat phone / tablet case (iPhone Duo, Fold) on a hand-held board (🧑 / ✋), else
+    None. Fix 2026-12-18: "แบบแคบลง Omni 360p บังคับ graphic ล้วน Lite ถือได้" — Omni = 📦 product only, a hand-held
+    shot = Veo Lite (hybrid, standout, zfold8 shipped that way). A ref that cannot be measured = None."""
+    if j.get("mode") not in HANDS_MODES or os.environ.get(SQUAT_OVERRIDE):
+        return None
+    sys.path.insert(0, HERE)
+    import shotbuild
+    a = (ref_shape(j, shotbuild) or {}).get("aspect")
+    return a if a and a >= SQUAT_CASE else None
+
+
+def squat_refusal(a):
+    return (f"a squat phone / tablet case (ref w/h ≈ {a:.2f}) is hand-held on Veo Lite only: {SQUAT_WHY}. Omni = a 📦 "
+            "board, product only, no hands and no presenter in any Flow shot (`board --mode product`); hand-held = Lite, "
+            f"8 s shots. {SQUAT_OVERRIDE}=1 only when Fix asks for hand-held Omni after hearing this")
+
+
+def squat_board_check(j, model=None):
+    """A hand-held board of a squat case cannot be an Omni one: the order / --model names Omni, or a shot is longer
+    than Lite renders (its only buttons would be Omni)."""
+    a = squat_hold(j)
+    if a and (model in OMNI or any(x > LITE_SECONDS for x in board_seconds(j))):
+        raise Refused(squat_refusal(a))
+
+
+def squat_model_check(j, k):
+    """The last stop before a render (`pack` / `reserve`), whatever set the model."""
+    if shot_model(shot(j, k)) in OMNI and (a := squat_hold(j)):
+        raise Refused(f"shot {k} is on {MODELS[shot_model(shot(j, k))]}: {squat_refusal(a)}. To keep the board: "
+                      f"clipjob.py model {j['job']} lite")
 
 
 def hook_board_check(j, hook_id=""):
@@ -4264,6 +4314,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
         vo_rate_check(j, k)
         hands_check(j, k)
         lite_action_check(j, k)
+        squat_model_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
             asks_frame = START_FRAME_RX.search(f.read())
         if not asks_frame:
@@ -5258,6 +5309,7 @@ def main(argv=None):
                 raise Refused("board needs --mode presenter|product|hands|gameplay: intake ran without one and the "
                               "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
             if a.check:
+                squat_board_check(j, a.model or (j.get("order") or {}).get("model"))
                 board_hands_check(j)
                 lift_board_check(j)
                 hook_board_check(j, a.hook_id)
@@ -5290,6 +5342,7 @@ def main(argv=None):
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
+            squat_board_check(j, a.model or (j.get("order") or {}).get("model"))
             board_hands_check(j)
             lift_board_check(j)
             hook_board_check(j, a.hook_id)
@@ -5333,6 +5386,11 @@ def main(argv=None):
                 character_check(a.character)
             old = load(a.job) if os.path.exists(path_of(a.job)) else None
             board = board_gate(old, a.mode)
+            sq = squat_hold({**(old or {}), "mode": a.mode, "product": a.product or (old or {}).get("product")})
+            if sq:
+                if a.model in OMNI or model_of((board or {}).get("answer"), ((old or {}).get("order") or {}).get("model")) in OMNI:
+                    raise Refused(squat_refusal(sq))
+                a.model = "lite"
             if old and not a.seconds and a.mode in FLOW_MODES and len(bs := board_seconds(old)) == a.shots \
                     and any(x != LITE_SECONDS for x in bs):
                 # the lengths he approved on the board (pliers / adjwrench 12-17: 10 s boards opened as 8 s Lite)

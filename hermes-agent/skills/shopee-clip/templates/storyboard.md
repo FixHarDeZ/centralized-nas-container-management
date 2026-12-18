@@ -67,6 +67,12 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   `board --check` also returns `model_advice`: `recommend: omni` (rigid product with a screen / fine parts, or a ref
   under 150k px like 156×650: Lite redrew both cuktech chargers as a phone slab) → the board question carries the drift
   risk on the 🤖 button's side. He taps 📝 (Omni 360p) or the order names Omni → the shot files take the ⚠️ use beat.
+- **Squat phone case (2026-12-18, Fix: "Omni 360p บังคับ graphic ล้วน Lite ถือได้").** A phone / tablet case whose ref
+  measures w/h ≥ 0.65 (iPhone Duo, Fold) is hand-held (🧑 / ✋) on **Veo Lite only**, 8 s shots; its board question
+  shows the two Lite buttons. Omni (360p and 720p) = a 📦 board, product only, no hand and no presenter in any Flow
+  shot. caspace-duo: 5 hand-held Omni gens drew a tall phone (≈0.5 on a 0.73 case) with the fraction written, without
+  the word `iPhone`, with a tight ref crop; the product-only gen passed. `board`, `new`, `model`, `pack` and `reserve`
+  refuse hand-held Omni; `SQUAT_OK=1` = Fix asks for it after hearing this. A ref it cannot measure is not gated.
 - **Omni: keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the  control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
 - **An ODD ordered length no split can hit exactly (สั่ง 15 วิ, 2 shots) is the same fork shape, settled BEFORE
   the board:** put the nearest expressible totals on the approval buttons (`ผ่าน 8+8 = 16 วิ (≈48 เครดิต)`,

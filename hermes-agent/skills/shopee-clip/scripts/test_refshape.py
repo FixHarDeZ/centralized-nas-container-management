@@ -149,3 +149,81 @@ def test_worry_is_not_a_ring():
     calm = {"pitch": "คุณแม่เป็นห่วงลูกน้อย ห่วงใยผิวเด็ก", "product": ["Product structure: a soft baby blanket"],
             "size": "a blanket", "shots": [{"actions": ["holds it"], "hands": ["right = holds it"]}]}
     assert shotbuild.part_problems(calm, "ผ้าห่มเด็ก นุ่ม") == []
+
+
+@pytest.fixture
+def cj(tmp_path, monkeypatch):
+    import clipjob
+    for k in ("DIR", "WORK"):
+        (tmp_path / k).mkdir()
+        monkeypatch.setattr(clipjob, k, str(tmp_path / k))
+    monkeypatch.setenv("CLIPJOB_LOOK_OK", "1")
+    monkeypatch.setattr(clipjob, "PLATE_TRIAL", False)
+    monkeypatch.delenv(clipjob.SQUAT_OVERRIDE, raising=False)
+    return clipjob
+
+
+def _squat_job(cj, tmp_path, mode="presenter", model=None, product=TITLE):
+    ref = _ref(tmp_path)
+    j = cj.new_job("sq-1", mode, product, "https://s.shopee.co.th/x", 1, [ref], character="น้องมิ้นท์", model=model)
+    j["photo"] = {"verdict": "clean", "file": ref}
+    return j
+
+
+def test_a_squat_case_in_a_hand_gets_lite_buttons_only(cj, tmp_path):
+    """Fix 2026-12-18: "แบบแคบลง Omni 360p บังคับ graphic ล้วน Lite ถือได้"."""
+    q = cj.approval_question(_squat_job(cj, tmp_path))
+    assert len(q["choices"]) == 2 and all("Lite" in c for c in q["choices"]) and "graphic ล้วน" in q["question"]
+    for j in (_squat_job(cj, tmp_path, "product"), _squat_job(cj, tmp_path, product="หัวชาร์จ 90W")):
+        q = cj.approval_question(j)
+        assert len(q["choices"]) == 4 and "graphic ล้วน" not in q["question"]
+
+
+def test_a_squat_board_for_omni_is_refused(cj, tmp_path, monkeypatch):
+    j = _squat_job(cj, tmp_path)
+    cj.squat_board_check(j)
+    cj.squat_board_check(j, "lite")
+    for m in cj.OMNI:
+        with pytest.raises(cj.Refused, match="--mode product"):
+            cj.squat_board_check(j, m)
+    monkeypatch.setattr(cj, "board_seconds", lambda j: [10])          # over 8 s = no Lite button left
+    with pytest.raises(cj.Refused, match="Lite only"):
+        cj.squat_board_check(j)
+    cj.squat_board_check({**j, "mode": "product"}, "omni360")
+    monkeypatch.setenv(cj.SQUAT_OVERRIDE, "1")
+    cj.squat_board_check(j, "omni360")
+
+
+def test_no_path_puts_a_hand_held_squat_case_on_omni(cj, tmp_path):
+    j = _squat_job(cj, tmp_path, model="omni360")
+    with pytest.raises(cj.Refused, match=r"clipjob\.py model sq-1 lite"):
+        cj.squat_model_check(j, 1)
+    with pytest.raises(cj.Refused, match="Lite only"):
+        cj.set_model(j, "omni360")
+    cj.set_production(j, "prompt")                                      # 📝 defaults to Omni 360p everywhere else
+    assert cj.shot_model(j["shots"][0]) == "lite" and j["model"] == "lite"
+    cj.squat_model_check(j, 1)
+    p = _squat_job(cj, tmp_path, "product", model="omni360")
+    cj.squat_model_check(p, 1)
+    cj.set_production(p, "prompt")
+    assert cj.shot_model(p["shots"][0]) == "omni360"
+
+
+def test_new_opens_a_hand_held_squat_case_on_lite(cj, tmp_path, capsys):
+    wd = tmp_path / "wd"
+    wd.mkdir()
+    ref = _ref(wd)
+    assert cj.main(["intake", "sq-2", "--product", TITLE, "--workdir", str(wd)]) == 0
+    old = cj.load("sq-2")
+    old["photo"] = {"verdict": "clean", "file": ref}
+    args = ["new", "sq-2", "--mode", "hands", "--product", TITLE, "--link", "https://s.shopee.co.th/x", "--shots", "1",
+            "--ref", ref, "--workdir", str(wd)]
+    gate, cj.board_gate = cj.board_gate, lambda old, mode: {"answer": "clarify: ผ่าน + ฟิกกดเอง 📝", "answer_at": cj.iso()}
+    try:
+        cj.save(old)
+        assert cj.main([*args, "--model", "omni360"]) == 1
+        assert cj.main(args) == 0, capsys.readouterr()
+    finally:
+        cj.board_gate = gate
+    j = cj.load("sq-2")
+    assert j["production"] == "prompt" and cj.shot_model(j["shots"][0]) == "lite"
