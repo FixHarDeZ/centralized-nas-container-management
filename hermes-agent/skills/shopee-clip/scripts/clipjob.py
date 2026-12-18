@@ -3198,7 +3198,7 @@ def squat_board_check(j, model=None):
     """A hand-held board of a squat case cannot be an Omni one: the order / --model names Omni, or a shot is longer
     than Lite renders (its only buttons would be Omni)."""
     a = squat_hold(j)
-    if a and (model in OMNI or any(x > LITE_SECONDS for x in board_seconds(j))):
+    if a and (model in OMNI or any(x > LITE_SECONDS for x in plan_seconds(j, board_shots(j)))):
         raise Refused(squat_refusal(a))
 
 

@@ -186,9 +186,11 @@ def test_a_squat_board_for_omni_is_refused(cj, tmp_path, monkeypatch):
     for m in cj.OMNI:
         with pytest.raises(cj.Refused, match="--mode product"):
             cj.squat_board_check(j, m)
-    monkeypatch.setattr(cj, "board_seconds", lambda j: [10])          # over 8 s = no Lite button left
-    with pytest.raises(cj.Refused, match="Lite only"):
-        cj.squat_board_check(j)
+    # over 8 s = no Lite button left; the same seconds the question prices (board line, else the order's length)
+    for long in ({**j, "shots": [], "order": {"seconds": 10}}, {**j, "shots": [{**j["shots"][0], "seconds": 10}]}):
+        assert not any("Lite" in c for c in cj.approval_question(long)["choices"])
+        with pytest.raises(cj.Refused, match="Lite only"):
+            cj.squat_board_check(long)
     cj.squat_board_check({**j, "mode": "product"}, "omni360")
     monkeypatch.setenv(cj.SQUAT_OVERRIDE, "1")
     cj.squat_board_check(j, "omni360")
