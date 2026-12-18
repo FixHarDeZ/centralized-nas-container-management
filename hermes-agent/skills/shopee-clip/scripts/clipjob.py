@@ -4151,7 +4151,8 @@ def cmd_shots(j, spec_path):
     spec = shotbuild.load_spec(spec_path)
     n = len(j["shots"])
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
-    probs += shotbuild.outline_problems(spec, j.get("product"))
+    shape = ref_shape(j, shotbuild)
+    probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(spec, j.get("product"), shape)
     if "real_size" not in j:
         probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
                      "infographic — the photo gate reads it) or --unknown \"<why>\"; the spec's `size` words come from it")
@@ -4183,6 +4184,18 @@ def cmd_shots(j, spec_path):
             **({"warnings": warns} if warns else {}),
             **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": (shots_next(j) if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
+
+
+def ref_shape(j, shotbuild):
+    """The case's outline measured on its clean ref (refshape.py), for a phone / tablet case only; None = abstain."""
+    title, photo = j.get("product") or "", j.get("photo") or {}
+    if not (shotbuild.DEVICE_CASE_RE.search(title) and shotbuild.DEVICE_RE.search(title)):
+        return None
+    if photo.get("verdict") != "clean" or not os.path.exists(photo.get("file") or ""):
+        return None
+    import refshape
+    r = refshape.measure(photo["file"])
+    return r if r.get("aspect") else None
 
 
 def shots_next(j):

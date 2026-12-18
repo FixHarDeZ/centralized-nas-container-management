@@ -76,6 +76,48 @@ OUTLINE_RE = re.compile(
     r"[^.;]{0,25}?\b(?:as )?(?:wide|tall|long|high)\b"
     r"|\bas (?:wide|tall|long) as it is (?:tall|wide|long|high)\b"
     r"|\b(?:wider|taller|longer) than (?:it is )?(?:tall|wide|long)\b", re.I)
+# caspace-duo 12-18: a fraction was there but wrong (`about twice as tall as it is wide` = 0.5, ref 0.73) and the beats
+# said `tall slim … case` 4 times; Flow drew the tall slab again. With a measured ref (refshape.py) the fraction is read
+# back and compared. Only phrases pinned to the object itself are read (`… as wide as it is tall`): a loose `half as
+# wide` can be the camera bar.
+FRAC_WORDS = {"half": 1 / 2, "a half": 1 / 2, "one half": 1 / 2, "a third": 1 / 3, "one third": 1 / 3,
+              "two-thirds": 2 / 3, "two thirds": 2 / 3, "a quarter": 1 / 4, "one quarter": 1 / 4,
+              "three-quarters": 3 / 4, "three quarters": 3 / 4, "one and a half times": 1.5, "twice": 2.0,
+              "two times": 2.0, "three times": 3.0}
+SELF_OUTLINE_RE = re.compile(
+    r"\b(?:(" + "|".join(sorted((re.escape(k) for k in FRAC_WORDS), key=len, reverse=True)) + r")\s+)?"
+    r"as\s+(wide|tall|long|high)\s+as\s+it\s+is\s+(wide|tall|long|high)\b", re.I)
+SLAB_RE = re.compile(r"\btall,?\s+(?:and\s+)?(?:slim|slender|narrow|thin)\b|\b(?:slim|slender|narrow),?\s+tall\b|"
+                     r"\bstandard\s+(?:[\w-]+\s+){0,2}proportions\b|\btall\s+rectangular\b|\btall\s+slab\b|"
+                     r"\bnot\s+(?:wide|squat|short)\b", re.I)
+OUTLINE_TOL = 1.2       # written vs measured w/h, either way (two-thirds and three-quarters both pass at 0.73)
+OUTLINE_OVERRIDE = "OUTLINE_OK"   # the ref is shot at an angle / lying sideways: the measure does not apply
+# A part that moves on the product (a MagSafe ring, a kickstand, a lanyard): caspace-duo 12-18 — the ref shows the
+# ring standing open past the case's left edge, the spec said `firmly attached to the back (never floating or
+# detached)` and `without pulling or moving the ring`; Flow drew no ring, then a loose ring in her hand. Veo reads a
+# negated move as the move, and a pose the ref contradicts leaves it guessing.
+# trigger (title or anywhere in the spec, VO included): a word that only a MOVING part uses — a plain `MagSafe
+# magnetic ring` is a flat magnet print (iphone-duo hybrid), `RGB ring fans` are fans (advice-pc): no trigger
+PART_TRIGGER_RE = re.compile(r"ห่วง(?!ยาง)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|\bring[- ](?:holder|stand|grip)\b|"
+                             r"\b(?:finger|stand|holder|grip)[- ]ring\b|\bfinger\s+(?:grip|loop)\b", re.I)
+# once triggered, the part as the product lines name it (a bare `MagSafe ring` included)
+PART_RE = re.compile(r"\bring\b(?![- ](?:light|finger))|ห่วง(?!ยาง)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|"
+                     r"\bfinger\s+(?:grip|loop)\b", re.I)
+PART_ACTS_RE = re.compile(r"\b(?:hinged?|stands?|standing|open\w*|unfold\w*|fold\w*|flip\w*|swing\w*|swung|"
+                          r"rotat\w*|kick-?stand)\b|กาง|พับ|ตั้ง", re.I)    # a ring doing / holding any of these moves
+PART_NEG_RE = re.compile(r"\b(?:never|not|no|without|don'?t)\b[^.;]{0,40}?\b(?:mov|pull|detach|float|loose|open|fold|"
+                         r"touch|swing|fall|drop|flip|rotat|spin|twist)\w*", re.I)
+PART_POSE_RE = re.compile(r"\b(?:open|opened|unfolded|folded|closed|flat|flush|stands?|standing|upright|extended|"
+                          r"tucked|lies|lying|angled|tilted|propped|sticks?|sticking)\b", re.I)
+PART_ATTACH_RE = re.compile(r"\b(?:hinged|hinge|attached|mounted|pivots?|pivoting|joined|clipped|fixed|connected|"
+                            r"built\s+into|set\s+into|tied|threaded)\b|\b(?:on|at|into|in|along)\s+(?:the\s+)?"
+                            r"(?:back|rear|centre|center|middle|upper|lower|top|bottom|side|rim|edge|corner)", re.I)
+PART_OPEN_RE = re.compile(r"\b(?:open|opened|unfolded|extended|propped|swung\s+out|flipped\s+out|"
+                          r"stands?\s+(?:open|out)|standing\s+(?:open|out)|sticks?\s+out|sticking\s+out)\b", re.I)
+PART_MOVE_RE = re.compile(r"\b(?:unfold|open|fold|flip|rotat|swing|swivel|pull|spin|twist|pop)(?:s|es|ing)\b|"
+                          r"กาง|พับ|หมุน|ดึง", re.I)
+PART_PROTRUDE = 0.10    # measured on device-case refs: plain cases ≤ 0.02, caspace-duo's open ring 0.23
+PART_OVERRIDE = "PART_OK"
 # The subs are burned at y 700-835 = her chest (venita 11-16: the label sat under them 7 s). clip-prompt.md said so
 # since 11-16 and 5 of 5 hand-held specs of 12-09..13 still wrote "at chest height": a rule in prose only.
 CHEST_RE = re.compile(
@@ -208,19 +250,114 @@ def parts_problems(spec, title):
             "in `Product structure` (zentor 12-11: Flow drew one deep box, the 2nd tier never shown)"]
 
 
-def outline_problems(spec, title):
-    """A phone / tablet case whose product lines never state its outline -> one problem line, else []."""
+def _lines(spec, keys=("product",)):
+    out = []
+    for k in keys:
+        v = spec.get(k)
+        out += [str(x) for x in v] if isinstance(v, list) else ([str(v)] if v else [])
+    return out
+
+
+def _beats(spec):
+    return [str(x) for s in spec.get("shots") or [] for key in ("actions", "hands", "extra") for x in s.get(key) or []]
+
+
+def outline_values(text):
+    """-> [(phrase, w/h)] for every outline phrase pinned to the object itself ('… as wide as it is tall')."""
+    res = []
+    for m in SELF_OUTLINE_RE.finditer(text):
+        v = FRAC_WORDS[m.group(1).lower()] if m.group(1) else 1.0
+        d1, d2 = m.group(2).lower(), m.group(3).lower()
+        if (d1 == "wide") == (d2 == "wide"):
+            continue
+        res.append((m.group(0), v if d1 == "wide" else 1 / v))
+    return res
+
+
+def outline_problems(spec, title, shape=None):
+    """A phone / tablet case whose product lines never state its outline, or (with a measured ref, refshape.py)
+    state a different one -> problem lines, else []."""
     if not (DEVICE_CASE_RE.search(title or "") and DEVICE_RE.search(title or "")):
         return []
-    text = " ".join(str(x) for x in spec.get("product") or []) + " " + str(spec.get("size") or "")
-    if OUTLINE_RE.search(text):
+    text = " ".join(_lines(spec, ("product", "size")))
+    if not OUTLINE_RE.search(text):
+        return ["a phone / tablet case: no product line states its outline, so Flow draws the phone it knows (a tall "
+                "slab; caspace 12-17, iPhone Duo: gen 1 too tall, one re-gen). Measure the case's width ÷ height on the "
+                "front-on ref and write it in words in `Product structure` (`about three-quarters as wide as it is tall`, "
+                "`about half as wide as it is tall`), then name each part that differs from a plain slab phone (a hinge "
+                "spine along one long side, a stepped corner, how much of the width the camera bar covers). No digits, "
+                "and not `nearly square` unless it measures square (templates/clip-prompt.md → Outline of a case)"]
+    m = (shape or {}).get("aspect")
+    if not m or os.environ.get(OUTLINE_OVERRIDE):
         return []
-    return ["a phone / tablet case: no product line states its outline, so Flow draws the phone it knows (a tall "
-            "slab; caspace 12-17, iPhone Duo: gen 1 too tall, one re-gen). Measure the case's width ÷ height on the "
-            "front-on ref and write it in words in `Product structure` (`about three-quarters as wide as it is tall`, "
-            "`about half as wide as it is tall`), then name each part that differs from a plain slab phone (a hinge "
-            "spine along one long side, a stepped corner, how much of the width the camera bar covers). No digits, "
-            "and not `nearly square` unless it measures square (templates/clip-prompt.md → Outline of a case)"]
+    import refshape
+    want = f"`{refshape.words(m)}`"
+    probs = []
+    vals = outline_values(text)
+    if not vals:
+        probs.append(f"the case's ref measures w/h ≈ {m:.2f} = {want}; write the outline in that form in `Product "
+                     "structure` and `size` (a comparison alone, `taller than it is wide`, lets Flow draw the tall slab)")
+    bad = list(dict.fromkeys(f"`{p}` (= {v:.2f})" for p, v in vals if max(v, m) / min(v, m) > OUTLINE_TOL))
+    if bad:
+        probs.append(f"outline written as {', '.join(bad)} but the case's ref measures w/h ≈ {m:.2f} = {want} "
+                     "(caspace-duo 12-18: `twice as tall as it is wide` on a 0.73 case = a tall slab on screen). Write "
+                     f"{want} in `Product structure` and `size`")
+    if m >= 0.65:
+        hits = sorted({h.group(0).lower() for t in [text, *_beats(spec)] for h in SLAB_RE.finditer(t)})
+        if hits:
+            probs.append(f"slab words on a case whose ref measures w/h ≈ {m:.2f}: {' / '.join(f'`{h}`' for h in hits)} — each one pulls "
+                         "Flow back to a tall phone; use the case's own outline words (`compact`, `short and wide`, "
+                         f"{want})")
+    if probs:
+        probs[-1] += (f" (templates/clip-prompt.md → Outline of a case; a ref shot at an angle or lying sideways: "
+                      f"{OUTLINE_OVERRIDE}=1)")
+    return probs
+
+
+def _near(text, a_re, b_re, gap=80):
+    a = [m.span() for m in a_re.finditer(text)]
+    return [m.group(0) for m in b_re.finditer(text)
+            if any(s - gap <= m.end() and m.start() <= e + gap for s, e in a)]
+
+
+def part_problems(spec, title, shape=None):
+    """A product with a part that moves (ring / kickstand / lanyard) -> problem lines, else [].
+    The part gets one positive pose line (where it joins the product, the pose it holds, the same as the ref); no
+    negated move next to it; a beat that moves it carries a DIRECTION lock; a ref where the part stands out of the
+    outline (refshape protrude) means the pose is that open one."""
+    if os.environ.get(PART_OVERRIDE):
+        return []
+    prod = _lines(spec, ("product", "size"))
+    allt = (title or "") + " " + json.dumps(spec, ensure_ascii=False)
+    if not (PART_TRIGGER_RE.search(allt) or _near(allt, PART_RE, PART_ACTS_RE, 50)):
+        return []
+    probs = []
+    beats = _beats(spec)
+    negs = sorted({n for t in prod + beats for n in _near(t, PART_RE, PART_NEG_RE)})
+    if negs:
+        probs.append(f"a negated move next to the moving part ({'; '.join(negs)}): Veo reads `never floating` / "
+                     "`without moving the ring` as the move (caspace-duo 12-18: the ring came and went, then floated in "
+                     "her hand). Say what it IS: `the white ring stands open at the upper-left, joined to the case at "
+                     "its rim, rigid, at the same angle in every frame`")
+    pose = [x for x in prod if PART_RE.search(x) and PART_POSE_RE.search(x) and PART_ATTACH_RE.search(x)]
+    p = (shape or {}).get("protrude") or 0
+    seen = (f" — this ref shows it standing out ≈{p:.0%} past the {shape.get('side')} edge, i.e. open"
+            if p >= PART_PROTRUDE else "")
+    if not pose:
+        probs.append("the moving part (ring / kickstand / lanyard) has no product line that says where it joins the "
+                     "product AND the pose it holds as the ref shows it (`hinged at …`, `stands open …`, `folded flat "
+                     f"into …`){seen}; without it Flow guesses, and a ring left to guess comes off the case")
+    if p >= PART_PROTRUDE and pose and not any(PART_OPEN_RE.search(x) for x in pose):
+        probs.append(f"the ref shows a part standing out ≈{p:.0%} past the {shape.get('side')} edge of the outline (an "
+                     "open ring / kickstand), but the pose line does not describe it open: write it open where the ref "
+                     "has it, or pick a ref where it is folded")
+    moves = sorted({mv for t in beats for mv in _near(PART_NEG_RE.sub(" ", t), PART_RE, PART_MOVE_RE, 60)})
+    if moves and "DIRECTION (critical" not in json.dumps(spec, ensure_ascii=False):
+        probs.append(f"a beat moves the part ({', '.join(moves)}) with no `DIRECTION (critical — …)` lock naming the "
+                     "pivot and the start / end poses (templates/clip-prompt.md → Motion direction)")
+    if probs:
+        probs[-1] += f" (templates/clip-prompt.md → Moving parts; {PART_OVERRIDE}=1 when the word is not a moving part)"
+    return probs
 
 
 def style_word_hits(text, blocks=None):
