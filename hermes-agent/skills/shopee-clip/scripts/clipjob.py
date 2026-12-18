@@ -975,8 +975,10 @@ def credits_load():
 # main account; 📝 = Fix says main / free with the delivery buttons (free = not counted, unanswered = counted as main).
 # The budget spreads what is left over the days to the reset, and every 🤖 delivery re-reads the balance live.
 BKK = dt.timezone(dt.timedelta(hours=7))
-CREDIT_PLAN = {"reset_day": 6, "reset_time": "21:16", "refill": 1000, "refill_mode": "add", "daily_free": 50,
-               "day_start": "07:00"}
+# Fix 2026-12-18 (later): the 6th puts the pool BACK to 1000 (set, not add); the daily 50 arrive ~21:00-22:00, so the
+# credit day starts with the monthly reset's 21:16 (the 12-14..12-18 drop fits 21:xx and 07:00 alike: 52 vs 54).
+CREDIT_PLAN = {"reset_day": 6, "reset_time": "21:16", "refill": 1000, "refill_mode": "set", "daily_free": 50,
+               "day_start": "21:16"}
 ACCOUNT_BTN = {"main": "💳 บัญชีหลัก", "free": "🆓 บัญชีฟรี"}
 ACCOUNT_RE = re.compile(r"^(💳 บัญชีหลัก|🆓 บัญชีฟรี) · ([a-z0-9][a-z0-9-]{0,40})$")
 FLOW_CREDITS_PY = os.environ.get("CLIPJOB_FLOW_CREDITS", "/opt/data/skills/flow-driver/scripts/flow_credits.py")
@@ -1107,8 +1109,8 @@ def credits_estimate(c=None, t=None):
 
 
 def credits_budget(c=None, t=None):
-    """Today's share (Fix's formula): the pool at the start of the credit day / days left to the reset (both ends
-    counted: the reset day is usable until 21:16) + the daily free credits. -> None with no reading."""
+    """Today's share (Fix's formula): the pool at the start of the credit day / the credit days that start before the
+    reset + the daily free credits. -> None with no reading."""
     c = c if c is not None else credits_load()
     t = now() if t is None else t
     est = credits_estimate(c, t)
@@ -1120,7 +1122,7 @@ def credits_budget(c=None, t=None):
     start = max([day0, *resets_between(day0, t, plan)])
     rows = credit_rows(day0, t)
     today = _main_spend([r for r in rows if r["t"] >= start])
-    days = round((day_start(nr, plan) - day0) / 86400) + 1
+    days = max(1, math.ceil((nr - day0) / 86400))        # credit days that start before the reset
     share = (est["balance"] + pool_used(rows, start, t, plan)) // days
     per_day = share + plan["daily_free"]
     return {**est, "next_reset": dt.datetime.fromtimestamp(nr, BKK).isoformat(timespec="minutes"), "days": days,
@@ -1133,7 +1135,8 @@ def budget_text(b):
     nr = dt.datetime.fromisoformat(b["next_reset"])
     over = b["left_today"] < 0
     return (f"💳 ใช้ได้วันละ ≈{b['per_day']} (ฟรี {b['daily_free']} + บัญชีหลัก {b['share']}) ถึงรีเซ็ต "
-            f"{_th_date(nr.date().isoformat())} {nr:%H:%M} (อีก {b['days']} วัน) · วันนี้ใช้ {b['today']} → "
+            f"{_th_date(nr.date().isoformat())} {nr:%H:%M} (อีก {b['days']} วัน) · รอบนี้ (ตั้งแต่ {b['day_start']}) "
+            f"ใช้ {b['today']} → "
             + (f"⚠️ เกินแล้ว {-b['left_today']}" if over else f"เหลือ {b['left_today']}")
             + (f" · 📝 ยังไม่ระบุบัญชี {len(b['unknown'])} งาน ≈{b['unknown_credits']} (ยังไม่นับ)" if b["unknown"] else ""))
 
@@ -1169,6 +1172,10 @@ def credits_set(balance, read=None, reset=None, src="", t=None):
     return cur
 
 
+def refill_word(plan):
+    return f"+{plan['refill']}" if plan["refill_mode"] == "add" else f"เป็น {plan['refill']}"
+
+
 def credits_line(c=None, t=None):
     """The board's 💳 line, verbatim: the estimate, the last reading, then today's budget."""
     c = c if c is not None else credits_load()
@@ -1177,7 +1184,7 @@ def credits_line(c=None, t=None):
     b = credits_budget(c, t)
     return (f"เครดิตที่เหลือจากบัญชี Flow: ≈{b['balance']} (อ่าน {c['balance']} เมื่อ {_th_date(c['read'])}"
             + (f" · หลังอ่านหักไป ≈{b['pool_spent']}" if b["pool_spent"] else "")
-            + "".join(f" · รีเซ็ต {_th_date(r)} +{credits_plan(c)['refill']} ยังไม่ได้อ่านสด" for r in b["refills"])
+            + "".join(f" · รีเซ็ต {_th_date(r)} {refill_word(credits_plan(c))} ยังไม่ได้อ่านสด" for r in b["refills"])
             + ")\n" + budget_text(b))
 
 
@@ -1193,9 +1200,9 @@ def credits_plan_set(pairs):
             raise Refused(f"--plan takes KEY=VALUE with KEY in {', '.join(CREDIT_PLAN)}")
         if k == "refill_mode" and v not in ("add", "set"):
             raise Refused("refill_mode is add (the refill lands on top of what is left) or set (back to the refill)")
-        if k == "reset_time" and not re.fullmatch(r"\d{1,2}:\d{2}", v):
-            raise Refused("reset_time is HH:MM")
-        plan[k] = v if k in ("refill_mode", "reset_time") else int(v)
+        if k in ("reset_time", "day_start") and not re.fullmatch(r"\d{1,2}:\d{2}", v):
+            raise Refused(f"{k} is HH:MM")
+        plan[k] = v if k in ("refill_mode", "reset_time", "day_start") else int(v)
     c["plan"] = plan
     tmp = CREDITS_FILE + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
@@ -1205,17 +1212,17 @@ def credits_plan_set(pairs):
 
 
 def daily_credit_text(t=None):
-    """The morning message (cron 07:05, right after the credit day turns): yesterday against its share, today's share, how
-    old the last live read is. '' = no reading."""
+    """The cron message right after the credit day turns (21:20): the day that ended against its share, the new day's
+    share, how old the last live read is. '' = no reading."""
     c = credits_load()
     t = now() if t is None else t
     b = credits_budget(c, t)
     if not b:
         return ""
     y = credits_budget(c, day_start(t, credits_plan(c)) - 1)
-    lines = [f"💳 เครดิต Flow บัญชีหลัก ≈{b['balance']} (วันนับ {b['day_start']} ถึง {b['day_start']})", budget_text(b)]
+    lines = [f"💳 เครดิต Flow บัญชีหลัก ≈{b['balance']} (วันเครดิตนับ {b['day_start']} ถึง {b['day_start']})", budget_text(b)]
     if y:
-        lines.append(f"เมื่อวานใช้ {y['today']} จากงบ {y['per_day']} → "
+        lines.append(f"รอบที่แล้วใช้ {y['today']} จากงบ {y['per_day']} → "
                      + (f"เกิน {-y['left_today']}" if y["left_today"] < 0 else f"เหลือ {y['left_today']}"))
     age = (dt.datetime.fromtimestamp(t, BKK).date() - dt.date.fromisoformat(c["read"])).days
     if age >= 3:

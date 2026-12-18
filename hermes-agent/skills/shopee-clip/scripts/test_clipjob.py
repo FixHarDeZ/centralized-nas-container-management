@@ -2612,8 +2612,9 @@ def test_credits_line_says_a_passed_reset_is_unread(tmp_path, monkeypatch):
     cj.credits_set(144, "2026-11-26", "2026-11-29", "board 11-26")
     t = cj._epoch("2026-12-05T09:00:00+07:00")
     line = cj.credits_line(t=t)                  # Fix 2026-12-18: the refill is added, not left "unread"
-    assert line.startswith("เครดิตที่เหลือจากบัญชี Flow: ≈1144 (อ่าน 144 เมื่อ 26 พ.ย. · รีเซ็ต 29 พ.ย. +1000 ยังไม่ได้อ่านสด)\n")
-    assert "ใช้ได้วันละ ≈95 (ฟรี 50 + บัญชีหลัก 45) ถึงรีเซ็ต 29 ธ.ค. 21:16 (อีก 25 วัน) · วันนี้ใช้ 0 → เหลือ 95" in line
+    assert line.startswith("เครดิตที่เหลือจากบัญชี Flow: ≈1000 (อ่าน 144 เมื่อ 26 พ.ย. · รีเซ็ต 29 พ.ย. เป็น 1000 ยังไม่ได้อ่านสด)\n")
+    assert ("ใช้ได้วันละ ≈90 (ฟรี 50 + บัญชีหลัก 40) ถึงรีเซ็ต 29 ธ.ค. 21:16 (อีก 25 วัน) · รอบนี้ (ตั้งแต่ 21:16) ใช้ 0 "
+            "→ เหลือ 90") in line
 
 
 def test_credits_line_subtracts_what_was_billed_after_the_read(tmp_path, monkeypatch):
@@ -2629,7 +2630,7 @@ def test_credits_line_subtracts_what_was_billed_after_the_read(tmp_path, monkeyp
     t = cj._epoch("2026-12-05T12:00:00+07:00")
     assert cj.credits_line(t=t) == ("เครดิตที่เหลือจากบัญชี Flow: ≈230 (อ่าน 260 เมื่อ 5 ธ.ค. · หลังอ่านหักไป ≈30)\n"
                                     "💳 ใช้ได้วันละ ≈60 (ฟรี 50 + บัญชีหลัก 10) ถึงรีเซ็ต 29 ธ.ค. 21:16 (อีก 25 วัน) "
-                                    "· วันนี้ใช้ 80 → ⚠️ เกินแล้ว 20")
+                                    "· รอบนี้ (ตั้งแต่ 21:16) ใช้ 80 → ⚠️ เกินแล้ว 20")
     cj.credits_set(200, src="Fix")
     assert cj.credits_load()["reset"] == "2026-12-29" and cj.credits_load()["history"][-1]["balance"] == 260
 
@@ -3984,12 +3985,14 @@ def test_the_refill_lands_at_21_16_on_the_6th_not_at_midnight(tmp_path, monkeypa
     cj.credits_set(100, src="Fix", t=E("2027-01-05T10:00:00+07:00"))
     b = cj.credits_budget(t=E("2027-01-06T21:15:00+07:00"))
     assert (b["balance"], b["days"], b["next_reset"]) == (100, 1, "2027-01-06T21:16+07:00")
-    b = cj.credits_budget(t=E("2027-01-06T21:17:00+07:00"))
-    assert (b["balance"], b["refills"], b["next_reset"], b["days"]) == (1100, ["2027-01-06"], "2027-02-06T21:16+07:00", 32)
-    cj.credits_plan_set(["refill_mode=set"])
-    assert cj.credits_budget(t=E("2027-01-06T21:17:00+07:00"))["balance"] == 1000
-    cj.credits_plan_set(["reset_time=20:00"])
-    assert cj.credits_budget(t=E("2027-01-06T20:30:00+07:00"))["balance"] == 1000
+    b = cj.credits_budget(t=E("2027-01-06T21:17:00+07:00"))      # Fix: the 6th puts it back to 1000
+    assert (b["balance"], b["refills"], b["next_reset"], b["days"]) == (1000, ["2027-01-06"], "2027-02-06T21:16+07:00", 31)
+    cj.credits_plan_set(["refill_mode=add"])
+    assert cj.credits_budget(t=E("2027-01-06T21:17:00+07:00"))["balance"] == 1100
+    cj.credits_plan_set(["reset_time=20:00", "day_start=20:00"])
+    assert cj.credits_budget(t=E("2027-01-06T20:30:00+07:00"))["balance"] == 1100
+    with pytest.raises(cj.Refused):
+        cj.credits_plan_set(["day_start=9pm"])
     with pytest.raises(cj.Refused):
         cj.credits_plan_set(["refill_mode=maybe"])
 
@@ -3999,7 +4002,9 @@ def test_spend_before_the_reset_leaves_the_old_pool_and_today_starts_at_the_rese
                                          _billed("b", "2027-01-06T22:00:00+07:00", 10)])
     cj.credits_set(100, src="Fix", t=E("2027-01-06T08:00:00+07:00"))
     b = cj.credits_budget(t=E("2027-01-06T23:00:00+07:00"))
-    assert b["balance"] == 100 - 10 + 1000 - 10 and b["today"] == 10     # 20:00 = old month past the free 50
+    assert b["balance"] == 1000 and b["today"] == 10                    # set: what the old month did is gone
+    cj.credits_plan_set(["refill_mode=add"])
+    assert cj.credits_budget(t=E("2027-01-06T23:00:00+07:00"))["balance"] == 100 - 10 + 1000   # 60 - the free 50
 
 
 def test_a_free_account_job_is_not_counted_and_an_unanswered_one_is(tmp_path, monkeypatch):
@@ -4062,8 +4067,8 @@ def test_the_morning_line_says_yesterday_against_its_share(tmp_path, monkeypatch
     _credit_desk(tmp_path, monkeypatch, [_billed("a", "2026-12-17T15:00:00+07:00", 60)])
     cj.credits_set(600, src="live read", t=E("2026-12-17T00:10:00+07:00"))
     text = cj.daily_credit_text(t=E("2026-12-18T08:00:00+07:00"))
-    assert text.splitlines()[0] == "💳 เครดิต Flow บัญชีหลัก ≈590 (วันนับ 07:00 ถึง 07:00)"
-    assert "เมื่อวานใช้ 60 จากงบ 78 → เหลือ 18" in text                       # 50 free + 600 / 21 days = 78
+    assert text.splitlines()[0] == "💳 เครดิต Flow บัญชีหลัก ≈590 (วันเครดิตนับ 21:16 ถึง 21:16)"
+    assert "รอบที่แล้วใช้ 60 จากงบ 78 → เหลือ 18" in text                     # 50 free + 600 / 21 days = 78
     assert "อ่านสดล่าสุด" not in text
     assert "อ่านสดล่าสุด 17 ธ.ค. (4 วันก่อน)" in cj.daily_credit_text(t=E("2026-12-21T08:00:00+07:00"))
 
@@ -4077,5 +4082,5 @@ def test_the_daily_free_credits_replay_the_live_drop_of_12_14_to_12_18(tmp_path,
     _credit_desk(tmp_path, monkeypatch, jobs)
     cj.credits_set(761, src="live read", t=E("2026-12-14T16:22:15+07:00"))
     est = cj.credits_estimate(t=E("2026-12-15T18:00:00+07:00"))
-    # credit day from 12-14 07:00 holds 23:07 + 01:09 = 16 (free); the day from 12-15 07:00 holds 10 x 8 = 80 -> 30
-    assert est["balance"] == 761 - 30 and est["spent"] == 96
+    # the credit day 12-14 21:16 -> 12-15 21:16 holds all 12 renders = 96 -> 46 past the free 50
+    assert est["balance"] == 761 - 46 and est["spent"] == 96
