@@ -58,7 +58,7 @@
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
 - Edit `shots.json` with a small JSON rewrite in the terminal. A strap, lanyard, ring or hinge needs its own `product` line: where
   it joins the body + the pose the ref shows (`attached at the top end, hanging straight down`), or the spec is refused.
-- 🧑: the product beside the cheek at shoulder height, never chest height (sub band). Exactly ONE `hands` row per `action`.
+- 🧑: the product beside the cheek at shoulder height, never chest height (sub band). Write it so in the FIRST draft of every action line: each refusal costs a rewrite and a rerun. Exactly ONE `hands` row per `action`.
 - A packed prompt is refused by plain `pack`: rebuild with `shots`, then `clipjob.py pack <job> --shot K` (never
   hand-edit `shot<K>.txt`). `--shot` re-sends a changed ref itself; a NEW ref file (a crop) goes with `--ref <file>`.
 
@@ -79,3 +79,6 @@
 - A gate's constant is never edited to let a file through (samsung-g31h 12-17 edited `MIN_KBPS` and restored it): stop
   and report the gate line; a wrong gate is fixed in the repo. The bitrate check now stops only a file Fix sent through
   Telegram; your own 🤖 download gets a note (`probe.info`), not a flag.
+- **`photo --use` runs BEFORE any question about what the picture shows.** The gateway refuses a `clarify` about the picture while the
+  job has no `ref1.jpg`, and vision can read another product type than the listing (markura-blower 12-19: a blower read as a
+  flashlight). A real mismatch = ONE question after it, both names as buttons, never a silent pick; his «ใช้รูปนี้» ends it.
