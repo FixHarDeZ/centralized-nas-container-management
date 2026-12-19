@@ -73,7 +73,8 @@ and `hook_id: "pft-N"`.
   ```
   - `ok:false` because of `missing_tokens` means the video shows a different or unnamed model. Do not use it.
   - `official:false` means a third-party upload (reviewer, reseller). Do not use it. It is someone
-    else's work, and their voice is on it.
+    else's work, and their voice is on it. Exception: `rehost:true` = a Dailymotion copy of the official film (Fix
+    2026-12-19): fine when the whole film is there and no uploader's mark sits on it.
   - Title and description can be generic ("XR glasses"), so a pass is necessary but not sufficient. Also
     vision-check 2–3 frames against Fix's listing photos: shape, logo, ports, colour.
   - **A variant question is settled against the BRAND'S OWN render of the exact model, not by counting parts in

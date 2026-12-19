@@ -212,7 +212,18 @@ def load_msgs(n=200):          # a busy turn writes ~80 rows in 35 min; 60 lost 
         c.close()
 
 
+def sweep_taps():
+    """His 💳 / 🆓 taps nothing stored (sent while a turn ran): clipjob answers them itself, this cron prints nothing."""
+    try:
+        sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), SKILL_SCRIPTS]
+        import clipjob
+        clipjob.account_sweep()
+    except (Exception, SystemExit) as e:                        # read_token exits without a token
+        print(f"clip_heartbeat taps: {e}", file=sys.stderr)
+
+
 def main():
+    sweep_taps()                                                # before the open-job check: a tap is for a finished job
     try:
         jobs = []
         for p in glob.glob(os.path.join(JOBS, "*.json")):

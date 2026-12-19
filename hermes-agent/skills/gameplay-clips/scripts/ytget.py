@@ -12,11 +12,17 @@ seconds apart then fetched both files). So: up to TRIES calls, pauses PAUSE, def
 android_vr only has 360p: enough for windows.py. The result then says low=true: measure with it, and fetch again with
 --hd before cutting.
 
+But a bad hour exists: itdd 2026-12-19 was refused 24 of 24 over three `get` runs (~17 min), then a Dailymotion copy of the
+same trailer came down on the first try in 40 s. So once a YouTube call ends blocked, every YouTube target gets only
+TRIES_AFTER_BLOCK tries for BLOCK_S (any job; a YouTube call that works lifts it) and the next source is Steam, then Dailymotion.
+A re-host of the official trailer on somebody else's channel is fine (Fix 2026-12-19).
+
 Run `get` in the terminal with timeout 600; it stops itself before that. Prints one JSON line. exit 0 = have it, 3 = blocked
 after every try (recorded: `clipjob.py wait` and ask-gate read it), 4 = this video is gone for us (age gate, private, region)
 = take another official source, 2 = another error. Never cookies: a Google session does not go into this box.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -30,6 +36,9 @@ TRIES = 8
 PAUSE = (0, 5, 10, 20, 30, 45, 60, 75)      # seconds before try n: ~4 min of pauses, all in
 DEADLINE_S = 480                            # no new try after this (the terminal's foreground cap is 600 s)
 CALL_S = 420                                # one download
+TRIES_AFTER_BLOCK = 2                       # one per client: enough to see that the bad hour is over
+BLOCK_S = 3600
+YT_RE = re.compile(r"youtube\.com|youtu\.be|youtube-nocookie\.com|^ytsearch", re.I)
 BOT_RE = re.compile(r"not a bot|HTTP Error 429|Too Many Requests|HTTP Error 403", re.I)
 GONE_RE = re.compile(r"confirm your age|age.restricted|private video|video (?:is )?(?:unavailable|not available)|has been removed|"
                      r"members.only|not available in your country|account (?:associated|has been) (?:with this video )?terminated", re.I)
@@ -57,6 +66,24 @@ def record(row):
         pass
 
 
+def yt_blocked(now):
+    """True when YouTube's last finished answer, at most BLOCK_S old, was a block (whatever the job: it is this box's IP)."""
+    try:
+        with open(LOG, encoding="utf-8") as f:
+            lines = f.readlines()[-50:]
+    except OSError:
+        return False
+    for ln in reversed(lines):
+        try:
+            r = json.loads(ln)
+            at = datetime.datetime.strptime(r["at"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
+            if YT_RE.search(r["target"]) and r["result"] in ("ok", "blocked"):
+                return r["result"] == "blocked" and 0 <= now - at <= BLOCK_S
+        except (ValueError, KeyError, TypeError):
+            continue
+    return False
+
+
 def job_here():
     """The job whose workdir this runs in ('' = not inside one)."""
     rel = os.path.relpath(os.path.realpath(os.getcwd()), os.path.realpath(WORK))
@@ -73,10 +100,13 @@ def call(args, timeout):
 
 
 def run(args, target, kind, job="", have=lambda out: bool(out.strip()), clients=CLIENTS, tries=TRIES, deadline=DEADLINE_S,
-        call_s=CALL_S, sleep=time.sleep, clock=time.monotonic):
+        call_s=CALL_S, sleep=time.sleep, clock=time.monotonic, wall=time.time):
     """yt-dlp <args> <target> until it works. -> {"result", "tries", "stdout", "error", "client"}; every finished call is
     logged. An unknown error gets two tries, a dead video one."""
     t0, errors, n = clock(), 0, 0
+    if YT_RE.search(target) and yt_blocked(wall()):
+        tries = min(tries, TRIES_AFTER_BLOCK)
+        print(f"YouTube refused this box within the hour: {tries} tries only", file=sys.stderr)
     res = {"result": "error", "error": "", "stdout": "", "client": ""}
     while n < tries:
         pause = PAUSE[min(n, len(PAUSE) - 1)]
@@ -103,8 +133,9 @@ def run(args, target, kind, job="", have=lambda out: bool(out.strip()), clients=
 
 
 NEXT = {
-    "blocked": ("YouTube refused every try. It is per request, so first the other official sources, each through ytget (another upload, "
-                "the brand page's mp4, Steam). All of them blocked = `clipjob.py to-presenter {job} --why \"…\"`, no question to Fix"),
+    "blocked": ("leave YouTube now (for the next hour it gets 2 tries a call). In this order: Steam's own trailer / the brand page's mp4, "
+                "then the same official trailer on Dailymotion, any channel (`web_search \"<title>\" trailer dailymotion`, then ytget get "
+                "<url>; footage-sourcing.md). None of them has it = `clipjob.py to-presenter {job} --why \"…\"`, no question to Fix"),
     "gone": "this upload cannot be fetched from here (age gate / private / region): another official upload or Steam, no retry",
     "error": "read `error`; a wrong option is yours to fix, anything else = another official source"}
 EXIT = {"ok": 0, "blocked": 3, "gone": 4, "error": 2}

@@ -29,7 +29,14 @@ Hermes' 30 s cap although its subprocess timeout is 4-8 s. Hermes fails a ``pre_
 tool was refused for ~1 min and the turn gate spent its nudges on it. Each gate now runs on a worker with a hard wall
 clock (WALL_S): past it the call runs (fail open) and the hook still returns in time. A gate over SLOW_S is logged
 with its time. The turn gate waits out such a block (``retry``) instead of nudging into it.
+
+2026-12-19: Fix: "ปุ่ม 💳/🆓 ให้บันทึกทันที". Two taps were lost because only an LLM turn stored them (tplink: /new 4 s later;
+dahua: sent while a turn ran). ``pre_gateway_dispatch`` now gives a 💳 / 🆓 tap to ``clipjob.py account-tap``, which stores it and
+answers him; the message is dropped (``skip``) only when both happened, so any failure goes to IU as before. Hermes does
+not call that hook for a message sent while a turn runs, so every Telegram turn end (and clip_heartbeat.py, every 5 min)
+runs ``clipjob.py account-sweep``, which reads such taps back from state.db.
 """
+import asyncio
 import concurrent.futures
 import glob
 import json
@@ -49,6 +56,9 @@ TURN_DELAY_S = float(os.environ.get("CLIP_TURN_DELAY_S", "12"))
 WALL_S = 5.0               # the hook's own deadline for tool-gate (vision / ask: their timeout + 1); Hermes' cap is 30
 SLOW_S = 2.0               # tool-gate takes ~0.35 s idle: anything over this is logged
 _POOL = concurrent.futures.ThreadPoolExecutor(max_workers=4, thread_name_prefix="clip-gate")
+TAP_WALL_S = 10.0          # Hermes puts no cap on pre_gateway_dispatch: past this IU gets the tap
+SWEEP_DELAY_S = 2.0        # the turn's last rows reach state.db first
+TAPS = ("💳 บัญชีหลัก · ", "🆓 บัญชีฟรี · ")
 WORK_TOOLS = ("terminal", "execute_code", "write_file", "patch")
 log = logging.getLogger("hermes_plugins.clip_vision_gate")
 _cache = {"mtime": None, "open": False}
@@ -56,7 +66,49 @@ _cache = {"mtime": None, "open": False}
 
 def register(ctx):
     ctx.register_hook("pre_tool_call", _pre_tool_call)
-    ctx.register_hook("on_session_end", lambda **kw: _on_turn_end(ctx, **kw))
+    ctx.register_hook("on_session_end", lambda **kw: (_sweep_taps(**kw), _on_turn_end(ctx, **kw))[1])
+    ctx.register_hook("pre_gateway_dispatch", _on_message)
+
+
+async def _on_message(event=None, **_kwargs):
+    """A 💳 / 🆓 tap is stored and answered here, with no LLM turn. Every other message returns at once. This runs before
+    the gateway's auth: clipjob refuses a chat or a sender that is not Fix's."""
+    try:
+        text = (getattr(event, "text", None) or "").strip()
+        if not text.startswith(TAPS):
+            return None
+        src = event.source
+        if getattr(src.platform, "value", src.platform) != "telegram":
+            return None
+        cmd = ("account-tap", "--text", text, "--chat", str(src.chat_id), "--user", str(src.user_id))
+        res = await asyncio.wait_for(asyncio.get_running_loop().run_in_executor(_POOL, lambda: _clipjob(*cmd)), TAP_WALL_S)
+        if res.get("told"):
+            log.info("account tap: %s = %s stored", res.get("job"), res.get("account"))
+            return {"action": "skip", "reason": "clip account tap stored"}
+        log.warning("account tap: not finished, IU gets it: %s", res)
+    except Exception:  # fail open (the wall clock too): IU runs `decide` on it
+        log.warning("account tap failed, IU gets it", exc_info=True)
+    return None
+
+
+def _sweep_taps(platform="", **_kwargs):
+    """After every Telegram turn, open job or not (an account tap is for a finished one); never blocks the turn's end."""
+    try:
+        if platform == "telegram":
+            threading.Thread(target=_sweep_now, args=(), name="clip-tap-sweep", daemon=True).start()
+    except Exception:  # fail open: the turn gate runs after this
+        log.warning("account sweep not started", exc_info=True)
+    return None
+
+
+def _sweep_now():
+    try:
+        time.sleep(SWEEP_DELAY_S)
+        res = _clipjob("account-sweep")
+        if res.get("swept") or res.get("error"):
+            log.info("account sweep: %s", res)
+    except Exception:  # fail open: the 5-minute cron sweeps too
+        log.warning("account sweep failed", exc_info=True)
 
 
 def _job_open():

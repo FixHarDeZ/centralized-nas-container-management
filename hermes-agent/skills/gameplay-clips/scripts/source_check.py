@@ -9,13 +9,15 @@ Usage:
   --model   tokens that must ALL appear in the title or description (case/space/hyphen-insensitive:
             "Pro 2 XR" matches "Pro2 XR" and "PRO-2-XR")
   --brand   the channel name (or uploader) must contain it -> official=true; otherwise official=false
-            and the video is a third-party upload (reviewers, resellers) = do not use without Fix's OK
+            and the video is a third-party upload (reviewers, resellers) = do not use without Fix's OK.
+            One exception (Fix 2026-12-19): a Dailymotion copy of the official trailer / film -> rehost=true, ok
   --search  instead of one url, list the first results of a yt-dlp search with a verdict each
 
 Prints JSON; exit 0 = model matches and official, 3 = mismatch or not official, 2 = error (`result` blocked = YouTube refused
 every try of ytget.py, which says nothing about the video).
 A pass is necessary, not sufficient: still vision-check frames for the model (badge, shape, ports)
-against Fix's listing photos — titles can be generic ("VITURE XR glasses").
+against Fix's listing photos — titles can be generic ("VITURE XR glasses"). A rehost: also check that it is the whole official
+film (its own title card), with no uploader's mark over it.
 """
 import argparse
 import json
@@ -27,6 +29,10 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ytget  # (the retries: a bot check is per request, never an answer about the video)
 
 
+REHOST_RE = re.compile(r"trailer|teaser|official|launch film|commercial|announcement|ตัวอย่าง|โฆษณา", re.I)
+OWN_WORK_RE = re.compile(r"\breview|unbox|hands[- ]?on|reaction|walkthrough|let'?s play|longplay|รีวิว|แกะกล่อง", re.I)
+
+
 def norm(s):
     return re.sub(r"[^0-9a-z฀-๿]+", "", (s or "").lower())
 
@@ -36,7 +42,10 @@ def verdict(meta, models, brand=None):
     missing = [m for m in models if norm(m) not in text]
     who = f"{meta.get('channel') or ''} {meta.get('uploader') or ''}"
     official = bool(brand) and norm(brand) in norm(who)
-    return {"ok": not missing and official, "title": meta.get("title"), "channel": meta.get("channel") or meta.get("uploader"),
+    title = meta.get("title") or ""
+    rehost = (not official and "dailymotion.com" in (meta.get("webpage_url") or "") and bool(REHOST_RE.search(title))
+              and not OWN_WORK_RE.search(title))
+    return {"ok": not missing and (official or rehost), "rehost": rehost, "title": meta.get("title"), "channel": meta.get("channel") or meta.get("uploader"),
             "url": meta.get("webpage_url"), "duration": meta.get("duration"), "missing_tokens": missing,
             "official": official}
 

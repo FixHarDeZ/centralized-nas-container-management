@@ -5,8 +5,23 @@
 Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเสียงจากคลิปแนว gameplay ได้เลย อันนั้นเทสมาแล้ว").
 
 ## Shots (Flow)
-- 📦: no person and no hands: hero turntable, macro or texture, the product in use by itself (pouring, opening,
-  lighting up), and a lifestyle set dressing.
+- 📦: no person and no hands: the product on a lit stage, macro or texture, the product in use by itself (pouring,
+  opening, lighting up). A lifestyle set is fine when its light is the show too (a sunbeam, a glow).
+- **The show (Fix 10-31 «จัดเต็ม อลังการ … ที่สุด», 12-19 «ขอแบบอลังกว่าเดิม»): every 📦 clip, no extra word needed in the order.**
+  `board` and `shots` refuse a plain one (`scripts/showcase.py`); `SHOWCASE_OK=1` only when his order asks for a calm look.
+  baseus / remax 12-19 were a light-grey floor + one slow turntable on an อลังการที่สุด order.
+  - `set` (copy, fill the <…>): `a glossy round plinth on a mirror-like dark floor, a vivid gradient backdrop from <colour A>
+    to <colour B> that contrasts with the product's <colour>, a two-tone rim light (<warm> left, <cool> right), thin light
+    streaks and fine sparkles behind the plinth, a soft reflection under the product`. Dark product = bright backdrop,
+    pale product = deep backdrop: the outline must read at once.
+  - 8 s beats: `(0-2 วิ) wide view, a light sweep crosses the dark stage and reveals the product, the camera pushes in` →
+    `(2-4 วิ) the camera orbits about 45 degrees around the product, streaks race past behind it` → `(4-6 วิ) macro close-up
+    on <the selling point>, the light glides over it` → `(6-8 วิ) the camera pulls back to a low-angle hero view, rim lights
+    at their brightest, sparkles burst behind it`. Checked: 3 of push-in / orbit / macro / hero over the clip.
+  - The CAMERA travels, the product stands still: a full turntable turn shows a back the ref never showed.
+  - The board line says the same in Thai (stage + light + camera), so he approves the show he gets.
+  - No person word in a 📦 spec (her, hand, smile, ถือ, ยิ้ม): `shots` refuses it. `size` = `palm-sized` alone, or against
+    the plinth.
 - Every prompt carries **"no speech, no voiceover, no music — natural ambient sound only"**. The VO is added in
   post, and Flow speech would fight it. Add the no-on-screen-text block from `presenter-post.md`.
 - A 📦 prompt has NO `Audio (Thai voiceover):` line, so `ctarule.py` has nothing to check there (since 2026-12-04

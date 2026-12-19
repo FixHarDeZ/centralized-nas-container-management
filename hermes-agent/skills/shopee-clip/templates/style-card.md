@@ -37,6 +37,22 @@ Two words is the whole fix; do not shorten or drop the ON-SCREEN block to make t
 - ผู้บรรยาย: พูดเป็นกันเอง ไม่ hard-sell ไม่ตะโกน
 ```
 
+## The 📦 block (product only, no person; since 2026-12-19)
+
+Fix: «ขอแบบอลังกว่าเดิม». A 📦 prompt gets this block INSTEAD of the one above (`shotbuild.py` picks it by mode): the block
+above asks for soft light, a smile and the product held up to the camera. The stage itself is the spec's `set`
+(`references/product-mode.md` → The show).
+
+```
+การ์ดสไตล์ภาพสินค้าล้วน (ใช้คงที่ทุกคลิปแบบนี้ ห้ามเปลี่ยน):
+- Look: a big-brand product commercial, rich saturated colour, high contrast, crisp detail, clean frame with nothing overlaid on the picture.
+- Light is the show: a two-tone rim light hugs both edges of the product, a bright light sweep crosses its surface on every camera move, thin light streaks and fine sparkles drift behind and beside it.
+- Camera: one smooth flow that keeps moving from wide to close; the last beat is the brightest hero view, the product large in the frame.
+- The product is the only subject: sharp, steady in its place, true to its real colours and printing, its front face toward the camera and readable in every beat.
+- ภาพทั้งคลิปสะอาด ไม่มีตัวอักษรหรือกราฟิกใดๆ ซ้อนบนภาพ (ตัวหนังสือที่พิมพ์อยู่บนตัวสินค้าเองไม่นับ)
+- ห้ามมีในภาพ: ราคา, สกุลเงิน, % ส่วนลด, คูปอง, บาร์โค้ด, โลโก้ร้าน, ชื่อร้าน — QR ที่พิมพ์มากับตัวสินค้าเองไม่นับเป็นข้อห้าม
+```
+
 Notes
 - **No shop watermark — Fix's standing call (2026-10-26):** never put a shop name,
   wordmark or "ร้าน" label on screen in any clip, and never ask him for the shop

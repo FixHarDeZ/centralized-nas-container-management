@@ -41,3 +41,11 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
   `gate … over its … wall clock`; any gate over 2 s logs `gate … took N s` (and a slow jobs-dir read its own line). The
   subprocess starts in its own session. The turn gate no longer nudges into that block: when the turn's last tool result
   is Hermes' timeout refusal, `turn-gate` answers `retry` and the shim asks once more 65 s later (`--no-retry`).
+
+  0.7.0 (2026-12-19) stores a **💳 / 🆓 account tap at once**: `pre_gateway_dispatch` hands it to `clipjob.py account-tap` (saves,
+  answers Fix, right buttons back up) and drops the message, so no LLM turn runs. Only Fix's own chat id + user id; anything
+  that fails or takes over 10 s goes to IU as before (`clipjob.py decide --text`, which stays quiet when the tap is already
+  answered). Hermes does not call this hook for a message sent while a turn is running: those are read back from
+  `state.db` by `clipjob.py account-sweep` at every Telegram turn end and every 5 min from the `clip heartbeat` cron.
+  No config key needed. Log: `grep "account tap\|account sweep" /opt/data/logs/agent.log`. Needs the skills sync first
+  (an older `clipjob.py` has no `account-tap`: the shim logs it and IU handles the tap).

@@ -7,6 +7,7 @@ import json
 import os
 import pathlib
 import shutil
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -4110,6 +4111,83 @@ def test_the_account_buttons_parse_and_work_after_the_job_closed(tmp_path, monke
     assert j2["account"] == "free" and not cj.needs_account(j2)
     assert "ไม่นับเครดิต" in sent[-1][0] and sent[-1][1] is None                     # closed: no 🏁 row again
     assert cj.credits_estimate()["spent"] == 0
+
+
+def _taps_db(tmp_path, rows):
+    db = tmp_path / "state.db"; db.unlink(missing_ok=True)
+    c = sqlite3.connect(db)
+    c.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, role TEXT, content TEXT, timestamp REAL)")
+    c.executemany("INSERT INTO messages (role, content, timestamp) VALUES (?, ?, ?)", rows); c.commit(); c.close()
+    return str(db)
+
+
+def test_an_account_tap_is_stored_without_an_llm_turn(tmp_path, monkeypatch, capsys):
+    """Fix 2026-12-19: 'ปุ่ม 💳/🆓 ให้บันทึกทันที'."""
+    _credit_desk(tmp_path, monkeypatch, [_billed("aa", cj.iso(), 8, "prompt", "prompt")])
+    sent, ok = [], [True]
+    monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append((text, kb)) or ok[0])
+    tap = lambda text, chat=cj.CHAT, user=cj.CHAT: (                                            # noqa: E731
+        cj.main(["account-tap", "--text", text, "--chat", chat, "--user", user]), json.loads(capsys.readouterr().out))[1]
+    assert "error" in tap("🆓 บัญชีฟรี · aa", user="999") and "error" in tap("🆓 บัญชีฟรี · aa", chat="-100") and not sent
+    assert "account" not in cj.load("aa") and "error" in tap("🆓 บัญชีฟรี · nope") and "error" in tap("อื่นๆ")
+    ok[0] = False                                                     # the line did not go out: stored, and IU says it
+    assert tap("🆓 บัญชีฟรี · aa")["told"] is False and cj.load("aa")["account"] == "free"
+    ok[0] = True; sent.clear()
+    assert cj.main(["decide", "--text", "🆓 บัญชีฟรี · aa"]) == 0 and len(sent) == 1
+    assert cj.main(["decide", "--text", "🆓 บัญชีฟรี · aa"]) == 0 and len(sent) == 1              # answered: no second line
+    capsys.readouterr()
+    assert tap("💳 บัญชีหลัก · aa") == {"job": "aa", "account": "main", "told": True} and len(sent) == 2   # he changed his mind
+
+
+def test_a_tap_sent_while_a_turn_ran_is_read_back(tmp_path, monkeypatch):
+    """dahua-lm24-b221ys 12-18 22:29: the tap went into the running turn and nothing stored it."""
+    _credit_desk(tmp_path, monkeypatch, [_billed(n, cj.iso(), 8, "prompt", "prompt") for n in ("aa", "bb")])
+    sent, t = [], cj.now()
+    monkeypatch.setattr(cj, "notify", lambda text, kb=None: sent.append(text) or True)
+    db = _taps_db(tmp_path, [("user", "🆓 บัญชีฟรี · aa", t - 90000), ("user", "🆓 บัญชีฟรี · bb", t - 600),
+                             ("user", ORIGIN + "💳 บัญชีหลัก · aa", t - 300), ("user", ORIGIN + "🆓 บัญชีฟรี · aa", t - 200),
+                             ("assistant", "กด 💳 บัญชีหลัก · bb", t - 100), ("user", "🆓 บัญชีฟรี · gone", t - 50)])
+    got = {r["job"]: r["account"] for r in cj.account_sweep(db)}
+    assert got == {"aa": "free", "bb": "free"} and len(sent) == 2                             # the newest tap per job
+    assert cj.account_sweep(db) == [] and len(sent) == 2
+    j = cj.load("aa"); cj.set_account(j, "main"); cj.save(j)                                  # a later answer stands
+    assert cj.account_sweep(db) == [] and cj.account_sweep(str(tmp_path / "none.db")) == []
+
+
+def test_the_tap_line_keeps_the_buttons_of_the_job_that_needs_them(tmp_path, monkeypatch):
+    due = {"state": "pending", "due_ts": cj.now() + 200}
+    a, b = _billed("aa", cj.iso(), 8, "prompt", "prompt"), _billed("bb", cj.iso(), 8, "prompt", "prompt", close=dict(due))
+    a["status"] = "closed"
+    _credit_desk(tmp_path, monkeypatch, [a, b])
+    assert [r[0]["text"] for r in cj.tap_keyboard(a)["keyboard"]] == ["🏁 จบงาน · bb", "💳 บัญชีหลัก · bb"]
+    assert [r[0]["text"] for r in cj.tap_keyboard(b)["keyboard"]] == ["🏁 จบงาน · bb"]
+    b.update(status="open", updated=cj.iso(), shots=[{"k": 1, "state": "in_review", "attempts": []}]); cj.save(b)
+    assert "ช็อต 1 · bb" in cj.tap_keyboard(a)["keyboard"][0][0]["text"]
+
+
+def test_the_plugin_drops_the_tap_only_when_it_is_stored(monkeypatch):
+    import asyncio
+    import types
+    path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
+    if not os.path.exists(path):
+        pytest.skip("plugin source lives in the repo, not in the synced skills dir")
+    spec2 = importlib.util.spec_from_file_location("cvg_tap", path)
+    shim = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(shim)
+    hooks, calls, ans = [], [], [{"job": "aa", "account": "free", "told": True}]
+    shim.register(types.SimpleNamespace(register_hook=lambda name, fn: hooks.append(name)))
+    assert hooks.count("pre_gateway_dispatch") == 1
+    monkeypatch.setattr(shim, "_clipjob", lambda *cmd: calls.append(cmd) or ans[0])
+    ev = lambda text, platform="telegram": types.SimpleNamespace(text=text, source=types.SimpleNamespace(        # noqa: E731
+        platform=types.SimpleNamespace(value=platform), chat_id=7, user_id=8))
+    run = lambda e: asyncio.run(shim._on_message(event=e, gateway=None, session_store=None))      # noqa: E731
+    assert run(ev("สวัสดี")) is None and run(ev(None)) is None and run(ev("🆓 บัญชีฟรี · aa", "discord")) is None and not calls
+    assert run(ev("🆓 บัญชีฟรี · aa"))["action"] == "skip"
+    assert calls == [("account-tap", "--text", "🆓 บัญชีฟรี · aa", "--chat", "7", "--user", "8")]
+    for bad in ({"told": False}, {"allow": True, "error": "rc=2 invalid choice"}):
+        ans[0] = bad
+        assert run(ev("🆓 บัญชีฟรี · aa")) is None
+    monkeypatch.setattr(shim, "TAP_WALL_S", 0.05); monkeypatch.setattr(shim, "_clipjob", lambda *c: shim.time.sleep(0.3))
+    assert run(ev("🆓 บัญชีฟรี · aa")) is None
 
 
 def test_the_delivery_reads_live_after_a_bot_job_and_asks_after_a_fix_job(tmp_path, monkeypatch):

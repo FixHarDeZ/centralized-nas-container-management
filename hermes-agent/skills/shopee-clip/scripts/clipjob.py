@@ -1468,8 +1468,78 @@ def set_account(j, account, t=None):
         raise Refused("account is main or free")
     j["account"] = account
     j["account_at"] = iso(t)
+    j.pop("account_told", None)
     log(j, f"account {account} (Fix)")
     return account
+
+
+def tap_keyboard(j):
+    """What stays on his screen after a 💳 / 🆓 tap: a line with no keyboard would take another job's buttons away."""
+    if j["status"] == "delivered" and (j.get("close") or {}).get("state") == "pending":
+        return close_keyboard(j["job"])
+    other = [x for x in due_closes(now() + CLOSE_S + CLOSE_GRACE_S) if x != j["job"]]
+    if other:
+        return close_keyboard(other[-1], needs_account(load(other[-1])))
+    for jj in open_jobs():
+        kb = open_keyboard(jj) if jj.get("shots") else None
+        if kb:
+            return kb
+    return (account_reminder() or (None, None))[1]
+
+
+def account_tap(job, account, via):
+    """Store his 💳 / 🆓 tap and answer it in one line. -> {job, account, told}. Saved before the line goes out, so a
+    failed send never loses the tap; `told` false = the next caller (IU's `decide`) sends the line."""
+    j = load(job)
+    if j.get("account") != account or via == "tap":
+        set_account(j, account)
+        j["events"][-1]["msg"] += f" via {via}"
+        save(j)
+    left = credit_left_text()
+    told = notify(f"รับทราบค่ะ {job} = {ACCOUNT_BTN[account]}" + (" (ไม่นับเครดิต)" if account == "free" else "")
+                  + (f"\n{left}" if left else ""), tap_keyboard(j))
+    if told:
+        j = load(job)                            # the 🏁 timer may have saved while the line went out
+        j["account_told"] = True
+        save(j)
+    return {"job": job, "account": account, "told": bool(told)}
+
+
+TAP_LOOK_S = 24 * 3600
+
+
+def account_sweep(db=None, t=None):
+    """Taps no code handled: one sent while a turn runs goes straight into that turn and never passes the gateway hook
+    (dahua-lm24-b221ys 12-18 22:29: the turn ended without `decide`, he tapped again 2 h 25 min later). Reads them back
+    from state.db; the newest tap per job counts, and only when the job has no later answer. -> [account_tap results]."""
+    t = now() if t is None else t
+    db = db or HERMES_DB
+    if not os.path.exists(db):
+        return []
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? "
+                             "AND content LIKE '%บัญชี% · %' ORDER BY timestamp", (t - TAP_LOOK_S,)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return []
+    last = {}
+    for ts, txt in rows:
+        got = parse_account_text(fix_text(txt))
+        if got:
+            last[got[0]] = (ts, got[1])
+    done = []
+    for job, (ts, acc) in last.items():
+        try:
+            j = load(job)
+        except (Refused, OSError, ValueError):
+            continue
+        if j.get("account_at") and (_epoch(j["account_at"]) >= ts or (j.get("account") == acc and j.get("account_told"))):
+            continue
+        done.append(account_tap(job, acc, "sweep"))
+    return done
 
 
 def live_credit_read(timeout=120):
@@ -3424,6 +3494,21 @@ def driver_of(answer):
     his = "📝" in t or bool(turngate.TAKE_RE.search(t))
     ius = "🤖" in t or (not his and bool(turngate.GIVE_RE.search(t)))
     return "prompt" if his and not ius else "auto" if ius and not his else None
+
+
+def showcase_board_check(j):
+    """📦 board: the stage and the camera moves stand on it (showcase.py), so the show is what he approves. Fix 12-19."""
+    import showcase
+    path = os.path.join(j["workdir"], "board.txt")
+    if j.get("mode") != "product" or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        probs = showcase.board_problems(f.read())
+    if probs:
+        raise Refused(f"{path}: a 📦 board is a product show (Fix 2026-12-19 «ขอแบบอลังกว่าเดิม»): " + "; ".join(probs)
+                      + ". Write the shot line as stage + light + camera, e.g. `สินค้าบนแท่นกลมเงา ฉากหลังไล่สีม่วง-ฟ้าสด แสงขอบสองสี "
+                      "ประกายลอย · กล้องพุ่งเข้า → โคจร 45° → มาโครที่ <จุดขาย> → จบเต็มเฟรม` (references/product-mode.md → The show; "
+                      f"{showcase.OVERRIDE}=1 only when his order asks for a plain / calm look)")
 
 
 def board_hands_check(j):
@@ -5503,6 +5588,10 @@ def main(argv=None):
     s.add_argument("--no-send", action="store_true"); s.add_argument("--resend", action="store_true")
     s = sub.add_parser("decide"); s.add_argument("job", nargs="?"); s.add_argument("shot", nargs="?", type=int)
     s.add_argument("decision", nargs="?", choices=["approve", "regen"]); s.add_argument("--text")
+    s = sub.add_parser("account-tap", help=argparse.SUPPRESS)
+    for k in ("--text", "--chat", "--user"):
+        s.add_argument(k, required=True)
+    sub.add_parser("account-sweep", help=argparse.SUPPRESS)
     s = sub.add_parser("assemble-check"); s.add_argument("job")
     s = sub.add_parser("ai-wait"); s.add_argument("job")
     s = sub.add_parser("ai-skip"); s.add_argument("job")
@@ -5585,6 +5674,19 @@ def main(argv=None):
             res = {"allow": True, "error": f"{type(e).__name__}: {e}"[:200]}
         print(json.dumps(res, ensure_ascii=False))
         return 0
+    if a.cmd in ("account-tap", "account-sweep"):    # the plugin, on his 💳 / 🆓 tap / after a turn: no LLM turn, never an error
+        try:
+            if a.cmd == "account-sweep":
+                res = {"swept": account_sweep()}
+            elif not (a.chat == CHAT and a.user == CHAT):     # the hook runs before the gateway's own auth
+                res = {"error": "not Fix's chat"}
+            else:
+                got = parse_account_text(a.text)
+                res = account_tap(*got, "tap") if got else {"error": "not an account button"}
+        except (Exception, SystemExit) as e:     # fail open: the tap goes to IU as before (read_token exits without a token)
+            res = {"error": f"{type(e).__name__}: {e}"[:200]}
+        print(json.dumps(res, ensure_ascii=False))
+        return 0
     if a.cmd == "vision-gate":       # every vision_analyze: no env adoption, no close sweep, never an error
         try:
             msg = vision_gate(a.session, a.call or None, a.url)
@@ -5655,6 +5757,7 @@ def main(argv=None):
                 lift_board_check(j)
                 hook_board_check(j, a.hook_id)
                 lite_board_check(j, a.model)
+                showcase_board_check(j)
                 cast_board_check(j)
                 vo = vo_board_check(j)
                 sh_next = shade_board_check(j)
@@ -5688,6 +5791,7 @@ def main(argv=None):
             lift_board_check(j)
             hook_board_check(j, a.hook_id)
             lite_board_check(j, a.model)
+            showcase_board_check(j)
             cast_board_check(j)
             vo_board_check(j)
             shade_board_check(j)
@@ -5923,13 +6027,8 @@ def main(argv=None):
         if a.cmd == "decide" and parse_account_text(a.text):
             job, acc = parse_account_text(a.text)
             j = load(job)
-            set_account(j, acc)
-            save(j)
-            left = credit_left_text()
-            pending = j["status"] == "delivered" and (j.get("close") or {}).get("state") == "pending"
-            notify(f"รับทราบค่ะ {job} = {ACCOUNT_BTN[acc]}" + (" (ไม่นับเครดิต)" if acc == "free" else "")
-                   + (f"\n{left}" if left else ""),
-                   close_keyboard(job) if pending else (account_reminder() or (None, None))[1])
+            if not (j.get("account") == acc and j.get("account_told")):       # else the plugin answered this tap already
+                account_tap(job, acc, "decide")
             return out({"job": job, "account": acc, "next": "end the turn: no message of your own (Fix got the line)"})
         if a.cmd == "decide" and parse_takeover_text(a.text):
             j = load(parse_takeover_text(a.text)); res = takeover(j)

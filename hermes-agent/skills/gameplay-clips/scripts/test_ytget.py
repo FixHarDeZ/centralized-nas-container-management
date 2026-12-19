@@ -44,6 +44,31 @@ def test_blocked_is_said_only_after_every_try_and_inside_the_terminals_limit(mon
     assert y.DEADLINE_S + 60 < 600
 
 
+def _row(at, result, target="https://www.youtube.com/watch?v=a"):
+    return json.dumps({"at": at, "job": "itdd", "kind": "get", "target": target, "result": result}) + "\n"
+
+
+def test_after_a_block_youtube_gets_two_tries_for_an_hour(monkeypatch, tmp_path):
+    """itdd 2026-12-19: 24 refusals in three runs, ~17 min, then Dailymotion gave the same trailer in 40 s."""
+    log = tmp_path / "yt.jsonl"; monkeypatch.setattr(y, "LOG", str(log))
+    calls, at = [], "2026-12-19T01:18:09+0700"
+    t = y.datetime.datetime.strptime(at, "%Y-%m-%dT%H:%M:%S%z").timestamp()
+    monkeypatch.setattr(y, "call", lambda args, timeout: calls.append(args) or (1, "", BOT))
+
+    def tries(target, wall, rows):
+        log.write_text("".join(rows)); calls.clear()
+        y.run(["-J"], target, "get", "b", sleep=lambda s: None, clock=lambda: 0.0, wall=lambda: wall)
+        return len(calls)
+    yt, dm = "https://youtu.be/b", "https://www.dailymotion.com/video/x8gohny"
+    blocked = [_row(at, "blocked")]
+    assert tries(yt, t + 600, blocked) == 2 and tries("ytsearch8:x", t + 600, blocked) == 2
+    assert tries(yt, t + 600, blocked + ["not json\n", _row(at, "ok", dm)]) == 2        # another site says nothing about YouTube
+    assert tries(yt, t + 3700, blocked) == y.TRIES and tries(dm, t + 600, blocked) == y.TRIES
+    assert tries(yt, t + 600, blocked + [_row(at, "ok")]) == y.TRIES and tries(yt, t + 600, []) == y.TRIES
+    log.unlink(); assert y.yt_blocked(t) is False
+    assert "Steam" in y.NEXT["blocked"] and "Dailymotion" in y.NEXT["blocked"]
+
+
 def test_a_dead_video_is_not_retried_unless_only_the_second_client_says_so(monkeypatch, tmp_path):
     assert len(play(monkeypatch, tmp_path, [(1, "", AGE)])[2]) == 1
     res, _, calls, _ = play(monkeypatch, tmp_path, [(1, "", BOT), (1, "", AGE), (0, "{}", "")])

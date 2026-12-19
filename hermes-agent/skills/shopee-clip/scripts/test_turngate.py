@@ -429,10 +429,16 @@ END = {"session_id": "s", "completed": True, "failed": False, "interrupted": Fal
        "turn_exit_reason": "text", "model": "m"}
 
 
-def test_plugin_registers_both_hooks(shim):
+def test_plugin_registers_its_hooks_and_sweeps_the_taps_after_every_telegram_turn(shim, monkeypatch):
     hooks = []
     shim.register(types.SimpleNamespace(register_hook=lambda name, fn: hooks.append(name)))
-    assert hooks == ["pre_tool_call", "on_session_end"]
+    assert hooks == ["pre_tool_call", "on_session_end", "pre_gateway_dispatch"]
+    regs, ran = {}, []
+    shim.register(types.SimpleNamespace(register_hook=regs.__setitem__))
+    monkeypatch.setattr(shim, "SWEEP_DELAY_S", 0); monkeypatch.setattr(shim, "_clipjob", lambda *cmd: ran.append(cmd) or {"swept": []})
+    monkeypatch.setattr(shim, "_job_open", lambda: False)                      # his account tap is for a finished job
+    regs["on_session_end"](session_id="s", platform="cli"); regs["on_session_end"](session_id="s", platform="telegram")
+    assert ran == [("account-sweep",)]
     with open(os.path.join(os.path.dirname(PLUGIN), "plugin.yaml"), encoding="utf-8") as f:
         manifest = f.read()
     assert all(h in manifest for h in hooks)

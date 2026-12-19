@@ -191,3 +191,17 @@ def test_a_robot_shot_with_no_tile_after_twenty_two_minutes_is_told_once():
     for done in ({"edit_id": "00f9"}, {"ready_at": "x"}, {"via": "prompt"}):
         j = {**job, "shots": [{"k": 1, "state": "submitted", "attempts": [{**sub, **done}]}]}
         assert hb.decide(at(23), j, msgs, {})[0] is None
+
+
+def test_the_taps_are_swept_even_with_no_open_job(tmp_path, monkeypatch, capsys):
+    import sys
+    import types
+    seen = []
+    monkeypatch.setitem(sys.modules, "clipjob", types.SimpleNamespace(account_sweep=lambda: seen.append(1)))
+    monkeypatch.setattr(hb, "JOBS", str(tmp_path))
+    assert hb.main() == 0 and seen == [1] and capsys.readouterr().out == ""
+
+    def no_token():
+        raise SystemExit("TELEGRAM_BOT_TOKEN missing")
+    monkeypatch.setitem(sys.modules, "clipjob", types.SimpleNamespace(account_sweep=no_token))
+    assert hb.main() == 0 and capsys.readouterr().out == ""

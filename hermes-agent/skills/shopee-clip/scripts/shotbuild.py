@@ -15,6 +15,7 @@ shots.json:
   "set": "the shared set, one line (no location named in an action)",
   "product": ["Product structure (keep exact): …", "Physical counts …", "Stray-prop prohibition: …", "…"],
   "size": "palm-sized: the whole charger fits inside her closed hand, shorter than her fingers",   # words, no digits
+                                             # (📦: no hand in frame, so `palm-sized` alone or against the plinth)
 
   "shots": [
     {"actions": ["(0-2 วิ) … holds it beside her cheek, at shoulder height, front side to the camera", "(2-4 วิ) …"],
@@ -23,6 +24,7 @@ shots.json:
      "extra": ["optional extra lines for this shot only"]}
   ]
 }
+📦 is a product show (showcase.py): the set is a lit stage, the camera does 3 of push-in / orbit / macro / hero, no person word.
 `size` (every Flow mode, Fix 2026-12-11 "size สินค้าไม่ค่อยตรงกับของจริง"): the real size in WORDS against the
 hand / body (no digits, a model number like `16-inch` included: write `a big-screen laptop`; Flow paints numerals and
 size numbers never reach the clip). Lite drew small rigid products
@@ -37,6 +39,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import liftrule  # noqa: E402
 import literule  # noqa: E402
+import showcase  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -51,6 +54,7 @@ HANDS_HEADER_FAMILY = ("HANDS AND LIMBS: the mother has exactly TWO arms and TWO
                        "worn, held in a hand or resting on a surface.")
 LOCATION = ("Never move to another location in any beat: every action happens in the SET above, same backdrop and "
             "lighting.")     # the clip-prompt.md paragraph of that name is advice to the writer, not prompt text
+STAGE = "Every beat stays on the SET above: same stage, same backdrop, same light rig."       # 📦, the light moves there
 ATTACHED = "use the attached product images so the product matches them exactly"
 ATTACHED_RE = re.compile(r"attached product images?\b", re.I)
 # the reference is the shop's ad card (clipjob.py photo): two cards used with this kind of line (amd-5500gt, mat-xpe-mom-2
@@ -139,15 +143,16 @@ def _read(path):
 
 def fixed_blocks():
     """The fixed prompt text, read from the files that own it. A missing block raises: never a stale copy."""
-    card = re.search(r"```\n(การ์ดสไตล์.*?)\n```", _read(STYLE_CARD), re.S)
+    card = re.search(r"```\n(การ์ดสไตล์ \(.*?)\n```", _read(STYLE_CARD), re.S)
+    show = re.search(r"```\n(การ์ดสไตล์ภาพสินค้าล้วน \(.*?)\n```", _read(STYLE_CARD), re.S)
     post = re.search(r"```\n(ON-SCREEN TEXT: NONE.*?)\n(Audio \(Thai voiceover\): \"<exact Thai lines>\"(.*?))\n```",
                      _read(PRESENTER_POST), re.S)
     cp = _read(CLIP_PROMPT)
     lines = {k: re.search(rf"^({re.escape(k)}.*)$", cp, re.M) for k in ("Visual style:", "Rules baked in:")}
-    missing = [n for n, m in (("style card", card), ("ON-SCREEN block", post), *lines.items()) if not m]
+    missing = [n for n, m in (("style card", card), ("📦 style card", show), ("ON-SCREEN block", post), *lines.items()) if not m]
     if missing:
         raise ValueError(f"fixed block(s) not found in the templates: {', '.join(missing)}")
-    return {"card": card.group(1), "onscreen": post.group(1), "vo_suffix": post.group(3),
+    return {"card": card.group(1), "show": show.group(1), "onscreen": post.group(1), "vo_suffix": post.group(3),
             # the template's "~10 s single scene is enough" is one job's length, not a rule: the job sets its seconds
             "tail": [lines["Visual style:"].group(1),
                      re.sub(r";?\s*~\d+\s*s single scene is enough\.?$", ".", lines["Rules baked in:"].group(1))]}
@@ -177,11 +182,14 @@ def spec_problems(spec, mode, n_shots):
             probs.append(f"spec needs `{key}`")
     size = str(spec.get("size") or "").strip()
     if not size:
-        probs.append("spec needs `size`: the real size in words against the hand / body (palm-sized, as long as her "
+        probs.append("spec needs `size`: `palm-sized` alone, or the product against the stage in words (`about a third as wide as "
+                     "the plinth`)" if mode == "product" else
+                     "spec needs `size`: the real size in words against the hand / body (palm-sized, as long as her "
                      "forearm, waist-high) from `clipjob.py size` — Lite draws an unsized product too big "
                      "(templates/clip-prompt.md → Real size)")
     elif DIGIT_RE.search(size):
-        probs.append("`size` has digits: Flow paints numerals on screen — say it against the hand / body in words")
+        probs.append("`size` has digits: Flow paints numerals on screen — say it " +
+                     ("against the stage" if mode == "product" else "against the hand / body") + " in words")
     if mode == "presenter" and not str(spec.get("presenter") or "").strip():
         probs.append("🧑 spec needs `presenter` (the chip + look line)")
     chest = [] if mode != "presenter" or os.environ.get("CLIPJOB_CHEST_OK") else chest_hits(spec)
@@ -199,6 +207,8 @@ def spec_problems(spec, mode, n_shots):
     flip = liftrule.flip_why(spec) if mode in ("presenter", "hands") and not os.environ.get(liftrule.FLIP_OVERRIDE) else ""
     if flip:
         probs.append(flip)
+    if mode == "product":
+        probs += showcase.spec_problems(spec)
     for k, s in enumerate(shots, 1):
         acts = s.get("actions") or []
         if not acts:
@@ -238,10 +248,13 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
         hands = [HANDS_HEADER_FAMILY if cast == "family" else HANDS_HEADER]
         hands += [f"Beat {i} hands: {h.strip()}" for i, h in enumerate(s["hands"], 1)]
     audio = (f'Audio (Thai voiceover): "{s["vo"].strip()}"{b["vo_suffix"]}' if mode == "presenter" else NO_SPEECH)
+    # 📦: its own card; the 🧑 one asks for soft light, a smile and the product held up (baseus, remax 12-19)
+    style, close = ((b["show"], [STAGE, b["tail"][1]]) if mode == "product" else
+                    (b["card"], [b["tail"][0], LOCATION, b["tail"][1]]))
     sections = [head,
                 [f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}"],
-                seq, hands, product, [str(x).strip() for x in s.get("extra") or []], [b["card"]],
-                [b["onscreen"], audio], [b["tail"][0], LOCATION, b["tail"][1]]]
+                seq, hands, product, [str(x).strip() for x in s.get("extra") or []], [style],
+                [b["onscreen"], audio], close]
     return "\n\n".join("\n".join(x) for x in sections if x) + "\n"
 
 

@@ -132,7 +132,8 @@ def verdict(k, ctx):
                 f"write `DUR <n> s: <clean> s clean` with `clipjob.py note {job}` and put the count on deliver --notes")
     if k == "ytblock":
         if ctx.get("yt") == "blocked":
-            return ("ytget gave up on it after its retries and Fix settled this case (2026-12-18): the other official sources first; none "
+            return ("ytget gave up on it after its retries and Fix settled this case (2026-12-18/19): Steam's trailer or the brand page first, "
+                    "then the same official trailer on Dailymotion (a re-host on another channel is fine); none "
                     f"left = `clipjob.py to-presenter {job} --why \"<ไทยสั้นๆ>\"` and send the 🧑 board, no question")
         return ("a bot check is per request, not a block: run gameplay-clips/scripts/ytget.py get <url> -o main.mp4 "
                 f"--job {job} (terminal, timeout 600; up to 8 spaced tries), then windows.py. Only what ytget gives up on is blocked")
