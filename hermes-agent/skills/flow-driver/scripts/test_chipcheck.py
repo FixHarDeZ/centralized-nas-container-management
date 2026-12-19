@@ -54,6 +54,14 @@ def test_right_chips_pass(tmp_path, capsys):
     assert rc == 0 and out["ok"]
 
 
+def test_a_chip_row_names_the_file_by_content(tmp_path, capsys):
+    """clipjob.py reserve --chips finds the start frame by its bytes: the upload copy has another name."""
+    ref = picture(tmp_path / "ref1.jpg", 1); frame = picture(tmp_path / "upload_copy.jpg", 5)
+    _, out = run(tmp_path, capsys, [chip_of(ref, tmp_path / "a.png"), chip_of(frame, tmp_path / "b.png")], [ref, frame])
+    import hashlib
+    assert [c["sig"] for c in out["chips"]] == [hashlib.sha256(open(p, "rb").read()).hexdigest()[:16] for p in (ref, frame)]
+
+
 def test_wrong_character_is_wrong_not_a_vision_read(tmp_path, capsys):
     ref = picture(tmp_path / "ref1.jpg", 1); face = picture(tmp_path / "char.jpg", 2, (1376, 768))
     other = picture(tmp_path / "other_char.jpg", 3, (1376, 768))

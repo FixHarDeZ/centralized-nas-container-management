@@ -70,7 +70,7 @@ on a face.
    `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg` and, for an ad card or a small
    picture, the 📎 line for the board. An ad card works: the prompt tells Flow the graphics are not on the product.
    Ask him only when NO picture shows the product or its type/model differs from the listing name (both names as
-   buttons; `--none "<why>"` first). Only an ad card = drift risk on ⚠️.
+   buttons; `--none "<why>"` first). «ใช้รูปนี้» = settled. Only an ad card = drift risk on ⚠️.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
    More refs: `<workdir>/ref2.jpg …`.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
@@ -111,8 +111,7 @@ on a face.
      vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
      Fix's cache path. A `🔢 N รอบ · ช็อต K · <job>` tap → `clipjob.py tries <job> --tap "<text>"`. Rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
-     Start frame of shot K≥2 = `clipjob.py startframe <job> K` (🧑 skips a last frame without her face;
-     `file` null = character chip + refs only).
+     Shot K≥2 starts on `clipjob.py startframe <job> K`: do its `next`; `reserve` refuses without that chip.
      🤖 file (yours, or Fix sends the mp4): `shotK_raw.mp4` → step 10, never `ingest`.
      Exhaust the driver's retries before `"FALLBACK": true` (flow-driver `references/pitfalls.md` → Upload retry). On FALLBACK: close Chrome, one line to Fix (reason, credits, shots left), `pack`, go on as 📝.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.

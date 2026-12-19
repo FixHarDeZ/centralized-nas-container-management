@@ -208,7 +208,11 @@ question is a coordinate.
   ~28 min AI sharpen. Already started: `clipjob.py ai-skip <job>` leaves the plain 720p copy.
 - `ready` leaves the shot `in_review` and `assemble-check` refuses until each one is `approved`: his ✅ → `decide <job> K approve`.
 
-- `ready` with `pass=false` (scale, identity) still went to Fix with its ✅/🔁: no second `clarify` with the same flags (his ✅ cancels it). End the turn, act on his tap.
+- **The `face` gate (2026-12-19, `scripts/facematch.py`, 0 credits, 0 vision)** runs inside `ready` on a 🧑 shot: the face against the
+  character's portrait (best frame < 0.363 = another person) and against the shot before (median < 0.48). It fails = Fix reads it
+  in the review before his tap; your own "same man" read never overrules it. matikaili-wrench: vision said match twice, the
+  faces measured 0.31 and 0.41. He approves it anyway = the next shot starts from that frame with the character chip out.
+- `ready` with `pass=false` (scale, identity, face) still went to Fix with its ✅/🔁: no second `clarify` with the same flags (his ✅ cancels it). End the turn, act on his tap.
 - The scale gate compares with the LARGEST size on the job: a range (S–XL) gets the XL figure and a smaller one fails. Give `clipjob.py size` the size the board shows.
 
 The frame checks above first. `clipjob.py idcheck

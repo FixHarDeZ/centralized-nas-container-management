@@ -30,8 +30,7 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
   off), never as a new scene. In aimi-rack shot 2 came back as another room with the rack empty.
   **A chained ✋ shot carries TWO chips: `clipjob.py startframe`'s last frame AND the product ref** — there is
   no character chip to drop, so the 🧑 rule ("start frame can be the ONLY chip") does not apply, and the
-  pre-submit gate expects `chips == 2`. Verify both in ONE screenshot-crop zoom (both chip rects, one call)
-  before Start generation.
+  pre-submit gate expects `chips == 2`. Verify both with one chipcheck.py run, its output into the file `reserve --chips` reads.
 - **Every ✋ prompt carries the Hands ledger** (`templates/clip-prompt.md`, `pack`/`reserve` refuse without it):
   `HANDS AND LIMBS` with "exactly TWO hands, one person's", one `Beat N hands:` row per action; a beat with no
   person = `left = none; right = none`, every product `on <surface>`.

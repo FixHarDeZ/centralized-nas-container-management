@@ -22,6 +22,7 @@ cj.FINALS_DIR = tempfile.mkdtemp(prefix="clipjob-finals-")
 cj.HERMES_DB = "/nonexistent/state.db"                          # no test reads the real Hermes sessions     # no test writes into the real kept-finals dir
 os.environ["CLIPJOB_NO_TEXTSWEEP"] = "1"                       # uv + RapidOCR per ready; tested on its own
 os.environ["CLIPJOB_NO_SCALE"] = "1"                            # uv + OpenCV + a vision call per ready; tested on its own
+os.environ["CLIPJOB_NO_FACE"] = "1"                             # uv + OpenCV + two models per ready; tested in test_facematch.py
 os.environ["CLIPJOB_LOOK_OK"] = "1"                             # fixture jobs have no looks file; test_look_gate_* unset it
 os.environ["CLIPJOB_NO_TIMER"] = "1"                            # no test leaves a 5-minute close sleeper behind
 os.environ["CLIPJOB_NO_AI"] = "1"     # no background AI upscale of a fixture clip; tested in test_ai_upscale.py

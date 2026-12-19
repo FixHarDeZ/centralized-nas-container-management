@@ -19,7 +19,7 @@ import turngate  # noqa: E402
 spec = importlib.util.spec_from_file_location("clipjob_ai", os.path.join(HERE, "clipjob.py"))
 cj = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(cj)
-ENV = {"CLIPJOB_NO_TEXTSWEEP": "1", "CLIPJOB_NO_SCALE": "1", "CLIPJOB_LOOK_OK": "1", "CLIPJOB_NO_TIMER": "1", "CLIPJOB_NO_TG": "1",
+ENV = {"CLIPJOB_NO_TEXTSWEEP": "1", "CLIPJOB_NO_SCALE": "1", "CLIPJOB_NO_FACE": "1", "CLIPJOB_LOOK_OK": "1", "CLIPJOB_NO_TIMER": "1", "CLIPJOB_NO_TG": "1",
        "CLIPJOB_NO_PARTS": "1"}
 
 

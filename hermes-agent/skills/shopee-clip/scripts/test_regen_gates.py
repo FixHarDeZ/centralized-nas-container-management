@@ -1,0 +1,165 @@
+"""The three gates of 2026-12-19 in front of a paid submit / a question: the start frame is in the box, a wrong product gets new
+words, a picture Fix settled is not asked about again."""
+import json
+import os
+import time
+
+import askgate
+import pytest
+import test_clipjob
+
+cj = test_clipjob.cj
+ASKS = "Sequence of actions (start from the attached start-frame image, the previous shot's last frame):"
+
+
+@pytest.fixture
+def wrench(tmp_path, monkeypatch):
+    """Shot 1 approved, shot 2 about to be sent."""
+    for n in ("START_FRAME_OK", "SAME_PROMPT_OK"):
+        monkeypatch.delenv(n, raising=False)
+    for n in ("cta_order_check", "name_check", "look_check", "cast_check", "spec_check", "shade_check", "vo_rate_check", "hands_check",
+              "lite_action_check", "plate_check", "squat_model_check", "shots_gate_check"):
+        monkeypatch.setattr(cj, n, lambda j, k: None)                 # the prompt rules have their own tests
+    ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"ref")
+    j = cj.new_job("w-1", "presenter", "Thing", "https://s.shopee.co.th/x", 2, [str(ref)], character="น้องคิม", model="omni",
+                   workdir=str(tmp_path))
+    cj.set_production(j, "auto")
+    (tmp_path / "s1.mp4").write_bytes(b"one")
+    j["shots"][0].update(state="approved", file=str(tmp_path / "s1.mp4"), gates={})
+    (tmp_path / "shot2.txt").write_text(ASKS, encoding="utf-8")
+    (tmp_path / "shot1_last.jpg").write_bytes(b"frame")
+    return j, tmp_path
+
+
+def frame(j, d, **kw):
+    cj.note_start_frame(j, 2, {"file": str(d / "shot1_last.jpg"), "from": 1, "faceless": [], **kw})
+
+
+def chips(d, *rows):
+    p = d / "chips2.json"
+    p.write_text("Installed 2 packages\n" + json.dumps({"ok": True, "chips": list(rows)}), encoding="utf-8")
+    return str(p)
+
+
+def row(d, name, verdict="match"):
+    f = d / name
+    return {"chip": "c", "verdict": verdict, "best": name, "sig": cj.ref_sig(str(f)) if f.exists() else "0"}
+
+
+def test_shot_2_is_not_sent_without_its_start_frame(wrench):
+    j, d = wrench
+    with pytest.raises(cj.Refused, match="no start frame was made"):
+        cj.reserve(j, 2, None)
+    frame(j, d)
+    with pytest.raises(cj.Refused, match="needs the chip check"):
+        cj.reserve(j, 2, None)
+    with pytest.raises(cj.Refused, match=r"not in the prompt box \(chips: ref1.jpg"):      # what the wrench job sent
+        cj.reserve(j, 2, None, chips=chips(d, row(d, "ref1.jpg")))
+    (d / "wrench_start.jpg").write_bytes(b"frame")                                         # the upload copy, renamed
+    cj.reserve(j, 2, None, chips=chips(d, row(d, "ref1.jpg"), row(d, "wrench_start.jpg")))
+    assert j["shots"][1]["state"] == "submitting" and j["shots"][1]["attempts"][-1]["prompt_sig"]
+
+
+def test_an_old_frame_or_an_old_chip_check_does_not_count(wrench):
+    j, d = wrench
+    frame(j, d)
+    c = chips(d, row(d, "shot1_last.jpg"))
+    os.utime(c, (time.time() - 900,) * 2)
+    with pytest.raises(cj.Refused, match="older than this start frame"):
+        cj.reserve(j, 2, None, chips=c)
+    (d / "s1.mp4").write_bytes(b"another take")
+    with pytest.raises(cj.Refused, match="out of date"):
+        cj.reserve(j, 2, None, chips=chips(d, row(d, "shot1_last.jpg")))
+    with pytest.raises(cj.Refused, match="not an output of chipcheck"):
+        frame(j, d); cj.reserve(j, 2, None, chips=str(d / "shot2.txt"))
+
+
+def test_when_no_frame_is_needed(wrench, monkeypatch):
+    j, d = wrench
+    frame(j, d, file=None, **{"from": None}); j["shots"][1]["start_frame"]["faceless"] = [1]
+    cj.start_frame_gate(j, 2)                                                              # no face to start from
+    frame(j, d, file=None, **{"from": None})
+    with pytest.raises(cj.Refused, match="out of date"):                                   # `startframe` before the file was in
+        cj.start_frame_gate(j, 2)
+    j["shots"][1].pop("start_frame")
+    (d / "shot2.txt").write_text("a prompt that starts anywhere", encoding="utf-8")
+    cj.start_frame_gate(j, 2)
+    (d / "shot2.txt").write_text(ASKS, encoding="utf-8")
+    monkeypatch.setenv("START_FRAME_OK", "1"); cj.start_frame_gate(j, 2)
+
+
+def regen(j, d, gates=None):
+    """Shot 1 was rendered from shot1.txt and Fix tapped 🔁."""
+    (d / "shot1.txt").write_text("a nail gun", encoding="utf-8")
+    s = j["shots"][0]
+    s.update(state="regen_approved", gates=gates or {},
+             attempts=[{"via": "auto", "reserved_at": cj.iso(), "ready_at": cj.iso(), "prompt_sig": cj.ref_sig(str(d / "shot1.txt")),
+                        "ref_sigs": cj.ref_sigs(j)}])
+    return s
+
+
+@pytest.mark.parametrize("said,refused", [("Gen ใหม่สินค้าไม่ตรง", True), ("ทรงเพี้ยน", True), ("ตัวละครหน้าไม่เหมือน", False),
+                                           ("เอาใหม่ เสียงเบาไป", False), (None, False)])
+def test_a_wrong_product_needs_new_words(wrench, monkeypatch, said, refused):
+    j, d = wrench
+    regen(j, d)
+    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [(1, said)] if said else None)
+    if refused:
+        with pytest.raises(cj.Refused, match="word for word"):
+            cj.reserve(j, 1, None)
+        (d / "shot1.txt").write_text("the long teal barrel tool", encoding="utf-8")
+    cj.reserve(j, 1, None)
+
+
+def test_a_new_picture_or_a_failed_product_check_needs_new_words(wrench, monkeypatch):
+    j, d = wrench
+    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [])
+    regen(j, d, {"identity": {"ok": False, "kind": "drift"}})
+    with pytest.raises(cj.Refused, match="product check failed"):
+        cj.same_prompt_gate(j, 1)
+    regen(j, d, {"identity": {"ok": False, "kind": "presenter"}}); cj.same_prompt_gate(j, 1)
+    (d / "ref1.jpg").write_bytes(b"another picture")
+    with pytest.raises(cj.Refused, match="another one now"):
+        cj.same_prompt_gate(j, 1)
+    monkeypatch.setenv("SAME_PROMPT_OK", "1"); cj.same_prompt_gate(j, 1)
+    monkeypatch.delenv("SAME_PROMPT_OK")
+    j["shots"][0]["attempts"][-1].pop("ready_at"); cj.same_prompt_gate(j, 1)               # Flow failed: nothing was drawn
+
+
+@pytest.mark.parametrize("said,picked", [
+    (["ใช้รูปนี้แหละ"], True), (["ใช้รูปนี้แหละ แต่ปรับ prompt ช่วยลดเพี้ยนได้ไหม"], True), (["clarify: ใช้รูปนี้ได้เลย เครื่องเป่าลม"], True),
+    (["clarify: ใช้รูป Makita นี้"], True), (["ใช้รูปนี้ได้ไหม"], False), (["ไม่ใช้รูปนี้"], False), (["ทำเลย"], False), ([], False),
+    (["ใช้รูปนี้แหละ", "clarify: ไม่ใช่ ส่งรูปของ Matikaili มาแทน"], False)])
+def test_his_word_on_the_picture(monkeypatch, said, picked):
+    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [(i, x) for i, x in enumerate(said)])
+    assert bool(cj.picture_words({"created": cj.iso()})) is picked
+
+
+DRILL = {"questions": [{"question": "รูปนี้เป็นสว่านไร้สาย Matikaili ไม่ใช่ปืนยิงตะปู ควรทำคลิปเป็นอย่างไรคะ",
+                        "choices": ["ส่งรูปปืนยิงตะปู Matikaili จริงมาให้ (แนะนำที่สุด)", "ใช้รูปสว่านนี้อย่างเดียว แม้จะเป็นสว่านไร้สายก็ตาม"]}]}
+
+
+def test_the_second_picture_question_is_refused_the_first_is_not():
+    assert askgate.gate(DRILL, {"job": "nailgun-1"}) == (None, [])
+    msg, kinds = askgate.gate(DRILL, {"job": "nailgun-1", "picked": "ใช้รูปนี้แหละ"})
+    assert kinds == ["picture"] and "«ใช้รูปนี้แหละ»" in msg and "photo nailgun-1 --use" in msg
+    assert askgate.gate(DRILL, {"job": "g", "picked": "ใช้รูปนี้แหละ", "footage": True}) == (None, [])
+
+
+@pytest.mark.parametrize("q,c", [
+    ("ช็อต 2 สินค้าไม่ตรง ไอยูเสนอให้รันใหม่ (ใช้รูปพัดลมล้วน ≈8 เครดิต)", ["ลองใหม่ รูปพัดลมอย่างเดียว", "ยกเลิกงาน"]),
+    ("ฉากเดียวหรือสองฉาก ภาพอาจเบี้ยวตอนเปลี่ยนฉาก เลือกแบบไหนดี", ["ฉากเดียวทั้งคลิป", "2 ฉากตามบอร์ด"]),
+    ("ขอยืนยันโหมดก่อนลงบอร์ด", ["📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "🧑 presenter + graphic"]),
+    ("ชั้นใช้งานกี่ชั้น? อ่านรูปได้ 3 / 4 / 5 ไม่ตรงกัน", ["3 ชั้น", "4 ชั้น"]),
+    ("บอร์ดไขควง 8 วิ ผ่านไหมคะ", ["ผ่าน + ฟิกกดเอง 📝 (Lite)", "ผ่าน + ให้ไอยูกด 🤖 (Lite)"])])
+def test_other_questions_are_not_about_the_picture(q, c):
+    assert not askgate.doubts_picture(q, c)
+
+
+def test_wait_cannot_ask_it_either(monkeypatch):
+    j = {"job": "n", "mode": "presenter", "created": cj.iso()}
+    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [(1, "ใช้รูปนี้แหละ")])
+    assert "Use it" in cj.picture_wait_refusal(j, "รอฟิกส่งรูปปืนยิงตะปูแบบโล่งๆ")
+    assert cj.picture_wait_refusal(j, "รอฟิกกด ✅ ช็อต 1") is None
+    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [])
+    assert cj.picture_wait_refusal(j, "รอฟิกส่งรูปปืนยิงตะปูแบบโล่งๆ") is None

@@ -137,7 +137,8 @@ def check(chips, expect, pool):
             verdict = "unsure"
         else:
             verdict = "match" if kind_of[best[1]] == "expect" else "WRONG"
-        row = {"chip": name, "verdict": verdict, "best": os.path.basename(best[1]), "score": round(best[0], 3),
+        row = {"chip": name, "verdict": verdict, "best": os.path.basename(best[1]),
+               "sig": hashlib.sha256(open(best[1], "rb").read()).hexdigest()[:16], "score": round(best[0], 3),
                "runner_up": os.path.basename(second[1]) if second[1] else None, "margin": margin}
         rows.append((row, best[1]))
         (unsure if verdict == "unsure" else wrong if verdict in ("WRONG", "no-match") else []).append(name)

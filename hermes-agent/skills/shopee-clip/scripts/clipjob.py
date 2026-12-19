@@ -990,6 +990,30 @@ def footage_wait_refusal(j, text):
     return askgate.verdict(k, {"job": j["job"], "yt": yt_state(j), "secs": (j.get("order") or {}).get("seconds")}) if k else None
 
 
+# «ใช้รูปนี้แหละ», «ใช้รูปนี้ได้เลย», a button "ใช้รูป Makita นี้"; never a question or a refusal of one
+PICKED_RE = re.compile(r"(?<!ไม่)(?<!อย่า)(?<!ต้อง)ใช้\s*(?:รูป|ภาพ)[^\n]{0,20}?(?:นี้|เดิม)(?!\S{0,12}(?:ไหม|มั้ย|เปล่า))|(?:รูป|ภาพ)นี้แหละ")
+UNPICK_RE = re.compile(r"(?:เปลี่ยน|ส่ง|หา)\s*(?:รูป|ภาพ)|(?:ไม่|อย่า|ไม่ต้อง)ใช้\s*(?:รูป|ภาพ)")
+
+
+def picture_words(j):
+    """Fix's own latest words that settle the job's picture ('ใช้รูปนี้แหละ'), typed or tapped, else None."""
+    for _, txt in reversed(board_replies(_epoch(j["created"])) or []):
+        t = txt.removeprefix("clarify: ")
+        if PICKED_RE.search(t):
+            return t[:80]
+        if UNPICK_RE.search(t):                              # another picture is coming: the older word is over
+            return None
+    return None
+
+
+def picture_wait_refusal(j, text):
+    import askgate
+    if j.get("mode") not in (*FLOW_MODES, None) or not askgate.doubts_picture(text, []):
+        return None
+    said = picture_words(j)
+    return askgate.verdict("picture", {"job": j["job"], "picked": said}) if said else None
+
+
 def to_presenter(j, why, unique=None, fix=None):
     """A 🎬 job with no usable footage goes back to intake as 🧑 (same slug, link, photo): board next, nothing spent."""
     need_open(j)
@@ -1922,6 +1946,7 @@ def ask_gate(session, args, db=None, t=None):
     if j:
         if j.get("mode") == "gameplay":
             ctx.update(footage=True, yt=yt_state(j))
+        ctx.update(picked=picture_words(j) if askgate.about_picture(args) else None)
         ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
     key = j["job"] if j else session or "-"
     log_ = read_dict(ASK_LOG)
@@ -2307,8 +2332,121 @@ def set_plate(j, state, why=None, file=None):
     return j["plate"]
 
 
-def reserve(j, k, last_reserve, t=None):
-    """-> new last_reserve. Raises Pacing / Refused."""
+START_FRAME_RX = re.compile(r"last[- ]frame image|start[- ]frame", re.I)
+
+
+def start_source(j, k):
+    """The shot whose last frame starts shot k, as a signature: another file there = another start frame."""
+    src = shot_file(shot(j, k))
+    return file_sig(src) if src and os.path.exists(src) else None
+
+
+def note_start_frame(j, k, sf):
+    """`startframe` leaves a record `reserve` reads. matikaili-wrench 2026-12-19: shot 2's prompt asked for the attached
+    start frame, `startframe` was never run, the chips were product + character: another man in another light."""
+    m = sf["from"] or k - 1
+    shot(j, k)["start_frame"] = {**{n: sf[n] for n in ("file", "from", "faceless")}, "at": iso(), "src": m,
+                                 "src_sig": start_source(j, m), "sig": ref_sig(sf["file"]) if sf["file"] else None}
+
+
+def start_frame_next(j, k, sf):
+    if not sf["file"]:
+        return ("no start frame: character chip + refs only" if sf["faceless"] else
+                f"shot {k - 1} has no file yet: run this again once it is in")
+    face = ((shot(j, sf["from"]).get("gates") or {}).get("face") or {}).get("sim") or {}
+    who = ""
+    if j["mode"] == "presenter":
+        who = (f"; leave the character chip OUT: Fix approved shot {sf['from']} with a face that is not {j.get('character')}'s, and the "
+               "frame already shows it" if (face.get("portrait") or {}).get("ok") is False else
+               "; the character chip may stay out, the frame shows the same face")
+    return (f"attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run chipcheck.py with --expect "
+            f"{sf['file']} as well, its output into a file: `… > {j['workdir']}/chips{k}.json`, and `clipjob.py reserve {j['job']} {k} "
+            f"--wait --chips {j['workdir']}/chips{k}.json` (reserve refuses without the frame among the chips)")
+
+
+def read_chips(path):
+    """chipcheck.py's output saved to a file -> its chip rows; None = not one."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            t = f.read()
+        return json.loads(t[t.index("{"):t.rindex("}") + 1])["chips"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return None
+
+
+def start_frame_gate(j, k, chips=None):
+    """🤖 shot ≥2 whose prompt starts from the attached frame: the frame must BE in the prompt box (chipcheck.py's own
+    answer), taken from the file shot k-1 has now. START_FRAME_OK=1 = seen attached another way."""
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if k < 2 or os.environ.get("START_FRAME_OK") or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        if not START_FRAME_RX.search(f.read()):
+            return
+    s, cmd = shot(j, k), f"clipjob.py startframe {j['job']} {k}"
+    rec = s.get("start_frame")
+    if not rec:
+        raise Refused(f"shot {k}'s prompt starts from the attached last frame of shot {k - 1} and no start frame was made: run `{cmd}` and "
+                      "do its `next` (matikaili-wrench 12-19: sent without it, shot 2 was another man). Zero spend until then")
+    if rec["src_sig"] != start_source(j, rec["src"]) or not (rec["file"] or rec["faceless"]):
+        raise Refused(f"the start frame of shot {k} is out of date (shot {rec['src']} has another file now): run `{cmd}` again and attach "
+                      "the new one")
+    if not rec["file"]:
+        return                                               # no earlier face to start from: character chip + refs
+    tail = (f"with {rec['file']} attached, run chipcheck.py with --expect for it, its output into a file, then `reserve … --chips <that "
+            "file>`. chipcheck cannot read the box (exit 4) and you saw the frame in it another way: START_FRAME_OK=1")
+    if not chips:
+        raise Refused(f"shot {k} starts from a frame: reserve needs the chip check that shows it in the prompt box: {tail}")
+    rows = read_chips(chips)
+    if rows is None:
+        raise Refused(f"--chips {chips}: not an output of chipcheck.py; {tail}")
+    last = (s["attempts"] or [{}])[-1].get("reserved_at")
+    if os.path.getmtime(chips) + 1 < max(_epoch(rec["at"]), _epoch(last) if last else 0):
+        raise Refused(f"--chips {chips} is older than this start frame (or than the last submit): check the box as it is now; {tail}")
+    if not any(r.get("verdict") in ("match", "unsure") and
+               (r.get("sig") == rec["sig"] or r.get("best") == os.path.basename(rec["file"])) for r in rows):
+        seen = ", ".join(f"{r.get('best')} ({r.get('verdict')})" for r in rows) or "nothing"
+        raise Refused(f"the start frame is not in the prompt box (chips: {seen}): {tail}")
+
+
+# his words (or a gate) that say the PRODUCT was wrong; a line about the person is not one
+PRODUCT_WRONG_RE = re.compile(r"ทรง|ไม่ตรง|เพี้ยน|ไม่เหมือน|ผิดรุ่น|คนละ(?:รุ่น|ตัว|แบบ|สินค้า)")
+PERSON_RE = re.compile(r"ตัวละคร|หน้า|คนเดียว|คนละคน|พรีเซน|เสียง|ปาก")
+
+
+def same_prompt_gate(j, k):
+    """A regen because the product came out wrong needs another prompt: nailgun-1 2026-12-19 sent gen 2 with a new picture and
+    word for word the prompt of gen 1 ("Nailgun gen เพี้ยนตลอดเลย"). SAME_PROMPT_OK=1 = Fix asked for the same one again."""
+    s = shot(j, k)
+    last = (s["attempts"] or [{}])[-1]
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if os.environ.get("SAME_PROMPT_OK") or not last.get("prompt_sig") or not last.get("ready_at"):
+        return                                               # nothing was rendered from it, or an older job
+    if ref_sig(path) != last["prompt_sig"]:
+        return
+    why = []
+    if (last.get("ref_sigs") or {}) != ref_sigs(j):
+        why.append("the reference picture is another one now")
+    gates = s.get("gates") or {}
+    if (gates.get("identity") or {}).get("kind") in ("drift", "count") or (gates.get("parts") or {}).get("ok") is False:
+        why.append("the product check failed on the last gen")
+    for _, txt in board_replies(_epoch(last["ready_at"])) or ():
+        if PRODUCT_WRONG_RE.search(txt) and ("สินค้า" in txt or not PERSON_RE.search(txt)):
+            why.append(f"Fix said «{txt[:60]}»")
+            break
+    if why:
+        raise Refused(f"shot {k}: {'; '.join(why)}, and shot{k}.txt is word for word the prompt of the last gen: the same words draw the same "
+                      "wrong product. Look at the ref again (one vision_analyze: the outline part by part, without naming the product), "
+                      f"rewrite `shape` / `product` in shots.json and run `clipjob.py shots {j['job']} --spec {j['workdir']}/shots.json` "
+                      "(SAME_PROMPT_OK=1 only when Fix asks for the same prompt again)")
+
+
+def ref_sigs(j):
+    return {r: ref_sig(r) for r in j["refs"]}
+
+
+def reserve(j, k, last_reserve, t=None, chips=None):
+    """-> new last_reserve. Raises Pacing / Refused. chips = the file with chipcheck.py's output (shot ≥2)."""
     t = now() if t is None else t
     need_open(j); need_flow(j)
     if j["production"] != "auto":
@@ -2335,10 +2473,13 @@ def reserve(j, k, last_reserve, t=None):
         if prev["state"] == "in_review" and not gates_passed(prev.get("gates") or {}):
             raise Refused(f"shot {k - 1} is in review with a failed gate — its last frame may be thrown away. "
                           f"Wait for Fix's ✅/🔁 on shot {k - 1} before spending credits on shot {k}")
+        start_frame_gate(j, k, chips)
+    same_prompt_gate(j, k)
     if last_reserve and t - last_reserve < PACING_S:
         raise Pacing(int(PACING_S - (t - last_reserve)) + 1)
     s["state"] = "submitting"
-    s["attempts"].append({"via": "auto", "reserved_at": iso(t)})
+    s["attempts"].append({"via": "auto", "reserved_at": iso(t), "prompt_sig": ref_sig(os.path.join(j["workdir"], f"shot{k}.txt")),
+                          "ref_sigs": ref_sigs(j)})
     log(j, f"reserve shot {k}")
     return t
 
@@ -4419,7 +4560,10 @@ BODY_Q = (" ALSO, in every shot tile: count the arms and hands of the person (mo
 def id_question(n_refs, times, body=False):
     tiles = [f"tile {i} = REFERENCE photo {i}" for i in range(1, n_refs + 1)]
     tiles += [f"tile {n_refs + i} = shot at {t:.1f} s" for i, t in enumerate(times, 1)]
-    return ("Tiles left to right: " + "; ".join(tiles) + ". Compare EVERY shot tile with the reference: body shape and "
+    return ("Tiles left to right: " + "; ".join(tiles) + ". FIRST, without naming the product: the outline of the product in tile 1 "
+            "part by part from front end to rear end (form, colour, how long each part is against the others, where the "
+            "grip sits), then the same for the product in the shot tiles, on its own. A part the other list does not "
+            "have, or another proportion, is DRIFT even when both are the same kind of product. THEN compare EVERY shot tile with the reference: body shape and "
             "thickness, colour/finish, screen/display size and position, ports, built-in cables, straps, printed "
             "logo. Name each part that differs and in which tiles; a product that changes BETWEEN tiles is drift too. "
             "Answer MATCH, DRIFT: <part, tiles>, COUNT: <part count that differs> (compartments, buttons, pieces) or "
@@ -4569,9 +4713,6 @@ def cmd_scan(j, k, raw):
 
 
 # ---------------------------------------------------------------- commands
-START_FRAME_RX = re.compile(r"last[- ]frame image|start[- ]frame", re.I)
-
-
 def cmd_shots(j, spec_path):
     """Write every shot<K>.txt from the spec (shotbuild.py) and run the prompt gates pack/reserve run."""
     if j["mode"] not in FLOW_MODES or not j.get("shots"):
@@ -4582,6 +4723,9 @@ def cmd_shots(j, spec_path):
     n = len(j["shots"])
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
     shape = ref_shape(j, shotbuild)
+    card = (j.get("photo") or {}).get("verdict") in ("card", "painted")
+    import toolshape
+    probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(spec, j.get("product"), shape)
     if "real_size" not in j:
         probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
@@ -4595,8 +4739,7 @@ def cmd_shots(j, spec_path):
     if not ks:
         raise Refused("no shot takes a new prompt: each one is submitted, in review or approved, and its shot<K>.txt "
                       "is the prompt Flow rendered (a regen Fix approves reopens that shot)")
-    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks,
-                               card=(j.get("photo") or {}).get("verdict") in ("card", "painted"))
+    hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks, card=card)
     gates = {}
     for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
@@ -4993,6 +5136,43 @@ def text_gate(raw):
     return {"ok": True, "warn": True, "note": n, "spans": v["flag"]} if n else None
 
 
+FACE_CMD = ["uv", "run", "-q", "--no-project", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+            os.path.join(HERE, "facematch.py")]
+
+
+def face_gate(j, k, raw, fix_review=False):
+    """facematch.py: the same face as the character's portrait, and as the shot before. 🤖: another face fails the gate, so
+    Fix reads it before his ✅; 📝: a note about the two shots only (which face he rendered is his own pick). None = not a
+    🧑 shot or not readable (never blocks). CLIPJOB_NO_FACE=1 skips it (tests)."""
+    if os.environ.get("CLIPJOB_NO_FACE") or j["mode"] != "presenter":
+        return None
+    portrait = character_image(j.get("character"))
+    prev = shot_file(shot(j, k - 1)) if k > 1 else None
+    prev = prev if prev and os.path.exists(prev) else None
+    if not portrait and (not prev or j.get("cast") == "family"):      # two faces and no portrait: which one is she?
+        return None
+    cmd = [*FACE_CMD, raw] + (["--portrait", portrait] if portrait else []) + (["--prev", prev] if prev else [])
+    try:
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
+        v = json.loads(p.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+        return None
+    sim = {n: v[n] for n in ("portrait", "prev") if v.get(n)}
+    if not sim:
+        return None
+    # Fix kept an earlier shot whose face is not the portrait's: from there on the clip follows that shot
+    kept = any(((s.get("gates") or {}).get("face") or {}).get("sim", {}).get("portrait", {}).get("ok") is False
+               and s["state"] == "approved" for s in j["shots"][:k - 1])
+    notes = []
+    if not fix_review and not kept and (sim.get("portrait") or {}).get("ok") is False:
+        notes.append(f"หน้าไม่เหมือน{j['character']} ({sim['portrait']['best']:.2f} · คนเดียวกัน 0.36 ขึ้นไป)")
+    if (sim.get("prev") or {}).get("ok") is False:
+        notes.append(f"คนละหน้ากับช็อต {k - 1} ({sim['prev']['median']:.2f} · ปกติ 0.55 ขึ้นไป)")
+    if fix_review:
+        return {"ok": True, "warn": True, "note": notes[0], "sim": sim} if notes else None
+    return {"ok": not notes, "note": " · ".join(notes), "sim": sim}
+
+
 SCALE_CMD = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
              os.path.join(HERE, "scalecheck.py")]
 
@@ -5036,6 +5216,8 @@ def auto_gates(j, k, raw):
         gates["text"] = tg_
     if j["mode"] in FLOW_MODES and (sg := scale_gate(j, raw, fix_reviewed(j, k))):
         gates["scale"] = sg
+    if fg := face_gate(j, k, raw, fix_reviewed(j, k)):
+        gates["face"] = fg
     file = raw
     if j["mode"] == "presenter":
         script = os.path.join(j["workdir"], f"shot{k}.txt")
@@ -5561,6 +5743,7 @@ def main(argv=None):
     s = sub.add_parser("status"); s.add_argument("job", nargs="?")
     s = sub.add_parser("reserve"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--wait", action="store_true")
+    s.add_argument("--chips", help="shot ≥2: the file holding chipcheck.py's output, the start frame among its --expect")
     s = sub.add_parser("submitted"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--edit-id"); s.add_argument("--credits", type=int)
     s = sub.add_parser("edit-id"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("edit_id")
@@ -6061,7 +6244,8 @@ def main(argv=None):
             if stale and stale["ask"]:
                 notify(stale_text(j, stale["shot"]), open_keyboard(j, stale["shot"]))
             nxt = ("next: all shots approved -> post-production" if all(s["state"] == "approved" for s in j["shots"])
-                   else ("next: " + ("reserve + regenerate in Flow" if j["production"] == "auto" else f"clipjob.py pack {job} --shot {k}"))
+                   else ("next: " + ("regenerate in Flow: the product was wrong = new words first (`shape` / `product` in shots.json, then "
+                                     "`shots`; reserve refuses the same prompt), then reserve" if j["production"] == "auto" else f"clipjob.py pack {job} --shot {k}"))
                    if dec == "regen" else "next: wait for the remaining shots")
             return out({**summary(j), "next": nxt, **({"next_shot_chain": stale} if stale else {})})
 
@@ -6169,7 +6353,8 @@ def main(argv=None):
             return out({"job": a.job, "plate": p, "next": "reserve shot 1 (Video tab, credit line = clipjob.py cost)"})
         if a.cmd in ("note", "wait", "stage"):
             need_open(j)
-            if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text) or footage_wait_refusal(j, a.text)):
+            if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text) or footage_wait_refusal(j, a.text)
+                                      or picture_wait_refusal(j, a.text)):
                 raise Refused(no)
             if a.cmd == "stage":
                 j["stage"] = a.text
@@ -6284,8 +6469,9 @@ def main(argv=None):
             need_flow(j)
             if a.shot < 2:
                 raise Refused("shot 1 has no start frame")
-            return out({"shot": a.shot, **start_frame_for(j, a.shot),
-                        "next": "attach `file` as the start frame; file null = character chip + refs only"})
+            sf = start_frame_for(j, a.shot)
+            note_start_frame(j, a.shot, sf); save(j)
+            return out({"shot": a.shot, **sf, "next": start_frame_next(j, a.shot, sf)})
         if a.cmd == "ready":
             res = cmd_ready(j, a.shot, a.raw, a.frame, a.no_send, a.resend, a.identity, a.pixel_ok, a.parts_ok); save(j)
             return out(res)

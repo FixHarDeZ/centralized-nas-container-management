@@ -13,6 +13,8 @@ shots.json:
   "pitch": "Thai pitch line: the pain, then the product as the fix",
   "presenter": "The presenter is the attached character chip — <recorded look>, wearing … (🧑, a man too; omit for 📦/✋)",
   "set": "the shared set, one line (no location named in an action)",
+  "shape": "front to rear: a thin steel pin, a long straight teal barrel, then a curved grip at an angle below the rear end, about a third as long as the barrel",
+                                             # tools (toolshape.py refuses without it), words only; any product may have it
   "product": ["Product structure (keep exact): …", "Physical counts …", "Stray-prop prohibition: …", "…"],
   "size": "palm-sized: the whole charger fits inside her closed hand, shorter than her fingers",   # words, no digits
                                              # (📦: no hand in frame, so `palm-sized` alone or against the plinth)
@@ -40,6 +42,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import liftrule  # noqa: E402
 import literule  # noqa: E402
 import showcase  # noqa: E402
+import toolshape  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKILL = os.path.dirname(HERE)
@@ -234,6 +237,8 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
         head += [f"The mother is the attached character chip. The child: {kid}.",
                  "The child does not speak; only the mother speaks the Thai voiceover."]
     product = [str(x).strip() for x in spec.get("product") or []]
+    if str(spec.get("shape") or "").strip():
+        product.insert(0, toolshape.SHAPE_HEAD + str(spec["shape"]).strip().rstrip(".") + ".")
     if str(spec.get("size") or "").strip():
         product.append(SIZE_HEAD + str(spec["size"]).strip().rstrip(".") + ".")
     if card:

@@ -41,6 +41,25 @@ GEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen|ไม
 
 REGEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen", re.I)        # a button that renders again spends credits: his
 
+PIC = r"(?:รูป(?!แบบ)|ภาพ|การ์ด)"
+# asks for another picture, or says this one shows something else; `ภาพอาจเบี้ยว`, `อ่านรูปได้ 3 ชั้น` are neither
+PICTURE_DOUBT_RE = re.compile(rf"(?:ส่ง|ขอ|หา|เปลี่ยน)\s*{PIC}|{PIC}[^\n]{{0,90}}?(?:ไม่ใช่|คนละ|ดูเหมือน|render|CGI|ภาพ\s*AI|อ้างอิง\S*ไหม)|"
+                              rf"ใช้\s*{PIC}[^\n]{{0,40}}ไหม", re.I)
+RETRY_RE = re.compile(r"ลองใหม่|รันใหม่")
+
+
+def doubts_picture(text, choices):
+    """A question (or `wait` text) whether the picture is the product, or for another one."""
+    both = text + " " + " ".join(choices)
+    if kind(text, choices) not in (None, "photo", "go") or REGEN_RE.search(both) or RETRY_RE.search(both):
+        return False
+    modes = {m for c in choices for m, rx in MODE_RE.items() if rx.search(c)}
+    return bool(PICTURE_DOUBT_RE.search(both)) and len(modes) < 2 and not any(BOARD_RE.search(c) for c in choices)
+
+
+def about_picture(args):
+    return any(doubts_picture(*q) for q in questions(args))
+
 
 def footage_kind(text, asks=True):
     """ytblock / noclean / short for a 🎬 question (asks) or `wait` text about its official footage, else None."""
@@ -115,6 +134,11 @@ def verdict(k, ctx):
     if k == "credit":
         return ("the board question lost its 💳 line (what is left of today's credits: Fix 2026-12-18 wants it at this very "
                 "tap). Send the board question exactly as printed")
+    if k == "picture" and ctx.get("picked"):
+        return (f"Fix already said «{ctx['picked']}»: that picture IS the product he sells, whatever it looks like to you (nailgun-1 "
+                "12-19: asked again after «ใช้รูปนี้แหละ», he cancelled the job). Use it: "
+                f"`clipjob.py photo {job} --use <that picture>`, describe its outline part by part in `shape` / `product`, "
+                "run `shots`, go on")
     if k == "letters":
         return "the choices came out as single letters: pass `choices` as a JSON list of strings, not one string"
     if k == "model":
@@ -167,6 +191,8 @@ def gate(args, ctx, blocked=()):
         k = kind(text, choices)
         if ctx.get("footage") and k != "board" and (fk := footage_kind(text + " " + " ".join(choices))):
             k = fk
+        if ctx.get("picked") and not ctx.get("footage") and doubts_picture(text, choices):
+            k = "picture"
         if ctx.get("credit_line") and board_buttons(choices) and not CREDIT_RE.search(text):
             k = "credit"
         why = verdict(k, ctx) if k else None

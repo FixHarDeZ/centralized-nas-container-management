@@ -41,7 +41,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 ## The wrap (run order: `flow-browser-env.md` → One-shot desktop run order)
 | Flow step | clipjob call |
 |---|---|
-| right before clicking Start generation for shot K | `S/clipjob.py reserve <job> K --wait`. Exit 4 = pacing: it slept ≤150 s (the terminal tool times out at 180 s), so run the same command again. Exit 1 = a rule refused: shot K-1 not rendered, shot K-1 in review with a failed gate (wait for Fix's ✅/🔁), or a regen Fix has not approved. **Never click Start on a non-zero exit.** |
+| right before clicking Start generation for shot K | `S/clipjob.py reserve <job> K --wait` (K≥2: `startframe` first, its `next` gives `--chips`). Exit 4 = pacing: it slept ≤150 s (the terminal tool times out at 180 s), so run the same command again. Exit 1 = a rule refused: do what it says (K-1 failed a gate = wait for Fix's ✅/🔁). **Never click Start on a non-zero exit.** |
 | the submit went out (two signals: prompt cleared + button state) | `clipjob.py submitted <job> K [--credits N]` — add `--edit-id <id>` only when the real id is already known |
 | the shot's tile is opened on its own `/edit/<id>` | `clipjob.py edit-id <job> K <id>` |
 | Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. "No tile yet" = refused for 12 min: keep looking. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order |
