@@ -25,6 +25,11 @@
   put the contact use on the ⚠️ line as `ถ้าเลือก Omni: …`; an order that named Omni = `--model omni`.
 - **`omni` = 360p + Flow's free upscale, everywhere** (`board`, `new`, `model`, `cost`; since 12-19). Native 720p (3× the
   credits) = `omni720`, only when Fix's own words say 720p.
+- **The stamp's `--model` is wording, not the choice:** stamp with the model `--check` recommends; his tap decides and `new` reads
+  it off the answer itself.
+- **Fire / strike / cut tools** (nail gun, drill, saw, impact driver; nailgun-1 12-19): on Lite the tool is held, never aimed into a
+  surface or at a person. A fired or cut result misstates the product: that beat goes on the ⚠️ line as `ถ้าเลือก Omni: …`,
+  and the VO names the spec and the use, not the impact.
 - **An ad card as the only reference drifts in Flow** (matikaili 12-19: side display panel and side branding gone, identity
   flagged on every shot): no clean packshot in the intake sheet = say so on the board's ⚠️ line, before the tap.
 - **Picture ≠ listing** (zentor 12-18: a pen case under a "tool bag" link): ask once with the listing name and the picture's
