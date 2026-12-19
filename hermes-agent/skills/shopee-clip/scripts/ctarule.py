@@ -16,6 +16,9 @@ import sys
 
 # the SCRIPT's spelling (clipjob.CTA_PATTERNS is looser: it reads whisper's spelling of the audio)
 LINK = re.compile(r"ลิ[้]?ง[กค]์|ใต้คลิป|คำอธิบาย|พิกัด|ตะกร้า|\blink\b", re.I)
+# a maker's name is not a link line (TP-Link Deco 12-18: the board was refused twice, the post report flagged "ทีพีลิงก์")
+# "ของดี ลิงก์อยู่…" must still be caught, so D-Link in Thai needs its hyphen
+BRAND = re.compile(r"\btp[\s-]*link\b|\bd-link\b|ที\s?-?พี[\s-]*ลิ[่้]?ง?[กค]?์?|(?<![ก-๙])ดี-ลิ[้]?ง[กค]์", re.I)
 # the call to action that rides on the link line ("ไปดูรายละเอียดกันได้เลย", "กดดูได้เลย") — narrow on purpose:
 # a bare สั่ง / ดู is ordinary speech
 CLOSER = re.compile(r"ไปดูรายละเอียด|กดดู|กดเลย|กดสั่ง|จิ้มเลย|ไปตำ|ตามไปดู", re.I)
@@ -34,18 +37,29 @@ def voiceover(text):
     return m.group(1).strip() if m else ""
 
 
+def mask_brands(text):
+    """The text with every brand name blanked, word count unchanged (link_span returns phrase indexes)."""
+    return BRAND.sub(lambda m: re.sub(r"\S", "x", m.group(0)), text or "")
+
+
 def phrases(script):
     return [p for p in re.split(r"\s+", script) if p]
 
 
+def link_hits(phr):
+    masked = mask_brands("\n".join(phr)).split("\n")          # joined first: "TP Link" is two phrases
+    return [i for i, p in enumerate(masked) if LINK.search(p) or CLOSER.search(p)]
+
+
 def link_span(phr):
     """-> (first, last) phrase index of the link line / its call to action, or None when the script has none."""
-    hits = [i for i, p in enumerate(phr) if LINK.search(p) or CLOSER.search(p)]
+    hits = link_hits(phr)
     return (hits[0], hits[-1]) if hits else None
 
 
 def problem(script):
-    hits = [p for p in phrases(script) if LINK.search(p) or CLOSER.search(p)]
+    phr = phrases(script)
+    hits = [phr[i] for i in link_hits(phr)]
     if hits:
         return ("ห้ามมีประโยคลิงก์/ใต้คลิปในคลิป (ฟิกสั่ง 2026-12-04): " + " / ".join(hits)
                 + " — ตัดออก จบด้วยจุดขายหรือคำปิดสั้นๆ แทน")
@@ -62,7 +76,7 @@ def gesture_problem(prompt):
 
 def pill_problem(text):
     return (f"'{text}' points at the link — no link CTA on screen (Fix 2026-12-04)"
-            if PILL.search(text or "") else "")
+            if PILL.search(mask_brands(text)) else "")
 
 
 if __name__ == "__main__":

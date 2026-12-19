@@ -19,10 +19,13 @@ MODES = {
     "hands": re.compile(r"คลิปมือ|โหมดมือ|มือ\s*\+\s*สินค้า|(?:เห็น)?(?:แค่|แต่)มือ|ไม่เห็นหน้า", re.I),
     "product": re.compile(r"graphic\s*ล้วน|ไม่มีคน|ภาพสินค้าล้วน", re.I),
 }
+# "graphic ล้วน present แบบอลังการ": present is the verb there (baseus, remax 12-19: asked for a mode, answered 📦 twice)
+CAST_RE = re.compile(r"presenter|พรีเซ[็]?น(?:เตอร์|ต์)|ตัวละคร", re.I)
 FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
 CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
 SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
-MODEL = (("omni360", re.compile(r"omni\s*360|360\s*p", re.I)), ("omni", re.compile(r"omni", re.I)),
+# "omni" = the 720p render, only when he writes 720; a plain "omni" = 360p + Flow's free upscale (Fix 2026-12-19)
+MODEL = (("omni", re.compile(r"omni[^\n]{0,12}720|720\s*p?[^\n]{0,12}omni", re.I)), ("omni360", re.compile(r"omni|360\s*p", re.I)),
          ("lite", re.compile(r"\blite\b|veo", re.I)))
 
 
@@ -40,6 +43,8 @@ def read(text):
     t = tail(text)
     out = {}
     got = [m for m, rx in MODES.items() if rx.search(t)]
+    if set(got) == {"presenter", "product"} and not CAST_RE.search(t):
+        got = ["product"]
     if FAMILY_RE.search(t) and not set(got) - {"presenter"}:
         out.update(mode="presenter", cast="family")
     elif len(got) > 1:

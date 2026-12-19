@@ -30,8 +30,8 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
   Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped --why "…"`.
 - **Model check before every `reserve`:** panel model = the shot's (`clipjob.py status` → `model`); credit line =
-  `clipjob.py cost <job>` (Lite 10, no Length; Omni 3/s, `omni360` 1/s). **Omni = `omni360`**; a job on `omni` (720p, 3×)
-  Fix did not ask for → `clipjob.py model <job> omni360`. A fresh project opens on Omni (30 cr):
+  `clipjob.py cost <job>` (Lite 10, no Length; Omni 360p 1/s). Status says Omni without `360p` (= 720p, 3/s)
+  and Fix never said 720p → `clipjob.py model <job> omni`. A fresh project opens on Omni (30 cr):
   switch BEFORE typing (`references/flow-browser-env.md` → Model switch); `reserve` cannot see it. Omni length:
   `scripts/flow_settings.py --seconds N` (exit 0 = Flow shows N; never set the slider by hand).
 - **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
@@ -44,7 +44,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 | right before clicking Start generation for shot K | `S/clipjob.py reserve <job> K --wait`. Exit 4 = pacing: it slept ≤150 s (the terminal tool times out at 180 s), so run the same command again. Exit 1 = a rule refused: shot K-1 not rendered, shot K-1 in review with a failed gate (wait for Fix's ✅/🔁), or a regen Fix has not approved. **Never click Start on a non-zero exit.** |
 | the submit went out (two signals: prompt cleared + button state) | `clipjob.py submitted <job> K [--credits N]` — add `--edit-id <id>` only when the real id is already known |
 | the shot's tile is opened on its own `/edit/<id>` | `clipjob.py edit-id <job> K <id>` |
-| Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order |
+| Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. "No tile yet" = refused for 12 min: keep looking. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order |
 | a picker, chip, upload or CDP step failed (overlay empty, wrong chip, screenshot timeout) | `clipjob.py trouble <job> --step <picker\|chip\|upload\|cdp\|download> --reason "…"` |
 | downloaded (never `ingest` it) | 360p: clip page open, `flow_upscale.py <raw>` (720p over it); then `clipjob.py idcheck <job> K --raw <file>`, one vision read of it, then `ready <job> K --raw <file> --frame pass\|flag:<what> --identity match\|drift:<what>`. `pass: true` = the review went to Fix (`in_review`), not passed: `decide`, then `assemble-check` prove it. |
 

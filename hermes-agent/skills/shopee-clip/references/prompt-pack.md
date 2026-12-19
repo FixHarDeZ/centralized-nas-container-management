@@ -154,7 +154,7 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - 🤖: IU sets 360p and saves Flow's free `720p Upscaled` copy herself (0 credits): `submitted` prints the
   command; `flow-driver` → `references/flow-browser-env.md` → Omni 360p.
 - An upscaled file has Omni's size and length, so only the shot's plan says it was 360p: he says he used another model →
-  `clipjob.py model <job> omni|lite --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
+  `clipjob.py model <job> omni720|lite --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
 - **Read the error dialog yourself with a vision call before telling Fix anything about credits.** The gateway's
@@ -164,7 +164,7 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 - Lite stays on the menu for this very case (Fix 2026-12-15: removed for an hour, put back: "ลืมนึกถึงกรณี gen ไม่ได้ติดนโยบาย").
 - **First move = the model, not the prompt: ask Fix to switch that shot to the OTHER model** (Lite ↔ Omni 1.2;
   Settings → model; same prompt, same chips; the cost of the switch in the question), then back for the next shot —
-  Flow keeps the last model per project. Record it: `clipjob.py model <job> omni|omni360|lite --shot K` (+ `pack --shot K`
+  Flow keeps the last model per project. Record it: `clipjob.py model <job> omni|lite --shot K` (+ `pack --shot K`
   when the header must change); his file's length corrects it anyway at `ingest`. ps2-hdd-175-pres shot 2
   (2026-11-24): every retry refused on Omni 1.2 (80 min), Omni 1.1 rendered first time (1.1 left Flow 12-05).
 - **Refused on BOTH models = the model is not the variable — the trigger is in what you attached OR

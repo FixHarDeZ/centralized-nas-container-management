@@ -23,6 +23,17 @@ def test_any_link_line_is_named():
     assert ctarule.problem("สั่งงานด้วยเสียง ดูหนังได้ทั้งวัน") == ""      # ordinary สั่ง / ดู is not a CTA
 
 
+def test_a_brand_called_link_is_not_a_link_line():
+    """tplink-deco-be85 12-18: refused twice at the board, flagged in the post report."""
+    for t in ("ทีพีลิงก์ Deco BE85 เน็ตแรง", "TP-Link Deco เร็วมาก", "TP Link Deco", "เราเตอร์ D-Link ตัวนี้"):
+        assert ctarule.problem(t) == "" and ctarule.link_span(ctarule.phrases(t)) is None, t
+        assert ctarule.pill_problem(t) == "", t
+    why = ctarule.problem("ทีพีลิงก์ ตัวนี้ดี ลิงก์อยู่ใต้คลิป")
+    assert "ลิงก์อยู่ใต้คลิป" in why and "ทีพี" not in why
+    assert ctarule.link_span(["TP", "Link", "ตัวนี้", "กดดูได้เลย"]) == (3, 3)
+    assert ctarule.problem("ของดี ลิงก์อยู่ตรงนี้") and ctarule.problem("ทีพีลิงก์อยู่ใต้คลิป") and ctarule.pill_problem("Link below")
+
+
 def test_voiceover_block_is_read_from_a_prompt():
     prompt = 'Scene…\nAudio (Thai voiceover): "%s"\nON-SCREEN TEXT: NONE' % LINK
     assert ctarule.voiceover(prompt) == LINK

@@ -39,6 +39,8 @@ GO_RE = re.compile(r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้�
 CREDIT_RE = re.compile(r"วันนี้ใช้(?:ได้อีก|ครบแล้ว|เกินไปแล้ว)")        # clipjob.credit_head
 GEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen|ไม่ตรงกับ|เพี้ยน|failed|error|เครดิตอีก", re.I)
 
+REGEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen", re.I)        # a button that renders again spends credits: his
+
 
 def footage_kind(text, asks=True):
     """ytblock / noclean / short for a 🎬 question (asks) or `wait` text about its official footage, else None."""
@@ -80,8 +82,11 @@ def kind(text, choices):
         return "short"
     if len(choices) >= 8 and sum(len(c) <= 1 for c in choices) > len(choices) / 2:
         return "letters"
-    four = board_buttons(choices)
-    if (four or any(BOARD_RE.search(c) for c in choices) and any(REVISE_RE.search(c) for c in choices)) and not GEN_RE.search(both) \
+    # clipjob's own board question, whatever its text warns of: "Lite อาจวาดเพี้ยน" is a GEN_RE word, so 6 of 6 boards with that
+    # warning (12-16..12-19) fell through to "driver" and were refused twice each
+    if board_buttons(choices):
+        return "board"
+    if any(BOARD_RE.search(c) for c in choices) and any(REVISE_RE.search(c) for c in choices) and not GEN_RE.search(both) \
             and not FLAG_RE.search(text):
         return "board"
     if len(choices) >= 2 and all(MODEL_RE.search(c) for c in choices) or not choices and MODEL_Q_RE.search(text):
@@ -95,7 +100,8 @@ def kind(text, choices):
         return "mode"
     if FLAG_RE.search(text) and not FACE_RE.search(text) and not SCRIPT_RE.search(text) and not re.search(r"prompt|error", text, re.I):
         return "flag"
-    if not modes and PHOTO_RE.search(both) and PHOTO_BAD_RE.search(both) and not GEN_RE.search(text):
+    if not modes and PHOTO_RE.search(both) and PHOTO_BAD_RE.search(both) and not GEN_RE.search(text) \
+            and not any(REGEN_RE.search(c) for c in choices):
         return "photo"
     if GO_RE.search(text) and not GEN_RE.search(both) and not FACE_RE.search(text) and not modes:
         return "go"

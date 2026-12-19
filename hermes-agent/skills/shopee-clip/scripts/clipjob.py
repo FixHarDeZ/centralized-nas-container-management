@@ -18,7 +18,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
                                                     # on an intake job: fills it in (same slug)
   clipjob.py vofit "<line 1>" "<line 2>" --seconds 6,4   # each VO line vs its shot: chars, rate, fits, verdict
   clipjob.py shots JOB --spec <workdir>/shots.json       # writes every shot<K>.txt (shotbuild.py) + runs the gates
-  clipjob.py cost [JOB] [--model lite|omni|omni360] [--seconds 8,6] [--res 720p|360p]   # estimated credits + the other model's total
+  clipjob.py cost [JOB] [--model lite|omni|omni720]   # omni = 360p + free upscale; omni720 = native, 3x, Fix asked
+                  [--seconds 8,6] [--res 720p|360p]   # estimated credits + the other model's total
   clipjob.py model JOB lite|omni [--shot K] [--seconds N]   # switch the model of the shots not rendered yet (or shot K)
   clipjob.py production JOB auto|prompt            # Fix's answer to Q2 (Flow modes only); auto -> prompt works mid-job,
                                                     # a shot already in Flow included: then `pack` sends him the prompt
@@ -119,6 +120,9 @@ WAIT_CAP_S = 150           # one `reserve --wait` sleeps at most this long: the 
 # 8 credits measured, against Lite 10 and Omni 720p 24). Small print on the product comes out wrong at 360p.
 MODELS = {"lite": "Veo 3.1 Lite", "omni": "Omni 1.2 Flash", "omni360": "Omni 1.2 Flash 360p"}
 OMNI = ("omni", "omni360")
+# What --model takes. A plain "omni" typed by IU is the 360p one: Fix 2026-12-19 "ไอยูต้องทำ Omni 360p แล้ว download มาเป็น 720p
+# เพื่อประหยัด credit ให้ผม" (remax paid 24 for 8). Native 720p needs its own word; in the job JSON it stays "omni".
+MODEL_ARGS = {"lite": "lite", "omni": "omni360", "omni360": "omni360", "omni720": "omni"}
 DEFAULT_MODEL = "lite"
 FLOW_MODEL = MODELS["omni"]   # Omni 1.1 Flash and Veo 3.1 Fast/Quality left Flow on 2026-12-05
 LITE_SECONDS = 8           # a Lite render is ~8 s whatever the plan said: 190 frames = 7.917 s (create-go-16fan 2026-12-09),
@@ -259,7 +263,7 @@ def cost(secs, res="720p", model="omni", models=None):
     models = list(models) if models else [need_model(model)] * len(secs)
     per = [gen_credits(m, s, res) for m, s in zip(models, secs)]
     names = sorted({MODELS[m] for m in models}) or [MODELS[need_model(model)]]
-    alt = {"model": "lite" if set(models) <= set(OMNI) else "omni"}
+    alt = {"model": "lite" if set(models) <= set(OMNI) else "omni360"}
     alt["total"] = sum(gen_credits(alt["model"], LITE_SECONDS if alt["model"] == "lite" else s, res) for s in secs)
     alt["model"] = MODELS[alt["model"]]
     return {"model": " + ".join(names), "res": "360p" if set(models) == {"omni360"} else res,
@@ -2464,11 +2468,32 @@ def billed_credits(j):
             if at.get("submitted_at") and not (at.get("failed") and not at.get("credits_spent"))]
 
 
+TILE_WAIT_S = 12 * 60         # tiles showed up 1.7-8.9 min after the submit (12-18/19)
+CARD_RE = re.compile(r"^\W*failed\b|(?<!no )(?<!without )(?<!ไม่มี )(?<!ไม่เห็น )failed\s+card|generation failed|unusual activity|polic|violat|"
+                     r"ละเมิด|ไม่สำเร็จ", re.I)
+
+
+def early_fail_check(j, s, reason):
+    """"No tile yet" is not a failure. crv-toolset 12-18: called failed 5.5 min after the submit with the 8 credits
+    already taken, then rendered again = 8 credits + 20 min. Dropping --credits-spent would re-arm the shot the same
+    way, so both forms wait. Flow's own card text (Failed / policy / unusual activity) passes at once."""
+    sent = (s["attempts"][-1] if s["attempts"] else {}).get("submitted_at")
+    if not sent or CARD_RE.search(reason or "") or os.environ.get("FAILED_OK"):
+        return
+    age = now() - dt.datetime.fromisoformat(sent).timestamp()
+    if age < TILE_WAIT_S:
+        raise Refused(f"shot {s['k']} was submitted {age / 60:.1f} min ago: a tile can take 9 min to show, and the credits are gone "
+                      f"either way. Keep looking until {iso(now() + TILE_WAIT_S - age)[11:16]}: reload the project, open the NEWEST "
+                      "tile and check its /edit/<id> and the shot's own phrase (not the first tile, not body text). A Failed card "
+                      "= give its exact text as --reason. FAILED_OK=1 only when Fix says the shot is dead")
+
+
 def submit_failed(j, k, reason, credits_spent=False):
     """-> True when this failure triggers the fallback to prompt pack."""
     s = shot(j, k)
     if s["state"] not in ("submitting", "submitted"):
         raise Refused(f"shot {k} is {s['state']}")
+    early_fail_check(j, s, reason)
     s["attempts"][-1].update({"failed": reason, "credits_spent": bool(credits_spent), "failed_at": iso()})
     s["state"] = "failed" if credits_spent else "pending"
     log(j, f"submit failed shot {k}: {reason} (credits_spent={bool(credits_spent)})")
@@ -2644,6 +2669,18 @@ def parse_size(text):
     return round(best, 1) if best else None
 
 
+# a tape measure, cable, rope or hose: its metres are what it reaches, not how big it is. "ตลับ 5.3 x 6 x 3.5 ซม. เทป 5 เมตร" was
+# 500 cm (hyundai-tape-e10168 12-19). "3M" is the brand.
+LONG_RE = re.compile(r"ตลับเมตร|เทป|(?<!ไร้)สาย|เชือก|ท่อ|โซ่|ม้วน|ปลั๊กพ่วง|ปลั๊กราง|รางปลั๊ก|ไฟเส้น|\b(?:tape|cable|cord|rope|hose|chain|wire|strip|roll|reel)\b", re.I)
+METRE_RE = re.compile(r"(?:\d+(?:\.\d+)?\s*(?:mm|cm|มม\.?|ซม\.?)\s*[x×*/]\s*)?\d+(?:\.\d+)?(?:\s*(?:[x×*/,]|-|–|ถึง)\s*\d+(?:\.\d+)?)*\s*(?:เมตร|ม\.(?!ม)|m\b)", re.I)        # "19 mm x 5 m" = the strip itself
+
+
+def body_text(text, product=""):
+    """The size text without the working length of a long thing, and without the brand 3M."""
+    t = re.sub(r"\b3M\b(?=\s*[A-Za-zก-๙])", " ", text or "")
+    return METRE_RE.sub(" ", t) if LONG_RE.search(f"{product} {text}") else t
+
+
 # 12-17 review: asus "27 นิ้ว" became max_cm 68.6 (the diagonal) and was flagged 1.9x small; a 27" 16:9 panel is
 # 59.8 cm wide (the gate's box side is the longest side). A screen product's lone inch size is its diagonal.
 SCREEN_RE = re.compile(r"จอ|มอนิเตอร์|monitor|display|ทีวี|\btv\b|television|notebook|laptop|โน้ตบุ๊[กค]|โน๊ตบุ๊[กค]|"
@@ -2684,6 +2721,9 @@ def screen_width_cm(text, product=""):
     if not (SCREEN_RE.search(both) or WIDE_RE.search(both)) or len(set(inches)) != 1 or not 7 <= inches[0] <= 100:
         return None
     rest = INCH_RE.sub("", text or "")
+    diag = inches[0] * 2.54                      # "23.8 นิ้ว (60.5 cm diagonal)" is one figure twice (dahua 12-18: 60.5 for 52.7)
+    rest = SIZE_RE.sub(lambda m: " " if abs((parse_size(m.group(0)) or 0) - diag) <= 0.03 * diag
+                       and not re.search(r"[x×*]", m.group(1), re.I) else m.group(0), rest)
     if SIZE_RE.search(rest):                     # the listing's own width x height: those, not the diagonal
         return parse_size(rest)
     w, h = (21, 9) if WIDE_RE.search(both) else (16, 9)
@@ -2722,7 +2762,7 @@ def set_real_size(j, text, unknown=None):
     -> j["real_size"] = {text, max_cm} (scalecheck compares against it) or {unknown: why}."""
     if unknown:
         title = j.get("product") or ""
-        cm = parse_size(title)
+        cm = parse_size(body_text(title))
         # 12-18 review, 50 unknowns replayed: 5 titles named the size (21.5 / 27 นิ้ว, 12/13/14/15 นิ้ว, 6-12 นิ้ว, 16 นิ้ว); the two
         # mats' "2CM" is their thickness, hence the 5 cm floor
         if cm and cm >= TITLE_SIZE_MIN and not os.environ.get("SIZE_OK"):
@@ -2733,7 +2773,11 @@ def set_real_size(j, text, unknown=None):
         j["real_size"] = {"unknown": unknown.strip(), "max_cm": None}
         log(j, f"real size unknown: {unknown.strip()}")
         return j["real_size"]
+    said, text = text, body_text(text, j.get("product") or "")
     cm = parse_size(text)
+    if not cm and parse_size(said):
+        raise Refused(f"{said!r} is the length of the tape / cable, not the product's size: give the body's own size (ตัวตลับ 6 x 6 x 3 ซม., "
+                      "หัวปลั๊ก 4 ซม.; a size in metres that IS the body: write it in ซม.) or --unknown '<why: the listing gives the length only>'")
     if not cm and SIZE_RE.search(text or ""):
         raise Refused(f"{text!r} is only a thickness: the size gate needs the height or width. Take it from the listing "
                       "images / spec table, or the maker's page for the device it fits (a phone case = the phone's "
@@ -2743,12 +2787,12 @@ def set_real_size(j, text, unknown=None):
                       "or --unknown '<why: no size in the title or the images>'")
     wide = screen_width_cm(text, j.get("product") or "")
     if wide:
-        j["real_size"] = {"text": text.strip(), "max_cm": wide, "diagonal": True}
-        log(j, f"real size: {text.strip()} (a screen's diagonal: {wide} cm wide)")
+        j["real_size"] = {"text": said.strip(), "max_cm": wide, "diagonal": True}
+        log(j, f"real size: {said.strip()} (a screen's diagonal: {wide} cm wide)")
         return j["real_size"]
     low = size_range_cm(text, cm)
-    j["real_size"] = {"text": text.strip(), "max_cm": cm, **({"min_cm": low} if low and low < cm else {})}
-    log(j, f"real size: {text.strip()} (longest {cm} cm" + (f", range from {low} cm)" if low and low < cm else ")"))
+    j["real_size"] = {"text": said.strip(), "max_cm": cm, **({"min_cm": low} if low and low < cm else {})}
+    log(j, f"real size: {said.strip()} (longest {cm} cm" + (f", range from {low} cm)" if low and low < cm else ")"))
     return j["real_size"]
 
 
@@ -3757,7 +3801,8 @@ def spec_deliver_problems(j, a, report, gfx):
 
 
 def cta_hits(text):
-    return [label for label, rx in CTA_PATTERNS if rx.search(text or "")]
+    import ctarule
+    return [label for label, rx in CTA_PATTERNS if rx.search(ctarule.mask_brands(text))]
 
 
 def parse_frame(arg):
@@ -5395,11 +5440,12 @@ def main(argv=None):
     s.add_argument("--cast", choices=CASTS, help="family = mother (the --character chip) + a prompt-described child")
     s.add_argument("--kid", help="family cast: the child's look line (age with unit, hair, outfit), verbatim in every shot")
     s.add_argument("--seconds", help="Omni only: per-shot length 8 or 8,6,8 (3-10, default 10)")
-    s.add_argument("--model", choices=sorted(MODELS), help="lite (default: Veo 3.1 Lite, ~8 s, 10 cr) | omni (Fix's pick)")
+    s.add_argument("--model", choices=sorted(MODEL_ARGS), help="lite (default: Veo 3.1 Lite, ~8 s, 10 cr) | omni (360p, "
+                   "1 cr/s) | omni720 (3 cr/s, only when Fix asked for 720p)")
     s = sub.add_parser("board"); s.add_argument("job")
     s.add_argument("--hook-id"); s.add_argument("--mode", choices=MODES)
     s.add_argument("--check", action="store_true")
-    s.add_argument("--model", choices=sorted(MODELS), help="omni = the order named Omni: use beats may stay on the "
+    s.add_argument("--model", choices=sorted(MODEL_ARGS), help="omni = the order named Omni: use beats may stay on the "
                                                            "shot lines (Lite boards show hold-and-show)")
     s = sub.add_parser("spec"); s.add_argument("job")
     s.add_argument("--ok", action="append", default=[], metavar="TOKEN", help="Fix picked this number (e.g. 800A)")
@@ -5420,9 +5466,9 @@ def main(argv=None):
     s = sub.add_parser("vofit"); s.add_argument("line", nargs="+"); s.add_argument("--seconds", required=True)
     s = sub.add_parser("shots"); s.add_argument("job"); s.add_argument("--spec", required=True)
     s = sub.add_parser("cost"); s.add_argument("job", nargs="?"); s.add_argument("--seconds")
-    s.add_argument("--res", default="720p"); s.add_argument("--model", choices=sorted(MODELS))
+    s.add_argument("--res", default="720p"); s.add_argument("--model", choices=sorted(MODEL_ARGS))
     s.add_argument("--shots", type=int, default=0, help="Lite: how many shots (no --seconds)")
-    s = sub.add_parser("model"); s.add_argument("job"); s.add_argument("value", choices=sorted(MODELS))
+    s = sub.add_parser("model"); s.add_argument("job"); s.add_argument("value", choices=sorted(MODEL_ARGS))
     s.add_argument("--shot", type=int); s.add_argument("--seconds")
     s = sub.add_parser("production"); s.add_argument("job"); s.add_argument("value", choices=["auto", "prompt"])
     s = sub.add_parser("reshape"); s.add_argument("job"); s.add_argument("--shots", type=int, required=True)
@@ -5507,6 +5553,10 @@ def main(argv=None):
     s.add_argument("--auto", action="store_true", help=argparse.SUPPRESS)       # the deliver timer
     s.add_argument("--token", help=argparse.SUPPRESS); s.add_argument("--after", type=float, help=argparse.SUPPRESS)
     a = ap.parse_args(argv)
+    if getattr(a, "model", None):
+        a.model = MODEL_ARGS[a.model]
+    if a.cmd == "model":
+        a.value = MODEL_ARGS[a.value]
     if a.cmd == "tool-gate":         # the plugin, before a working tool call on a 🎬 job: never an error
         try:
             msg = timebox_gate(a.tool)

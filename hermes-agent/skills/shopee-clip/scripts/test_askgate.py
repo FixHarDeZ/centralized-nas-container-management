@@ -50,6 +50,31 @@ def test_kinds(q, kind):
     assert ag.kind(*q) == kind
 
 
+@pytest.mark.parametrize("model", [None, "omni360", "omni", "lite"])
+@pytest.mark.parametrize("adv", [None, {"recommend": "omni"}])
+@pytest.mark.parametrize("extra", ["", "squat", "switched", "long", "mix"])
+def test_the_gate_never_refuses_clipjobs_own_board_question(tmp_path, monkeypatch, model, adv, extra):
+    """6 of 6 boards that warned "Lite อาจวาดเพี้ยน" (hori, pliers, orsen, baseus, remax, matikaili 12-16..19) were refused twice."""
+    j = cj.intake_job("cap", "เคสไฟล์ error regen ASR" if extra == "mix" else "พาวเวอร์แบงค์", workdir=str(tmp_path))
+    if extra == "switched":
+        j["switched"] = {"from": "gameplay", "why": "ช่วงคลีนรวม 3 วิ YouTube บล็อก"}
+    monkeypatch.setattr(cj, "squat_hold", lambda _: 0.7 if extra == "squat" else None)
+    if extra == "long":
+        monkeypatch.setattr(cj, "plan_seconds", lambda *_: [10])
+    q = cj.approval_question(j, model, adv)
+    assert ag.kind(q["question"], q["choices"]) == "board"
+    for ctx in ({"job": "cap"}, {"job": "cap", "footage": True, "production": "auto", "photo": {"verdict": "ok"}}):
+        assert ag.gate({"questions": [q]}, ctx) == (None, [])
+
+
+def test_a_drifted_render_is_his_call_even_when_it_names_the_reference_picture():
+    q = ("คลิป Baseus Qpow3 (8 วิ, 📦) gen เสร็จแล้ว — เฟรมตรงสินค้าเกือบหมด แต่ติด 2 จุด: สายในตัวโชว์แค่เส้นเดียว (รูปอ้างอิงมี 2) "
+         "และโลโก้ \"45W\" หน้าตัวเครื่องหายไป จะให้ทำยังไงคะ", ["✅ ผ่าน ใช้ต่อได้เลย", "🔁 gen ใหม่ 1 รอบ (≈8 เครดิต)", "❌ ยกเลิก"])
+    assert ag.kind(*q) is None
+    clean = ("รูปที่ส่งมา 4 รูปเป็นภาพโฆษณามีข้อความทับ", ["ส่งรูปสินค้าล้วนไม่มีข้อความทับ (แนะนำ)", "ใช้รูปที่ครอปแล้ว (เสี่ยงให้ Flow วาดเพี้ยน)"])
+    assert ag.kind(*clean) == "photo"                        # a drift warning is not a re-gen button
+
+
 def call(*qs):
     return {"questions": [{"question": q, "choices": c} for q, c in qs]}
 

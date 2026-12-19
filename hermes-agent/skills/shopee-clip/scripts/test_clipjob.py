@@ -197,6 +197,29 @@ def test_second_failure_triggers_fallback():
     assert cj.submit_failed(j, 1, "button vanished") is True
 
 
+def test_no_tile_yet_is_not_a_failure(monkeypatch):
+    """crv-toolset 12-18: 'no tile after 5 min' lost a paid render; tiles took up to 8.9 min that week."""
+    clock = [1_000_000.0]
+    monkeypatch.setattr(cj, "now", lambda: clock[0])
+    why = "Flow deducted 8 credits (673->665) after submit but no tile appeared in project after 5 min"
+    for spent in (True, False):                              # dropping the flag is the same mistake by another door
+        j = job(prod="auto"); cj.reserve(j, 1, None, clock[0]); cj.submitted(j, 1)
+        clock[0] += 5.5 * 60
+        for text in (why, "submit failed, nothing there", "no Failed card, no in-flight tile"):
+            with pytest.raises(cj.Refused, match="5.5 min ago"):
+                cj.submit_failed(j, 1, text, credits_spent=spent)
+        assert cj.shot(j, 1)["state"] == "submitted" and "failed" not in cj.shot(j, 1)["attempts"][-1]
+        clock[0] += 6.6 * 60
+        cj.submit_failed(j, 1, why, credits_spent=spent)
+        assert cj.shot(j, 1)["state"] == ("failed" if spent else "pending")
+    for card in ("Failed card: This prompt might violate our policies (refunded)", "policy refusal card: refunded",
+                 "Failed: We noticed some unusual activity", "Audio generation failed", "สร้างไม่สำเร็จ"):
+        j = job(prod="auto"); cj.reserve(j, 1, None, clock[0]); cj.submitted(j, 1)
+        cj.submit_failed(j, 1, card)                         # Flow said so itself: at once
+    j = job(prod="auto"); cj.reserve(j, 1, None, clock[0]); cj.submitted(j, 1)
+    monkeypatch.setenv("FAILED_OK", "1"); cj.submit_failed(j, 1, why)
+
+
 def test_trouble_second_hit_on_same_step():
     j = job(prod="auto")
     assert cj.trouble(j, "picker", "overlay empty") is False
@@ -317,6 +340,7 @@ def test_assemble_only_when_all_approved():
 def test_cta_patterns_catch_asr_spelling():
     assert "ใต้คลิป" in cj.cta_hits("ลิ้งอยู่ต้ายคลิป")
     assert cj.cta_hits("สีสวยมาก ใช้ง่าย") == []
+    assert cj.cta_hits("ทีพีลิ้งค์ Deco BE85 เน็ตแรง") == [] and cj.cta_hits("ทีพีลิงก์ ลิงก์อยู่ใต้คลิป") == ["ลิงก์", "ใต้คลิป"]
 
 
 def test_frame_arg():
@@ -780,7 +804,7 @@ def test_new_defaults_to_lite_with_fixed_eight_second_shots():
 def test_lite_cost_is_flat_per_generation_and_shows_the_omni_total():
     c = cj.cost([8, 8], model="lite")
     assert c["model"] == "Veo 3.1 Lite" and c["credits"] == [10, 10] and c["total"] == 20 and c["regen_one"] == 10
-    assert c["other"] == {"model": "Omni 1.2 Flash", "total": 48}
+    assert c["other"] == {"model": "Omni 1.2 Flash 360p", "total": 16}
     assert cj.cost([8, 6])["other"] == {"model": "Veo 3.1 Lite", "total": 20}
     assert cj.job_cost(lite_job(3))["total"] == 30
 
@@ -865,14 +889,17 @@ def test_cli_cost_and_model(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path))
     assert cj.main(["cost", "--shots", "2"]) == 0
     assert json.loads(capsys.readouterr().out)["total"] == 20
-    assert cj.main(["cost", "--model", "omni", "--seconds", "8,6"]) == 0
-    assert json.loads(capsys.readouterr().out)["total"] == 42
+    for word, total in (("omni", 14), ("omni360", 14), ("omni720", 42)):           # a plain omni = 360p (Fix 12-19)
+        assert cj.main(["cost", "--model", word, "--seconds", "8,6"]) == 0
+        assert json.loads(capsys.readouterr().out)["total"] == total
     assert cj.main(["cost"]) == 1
     capsys.readouterr()
     j = lite_job(2, prod="prompt"); j["workdir"] = str(tmp_path / "w"); cj.save(j)
     assert cj.main(["model", "l-1", "omni"]) == 0
     o = json.loads(capsys.readouterr().out)
-    assert o["moved"] == [1, 2] and o["cost"]["total"] == 48 and o["model"] == {"1": "Omni 1.2 Flash", "2": "Omni 1.2 Flash"}
+    assert o["moved"] == [1, 2] and o["cost"]["total"] == 16 and set(o["model"].values()) == {"Omni 1.2 Flash 360p"}
+    assert cj.main(["model", "l-1", "omni720"]) == 0
+    assert json.loads(capsys.readouterr().out)["cost"]["total"] == 48 and cj.load("l-1")["model"] == "omni"
 
 
 def test_pack_sends_the_character_portrait_for_an_account_without_it(tmp_path, monkeypatch):
@@ -3401,6 +3428,28 @@ def test_ingest_records_fix_tries_and_genrate_counts_them(tmp_path):
 
 
 # ---------------------------------------------------------------- real size (Fix 2026-12-11: Lite draws it ~2x)
+@pytest.mark.parametrize("product,text,cm", [
+    ("HYUNDAI ตลับเมตร E10168", "ตลับ 5.3 x 6 x 3.5 ซม. เทป 5 เมตร", 6.0),
+    ("HYUNDAI ตลับเมตร H501", "6.1x5.9x2.8 ซม. (เทปยาว 3 ม. กว้าง 16 มม. หนัก 103 กรัม)", 6.1),
+    ("สายชาร์จ USB-C", "หัวปลั๊ก 4 ซม. สายยาว 1.2 เมตร", 4.0),
+    ("โต๊ะทำงาน", "1.2 เมตร สูง 75 ซม.", 120.0), ("ที่ชาร์จไร้สาย ขาตั้งพื้น", "สูง 1.5 เมตร", 150.0),
+    ("หน้ากาก 3M 8210", "หน้ากาก 3M ขนาด 12 ซม.", 12.0),
+    ("Dahua LM24-B221YS จอมอนิเตอร์", "23.8 นิ้ว (60.5 cm diagonal)", 52.7),
+    ("Dahua LM24-B221YS จอมอนิเตอร์", "23.8 นิ้ว, 53.9 x 41 cm", 53.9)])
+def test_a_working_length_or_a_diagonal_is_not_the_products_size(product, text, cm):
+    """12-19 review: a 5 m tape made the 6 cm body 500 cm; the diagonal in cm beside the inches was taken as the width."""
+    j = {"job": "s", "product": product, "events": []}
+    assert cj.set_real_size(j, text)["max_cm"] == cm and j["real_size"]["text"] == text
+
+
+def test_a_size_that_is_only_a_length_is_refused_and_a_title_length_allows_unknown():
+    for text in ("เทปยาว 5 เมตร", "19 mm x 5 m"):
+        with pytest.raises(cj.Refused, match="length of the tape"):
+            cj.set_real_size({"job": "s", "product": "ตลับเมตร", "events": []}, text)
+    j = {"job": "s", "product": "HYUNDAI ตลับเมตร 5 เมตร", "events": []}
+    assert cj.set_real_size(j, None, unknown="listing gives the tape length only")["max_cm"] is None
+
+
 def test_parse_size_takes_the_longest_side_in_cm():
     assert cj.parse_size("บานพับผีเสื้อ สแตนเลส SUS304 ขนาด 4x3x2.5 นิ้ว") == 10.2
     assert cj.parse_size("12 x 8 x 5 cm") == 12.0
@@ -3651,6 +3700,17 @@ def test_the_model_follows_who_runs_flow_unless_fix_named_one():
 
 
 # ---------------------------------------------------------------- what the order already says (orderread.py)
+@pytest.mark.parametrize("words,want", [
+    ("8 วิ graphic ล้วน present แบบอลังการที่สุด", {"mode": "product", "seconds": 8}),        # baseus, remax 12-19
+    ("present ให้หน่อย", {"mode": "presenter"}),
+    ("graphic ล้วน มี presenter", {"conflict": ["presenter", "product"]}),
+    ("presenter omni 8 วิ", {"mode": "presenter", "seconds": 8, "model": "omni360"}),
+    ("presenter omni 720p", {"mode": "presenter", "model": "omni"}), ("presenter 360p", {"mode": "presenter", "model": "omni360"})])
+def test_order_words(words, want):
+    import orderread
+    assert orderread.read("ลองดู x https://s.shopee.co.th/abc ทำคลิป shopee " + words) == want
+
+
 @pytest.mark.parametrize("text,mode", [("https://s.shopee.co.th/x ทำ presenter ให้หน่อย", "presenter"),
                                        ("ทำคลิป gameplay https://s.shopee.co.th/x", "gameplay"),
                                        ("https://s.shopee.co.th/x", None)])
