@@ -60,6 +60,28 @@ def test_shot_2_is_not_sent_without_its_start_frame(wrench):
     assert j["shots"][1]["state"] == "submitting" and j["shots"][1]["attempts"][-1]["prompt_sig"]
 
 
+def test_the_command_line_carries_the_chip_check(wrench, monkeypatch, capsys):
+    """`reserve JOB 2 --wait --chips F` end to end: the first version parsed --chips and dropped it."""
+    j, d = wrench
+    monkeypatch.setattr(cj, "DIR", str(d / "jobs")); monkeypatch.setattr(cj, "has_face", lambda img: True)
+    monkeypatch.setattr(cj, "last_frame", lambda src, out: out)
+    monkeypatch.setattr(cj.time, "sleep", lambda s: waits.append(s))
+    waits = []
+    cj.save(j)
+    assert cj.main(["startframe", "w-1", "2"]) == 0
+    nxt = json.loads(capsys.readouterr().out)["next"]
+    c = chips(d, row(d, "ref1.jpg"), row(d, "shot1_last.jpg"))
+    assert "--chips" in nxt and c in nxt                                              # the file name it tells IU to use
+    assert cj.main(["reserve", "w-1", "2", "--wait"]) == 1
+    for pace in ([None], [time.time(), None]):                                        # at once, and after the pacing sleep
+        left = list(pace)
+        monkeypatch.setattr(cj, "pacing_get", lambda: left.pop(0))
+        assert cj.main(["reserve", "w-1", "2", "--wait", "--chips", c]) == 0
+        jj = cj.load("w-1"); assert jj["shots"][1]["state"] == "submitting"
+        jj["shots"][1].update(state="pending", attempts=[]); cj.save(jj)
+    assert len(waits) == 1
+
+
 def test_an_old_frame_or_an_old_chip_check_does_not_count(wrench):
     j, d = wrench
     frame(j, d)
@@ -103,7 +125,7 @@ def regen(j, d, gates=None):
 def test_a_wrong_product_needs_new_words(wrench, monkeypatch, said, refused):
     j, d = wrench
     regen(j, d)
-    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [(1, said)] if said else None)
+    monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [(1, said)] if said else None)
     if refused:
         with pytest.raises(cj.Refused, match="word for word"):
             cj.reserve(j, 1, None)
@@ -113,7 +135,7 @@ def test_a_wrong_product_needs_new_words(wrench, monkeypatch, said, refused):
 
 def test_a_new_picture_or_a_failed_product_check_needs_new_words(wrench, monkeypatch):
     j, d = wrench
-    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [])
+    monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [])
     regen(j, d, {"identity": {"ok": False, "kind": "drift"}})
     with pytest.raises(cj.Refused, match="product check failed"):
         cj.same_prompt_gate(j, 1)
@@ -131,8 +153,18 @@ def test_a_new_picture_or_a_failed_product_check_needs_new_words(wrench, monkeyp
     (["clarify: ใช้รูป Makita นี้"], True), (["ใช้รูปนี้ได้ไหม"], False), (["ไม่ใช้รูปนี้"], False), (["ทำเลย"], False), ([], False),
     (["ใช้รูปนี้แหละ", "clarify: ไม่ใช่ ส่งรูปของ Matikaili มาแทน"], False)])
 def test_his_word_on_the_picture(monkeypatch, said, picked):
-    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [(i, x) for i, x in enumerate(said)])
+    monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [(i, x) for i, x in enumerate(said)])
     assert bool(cj.picture_words({"created": cj.iso()})) is picked
+
+
+def test_his_words_stop_at_his_next_order(monkeypatch):
+    """The real pair of 2026-12-19: nailgun-1 cancelled 18:53, markura-blower ordered 18:58, answered 19:06."""
+    order = "ลองดู Markura เครื่องเป่าลม " + "ก" * 150 + " https://s.shopee.co.th/5VXnEIrrzk ทำคลิป shopee 8 วิ"
+    rows = [(1, "Gen ใหม่สินค้าไม่ตรง"), (2, order), (3, "clarify: ใช้รูปนี้ได้เลย เครื่องเป่าลม")]
+    monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [r for r in rows if r[0] > since])
+    monkeypatch.setattr(cj, "_epoch", lambda x: x)
+    assert cj.picture_words({"created": 0}) is None and cj.picture_words({"created": 2})
+    assert [t for _, t in cj.job_words({}, 0)] == ["Gen ใหม่สินค้าไม่ตรง"]
 
 
 DRILL = {"questions": [{"question": "รูปนี้เป็นสว่านไร้สาย Matikaili ไม่ใช่ปืนยิงตะปู ควรทำคลิปเป็นอย่างไรคะ",
@@ -158,8 +190,8 @@ def test_other_questions_are_not_about_the_picture(q, c):
 
 def test_wait_cannot_ask_it_either(monkeypatch):
     j = {"job": "n", "mode": "presenter", "created": cj.iso()}
-    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [(1, "ใช้รูปนี้แหละ")])
+    monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [(1, "ใช้รูปนี้แหละ")])
     assert "Use it" in cj.picture_wait_refusal(j, "รอฟิกส่งรูปปืนยิงตะปูแบบโล่งๆ")
     assert cj.picture_wait_refusal(j, "รอฟิกกด ✅ ช็อต 1") is None
-    monkeypatch.setattr(cj, "board_replies", lambda since, db=None: [])
+    monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [])
     assert cj.picture_wait_refusal(j, "รอฟิกส่งรูปปืนยิงตะปูแบบโล่งๆ") is None

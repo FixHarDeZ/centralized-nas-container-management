@@ -474,7 +474,7 @@ def not_an_answer(txt):
     return None
 
 
-def board_replies(since, db=None):
+def board_replies(since, db=None, cut=120):
     """[(epoch, text)] of Fix's replies after `since`: his messages + answered `clarify` calls (state.db).
     None = the db cannot be read (no verdict). plaid-shoulder-blanket 2026-11-23: Fix's 'ไอยูทำใน flow ให้เลยนะ'
     (01:02, before the board existed at 01:19) sat queued through two timed-out board asks, was replayed at 01:41
@@ -486,7 +486,7 @@ def board_replies(since, db=None):
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
         try:
-            out = [(ts, t[:120]) for ts, txt in c.execute(
+            out = [(ts, t[:cut]) for ts, txt in c.execute(
                 "SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? ORDER BY timestamp", (since,))
                    if (t := fix_text(txt)) and not by_system(t)]
             for ts, txt in c.execute("SELECT timestamp, content FROM messages WHERE role='tool' AND tool_name='clarify' "
@@ -995,9 +995,20 @@ PICKED_RE = re.compile(r"(?<!ไม่)(?<!อย่า)(?<!ต้อง)ใช�
 UNPICK_RE = re.compile(r"(?:เปลี่ยน|ส่ง|หา)\s*(?:รูป|ภาพ)|(?:ไม่|อย่า|ไม่ต้อง)ใช้\s*(?:รูป|ภาพ)")
 
 
+def job_words(j, since):
+    """[(epoch, text)] Fix wrote or tapped about THIS job after `since`: up to his next order (a Shopee link). Read without
+    that end, nailgun-1 got «ใช้รูปนี้ได้เลย เครื่องเป่าลม», his answer on the job after it."""
+    out = []
+    for ts, txt in board_replies(since, cut=4000) or []:
+        if BASKET_RE.search(txt) and not txt.startswith("clarify: "):
+            break
+        out.append((ts, txt))
+    return out
+
+
 def picture_words(j):
     """Fix's own latest words that settle the job's picture ('ใช้รูปนี้แหละ'), typed or tapped, else None."""
-    for _, txt in reversed(board_replies(_epoch(j["created"])) or []):
+    for _, txt in reversed(job_words(j, _epoch(j["created"]))):
         t = txt.removeprefix("clarify: ")
         if PICKED_RE.search(t):
             return t[:80]
@@ -2430,7 +2441,7 @@ def same_prompt_gate(j, k):
     gates = s.get("gates") or {}
     if (gates.get("identity") or {}).get("kind") in ("drift", "count") or (gates.get("parts") or {}).get("ok") is False:
         why.append("the product check failed on the last gen")
-    for _, txt in board_replies(_epoch(last["ready_at"])) or ():
+    for _, txt in job_words(j, _epoch(last["ready_at"])):
         if PRODUCT_WRONG_RE.search(txt) and ("สินค้า" in txt or not PERSON_RE.search(txt)):
             why.append(f"Fix said «{txt[:60]}»")
             break
@@ -6244,8 +6255,8 @@ def main(argv=None):
             if stale and stale["ask"]:
                 notify(stale_text(j, stale["shot"]), open_keyboard(j, stale["shot"]))
             nxt = ("next: all shots approved -> post-production" if all(s["state"] == "approved" for s in j["shots"])
-                   else ("next: " + ("regenerate in Flow: the product was wrong = new words first (`shape` / `product` in shots.json, then "
-                                     "`shots`; reserve refuses the same prompt), then reserve" if j["production"] == "auto" else f"clipjob.py pack {job} --shot {k}"))
+                   else ("next: " + ("reserve + regenerate in Flow (only when the PRODUCT was wrong: new words first, `shape` / `product` in "
+                                     "shots.json, then `shots`)" if j["production"] == "auto" else f"clipjob.py pack {job} --shot {k}"))
                    if dec == "regen" else "next: wait for the remaining shots")
             return out({**summary(j), "next": nxt, **({"next_shot_chain": stale} if stale else {})})
 
@@ -6274,7 +6285,7 @@ def main(argv=None):
                                 "prompt message sent before the reshape now maps to the new shot of the same number"})
         if a.cmd == "reserve":
             try:
-                t = reserve(j, a.shot, pacing_get())
+                t = reserve(j, a.shot, pacing_get(), chips=a.chips)
             except Pacing as p:
                 if not a.wait:
                     print(json.dumps({"pacing": True, "wait_s": p.wait_s}))
@@ -6284,7 +6295,7 @@ def main(argv=None):
                 time.sleep(w)
                 j = load(a.job)
                 try:
-                    t = reserve(j, a.shot, pacing_get())
+                    t = reserve(j, a.shot, pacing_get(), chips=a.chips)
                 except Pacing as p2:             # the cap is shorter than the pacing window: call again
                     print(json.dumps({"pacing": True, "wait_s": p2.wait_s, "next": "run the same reserve --wait again"}))
                     return 4
