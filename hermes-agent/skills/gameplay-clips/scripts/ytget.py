@@ -67,7 +67,8 @@ def record(row):
 
 
 def yt_blocked(now):
-    """True when YouTube's last finished answer, at most BLOCK_S old, was a block (whatever the job: it is this box's IP)."""
+    """True when YouTube's last finished answer, at most BLOCK_S old, was a block (whatever the job: it is this box's IP).
+    `subs` rows do not count: that endpoint answers 429 on good days too."""
     try:
         with open(LOG, encoding="utf-8") as f:
             lines = f.readlines()[-50:]
@@ -77,7 +78,7 @@ def yt_blocked(now):
         try:
             r = json.loads(ln)
             at = datetime.datetime.strptime(r["at"], "%Y-%m-%dT%H:%M:%S%z").timestamp()
-            if YT_RE.search(r["target"]) and r["result"] in ("ok", "blocked"):
+            if r["kind"] != "subs" and YT_RE.search(r["target"]) and r["result"] in ("ok", "blocked"):
                 return r["result"] == "blocked" and 0 <= now - at <= BLOCK_S
         except (ValueError, KeyError, TypeError):
             continue

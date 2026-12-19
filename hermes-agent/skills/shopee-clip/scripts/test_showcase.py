@@ -1,4 +1,5 @@
 """showcase.py: a 📦 clip is a product show (Fix 2026-10-31, 12-19 «ขอแบบอลังกว่าเดิม»). The plain specs are the delivered ones."""
+import json
 import os
 import sys
 
@@ -16,7 +17,7 @@ SHOW = {
     "set": "a glossy round plinth on a mirror-like dark floor, a vivid gradient backdrop from magenta to electric blue that contrasts "
            "with the product's black, a two-tone rim light (warm left, cool right), thin light streaks and fine sparkles behind the "
            "plinth, a soft reflection under the product",
-    "product": ["Product structure (keep exact): ONE single black power bank with a small digital display and a finger loop."],
+    "product": ["Product structure (keep exact): ONE single black power bank with a small digital display on its front."],
     "size": "palm-sized, about a third as wide as the plinth",
     "shots": [{"actions": [
         "(0-2 วิ) wide view, a light sweep crosses the dark stage and reveals the product, the camera pushes in",
@@ -111,3 +112,23 @@ def test_the_board_names_the_stage_and_the_camera(line, ok, tmp_path, monkeypatc
             clipjob.showcase_board_check(j)
         clipjob.showcase_board_check({**j, "mode": "hands"})
         monkeypatch.setenv("SHOWCASE_OK", "1"); clipjob.showcase_board_check(j)
+
+
+@pytest.mark.parametrize("model", ["lite", "omni360"])
+def test_a_product_job_goes_through_every_prompt_gate(tmp_path, monkeypatch, model):
+    """shots -> pack and shots -> reserve, as a real 📦 job: no gate may look for the 🧑 lines its prompt no longer has."""
+    import test_clipjob                                        # its module setup keeps every path off the live box
+    cj = test_clipjob.cj
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
+    ref = tmp_path / "ref1.jpg"; ref.write_bytes(b"x")
+    j = cj.new_job("show-1", "product", "Baseus Qpow3 Power Bank", "https://s.shopee.co.th/x", 1, [str(ref)], seconds="8", model=model,
+                   workdir=str(tmp_path))
+    cj.set_real_size(j, "10 x 6 x 2.5 cm")
+    j["photo"] = {"verdict": "card"}
+    f = tmp_path / "shots.json"; f.write_text(json.dumps(SHOW, ensure_ascii=False), encoding="utf-8")
+    r = cj.cmd_shots(j, str(f))
+    assert r["gates"] == {1: "ok"}, r["gates"]
+    for production in ("prompt", "auto"):
+        jj = json.loads(json.dumps(j))
+        cj.set_production(jj, production); cj.save(jj)
+        assert cj.main(["pack", "show-1", "--shot", "1"] if production == "prompt" else ["reserve", "show-1", "1"]) == 0, production

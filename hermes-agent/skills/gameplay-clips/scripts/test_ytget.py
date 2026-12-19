@@ -44,8 +44,8 @@ def test_blocked_is_said_only_after_every_try_and_inside_the_terminals_limit(mon
     assert y.DEADLINE_S + 60 < 600
 
 
-def _row(at, result, target="https://www.youtube.com/watch?v=a"):
-    return json.dumps({"at": at, "job": "itdd", "kind": "get", "target": target, "result": result}) + "\n"
+def _row(at, result, target="https://www.youtube.com/watch?v=a", kind="get"):
+    return json.dumps({"at": at, "job": "itdd", "kind": kind, "target": target, "result": result}) + "\n"
 
 
 def test_after_a_block_youtube_gets_two_tries_for_an_hour(monkeypatch, tmp_path):
@@ -65,6 +65,8 @@ def test_after_a_block_youtube_gets_two_tries_for_an_hour(monkeypatch, tmp_path)
     assert tries(yt, t + 600, blocked + ["not json\n", _row(at, "ok", dm)]) == 2        # another site says nothing about YouTube
     assert tries(yt, t + 3700, blocked) == y.TRIES and tries(dm, t + 600, blocked) == y.TRIES
     assert tries(yt, t + 600, blocked + [_row(at, "ok")]) == y.TRIES and tries(yt, t + 600, []) == y.TRIES
+    assert tries(yt, t + 600, [_row(at, "blocked", kind="subs")]) == y.TRIES          # the subs endpoint 429s on good days
+    assert tries(yt, t + 600, blocked + [_row(at, "ok", kind="subs")]) == 2
     log.unlink(); assert y.yt_blocked(t) is False
     assert "Steam" in y.NEXT["blocked"] and "Dailymotion" in y.NEXT["blocked"]
 

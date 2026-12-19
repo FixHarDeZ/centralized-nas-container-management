@@ -69,6 +69,9 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   `board --check` also returns `model_advice`: `recommend: omni` (rigid product with a screen / fine parts, or a ref
   under 150k px like 156×650: Lite redrew both cuktech chargers as a phone slab) → the board question carries the drift
   risk on the 🤖 button's side. He taps 📝 (Omni 360p) or the order names Omni → the shot files take the ⚠️ use beat.
+- **A 📦 shot line = stage + light + camera** (Fix 2026-12-19 «ขอแบบอลังกว่าเดิม»; `board` refuses a plain one): `สินค้าบนแท่นกลมเงา
+  ฉากหลังไล่สี<A>-<B>สด แสงขอบสองสี ประกายลอย · กล้องพุ่งเข้า → โคจร 45° → มาโครที่ <จุดขาย> → จบเต็มเฟรม` (`references/product-mode.md`
+  → The show).
 - **Squat phone case (2026-12-18, Fix: "Omni 360p บังคับ graphic ล้วน Lite ถือได้").** A phone / tablet case whose ref
   measures w/h ≥ 0.65 (iPhone Duo, Fold) is hand-held (🧑 / ✋) on **Veo Lite only**, 8 s shots; its board question
   shows the two Lite buttons. Omni (360p and 720p) = a 📦 board, product only, no hand and no presenter in any Flow
