@@ -4378,3 +4378,41 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - **Verify:** pull 0 live edits; local gate 943 passed / 32 skipped; container gate 965 / 10; no open job at 14:39 before the sync and none after; no restart. Live read-only: `approval_question` on 3 of today's jobs shows the line (`≈8 เครดิต · … Lite ≈2`), `to-presenter` and `ytget.py` answer, daily text ≈673 with 📈 ≈439 at the reset.
 - **Watch:** first real board question with 💳; 21:20 message tonight (first cron run); watchdog cron 15:19 = first clean run; first ytget job, `to-presenter`, size and shots-gate refusals. Ring still unsolved.
 - **Closed 2026-12-18 14:45 ("จบงาน"):** live skills = `11d378a8`, 0 live edits to pull, 0 open jobs, nothing unsynced or unpushed in `hermes-agent/`, scratch removed. Not seen yet: the watchdog cron's own run (next 15:19; its last run 13:19 was still the old script, error), the 21:20 credit message, a real board question with 💳. No picks waiting for Fix. Next = `/hermes-clip-review`.
+
+## 2026-12-19 🔎 — review of 12-18 (8) close → 12-19 17:05: 14 new jobs (+ toolbag16, sickle looked at for the first time) · read-only, nothing built
+- **Pull:** 15 live edits by IU + one new file (`cover-art-identity.md`), ported. Router / flow-driver / gameplay detail moved to `command-gotchas.md` and `pitfalls.md`; `run-mode-gates.md` now says stamp → send, same as the router. Changed while porting: contact verbs on Lite → `--model omni360` (IU wrote `omni` = 720p; `lite_board_refusal` lifts for both); `flow_upscale.py` row says the clip page must be open (it does not convert a local file). Local gate 943 passed / 32 skipped.
+- **0 open jobs** at the review. Spend today 72 of 86, balance 667 (drift 6). Omni 360p 13 shots / 17 gens = 1.31 (3 unknown), Omni 720p 1 / 1.
+
+| job | mode / model | min | verdict |
+|---|---|---|---|
+| zentor-toolbag16 | 🧑🤖 360p | 27 | ✅ identity right |
+| zentor-sickle | 🧑🤖 360p | 29 | ✅ |
+| crv-toolset | 🧑🤖 360p | 51 | ⚠ submit declared failed at 5.5 min: +8 cr, +20 min; a tape reads "36" for 3M; sub 2 still 72% over the product |
+| zentor-toolbag-multi | 🧑📝 | 42 | ⚠ pouch 2.6:1 drawn ≈1.55:1 and opens like a pot; picture ≠ listing (IU asked, Fix chose the picture) |
+| wd-purple-hdd | 🧑📝 | 40 | ✅ |
+| tplink-deco-be85-pack2 | 🧑📝 2×8 s | 69 | ✅ 44 min = AI upscale; brand name hit the no-link rule |
+| araree-aero-flex-m | 🧑📝 | 42 | ✅ outline ≈0.67–0.73 on screen; 3 lenses drawn, ref has 2 |
+| dahua-lm24-b221ys | 🧑📝 10 s | 48 | ✅ 36 min = AI upscale; "2.2× small" flag is inflated (below) |
+| itdd | 🎬 19 s | 86 | ✅/⚠ YouTube 24/24 blocked (17 min), Dailymotion first try; ~1.3 s silent tail |
+| orsen-e29 | 🧑🤖 360p | 21 | ✅ blue edge partly lost |
+| baseus-qpow3 | 📦🤖 360p | 18 | ⚠ plain grey studio, order said อลังการที่สุด; one cable of two, no "45W" |
+| remax-fp60 | 📦📝 **720p** | 38 | ⚠ 24 cr instead of 8; plain podium, same order words |
+| hyundai-tape-h501 | 🧑🤖 360p | 20 | ✅ oversized at the start (≈14 cm drawn vs 6.1) |
+| hyundai-tape-e10168 | 🧑🤖 360p | 182 (113 = Fix away) | ✅ oversized (≈11–16 vs 6) |
+| matikaili-wrench | 🧑🤖 360p 2×8 s | 43 | ✅ ad-card ref: side panel / branding lost; 8 min lost to the ask gate |
+
+**Findings (root cause checked in code + state.db + agent.log):**
+1. **The ask gate refuses its own board question.** `approval_question` adds "Lite อาจวาดเพี้ยน" for rigid / small products; `askgate.GEN_RE` has `เพี้ยน`, so `kind()` leaves "board", lands on "driver" and refuses. Reproduced locally. Every such job since 12-16: 6 of 6 (hori-zelda-series, hyundai-pliers-1217, orsen, baseus, remax, matikaili), 2 refusals each. Cost: matikaili waited 8 min until Fix typed "ต่อ"; remax got a bare "ผ่าน" = no model tap. Also baseus 08:23: a render-drift question was refused as "photo" (GEN_RE is read on the text only, not the choices).
+2. **`--model omni` = 720p.** Router step 7 and the Lite refusal text suggest it. Buttons then say "Omni 720p". Fix 16:33: «ทำไม flow ทำผิด ไอยูต้องทำ Omni 360p แล้ว download มาเป็น 720p เพื่อประหยัด credit ให้ผม» (caught before the spend on matikaili). remax paid 24 for 8.
+3. **crv:** `submit-failed --credits-spent` has no minimum wait; tiles appeared 1.7–8.9 min after submit this week, IU gave up at 5.5 with the credits already deducted.
+4. **YouTube:** blocked for a whole session, not per request: itdd 3 ytget runs, 24 of 24 blocked. Dailymotion ("Games World" = a re-host, not the publisher) worked first time, 40–48 s.
+5. **`ctarule.LINK` hits `TP-Link` / `ทีพีลิงก์`**: two refusals at the board and a false `link line` flag in the post report.
+6. **Mode asked twice for nothing:** `orderread` reads "graphic ล้วน present แบบอลังการที่สุด" as presenter + product; Fix answered 📦 both times.
+7. **"อลังการที่สุด" is dropped in 📦:** the `SHOWCASE MODE` block (`templates/styles.md`, Fix 10-31) is linked from presenter files only, and its music / text lines are older than the no-Flow-music rule. baseus's 📦 prompt also kept "her closed hand" and "+ยิ้ม". Fix approved both on the first try.
+8. **Sizes:** `parse_size` takes `เทป 5 เมตร` as the product (500 cm; `3 ม.` is not read, so h501 was right). dahua `23.8 นิ้ว (60.5 cm diagonal)` stayed 60.5: the diagonal → width step ran on lone inches only (width ≈52.7).
+9. **🆓 taps without effect:** tplink 20:50:35, `/new` arrived 4 s later and cancelled the turn, account still None; dahua 22:29 the tap interrupted a running turn, Fix tapped again at 00:54. The tap needs a full LLM turn to be stored.
+- **Time:** 📝 is mostly our AI upscale (24–44 min). Not a defect; `ai-skip` exists.
+
+**Watch items from 12-18:** 💳 line on the board question ✅ every board · 21:20 credit message ✅ (665, yesterday 92 of 85, 📈 ≈356) · watchdog cron ✅ ok · shots-gate refusal ✅ (araree 20:57) · flip ✅ (tplink) · outline ✅ (araree: refused `as wide as it is tall`, ref 0.62; Fix's «เกือบจะสี่เหลี่ยมจตุรัส» lost to the measured number, result fine) · moving part ✅ (remax lanyard) · first ytget job ✅ ran, all blocked · Duo-type case in a hand on Omni 360p held its outline this time (ref 0.62, under the 0.65 squat rule) · first 💳/🆓 taps ✅ (4 free, 1 main). Not seen: `to-presenter`, SHORT clip, `size --unknown` refusal, next squat case on Lite. Ring still unsolved.
+
+**Proposals (NOT built, waiting for Fix):** 1 ask gate: match the board buttons before GEN_RE, read GEN_RE on choices for "photo", test feeds every `approval_question` variant through the gate · 2 plain `omni` = `omni360` unless the order says 720p (board / new / model / refusal text / router) · 3 `submit-failed --credits-spent` refused < 12 min after `submitted` without Failed-card text · 4 ytget: blocked within the last hour → 2 tries, then names Steam / Dailymotion · 5 brand words (TP-Link, D-Link) exempt in `ctarule` · 6 "graphic ล้วน" beats the verb present in `orderread` · 7 (question) "อลังการ" in 📦 = SHOWCASE set / light / camera, no Flow music / text; `shots` refuses people words in 📦 · 8 sizes: metres never a product size on tape / cable, stated diagonal → width · 9 💳/🆓 tap stored without an LLM turn.

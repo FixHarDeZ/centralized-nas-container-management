@@ -22,6 +22,9 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   no mp4 in the workdir). Do the ASR phrase-by-phrase check in the same window, so when the last shot lands the
   only work left is `assemble-check` → build. Waiting idle on the review reply and then starting a 10-min VO
   chain is the avoidable half of a long tail.
+- Run `gen_vo_natural.py` with `--with faster-whisper --with numpy --with edge-tts` in the `uv run` (without
+  faster-whisper it dies at `align_bounds` after the Gemini call has already spent the take). Pass
+  `--take-out <name>.wav` so the take survives for `from_take`.
 - Write the plan for `gameplay-clips/scripts/gen_vo_natural.py` exactly as `gameplay-clips/references/natural-vo.md`
   says: engine `gemini`, voice `Leda`, style "cheerful, casual, like telling a friend", spoken Thai with
   particles, numbers as words in `say`, uneven gaps, and edge `rate/pitch` on every phrase for the fallback.
@@ -30,9 +33,10 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   across the two lines differently; the `say` can stay as long as the pacing needs.
 - `vo_end` must land in `DUR−3 … DUR−1.6`. Fit it from stdout as the gameplay skill does (`--from-take`
   costs 0 requests).
-- **8 s single shot (the common 📦 order): the window is 5.0–6.4 s, so the whole script is ~2 phrases ≈ 70 Thai chars**
-  (≈14 ch/s from Gemini, lead 0.10, gap 0.30). A 4-phrase, ~80-char script landed at vo_end 10.2 s on an 8 s clip and
-  had to be re-taken. Count the phrases before the first take, and read `vo_end` off stdout before building.
+- **8 s single shot (the common 📦 order): the window is 5.0–6.4 s, so the whole script is ~2 phrases ≈ 50–55 Thai chars**
+  (Gemini ran 13–17 ch/s on these takes, lead 0.10, gap 0.30). Measured: a ~70-char, 2-phrase script landed at vo_end
+  7.6 s (over the window, a re-take); a ~55-char one at 5.8 s (passed). A 4-phrase, ~80-char script landed at 10.2 s.
+  Count the chars before the first take, and read `vo_end` off stdout before building.
 - **Size the script to that window BEFORE the first take.** On a 10 s clip the window is 1.4 s wide, and
   Gemini's real rate runs under the char-rate estimate (the first phrase often lands ~7–9 ch/s), so a 5–6
   phrase script overshoots by seconds and `--from-take` cannot buy it back (tempo ≤1.07 +

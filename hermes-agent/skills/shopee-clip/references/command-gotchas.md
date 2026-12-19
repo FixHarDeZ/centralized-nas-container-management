@@ -16,13 +16,31 @@
   shot over 8 s has no Lite button (Fix 12-17, Lite renders 8 s: 2 buttons 📝/🤖 Omni). Never pass `--model omni`
   (720p) just to get 10 s: `new` takes the board's seconds itself and opens a longer board on Omni 360p unless he
   typed Lite (then 8 s a shot).
+- **Board order (12-18/19):** (a) `board <job> --check --mode … [--model …]` with the SAME flags you will stamp with;
+  (b) `board <job> --hook-id <id>` + those flags must succeed BEFORE the send (a board sent first and refused at the stamp
+  went out unstamped); (c) send it: `S/send_status.py "$(cat board.txt)"`; (d) run `--check` again and copy its CURRENT
+  `approval_question` + choices (the text changes with the stamp and the model). Gate refuses it → `--check` once more, paste
+  the new one, send once more; still refused = send the question as a plain message, end the turn, wait. Never improvise one.
+  A `warning` in the check output is a fix to make before the send, not a note.
+- **Contact verbs on a Lite board** (ขันน็อต, เจาะ, เสียบ, ต่อสาย, ประกอบ) are refused: write hold/show beats on the shot line and
+  put the contact use on the ⚠️ line as `ถ้าเลือก Omni: …`; an order that named Omni = `--model omni360` (plain `omni` = 720p,
+  3× the credits; the check lifts the rule for both).
+- **An ad card as the only reference drifts in Flow** (matikaili 12-19: side display panel and side branding gone, identity
+  flagged on every shot): no clean packshot in the intake sheet = say so on the board's ⚠️ line, before the tap.
+- **Picture ≠ listing** (zentor 12-18: a pen case under a "tool bag" link): ask once with the listing name and the picture's
+  name as buttons, before any spend. The picture Fix picks is the product; the link only supplies price and basket.
 - **💳 line** = the `credits_line` value pasted verbatim (`--check` warns when it is missing).
+- **`cost`** refuses without a job: `cost <job>`, or `cost <job> --shots N` / `--model omni360 --seconds 8,6` before `new`.
 - **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
   that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย.
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in
   shots.json's `size` words. Give the listing text as it is: a screen's lone `27 นิ้ว` is read as its diagonal (→ width,
   21:9 for an ultrawide), and a whole size table (`S 33x45 … XL 60x90 cm`, `60-90 cm`) keeps its range, so the gate
-  flags only a product drawn outside it. Never pick one row of a range by hand.
+  flags only a product drawn outside it. Never pick one row of a range by hand. **Exception, a working length:** it keeps the
+  largest figure with a unit, so `ตลับ 5.3 x 6 x 3.5 ซม. เทป 5 เมตร` records 500 cm and the scale gate expects a 5 m object:
+  give the BODY dimensions only, leave the tape / cable / blade length out.
+- **A `s.shopee.co.th` short link is walled** (verify page, no listing text): one `web_extract` try, then `size --unknown` and
+  say so on the board; no retry loop.
 
 ## shots.json and pack
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not
@@ -32,6 +50,8 @@
   without it = `missing product`. A hand holding the product in every beat is written as holding it (`holds the <item>
   raised toward the camera`); a bare movement verb (pulling, lifting, raised, up) reads as a free hand = `floats`. Two
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
+- Edit `shots.json` with a small JSON rewrite in the terminal. A strap, lanyard, ring or hinge needs its own `product` line: where
+  it joins the body + the pose the ref shows (`attached at the top end, hanging straight down`), or the spec is refused.
 - 🧑: the product beside the cheek at shoulder height, never chest height (sub band). Exactly ONE `hands` row per `action`.
 - A packed prompt is refused by plain `pack`: rebuild with `shots`, then `clipjob.py pack <job> --shot K` (never
   hand-edit `shot<K>.txt`). `--shot` re-sends a changed ref itself; a NEW ref file (a crop) goes with `--ref <file>`.

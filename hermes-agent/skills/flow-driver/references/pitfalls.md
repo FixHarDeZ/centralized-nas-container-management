@@ -62,6 +62,11 @@ Grep this file for the symptom before debugging any failure (Flow DOM, chips, re
 ## IU's live notes 12-15 → 12-17 (ported 2026-12-17 from flow-driver SKILL.md, budget)
 - **`ready` values with a space are quoted** (`--identity "drift:acer logo missing in tiles 2-7"`); an unquoted tail exits 2
   as an extra argument before any gate runs.
+- **Newest tile after a render:** the thumbnail count lags: it rises only when the render lands, and the mixed grid can stay at
+  its baseline while the Videos list already holds the clip. Just opened, `<video>.duration` reads `null` for a few seconds:
+  re-read it before downloading; the shot's Thai phrase alone is no proof until the `/edit/<id>` is new (other tiles' titles
+  carry it too).
+- **`ready` with `pass: false` + `identity: drift`** still went to Fix as a review: wait for his ✅/🔁.
 - **360p Omni file from the editor:** run `flow_upscale.py` on the raw file (720x1280, free) **before** `idcheck`, so the
   review and the post both see the upscaled file. Keep a copy of the 360p raw first: `flow_upscale.py` overwrites its
   argument. `idcheck`'s pixel `no-match` on an ad-card reference is noise; the vision read on its sheet is the verdict.

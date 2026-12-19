@@ -69,16 +69,17 @@ on a face.
 5. **Photo — the best picture there is, never a stop.** Pick the one that shows the product best, then
    `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg` and, for an ad card or a small
    picture, the 📎 line for the board. An ad card works: the prompt tells Flow the graphics are not on the product.
-   Ask him only when NO picture shows the product or it is another product (`--none "<why>"` first).
+   Ask him only when NO picture shows the product or its type/model differs from the listing name (both names as
+   buttons; `--none "<why>"` first). Only an ad card = drift risk on ⚠️.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
    More refs: `<workdir>/ref2.jpg …`.
-   **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (only one figure = unknown); `shots` refuses without it.
+   **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
-   refuses, add `photo_line`, `credits_line`), send the board as its own message (`S/send_status.py`), `clipjob.py board <job>
-   --hook-id <id>` (EVERY board sent), then ONE `clarify` = its `approval_question`, word for word: approve + who runs Flow + model
-   in one tap (`references/run-mode-gates.md` → Board stamp, partial revision).
+   refuses/warns, paste `photo_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags (EVERY board) → send it as its
+   own message (`S/send_status.py`) → `--check` again → ONE `clarify` = its `approval_question`, char for char
+   (`command-gotchas.md` → Board order).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** settle the name
      BEFORE the board; a swap later = a new job (`<job>-2`) + a new board. `new --character` refuses any other face unless
@@ -95,7 +96,7 @@ on a face.
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
    quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Hands ledger: one product name, the same string in every beat, each holder named. Order voice (dialect/persona) binds even if the board's VO omits it. Then:
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
-   Credits: `clipjob.py cost --shots N` (+ model flags); a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed.
+   Credits: `clipjob.py cost <job>`; a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed.
 8. **Who runs Flow = his tap on the board.** `new` reads it, sets production + model and prints `next`; do that now.
    No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`
    (no `fallback` here: it locks out `auto`).

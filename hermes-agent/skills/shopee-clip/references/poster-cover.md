@@ -116,6 +116,10 @@ a circle and lost its top and bottom. The workdirs already held the right pictur
 
 ## Traps
 
+- **The spec key is `title` (a list of 1–2 strings), not `headline`:** any other value dies with `title needs 1 or 2 lines`
+  even when the text is fine. Read the docstring keys before writing the spec.
+- **`cover_check.py` needs its own `uv run` line (step 3); plain `python3` dies on `rapidocr_onnxruntime` and the pixel
+  pass never runs.** A skipped check is not a passed check: say so in the delivery note when it did not run.
 - **Raqm:** the script stops when Pillow has no Raqm. Run it in the container with `uv run --with pillow`.
 - **The banned-word regex matches Thai SUBSTRINGS:** `ลด` inside `เวิลด์` trips `REFUSED … contains price/discount
   wording` on a title like `โอเพนเวิลด์สุดอิสระ`. Reword the spec (e.g. `เปิดเมืองอิสระเต็มที่`) — never edit the

@@ -37,14 +37,13 @@ asked for.
 
 ## Board stamp
 - **Order of calls:** `board.txt` → `board --check` → paste its `credits_line` into the 💳 line verbatim (a `warning` says when it is not) →
-  send → stamp → his tap → `new` (refuses until his answer is stamped) → `size` → `shots.json` → `shots` (refuses without `size`) → driver.
+  stamp (same flags) → send → `--check` again → clarify (`command-gotchas.md` → Board order) → his tap → `new` (refuses until his answer is stamped) → `size` → `shots.json` → `shots` (refuses without `size`) → driver.
 - **An order length Flow has no button for (9 s):** Omni offers 4/6/8/10 s, Lite ~8 s. Plan the nearest one `board --check` accepts, and the same
   N stands in the board header, the shot line `[P N วิ]`, `vofit --seconds N` and the `approval_question`: they differ = fix the board, not the question.
 - **Partial revision** (one concrete edit named, the rest of the clarify timed out): apply it, re-send + re-stamp the
   board, ask approval once; never wait for a fuller edit order that may not come. A question a `note` already
   answers is left out of the re-ask.
-- Run `clipjob.py board <job> --hook-id <id>` right after the board message goes out and BEFORE the approval
-  clarify — every board sent, a revised board too (the newest stamp counts). `<id>` = the hook on THAT board
+- Run `clipjob.py board <job> --hook-id <id>` right before the board message goes out (refused = nothing was sent) — every board sent, a revised board too (the newest stamp counts). `<id>` = the hook on THAT board
   (`hooks.md` id, or `custom-<slug>-N` for Fix's own line); every stamped id counts as used in `perf.py pick-hook`.
 - Flow `new` refuses when the job has no intake/board record, and when `state.db` holds no reply from Fix AFTER
   the stamp (his message, or an answered `clarify`). A last answer meaning แก้/ยกเลิก/เลิกทำ/พักงาน/ไม่ผ่าน is

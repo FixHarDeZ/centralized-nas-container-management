@@ -17,7 +17,7 @@ face cascade.
    presenter (her face fills the frame) = expect that: pass `--headline` on the FIRST `gfx` run, in the background (2–3 min). Close-up
    clips leave few clear windows: try a headline on a short window (≈0.8 s) at the clip's start first, then candidate windows
    in turn, keeping the first `graphics_layer.py --check` that prints `layout OK` (a headline over the face is refused there).
-   Each candidate is one `gfx` + one `--check` run; run them in sequence within one terminal call, not in parallel.
+   Each candidate is one `gfx` + one `--check` run; run them in sequence, not in parallel. A loop of 3+ candidates exceeds the 600 s foreground cap and becomes a tracked background process: wait on it with repeated `process_manage` waits (each wait clamps to 180 s), do not re-run it.
    **Every `gfx` run overwrites `gfx.json`:** the last candidate tried wins the file, even when an earlier one passed `layout OK`. After a candidate loop, re-run the winning `--headline` alone and `--check` again before `render`, or a losing candidate's plan ships (its headline is then left out with no flag).
    No window passes and the log says `headline … left out`: keep the forced sticker (`layout OK`), never place the headline by hand, and name the lost pill in deliver's `--notes`.
    A headline `gfx` lists under `skipped` can still be in `gfx.json` and ship (adjwrench, hammer 12-16/17, notes said skipped): before `deliver`, read `gfx.json` `headlines` and write the notes from that file; `deliver` refuses notes that call a drawn headline skipped.
@@ -37,6 +37,7 @@ face cascade.
    A vision read can misdescribe REF itself (the same photo read as open and as closed on two passes). Before writing `drift:` for a tile, look at `ref1.jpg` alone once and compare that single view with the tile; a drift the reference view does not confirm is not a drift, and a real one goes into `--identity drift:<what>@<s>`, never silently dropped.
    Shot 1's `idcheck` sheet and the postsheet can disagree on the same product: the `drift:` text you ship is the one you verified against REF, not the first read.
    Name EVERY drifting tile, not only the first one the read gives (a missing brand mark in most tiles and another body shape in one tile = two findings).
+   **Check on-screen text and shape against files, not the sheet read alone:** a postsheet read has described burned sub lines that the subs file did not contain. Before reporting any on-screen text or a text mismatch, compare it with `W/subs.ass` (`grep Dialogue`) and one `ffmpeg -ss <t> -i final.mp4 -frames:v 1` extract viewed alone; vision reads of small text are unreliable.
    A drift is no question to Fix on a 📝 job: ship with `--identity "drift:<what>@<s>"`, the same in `--notes`, and say it in the one line to him; never a silent `match`.
 7. **Deliver** (router step 12). A `check_delivery` warning about an older job's cover is not this job's failure: read the file it names before blocking on it. `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
    repeat the spoken opener (a refusal names the earlier line it matched: write another angle, rerun with the same other flags); a render on another model than the board's goes in `--notes`.
