@@ -90,3 +90,6 @@ Grep this file for the symptom before debugging any failure (Flow DOM, chips, re
     length back to 1 = submitted.
   - Tile open + download: `click` then `dblclick` on the tile's `img`; edit id from `location.href`; the signed URL from
     the editor's `<video>.currentSrc` (base64 out of `js()`, decode in the terminal, `curl -sL`).
+- **Regen order after `decide <job> K regen`:** `goto_url` the project root first (the tab may still sit on the old `/edit/<id>`,
+  where a prompt bills an EDIT), remove the old chips, attach every ref again (a changed picture gets a new upload name), type
+  the prompt into the empty box, re-check chips and the `360p · 8s` trigger, then `reserve`, one Start, `submitted`.
