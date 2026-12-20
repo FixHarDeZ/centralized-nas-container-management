@@ -67,7 +67,9 @@
     contradict the picture: reword them. Never describe a product from memory or from its category.
   - The picture shows another colour, a pack of two, or an option he did not order: `clipjob.py photo <job> --shape "<outline of the ordered
     one, in words, no digits>"`; then write the 🔎 line yourself.
-  - No 🔎 line = cloth, or the read failed: go on, it never stops a job.
+  - The picture shows several pieces (a twin pack, a stack of rolls): nothing goes into the prompt by itself; `photo` asks you for the outline
+    of ONE piece with the same `--shape`.
+  - No 🔎 line otherwise = cloth, or the read failed: go on, it never stops a job.
 - **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run

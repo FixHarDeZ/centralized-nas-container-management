@@ -57,6 +57,17 @@ PRINT_RE = re.compile(r"\b(?:print(?:ed)?|figure|marking|engraved|lettering|writ
 TOKEN_RE = re.compile(r"[A-Za-z]*\d[\w./]*", re.I)
 
 
+# a picture of a pack: its outline is a box with two tubes inside (senka) or a pyramid of rolls (trashbag), not the piece in her hand
+PACK_RE = re.compile(r"^\W*(?:front[^:]{0,12}:\s*)?(?:two|three|four|five|six|several|many|a (?:pair|pile|stack|set) of)\b(?! (?:round|silver|black) \w+ "
+                     r"(?:mesh )?heads?)|\bseveral\b|\bpyramid\b|\bpile\b|\binside (?:are|is|it)\b|\b(?:holds?|holding|contain(?:s|ing)) (?:two|several|many) "
+                     r"(?:identical |rows of )|\brows of\b|\bwith a pile\b", re.I)
+
+
+def is_pack(outline):
+    """The outline describes several pieces, not the one product the prompt must draw."""
+    return bool(PACK_RE.search(str(outline or "")))
+
+
 def prompt_words(outline):
     """The read outline as it may enter the prompt: no digit, no word the graphics gate keeps out (a `label` is drawn as a caption)."""
     t = DIGIT_RE.sub("", str(outline))

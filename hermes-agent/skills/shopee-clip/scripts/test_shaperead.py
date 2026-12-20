@@ -152,6 +152,29 @@ def test_the_read_outline_never_trips_the_graphics_gate():
     assert t == "A blue slab with a black panel, a oval inset and strip strips" and shotbuild.style_word_hits(t) == []
 
 
+@pytest.mark.parametrize("outline,pack", [
+    ("A light blue rectangular box with a flat front. Inside are two identical blue squeeze tubes.", True),                      # senka
+    ("Two identical blue squeeze tubes, each with a flat, crimped top edge", True),
+    ("A short, thick cylinder. Several identical cylinders in different solid colours are stacked in a pyramid.", True),        # trashbag
+    ("A red plastic case with a hinged lid contains two rows of seven dark grey metal pieces", True),                           # screw extractor
+    (ATMOS[0], False), ("Two round silver mesh heads sit atop a thick black block", False),
+    ("A tall grey block. Inside, there are two round fans and a rectangular box at the top.", False),
+    ("A single white slab folded into three stacked layers", False)])
+def test_a_picture_of_a_pack(outline, pack):
+    assert toolshape.is_pack(outline) is pack
+
+
+def test_a_pack_never_enters_the_prompt_by_itself(atmos, tmp_path):
+    j, ans = atmos; ans["ref"] = {"en": ["Two identical blue squeeze tubes, side by side"] * 2, "th": "หลอดสองอัน"}
+    ans["spec"] = {"rows": [row("tubes", "number", "two identical tubes", "one tube")]}; s = spec()
+    probs, note = cj.spec_shape(j, s)
+    assert probs == [] and "shape" not in s and "several pieces" in note and "--shape" in note and cj.shape_line(j["photo"]["shape"]) == ""
+    ans["spec"]["rows"].append(row("cap", "colour", "blue cap", "white cap")); j.pop("shape_check")
+    assert "cap: the picture = blue cap" in cj.spec_shape(j, spec())[0][0]                             # the colour still counts
+    cj.set_shape(j, "a blue squeeze tube with a flat top edge and a short round cap"); s = spec(); cj.spec_shape(j, s)
+    assert s["shape"].startswith("a blue squeeze tube")
+
+
 def test_the_board_carries_the_outline_in_thai(atmos, tmp_path):
     j, _ = atmos; b = tmp_path / "board.txt"; b.write_text("บอร์ด", encoding="utf-8")
     res = {}; cj.photo_board_check(j, res)
@@ -208,7 +231,8 @@ def test_cloth_keeps_the_size_reading_and_drops_the_alarm(monkeypatch):
     out = '{"ok": false, "ratio": 0.4, "est_cm": 60, "note": "สินค้าเล็กกว่าของจริง ~2.5 เท่า"}'
     monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, out, ""))
     g = cj.scale_gate(j, "/x.mp4")
-    assert g["ok"] and g["info"] and "2.5 เท่า" in g["note"] and cj.scale_gate(j, "/x.mp4", fix_review=True) is None
+    assert g["ok"] and g["info"] and "2.5 เท่า" in g["note"]
+    assert cj.scale_gate(j, "/x.mp4", fix_review=True) == g                    # 📝: the reading is said there too
     j["product"] = "พาวเวอร์แบงค์"
     assert cj.scale_gate(j, "/x.mp4")["ok"] is False
     cj.shot(j, 1)["idcheck"] = {"parts": {"verdict": "soft", "flags": ["fold: a; b"]}}

@@ -4593,7 +4593,8 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 4. **Particles:** `board` + `shots` refuse ค่ะ / คะ from a man, ครับ from a woman. ผม is left out on purpose: it also means hair.
 5. **`clipjob.py face-refused <job> --why`:** the face rests 14 days (`characters/refused.json`), the next one is picked, `new` takes it without
    `CLIPJOB_CHAR_OK`. Explicit on purpose: the same Flow card also comes from product pictures and plates.
-6. **Cloth / bedding** (`toolshape.is_soft`): size and parts readings become an ℹ️ line, no failed gate, no extra vision read. Nothing is hidden.
+6. **Cloth / bedding** (`toolshape.is_soft`): size and parts readings become an ℹ️ line, no failed gate, no extra vision read; the size reading is
+   also said on a 📝 file. Asked Fix by name whether he wants the ⚠ back (it narrows a gate he ordered 12-11).
 
 **Replayed (real calls, finished jobs):**
 - Spec check, 21 jobs, 12 of them not used for tuning: atmos caught on both parts. Right about senka (white cap written, blue sold) and acer (grey stand
@@ -4604,5 +4605,10 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - One model answer hung 15 min (urllib's timeout is per read) → 40 s wall clock per call + retry.
 
 **Unproven:** that Flow draws the product right once SHAPE is in the prompt (needs a real gen); `face-refused` on a real refusal.
-Tests: 1130 passed / 31 skipped on the Mac (`test_shaperead.py` new). **Pending: sync when no job is open** (`clipjob.py status` as its own step, then
+**Second commit, same evening:** a picture of a pack is not put in the prompt (`toolshape.is_pack`): trashbag read "several cylinders stacked in a
+pyramid", senka "a box, inside two tubes", and `keep exact` would have drawn that. `photo` / `shots` ask for one piece with `--shape`. Checked on the 28 stored
+outlines: senka, trashbag, screw-extractor, hinge = pack; hori once (no line then, as before).
+**Watch:** the prompt line is ONE read: nuc14 came back "flat square slab" once and "thick block" before. Compare the 🔎 line with the picture.
+
+Tests: 1139 passed / 31 skipped on the Mac (`test_shaperead.py` new). **Pending: sync when no job is open** (`clipjob.py status` as its own step, then
 `make hermes-skills`).

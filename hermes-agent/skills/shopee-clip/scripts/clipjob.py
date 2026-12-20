@@ -4327,6 +4327,8 @@ def photo_pick(j, use=None, none=None):
 SHAPEREAD_CMD = ["uv", "run", "-q", "--no-project", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
                  os.path.join(HERE, "shaperead.py")]
 SHAPE_MARK = "🔎 ทรงจากรูปจริง"
+PACK_NEXT = ("the picture shows several pieces, so its outline is not the one in the shot. Write the outline of ONE piece off the picture (words, no "
+             "digits): clipjob.py photo {job} --shape \"<outline>\"")
 
 
 def shaperead(what, ref, *args, data=None, timeout=90):
@@ -4359,8 +4361,12 @@ def photo_shape(j):
     return j["photo"]["shape"]
 
 
+def shape_is_pack(sh):
+    return bool(sh) and sh.get("by") != "hand" and toolshape.is_pack(sh["en"][0])
+
+
 def shape_line(sh):
-    return f"{SHAPE_MARK}: {sh['th']}" if sh and sh.get("th") else ""
+    return f"{SHAPE_MARK}: {sh['th']}" if sh and sh.get("th") and not shape_is_pack(sh) else ""
 
 
 def set_shape(j, text):
@@ -4382,9 +4388,11 @@ def spec_shape(j, spec):
     if not sh:
         return [], ""
     own, tool = str(spec.get("shape") or "").strip(), toolshape.is_tool(j.get("product"))
-    if not (tool and own):
+    pack = shape_is_pack(sh)            # `keep exact` on a pyramid of rolls would put the pyramid in every shot
+    if not pack and not (tool and own):
         spec["shape"] = toolshape.prompt_words(sh["en"][0])
-    note = (f"SHAPE in the prompt = the outline read off the picture: {spec['shape']}" if not (tool and own) else "")
+    note = (f"no outline in the prompt: {PACK_NEXT.format(job=j['job'])}" if pack else
+            f"SHAPE in the prompt = the outline read off the picture: {spec['shape']}" if not (tool and own) else "")
     if sh.get("by") == "hand" or os.environ.get(toolshape.SHAPE_OVERRIDE):
         return [], note
     said = " ".join([own, *[str(x) for x in spec.get("product") or [] if "prohibition" not in str(x)]]).strip()
@@ -4397,9 +4405,10 @@ def spec_shape(j, spec):
         if "rows" not in r:
             return [], note
         last = j["shape_check"] = {"sig": sig, "rows": r["rows"]}
-    if not last["rows"]:
+    found = [r for r in last["rows"] if not (pack and r.get("kind") == "number")]       # two in the picture, one in her hand: right
+    if not found:
         return [], note
-    rows = "; ".join(f"{r['part']}: the picture = {r['a']}, your words = {r['b']}" for r in last["rows"])
+    rows = "; ".join(f"{r['part']}: the picture = {r['a']}, your words = {r['b']}" for r in found)
     return [f"`product` / `shape` contradict the product's picture (it was asked twice, without being told what the product is): {rows}. "
             "Flow draws the words (cm-atmos2-pro-gold 12-20: `a round pump block` for an octagonal one = another product in the clip). "
             f"Reword those parts as the picture shows them: \"{sh['en'][0]}\". Only when the picture shows another colour, a pack, or an "
@@ -5765,8 +5774,7 @@ def scale_gate(j, raw, fix_review=False):
     if v.get("ok") is not False:
         return None
     if toolshape.is_soft(j.get("product")):      # a duvet held folded is not its listing size (ergolab-duvet 12-20)
-        return None if fix_review else {"ok": True, "info": True, "note": "สินค้าเป็นผ้า วัดขนาดได้ไม่แม่น: " + v["note"],
-                                        "est_cm": v.get("est_cm")}
+        return {"ok": True, "info": True, "note": "สินค้าเป็นผ้า วัดขนาดได้ไม่แม่น: " + v["note"], "est_cm": v.get("est_cm")}
     size_wrong = v.get("ratio") is not None and "เท่า" in (v.get("note") or "")
     if fix_review or not size_wrong:          # a jump alone / 📝 = a warning (the fix may be free: a crop in post)
         return {"ok": True, "warn": True, "note": v["note"], "est_cm": v.get("est_cm"), "jump": v.get("jump")}
@@ -6695,7 +6703,7 @@ def main(argv=None):
                                  + (f"Put this line on the board: {row['line']} " if row.get("line") else "")
                                  + (f"And this one, word for word: {shape_line(sh)} . Compare it with the picture: it is the outline Flow "
                                     f"gets. Wrong, or another option than he ordered = clipjob.py photo {a.job} --shape \"<outline>\". "
-                                    if shape_line(sh) else "")
+                                    if shape_line(sh) else PACK_NEXT.format(job=a.job) + ". " if shape_is_pack(sh) else "")
                                  + "Go on with the board; `new` takes ref1.jpg by itself")})
         if a.cmd == "size":
             j = load(a.job); need_open(j)
