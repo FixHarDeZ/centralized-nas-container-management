@@ -482,6 +482,23 @@ def names_job(raw, j):
                 or (len(title) >= 8 and title in re.sub(r"\s+", " ", raw or "")))
 
 
+def partners(j, jobs=None):
+    """Open jobs in the same queue as `j` (behind it or ahead of it). An unrelated job somebody left open (oppo-watch-5 stayed
+    open across 6 boards in 12-06) has no say in what Fix's words on `j` mean."""
+    return [o for o in (open_jobs() if jobs is None else jobs) if o["job"] != j["job"] and (
+        o["job"] in (j.get("queued_behind") or ()) or j["job"] in (o.get("queued_behind") or ()))]
+
+
+def older_first(jobs):
+    """Newest first as given, but a job comes after the one it overlaps: the older clip ships first."""
+    out = []
+    for j in jobs:
+        for x in [*(a for a in jobs if a["job"] in (j.get("queued_behind") or ())), j]:
+            if x not in out:
+                out.append(x)
+    return out
+
+
 def needs_his_word(j):
     """The job waits on a word from Fix, not on a file: a bare «ผ่าน» could be for it."""
     last = next((e["msg"] for e in reversed(j.get("events") or []) if not e["msg"].startswith("note:")), "")
@@ -504,7 +521,7 @@ def board_replies(since, db=None, cut=120, j=None):
     (01:02, before the board existed at 01:19) sat queued through two timed-out board asks, was replayed at 01:41
     and taken as approval: 60 cr on a board he never saw. A queued message keeps its ARRIVAL time, so it is older
     than the board and does not count here."""
-    others = [o for o in open_jobs() if o["job"] != j["job"]] if j else []      # `j`: only what is about that job
+    others = partners(j) if j else []      # `j`: only what is about that job
     db = db or HERMES_DB
     if not os.path.exists(db):
         return None
@@ -805,6 +822,9 @@ def with_live_state(j):
 
 
 def parked(j):
+    last = next((e for e in reversed(j.get("events") or []) if not e["msg"].startswith("note:")), None)
+    if last and last["msg"].startswith("wait:") and job_words(j, _epoch(last["ts"])):
+        return False                                # he answered: the job is hers again (a new order is no answer)
     return turngate.parked(with_live_state(j))
 
 
@@ -821,7 +841,7 @@ def held(j, parked_too=()):
 
 def overlap_spans(j, end):
     """[(start, end)] in which a later order was worked on while this job was parked."""
-    return [(job_start(jj), min(end, _finished(jj) or end)) for jj in job_records({j["job"]})
+    return [(max(job_start(jj), queue_gate(jj, end) or 0), min(end, _finished(jj) or end)) for jj in job_records({j["job"]})
             if jj.get("overlap_from") and j["job"] in (jj.get("queued_behind") or [])]
 
 
@@ -2126,9 +2146,9 @@ def turn_gate(session, t=None, db=None, retry=True):
     if retry and turn.get("blocked"):
         # screw-extractor 12-16: 3 nudges in 54 s into a refused-tool window, then "ต่อ" from Fix
         return {"allow": True, "why": "the turn ended on Hermes' plugin-timeout block", "retry": PLUGIN_BLOCK_S}
-    jobs = [with_live_state(j) for j in sorted(jobs, key=lambda j: j.get("created") or "")]     # the older clip ships first
+    jobs = [with_live_state(j) for j in older_first(jobs)]
     for j in jobs:
-        others = [o for o in jobs if o["job"] != j["job"]]
+        others = partners(j, jobs)
         j["_held"] = held(j)
         j["_said"] = [x for x, (raw, tapped) in zip(turn["said"], turn["src"]) if not others or about_job(raw, j, others, tapped)]
     return turngate.decide(jobs, turn, turn_log(), _epoch)
@@ -3038,7 +3058,7 @@ def parse_tag(text):
 def file_owner_check(j, path, sure=None, db=None):
     """With two 📝 jobs out, a file goes to the job whose prompt Fix replied to (141 of 142 files 11-25..12-20 are such
     replies; the quoted prompt carries the tag), never to the one IU happens to be on."""
-    others = [o for o in open_jobs() if o["job"] != j["job"] and any(s["state"] == "packed" for s in o.get("shots") or [])]
+    others = [o for o in partners(j) if any(s["state"] == "packed" for s in o.get("shots") or [])]
     db = db or HERMES_DB
     if not others or not os.path.exists(db):
         return

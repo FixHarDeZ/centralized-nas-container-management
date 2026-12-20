@@ -4633,3 +4633,27 @@ def test_each_clip_counts_its_own_photo_reads(pair):
     pair["mp"].setattr(cj, "HERMES_DB", _gate_db(str(pair["tmp"] / "v.db"), [
         (t - 1800, "vision", "s", ("v1", "/opt/data/cache/documents/a.jpg")), (t + 5, "vision", "s", ("v2", "/opt/data/cache/documents/b.jpg"))]))
     assert cj.job_vision(a, t + 60)["calls"] == 1 and cj.job_vision(b, t + 60)["calls"] == 1
+
+
+def test_an_abandoned_job_has_no_say_in_another_jobs_approval(pair):
+    """oppo-watch-5 (12-06) sat open across 6 boards: a bare «ผ่าน» must still approve the one board that is out."""
+    old = cj.intake_job("left-1", "นาฬิกา Oppo รุ่นเก่า"); cj.log(old, "wait: ขอรูปหน้าปัด"); cj.save(old)
+    os.remove(cj.path_of("a-1"))
+    b = cj.intake_job("b-1", "โคมไฟ Baseus รุ่นสอง"); t = cj.now() - 600
+    b["board"] = {"sent": cj.iso(t)}; cj.save(b)
+    pair["mp"].setattr(cj, "HERMES_DB", hermes_db(pair["tmp"] / "ab.db", [(t + 10, "user", "ผ่าน", None)]))
+    assert cj.board_gate(b, "product")["answer"] == "ผ่าน"
+    assert [j["job"] for j in cj.older_first([b, old])] == ["b-1", "left-1"]                     # unrelated: newest stays first
+    late = {"job": "c", "queued_behind": ["b-1"]}
+    assert [j["job"] for j in cj.older_first([late, b, old])] == ["b-1", "c", "left-1"]
+
+
+def test_a_wait_he_answered_is_no_longer_parked(pair):
+    j = cj.intake_job("w-1", "เกม", "https://s.shopee.co.th/wwwwww1"); j["mode"] = "gameplay"
+    cj.log(j, "wait: ขอลิงก์เทรลเลอร์"); cj.save(j); t = cj._epoch(j["events"][-1]["ts"])
+    assert cj.parked(j)
+    order = "ลองดู พัดลม https://s.shopee.co.th/bbbbbb2 ทำคลิป shopee 8 วิ"
+    pair["mp"].setattr(cj, "HERMES_DB", hermes_db(pair["tmp"] / "w1.db", [(t + 5, "user", order, None)]))
+    assert cj.parked(j)                                                                          # the next order is no answer
+    pair["mp"].setattr(cj, "HERMES_DB", hermes_db(pair["tmp"] / "w2.db", [(t + 5, "user", "ใช้ตัวที่สองเลย", None)]))
+    assert not cj.parked(j)
