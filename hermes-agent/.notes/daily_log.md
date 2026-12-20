@@ -4531,3 +4531,12 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - **Unproven / open:** the second read is measured on 3 files; IU asking about size in a plain message (no `wait`, no `clarify`) is not stopped; tplink-deco's `doco` print on a 🧑 shot still warns; the new button order has not gone out with a real clip yet.
 - **Closed (Fix: «จบงาน»):** 12-20 session done: review, proposals 1-8 and the button order are all built, live (`9d7bb06b`) and pushed; nothing half done. Next session: `make hermes-skills ARGS=--pull` first, then look at the first real pair of overlapping clips and the first clip with the new button order.
 - **Open job at close:** `yoobao-pd12` (🧑🤖, both shots approved, post next; last update 14:57) is IU's and Fix's run, the first one on the new files: expect the new button order there. No sync until it closes.
+
+## 2026-12-20 (4) 🛠 — Fix: hashtags closer to 150 characters, five fixed tags on every clip → LIVE (`39fd9d96`)
+- **Why they were short:** the gate only had a maximum. Last 100 clips: median 87 characters, longest 130, some sets without `#ShopeeTH`.
+- **Now:** `scripts/hashtags.py` adds `#ShopeeTH #ShopeeVideo #HappyNewYear #ของดีบอกต่อ #ของมันต้องมี` (63 characters) after IU's product tags and closes the gap with `#รีวิวของดี #ป้ายยาของดี #ป้ายยา #รีวิว`. Too many tags = the last product tags go, never a fixed one. Used by `deliver` (buttons, log row, Reel draft) and by `send_copy_buttons.py` (close-out without a clip, Secretary copy).
+- **Refused:** under 135 characters after filling (asks for product tags), a space inside a tag (`#คีย์บอร์ด ergonomic` went out on 12-20).
+- **Docs:** `templates/hashtags.md` rewritten (6-8 product tags, strongest first), `flow-steps.md` step 10, `house-rules.md`, router line.
+- **Replay on the last 100 sets:** median 87 → 147, range 131-150, 4 refused (3 too short, 1 space).
+- **Verify:** Mac 1081 passed / 31 skipped, container 1145 / 10 at the sync; live files run on the yoobao set = 149 characters. No open job before the sync; IU's live edit (`flow-browser-env.md`) ported first (`bcb1acbd`).
+- **Open:** not seen on a real delivery yet. `#HappyNewYear` goes stale in January: remove it from `FIXED` when Fix says so.
