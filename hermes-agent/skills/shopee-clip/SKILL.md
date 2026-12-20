@@ -69,7 +69,7 @@ on a face.
 5. **Photo — the best picture there is, never a stop.** Pick the one that shows the product best, then
    `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg` and, for an ad card or a small
    picture, the 📎 line for the board. An ad card works: the prompt tells Flow the graphics are not on the product.
-   Ask him only when NO picture shows the product or its type/model differs from the listing name (both names as
+   Ask him only when NO picture shows the product or its type/model/printed brand differs from the listing name (both as
    buttons; `--none "<why>"` first). «ใช้รูปนี้» = settled. Only an ad card = drift risk on ⚠️.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
    More refs: `<workdir>/ref2.jpg …`.

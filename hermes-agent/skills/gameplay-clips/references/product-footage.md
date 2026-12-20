@@ -41,7 +41,9 @@ and `hook_id: "pft-N"`.
   sheet · windows sheet · ONE combined product-location + identity sheet (a REF tile plus dense samples of
   every candidate window — both questions in one call) · frame check · cover = 6, two in reserve. A sparse
   location map followed by a denser re-map of the same windows is the overrun — make the first map dense
-  enough to settle location AND identity together.
+  enough to settle location AND identity together. A label bar you draw on a composed sheet is read as burned-in
+  VIDEO text: name it as your annotation in the question (or draw labels in a strip outside the picture), or the
+  read reports your own labels as on-screen text and you discard clean windows over them.
 - **PDP feature loops are often VIDEO-ONLY: `windows.py` dies mid-run on a file with no audio stream**
   (`CalledProcessError`, ffmpeg exit 234 from the VAD decode) — a crash that costs the whole batch of scans.
   Check first (`ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 <file>`, empty =
@@ -180,6 +182,13 @@ and `hook_id: "pft-N"`.
   background removed (`/opt/data/skills/shopee-clip/references/product-image-prep.md` covers the cutout).
   Use the same `image_stickers` plan and placement rules as the game cover, with `"cut": "flood"` (product on white). The thumbnail is the poster cover
   (`/opt/data/skills/shopee-clip/references/poster-cover.md`); the cutout can be one of its circles.
+- **A spec card / ad graphic whose leader lines TOUCH the product cannot be flood-cut**: the line and its label are
+  one connected component with the product, so the component bbox drags the labels into the crop and the alpha
+  touches every edge whatever margin you add — stop re-cutting it and take the sticker from the brand's own packshot
+  (`references/product-image-prep.md` → official brand renders, whose root endpoint answers when the PDP HTML is
+  rate-limited). Free-probe every
+  candidate first (border-median background, non-background fraction, RapidOCR for print that is not ON the product),
+  then ONE verdict read over a small sheet picks the tile that shows the whole product.
 - **Brand-DAM renders are USUALLY transparent cutouts — but extrema prove nothing: measure alpha COVERAGE.**
   `mode == "RGBA"` + `getchannel("A").getextrema() == (0, 255)` + transparent corners all pass on a palette PNG
   whose background is ~78 % opaque (two transparent corner pixels satisfy every one of them), so also print
@@ -245,6 +254,14 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
   A source with no audio stream is refused (exit 4) unless `--audio` points at its master — point the
   silence-muxed PDP loops at the master too, and note the multi-source build in `deliver --notes`. Reach for
   `product_build.py` only when the orientations really differ (vertical shorts, a full-frame 9:16 bed).
+  - **`--audio B=master` can hand the first seg an `audio_in` inside the master's speech span**, so `build_v5 --check`
+    dies with `seg N audio … not inside a no-speech gap`. Re-base the WHOLE contiguous bed — add the same offset to
+    every seg's `audio_in` so the first starts at or after the gap start — never one seg alone, or the bed jumps at
+    the next seam.
+  - **`segplan --dur` counts whole frames at 30 fps**: a rounded decimal is rejected (`not a whole number of
+    frames`) — pass the exact quotient (448/30 → `14.933333333333334`). When every pick already sits at its window
+    edge, the printed `Longest reachable DUR` IS the honest DUR (the clean count under 15 s), not a ceiling to
+    round up past.
 - **Product on screen (2026-12-08, amazfit-helio-ring: the ring in ~40 % of the runtime, `กันน้ำ 10 ATM` over a man
   in bed, the last 3.6 s a blurry nightstand):** every seg in `segs.json` carries `"shows": "product"` (the product
   is on screen) or `"context"` (people / place, no product), read off the product-location sheet — `product_build`
@@ -305,10 +322,12 @@ master/trailer pair — pre-cut each seg to its own file and drive `product_buil
 Gates unchanged **except the duck gate — it was tuned in step 8 with `duck_gate.py`; `duck_stem_gate.py` is
 build_v5-only and dies on a product_build plan**. Log row (written by `deliver --style footage`): `style:"footage"`, `category:<cat>`, `hook_id:"pft-N"`. In `notes`, record the
 source URL + channel and the source_check verdict.
-- **That `deliver` must carry `--report <report.json>` and `--gfx <gfx.json>`** — the sticker gate
+- **That `deliver` must carry `--gfx <gfx.json>`; add `--report <report.json>` only when the job actually wrote one** — the sticker gate
   (`cta_product_problems`: a footage clip with no end card must show the product through its last 2 s,
   `start ≤ dur − 2.0`, `end ≥ dur − 0.4`) and the gfx half of the on-screen-link check run only on a non-empty
-  gfx, so omitting `--gfx` lets a sticker that ends before the clip ship silently. gfx timings are absolute
+  gfx, so omitting `--gfx` lets a sticker that ends before the clip ship silently. `report.json` is written only by
+  `product_build.py` / `post_presenter.py`: a build_v5 footage job has none, `clipjob` allows `--report` to be omitted
+  for 🎬, and `graphics_layer.py --report` READS an existing report (FileNotFoundError when there is none) — it does not write one. gfx timings are absolute
   against the FINAL duration: after any rebuild re-check `image_stickers[].end` against it, and a refusal is
   fixed by extending `end` to that duration in gfx.json + re-rendering graphics_layer (`--check` first) —
   never by dropping `--gfx` to dodge the gate.
