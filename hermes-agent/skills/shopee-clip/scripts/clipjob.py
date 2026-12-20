@@ -1267,6 +1267,24 @@ def to_presenter(j, why, unique=None, fix=None):
     return j["switched"]
 
 
+# "ขนาดสินค้าเปลี่ยนในช็อต ×2.46: รับได้ หรือให้ regen" — never a question what the real size is
+SIZE_DOUBT_RE = re.compile(r"ขนาด[^\n]{0,30}(?:เปลี่ยน|ไม่คงที่|ไม่เท่า|โตขึ้น|เล็กลง|ใหญ่ขึ้น|เกินจริง)|(?:ใหญ่|เล็ก)กว่า(?:ของ)?จริง|[×x]\s?\d\.\d", re.I)
+OTHER_DEFECT_RE = re.compile(r"เพี้ยน|หาย|ผิด|ไม่ตรง|หลุด|งอก|กลายเป็น|เปลี่ยนรูป|บัง")
+
+
+def size_refusal(j, text):
+    """Asking Fix about the scale warning on a file he rendered, watched and sent himself: what to do instead, else None.
+    markura-blower 12-19: ×2.46 was two boxes that held part of the product; he was asked after the upscale, 66 min went by."""
+    shots = j.get("shots") or []
+    if not shots or any(s["state"] != "approved" or not fix_reviewed(j, s["k"]) for s in shots):
+        return None
+    if not SIZE_DOUBT_RE.search(text) or OTHER_DEFECT_RE.search(text):
+        return None
+    return ("the size warning on his own 📝 file is a note, not a question: he watched the clip before sending it, and the number "
+            "can be a box that held only part of the product. Look at the frames yourself, go on with the post, and put one "
+            "line on deliver --notes when the size really moves")
+
+
 def vision_more(j, words, t=None, db=None):
     """Fix asked for another look: +VISION_MORE reads and a fresh re-read count. Refused unless his words are in
     one of his messages since the job started (the agent cannot unlock itself)."""
@@ -2183,7 +2201,7 @@ def ask_gate(session, args, db=None, t=None):
     if j:
         if j.get("mode") == "gameplay":
             ctx.update(footage=True, yt=yt_state(j))
-        ctx.update(picked=picture_words(j) if askgate.about_picture(args) else None)
+        ctx.update(picked=picture_words(j) if askgate.about_picture(args) else None, size=lambda q: size_refusal(j, q))
         ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
     key = j["job"] if j else session or "-"
     log_ = read_dict(ASK_LOG)
@@ -4542,6 +4560,34 @@ def parse_acks(acks):
     return out
 
 
+NO_ANSWER_RE = re.compile(r"timed?\s?-?out|zero-spend|no answer|ไม่ตอบ|หมดเวลา", re.I)
+ACK_FIX_RE = re.compile(r"\bfix\b|ฟิก|เขาเลือก", re.I)
+GO_AHEAD_RE = re.compile(r"ส่ง|ผ่าน|รับได้|ใช้|เลย|โอเค|\bok|ไม่เป็นไร|ปกติ", re.I)       # words that settle a flag, not any words of his
+
+
+def ack_source(j, value):
+    """Who settled a flag: his own words since the job started, nobody (the question timed out), or IU on evidence. Every
+    `--ack` went into the log as "accepted by Fix", also hoco-pm150's (12-20), which IU had cleared by measuring."""
+    flat = lambda s: re.sub(r"[\s\"'“”«»]+", "", s).lower()
+    if NO_ANSWER_RE.search(value):
+        return "no answer, default"
+    if re.match(r"\s*IU\b", value):
+        return "cleared by IU"
+    v = flat(value)
+    for _, txt in job_words(j, job_start(j)):
+        if any(len(p) >= 4 and p in v and GO_AHEAD_RE.search(p) for p in map(flat, re.split(r"[()·|,;\n]", txt.removeprefix("clarify: ")))):
+            return "accepted by Fix"
+    return "accepted by Fix, says IU (his words not found)" if ACK_FIX_RE.search(value) else "cleared by IU"
+
+
+def ack_notes(j, acks):
+    """[(flag, call)] -> the clip-log note, one group per who settled it."""
+    by = {}
+    for k, v in acks:
+        by.setdefault(ack_source(j, v), []).append(f"{k} -> {v}")
+    return "".join(f" | flags {who}: " + "; ".join(rows) for who, rows in by.items())
+
+
 def open_flags(flags, acks):
     """Flags that are neither informational nor acknowledged by Fix's decision."""
     left = []
@@ -5386,14 +5432,15 @@ TEXTSWEEP_CMD = ["uv", "run", "-q", "--with", "rapidocr-onnxruntime", "--with", 
                  os.path.join(HERE, "textsweep.py")]
 
 
-def text_gate(raw):
+def text_gate(raw, floor=False):
     """onikuma-t27 2026-11-29: an Instagram post frame Flow drew (0-2.2 s) shipped from a 📝 file nobody looked at.
     textsweep.py = OCR every 0.5 s, text pinned at the top/bottom edge -> {"ok": False, "note"}; None = nothing
-    pinned or the sweep failed (never blocks ready). CLIPJOB_NO_TEXTSWEEP=1 skips it (tests)."""
+    pinned or the sweep failed (never blocks ready). floor (📦): the print mirrored in the floor is not text Flow drew
+    (hoco-pm150 12-20). CLIPJOB_NO_TEXTSWEEP=1 skips it (tests)."""
     if os.environ.get("CLIPJOB_NO_TEXTSWEEP"):
         return None
     try:
-        p = subprocess.run([*TEXTSWEEP_CMD, raw], capture_output=True, text=True, timeout=240)
+        p = subprocess.run([*TEXTSWEEP_CMD, raw, *(["--floor"] if floor else [])], capture_output=True, text=True, timeout=240)
         v = json.loads(p.stdout.strip().splitlines()[-1])
     except (subprocess.TimeoutExpired, ValueError, IndexError, OSError):
         return None
@@ -5448,8 +5495,9 @@ SCALE_CMD = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", 
 def scale_gate(j, raw, fix_review=False):
     """scalecheck.py: product size vs the face (and vs j["real_size"]) + the in-shot jump. 🤖: a wrong size fails the
     gate (Fix sees it in the review); 📝 (his file is his review): a warning in the 'รับแล้ว' note. None = fine or not
-    measurable (never blocks). CLIPJOB_NO_SCALE=1 skips it (tests)."""
-    if os.environ.get("CLIPJOB_NO_SCALE") or not j.get("refs"):
+    measurable (never blocks). 📦 is never measured: no face to compare with, and its camera pushes in on purpose (remax-fp60
+    12-19: the macro read as ×1.75). CLIPJOB_NO_SCALE=1 skips it (tests)."""
+    if os.environ.get("CLIPJOB_NO_SCALE") or not j.get("refs") or j["mode"] == "product":
         return None
     cmd = [*SCALE_CMD, raw, "--ref", j["refs"][0]]
     real = (j.get("real_size") or {}).get("max_cm")
@@ -5480,7 +5528,7 @@ def auto_gates(j, k, raw):
         raw = up
     info = ffprobe(raw)
     gates = {"probe": probe_verdict(info, telegram=fix_reviewed(j, k))}   # 🤖 = IU's own download, never compressed
-    if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw)):
+    if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw, j["mode"] == "product")):
         gates["text"] = tg_
     if j["mode"] in FLOW_MODES and (sg := scale_gate(j, raw, fix_reviewed(j, k))):
         gates["scale"] = sg
@@ -5815,8 +5863,7 @@ def cmd_deliver(j, a):
         notes += f" | job {j['job']} production={j['production']}"
         if j.get("fallback"):
             notes += f" fallback: {j['fallback']['reason']}"
-        if acks:
-            notes += " | flags accepted by Fix: " + "; ".join(f"{k} -> {v}" for k, v in acks)
+        notes += ack_notes(j, acks)
         notes += "".join(f" | {n}" for n in report.get("notes") or [])
         if a.identity:
             notes += f" | identity {a.identity}"
@@ -6634,7 +6681,7 @@ def main(argv=None):
         if a.cmd in ("note", "wait", "stage"):
             need_open(j)
             if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text) or footage_wait_refusal(j, a.text)
-                                      or picture_wait_refusal(j, a.text)):
+                                      or picture_wait_refusal(j, a.text) or size_refusal(j, a.text)):
                 raise Refused(no)
             if a.cmd == "stage":
                 j["stage"] = a.text

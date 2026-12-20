@@ -212,6 +212,8 @@ def gate(args, ctx, blocked=()):
         if ctx.get("credit_line") and board_buttons(choices) and not CREDIT_RE.search(text):
             k = "credit"
         why = verdict(k, ctx) if k else None
+        if not why and k != "board" and ctx.get("size") and (why := ctx["size"](text + " " + " ".join(choices))):
+            k = "size"
         if why and list(blocked).count(k) < BLOCK_MAX:
             msgs.append(f"Q{i} ({k}): {why}")
             kinds.append(k)

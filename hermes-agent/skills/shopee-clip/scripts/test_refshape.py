@@ -229,3 +229,22 @@ def test_new_opens_a_hand_held_squat_case_on_lite(cj, tmp_path, capsys):
         cj.board_gate = gate
     j = cj.load("sq-2")
     assert j["production"] == "prompt" and cj.shot_model(j["shots"][0]) == "lite"
+
+
+def test_a_fixed_ring_or_grip_on_a_tool_is_no_moving_part_and_a_refusal_names_the_word(monkeypatch):
+    """matikaili-wrench-graphic 2026-12-19: three refusals in a row on this outline, none said which word."""
+    monkeypatch.delenv(shotbuild.PART_OVERRIDE, raising=False)
+    tool = {"shape": "front to rear: a short silver pin, a stepped gunmetal collar with rings, a longer glossy teal barrel, a black "
+                     "ribbed section with a thin teal trim ring, then a glossy teal finger grip at an angle under the rear body",
+            "product": ["Product structure: ONE teal tool standing on the plinth, a black ring round its middle"],
+            "size": "palm-sized", "shots": [{"actions": ["the camera pushes in"]}]}
+    assert shotbuild.part_problems(tool, "Matikaili ประแจกระแทกไร้สาย") == []
+    real = {**tool, "product": ["ONE tape with a black lanyard"]}
+    assert "`lanyard` in product line 1" in shotbuild.part_problems(real, "HYUNDAI ประแจ")[-1]
+    phone = {**tool, "shape": "", "product": ["ONE phone case with a finger grip on the back"]}
+    assert "`finger grip` in product line 1" in shotbuild.part_problems(phone, "เคส iPhone Duo")[-1]
+    # a case's ring holder is often called a metal ring: still a moving part
+    metal = {**tool, "shape": "", "product": ["ONE phone case, a metal ring standing open"]}
+    assert shotbuild.part_problems(metal, "เคส iPhone Duo")
+    trim = {**tool, "shape": "", "product": ["ONE power bank standing upright with a thin trim ring round the lens"]}
+    assert shotbuild.part_problems(trim, "พาวเวอร์แบงค์") == []

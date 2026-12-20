@@ -14,18 +14,18 @@ LINK = "https://s.shopee.co.th/abc"
 def test_hook_adds_a_third_button_and_a_text_block():
     body, want = scb.build("#a #b", LINK, "1", "Game", "ใครเล่นจบแล้วต้องลองโหมดใหม่")
     kb = body["reply_markup"]["inline_keyboard"]
-    assert [r[0]["text"] for r in kb] == ["#️⃣ Copy hashtags", "🪝 Copy hook", "🛒 Copy ลิงก์ตะกร้า"]
-    assert want == ["#a #b", "ใครเล่นจบแล้วต้องลองโหมดใหม่", LINK]
+    assert [r[0]["text"] for r in kb] == ["🪝 Copy hook", "#️⃣ Copy hashtags", "🛒 Copy ลิงก์ตะกร้า"]
+    assert want == ["ใครเล่นจบแล้วต้องลองโหมดใหม่", "#a #b", LINK]
     assert "🪝 Hook:\nใครเล่นจบแล้วต้องลองโหมดใหม่" in body["text"]
 
 
 def test_comment_adds_a_fourth_button():
     body, want = scb.build("#a", LINK, "1", "Pole", "เบาจนลืมว่าถือ", "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ")
     kb = body["reply_markup"]["inline_keyboard"]
-    # Fix 2026-12-12: hashtags => hook => link => comment
-    assert [r[0]["text"] for r in kb] == ["#️⃣ Copy hashtags", "🪝 Copy hook", "🛒 Copy ลิงก์ตะกร้า", "💬 Copy คอมเมนต์"]
+    # Fix 2026-12-20: hook > hashtags > link > comment
+    assert [r[0]["text"] for r in kb] == ["🪝 Copy hook", "#️⃣ Copy hashtags", "🛒 Copy ลิงก์ตะกร้า", "💬 Copy คอมเมนต์"]
     t = body["text"]
-    assert t.index("Hashtags:") < t.index("🪝 Hook:") < t.index("🛒 ปักตะกร้า:") < t.index("💬 คอมเมนต์")
+    assert t.index("🪝 Hook:") < t.index("Hashtags:") < t.index("🛒 ปักตะกร้า:") < t.index("💬 คอมเมนต์")
     assert want[-1] == "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ" and "💬" in body["text"]
     with pytest.raises(ValueError):
         scb.build("#a", LINK, "1", "", "h", "ก" * 257)

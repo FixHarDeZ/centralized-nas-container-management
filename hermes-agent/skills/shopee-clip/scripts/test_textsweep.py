@@ -37,3 +37,26 @@ def test_edge_print_on_a_close_up_with_mid_frame_print_is_only_listed():
     v = ts.verdict(ts.tracks(frames(*[[top, mid]] * 6)))
     assert v["flag"] == [] and {p["text"] for p in v["listed"]} == {"NINTENDO", "DESTINIES UNITED"}
     assert ts.note(v) == ""
+
+
+def test_the_floor_reflection_of_the_print_is_listed_on_a_product_shot():
+    """hoco-pm150 2026-12-20: `hoco.` on the power bank read `poco` in the glossy floor and was flagged as Flow's text."""
+    print_ = ("hoco.", (0.50, 0.59, 0.64, 0.63), 1.0)
+    floor = ("poco", (0.50, 0.90, 0.64, 0.94), 0.88)
+    fr = frames([], [], [print_, floor], [floor], [print_, floor], [print_, floor])
+    fr[3][1].append(("hoco.", (0.58, 0.40, 0.72, 0.44), 1.0))                    # the real print moved for one frame
+    pinned = [{"text": "poco", "t0": 1.0, "t1": 3.0, "zone": "bottom", "n": 4}]
+    assert ts.verdict(pinned)["flag"] == pinned
+    v = ts.verdict(pinned, fr)
+    assert v["flag"] == [] and "reflection" in v["listed"][0]["why"]
+
+
+def test_text_flow_drew_is_still_flagged_on_a_product_shot():
+    logo = ("hoco.", (0.50, 0.59, 0.64, 0.63), 1.0)
+    for drawn in (("BUY NOW", (0.50, 0.90, 0.64, 0.94), 0.9),                     # another word under the logo
+                  ("hoco", (0.05, 0.90, 0.19, 0.94), 0.9),                        # the brand, off to the side
+                  ("hoco", (0.27, 0.88, 0.87, 0.97), 0.9)):                       # the brand as a wide caption
+        fr = frames(*[[logo, drawn]] * 5)
+        pinned = [{"text": drawn[0], "t0": 0.0, "t1": 2.5, "zone": "bottom", "n": 5}]
+        assert ts.verdict(pinned, fr)["flag"] == pinned, drawn
+    assert ts.verdict([{"text": "onikuma", "t0": 0.0, "t1": 2.0, "zone": "top", "n": 4}], frames(*[[IG, logo]] * 4))["flag"]

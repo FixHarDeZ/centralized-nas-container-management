@@ -189,12 +189,14 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
 Since 2026-12-14 post settles ASR noise itself (`scripts/voiceflags.py`): a word Whisper misheard, an interpolated time, a
 number spelled out = a line in the report's `notes`, no flag; a line Flow never said loses its sub. What is left as a flag is
 his: a spoken price or link, a mostly different script, a sub over a face. `deliver` refuses while such a flag is open. Tell him
-each flag with its frame time; he picks "ส่งแบบนี้" or regen. As-is = `--ack "<flag text>=<his call>"` (logged), ONE `--ack` per flag: they append
+each flag with its frame time; he picks "ส่งแบบนี้" or regen. As-is = `--ack "<flag text>=<his call>"`, ONE `--ack` per flag: they append
 and each splits on its first `=`, so `|`-joining two flags in one `--ack` leaves the second undecided and the
 refusal repeats. Flags matching `auto-added` (an old report's auto pill) are informational — `deliver` skips them, so
 never spend a question on one. Each ack's KEY is matched as a SUBSTRING of the flag text, not as a paraphrase: a
 key naming the phrase two flags share acks both in one `--ack`, while a key that appears in no flag changes
 nothing and the refusal repeats.
+**Who settled it (12-20):** the log says who: his call goes in with HIS words (`<flag>=ส่งเลย`, looked up in the chat), yours as
+`<flag>=IU evidence: <what you measured>`, a question nobody answered as `zero-spend default (clarify timed out)`.
 
 ## Switch / reshape (moved from the router, 2026-12-02)
 - Fix switches to 🤖 after `pack`: tap `🤖 ไอยูกด Flow แทน · <job>` → `clipjob.py decide --text "<text>"`, typed →

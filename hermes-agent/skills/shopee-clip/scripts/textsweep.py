@@ -8,7 +8,8 @@ PIN_MIN s. Print on the product moves with it (her hands, the camera) and is lef
 uses for brand text ("settle it with a TIME SWEEP"). A pinned string in the top or bottom band (UI chrome, a
 handle, a caption Flow drew) is flagged; one pinned mid-frame (a product held still) is only listed.
 
-  uv run -q --with rapidocr-onnxruntime --with numpy --with pillow python textsweep.py shot1_a1.mp4
+  uv run -q --with rapidocr-onnxruntime --with numpy --with pillow python textsweep.py shot1_a1.mp4 [--floor]
+  --floor (📦): the set's glossy floor mirrors the product's own print; that read is listed, not flagged
   -> one JSON line: {"flag": [{"text", "t0", "t1", "zone"}], "listed": [...], "frames": N}
 """
 import difflib
@@ -23,6 +24,7 @@ WIDTH = 540           # px the frame is read at (720 Flow -> 540: "onikuma" read
 MIN_SCORE = 0.6
 PIN_MIN = 1.0         # s a string must stay put to count (3 frames at 0.5 s)
 DRIFT = 0.03          # x frame size: how far the box centre may move and still be "the same place"
+MIRROR_DX, MIRROR_LIKE = 0.05, 0.6   # a reflection: centre under the print (x frame width), how alike the two reads are
 TOP, BOTTOM = 0.2, 0.78   # zone edges (share of the height): above TOP / below BOTTOM = chrome, captions
 
 
@@ -77,16 +79,36 @@ def overlap(a, b):
     return max(0.0, min(a["t1"], b["t1"]) - max(a["t0"], b["t0"]))
 
 
-def verdict(pinned):
+def mirrored(p, frames):
+    """Is this bottom string the floor's reflection of print on the product? hoco-pm150 12-20: `hoco.` at 0.60 of the height
+    read `poco` at 0.91, the same centre and width under it. True when most of its reads have such a twin above them."""
+    reads = twins = 0
+    for t, items in frames:
+        if p["zone"] != "bottom" or not p["t0"] - 0.01 <= t < p["t1"] - 0.01:
+            continue
+        for text, box, _ in items:
+            if zone(box) != "bottom" or difflib.SequenceMatcher(None, key(text), key(p["text"])).ratio() < 0.75:
+                continue
+            reads += 1
+            cx, w = (box[0] + box[2]) / 2, box[2] - box[0]
+            twins += any(b[3] < box[1] and abs((b[0] + b[2]) / 2 - cx) <= MIRROR_DX and 0.7 <= (b[2] - b[0]) / w <= 1.4
+                         and s >= MIN_SCORE and difflib.SequenceMatcher(None, key(x), key(text)).ratio() >= MIRROR_LIKE
+                         for x, b, s in items if w > 0)
+    return reads > 0 and twins >= 0.6 * reads
+
+
+def verdict(pinned, floor=None):
     """Edge text is flagged unless pinned mid-frame text shares its time: a product close-up filling the frame
     carries its own print top to bottom (saga3-switch 2026-11-29: NINTENDO SWITCH / SQUARE ENIX on the held case,
-    with DESTINIES UNITED between them)."""
+    with DESTINIES UNITED between them). floor = the OCR frames of a 📦 shot: a mirrored print is listed too."""
     mid = [p for p in pinned if p["zone"] == "middle"]
     flag, listed = [], list(mid)
     for p in pinned:
         if p["zone"] == "middle":
             continue
-        if any(overlap(p, m) >= 0.5 * (p["t1"] - p["t0"]) for m in mid):
+        if floor and mirrored(p, floor):
+            listed.append({**p, "why": "the floor's reflection of the product's print"})
+        elif any(overlap(p, m) >= 0.5 * (p["t1"] - p["t0"]) for m in mid):
             listed.append({**p, "why": "with product print mid-frame (close-up)"})
         else:
             flag.append(p)
@@ -118,7 +140,7 @@ def frames_of(video, step=STEP, width=WIDTH):
     return out
 
 
-def sweep(video):
+def sweep(video, floor=False):
     import numpy as np
     from rapidocr_onnxruntime import RapidOCR
     ocr = RapidOCR()
@@ -131,12 +153,13 @@ def sweep(video):
             xs, ys = [p[0] for p in pts], [p[1] for p in pts]
             items.append((text, (min(xs) / w, min(ys) / h, max(xs) / w, max(ys) / h), float(score)))
         frames.append((t, items))
-    v = verdict(tracks(frames))
+    v = verdict(tracks(frames), frames if floor else None)
     v["frames"] = len(frames)
     return v
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 2 or not os.path.exists(sys.argv[1]):
-        raise SystemExit("usage: textsweep.py <video>")
-    print(json.dumps(sweep(sys.argv[1]), ensure_ascii=False))
+    args = [x for x in sys.argv[1:] if x != "--floor"]
+    if len(args) != 1 or not os.path.exists(args[0]):
+        raise SystemExit("usage: textsweep.py <video> [--floor]")
+    print(json.dumps(sweep(args[0], "--floor" in sys.argv), ensure_ascii=False))

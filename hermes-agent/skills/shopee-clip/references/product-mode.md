@@ -20,10 +20,9 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
     at their brightest, sparkles burst behind it`. Checked: 3 of push-in / orbit / macro / hero over the clip.
   - The CAMERA travels, the product stands still: a full turntable turn shows a back the ref never showed.
   - The board line says the same in Thai (stage + light + camera), so he approves the show he gets.
-  - The set's floor reflection mirrors the product's own print, so `ready`'s OCR text gate reads it backwards as a
-    different word (`hoco.` → `poco` at the bottom of the frame) and flags stray on-screen text: it is the product's
-    print in a mirror, which the style card already excludes — an informational warn, not a defect. Never cut or
-    freeze the span, and never regen for it.
+  - The floor mirrors the product's own print (`hoco.` reads `poco` at the bottom of the frame). `ready`'s text gate knows
+    it since 12-20 (same centre and width under the real print) and stays quiet. A warning that still comes for a
+    mirrored print is no defect: never cut, freeze or regen for it.
   - No person word in a 📦 spec (her, hand, smile, ถือ, ยิ้ม): `shots` refuses it — inside a prohibition too
     (`any people … stay out of the video` still refuses), so name only what may appear (`any phones`). `size`
     carries no body part either: `palm-sized` alone or against the plinth (`in one hand` refuses;
@@ -32,9 +31,9 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
     vision read of the ref asking for the outline part by part, front end to rear end, with each part's form, colour,
     join and relative length, and whether the grip sits in line or at an angle. Write that as `front to rear: …`.
     Name no tool kind in the read; it is only the outline.
-  - **The moving-part gate trips on plain words.** `shotbuild.py` treats `ring`, `finger grip` / `finger loop`, `kickstand`,
-    `lanyard` and `ห่วง` anywhere in the spec as a moving part. Describe a fixed grip as `rear handle` and a trim as
-    `band`. A real moving part (trigger, hinge) needs one positive pose line: `hinged at <where>, resting in the ref's
+  - **The moving-part gate** reads `finger loop`, `ring holder`, `kickstand`, `lanyard` and `ห่วง` as a part that moves; the refusal
+    names the word and the line it stands in. On a tool, `finger grip` and a plain `ring` pass; `trim ring` / `ribbed ring`
+    pass on any product. A fixed part it still names: call it `rear handle` or `band`. A real moving part (trigger, hinge) needs one positive pose line: `hinged at <where>, resting in the ref's
     pose`, with no negation next to it.
   - Paste `board --check`'s `credits_line` verbatim under the board's 💳 line; `--check` warns when it is not quoted.
 - Every prompt carries **"no speech, no voiceover, no music — natural ambient sound only"**. The VO is added in

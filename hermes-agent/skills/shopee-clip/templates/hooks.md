@@ -243,7 +243,7 @@ Fix: no clip ends on "ลิงก์อยู่ใต้คลิป" any more
 
 ## Post hook — the 🪝 copy button (Fix 2026-11-26)
 Fix: "อยากได้ปุ่ม copy คำ hook ของคลิปเพิ่มอีกปุ่ม เป็นคำ hook ใหม่ที่ไม่ใช้คำซ้ำเดิมๆ". `clipjob.py deliver --post-hook
-"<line>"` (every mode, 🎬 too) puts it on a third copy button next to the basket link and hashtags (Fix's chat and
+"<line>"` (every mode, 🎬 too) puts it on the first copy button, above hashtags, basket link and comment (Fix's chat and
 the Secretary copy); he pastes it as the first line of his post.
 - **Write it new for this clip at deliver time.** It is not a template above and need not be the spoken opener:
   one Thai line, ≤120 chars (aim 40–80), 1–2 emoji at most.

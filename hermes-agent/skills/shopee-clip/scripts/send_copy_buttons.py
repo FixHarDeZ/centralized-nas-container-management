@@ -14,8 +14,8 @@ Fix (2026-11-30): "เพิ่มปุ่ม copy อีกปุ่มสำ�
 button 💬 when a comment is given (`clipjob.py deliver --comment`, checked there): Fix pastes it as the first
 comment under his own post.
 
-Fix (2026-12-12): "ตอนส่งคลิปอยากให้เรียงปุ่ม copy ใหม่ดังนี้ hashtags => hook => link => Comment" -> buttons
-and text blocks in that order (no hook / no comment = that row is skipped).
+Fix (2026-12-20): "อยากเรียงปุ่มตอนส่งคลิปใหม่เป็น Hook > hashtags > link > comment" -> buttons and text blocks in that
+order (no hook / no comment = that row is skipped). It replaces his 12-12 order (hashtags first).
 
 Usage:
   send_copy_buttons.py "<hashtags>" "<basket link>" [chat_id] [product label] [post hook] [comment]
@@ -37,12 +37,12 @@ def build(tags, link, chat, label="", hook="", comment=""):
         raise ValueError("link must be https://")
     if max(len(tags), len(link), len(hook), len(comment)) > 256:
         raise ValueError("copy_text max 256 chars")
-    # Fix 2026-12-12: "เรียงปุ่ม copy ใหม่ hashtags => hook => link => Comment" — the order he pastes them in;
-    # the text blocks follow the same order so the message reads top to bottom like the buttons.
-    text = ((f"📋 {label}\n\n" if label else "📋 ") + f"Hashtags:\n{tags}\n\n"
-            + (f"🪝 Hook:\n{hook}\n\n" if hook else "") + f"🛒 ปักตะกร้า:\n{link}"
+    # Fix 2026-12-20: hook > hashtags > link > comment, the order he pastes them in; the text blocks follow the same
+    # order so the message reads top to bottom like the buttons.
+    text = ((f"📋 {label}\n\n" if label else "📋 ") + (f"🪝 Hook:\n{hook}\n\n" if hook else "")
+            + f"Hashtags:\n{tags}\n\n" + f"🛒 ปักตะกร้า:\n{link}"
             + (f"\n\n💬 คอมเมนต์ชวนคุย:\n{comment}" if comment else ""))
-    rows = ([("#️⃣ Copy hashtags", tags)] + ([("🪝 Copy hook", hook)] if hook else [])
+    rows = (([("🪝 Copy hook", hook)] if hook else []) + [("#️⃣ Copy hashtags", tags)]
             + [("🛒 Copy ลิงก์ตะกร้า", link)] + ([("💬 Copy คอมเมนต์", comment)] if comment else []))
     body = {"chat_id": chat, "text": text, "disable_web_page_preview": True,
             "reply_markup": {"inline_keyboard": [[{"text": t, "copy_text": {"text": c}}] for t, c in rows]}}

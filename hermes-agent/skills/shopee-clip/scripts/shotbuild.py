@@ -113,6 +113,13 @@ PART_TRIGGER_RE = re.compile(r"(?<!เป็น)ห่วง(?!ยาง|ใย|
 # once triggered, the part as the product lines name it (a bare `MagSafe ring` included)
 PART_RE = re.compile(r"\bring\b(?![- ](?:light|finger))|(?<!เป็น)ห่วง(?!ยาง|ใย|หา)|\bkick-?stand\b|ขาตั้ง|\blanyard\b|สายคล้อง|"
                      r"\bfinger\s+(?:grip|loop)\b", re.I)
+# A ring / grip that is part of the body never moves. matikaili-wrench-graphic 12-19: `a thin teal trim ring`, `a glossy teal
+# finger grip at an angle under the rear body` on a tool = 3 refusals in a row, and no word named in any of them. A `metal
+# ring` is not here: on a phone case that is the ring holder
+PART_FIXED_RE = re.compile(r"\b(?:trim|accent|seal(?:ing)?|ribbed|grooved|knurled|decorative|collar|clutch|LED|"
+                           r"light)[- ]ring\b(?![- ](?:holder|stand|grip))", re.I)
+TOOL_FIXED_RE = re.compile(r"\bfinger\s+grip\b|(?<!finger[- ])(?<!stand[- ])(?<!holder[- ])(?<!grip[- ])\bring\b"
+                           r"(?![- ](?:holder|stand|grip|finger))", re.I)
 PART_ACTS_RE = re.compile(r"\b(?:hinged?|stands?|standing|open\w*|unfold\w*|fold\w*|flip\w*|swing\w*|swung|"
                           r"rotat\w*|kick-?stand)\b|กาง|พับ|ตั้ง", re.I)    # a ring doing / holding any of these moves
 PART_NEG_RE = re.compile(r"\b(?:never|not|no|without|don'?t)\b[^.;]{0,40}?\b(?:mov|pull|detach|float|loose|open|fold|"
@@ -347,6 +354,35 @@ def _near(text, a_re, b_re, gap=80):
             if any(s - gap <= m.end() and m.start() <= e + gap for s, e in a)]
 
 
+def _without_fixed(x, tool):
+    """The spec with every fixed ring (and, on a tool, the grip a hand closes round) renamed, at any depth."""
+    if isinstance(x, dict):
+        return {k: _without_fixed(v, tool) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_without_fixed(v, tool) for v in x]
+    if not isinstance(x, str):
+        return x
+    x = PART_FIXED_RE.sub("band", x)
+    return TOOL_FIXED_RE.sub("band", x) if tool else x
+
+
+def part_words(spec, title):
+    """Which words make this a product with a moving part, and where they stand -> ['`finger grip` in shape', …]"""
+    rows = [("the title", title or "")]
+    for key in ("pitch", "presenter", "set", "shape", "size"):
+        rows.append((key, str(spec.get(key) or "")))
+    rows += [(f"product line {i}", x) for i, x in enumerate(_lines(spec), 1)]
+    for k, s in enumerate(spec.get("shots") or [], 1):
+        for key in ("actions", "hands", "extra"):
+            rows += [(f"shot {k} {key} {i}", str(x)) for i, x in enumerate(s.get(key) or [], 1)]
+        rows.append((f"shot {k} vo", str(s.get("vo") or "")))
+    out = []
+    for where, text in rows:
+        words = [m.group(0) for m in PART_TRIGGER_RE.finditer(text)] or _near(text, PART_ACTS_RE, PART_RE, 50)
+        out += [f"`{w}` in {where}" for w in dict.fromkeys(w.lower() for w in words)]
+    return out
+
+
 def part_problems(spec, title, shape=None):
     """A product with a part that moves (ring / kickstand / lanyard) -> problem lines, else [].
     The part gets one positive pose line (where it joins the product, the pose it holds, the same as the ref); no
@@ -354,6 +390,7 @@ def part_problems(spec, title, shape=None):
     outline (refshape protrude) means the pose is that open one."""
     if os.environ.get(PART_OVERRIDE):
         return []
+    spec = _without_fixed(spec, toolshape.is_tool(title))
     prod = _lines(spec, ("product", "size"))
     allt = (title or "") + " " + json.dumps(spec, ensure_ascii=False)
     if not (PART_TRIGGER_RE.search(allt) or _near(allt, PART_RE, PART_ACTS_RE, 50)):
@@ -372,7 +409,7 @@ def part_problems(spec, title, shape=None):
     seen = (f" — this ref shows it standing out ≈{p:.0%} past the {shape.get('side')} edge, i.e. open"
             if p >= PART_PROTRUDE else "")
     if not pose:
-        probs.append("the moving part (ring / kickstand / lanyard) has no product line that says where it joins the "
+        probs.append("the moving part has no product line that says where it joins the "
                      "product AND the pose it holds as the ref shows it (`hinged at …`, `stands open …`, `folded flat "
                      f"into …`){seen}; without it Flow guesses, and a ring left to guess comes off the case")
     flat = [x[max(0, m.start() - 30):m.end() + 40].strip() for x in prose for m in [PART_RE.search(x)]
@@ -390,7 +427,10 @@ def part_problems(spec, title, shape=None):
         probs.append(f"a beat moves the part ({', '.join(moves)}) with no `DIRECTION (critical — …)` lock naming the "
                      "pivot and the start / end poses (templates/clip-prompt.md → Motion direction)")
     if probs:
-        probs[-1] += f" (templates/clip-prompt.md → Moving parts; {PART_OVERRIDE}=1 when the word is not a moving part)"
+        words = part_words(spec, title)
+        probs[-1] += ((f". Read as a moving part: {'; '.join(words[:4])}. If that part is fixed, call it `band` / `rear handle` / "
+                       "`collar` and run again" if words else "")
+                      + f" (templates/clip-prompt.md → Moving parts; {PART_OVERRIDE}=1 when the word is not a moving part)")
     return probs
 
 

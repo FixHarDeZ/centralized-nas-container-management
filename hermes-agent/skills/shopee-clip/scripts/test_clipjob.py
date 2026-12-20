@@ -312,7 +312,7 @@ def test_low_bitrate_stops_only_a_file_that_came_through_telegram(monkeypatch):
     seen = []
     monkeypatch.setattr(cj, "ffprobe", lambda raw: info)
     monkeypatch.setattr(cj, "probe_verdict", lambda i, telegram=True: seen.append(telegram) or {"ok": True})
-    monkeypatch.setattr(cj, "text_gate", lambda raw: None)
+    monkeypatch.setattr(cj, "text_gate", lambda raw, floor=False: None)
     j = lite_job(1); j["mode"] = "product"
     j["shots"][0]["attempts"] = [{"via": "auto"}]
     cj.auto_gates(j, 1, "/x.mp4")
@@ -2244,6 +2244,10 @@ def test_text_gate_turns_pinned_edge_text_into_a_failed_gate(monkeypatch):
     monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, json.dumps(out), ""))
     g = cj.text_gate("/tmp/x.mp4")
     assert g["ok"] is True and g["warn"] and "onikuma" in g["note"] and "0.0-2.0" in g["note"]
+    seen = []
+    monkeypatch.setattr(cj.subprocess, "run", lambda cmd, **k: seen.append(cmd) or subprocess.CompletedProcess(cmd, 0, json.dumps(out), ""))
+    cj.text_gate("/tmp/x.mp4"); cj.text_gate("/tmp/x.mp4", True)
+    assert seen[0][-1] == "/tmp/x.mp4" and seen[1][-1] == "--floor"      # 📦 only: its floor mirrors the print
     assert cj.gates_passed({"probe": {"ok": True}, "text": g})          # no regen advice, no reserve hold
     monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 1, "", "boom"))
     assert cj.text_gate("/tmp/x.mp4") is None                      # a failed sweep never blocks ready
@@ -3587,6 +3591,63 @@ def test_scale_gate_fails_a_robot_shot_and_only_warns_on_fix_file(monkeypatch):
     assert cj.scale_gate(j, "/x.mp4")["warn"] is True                      # a jump alone never fails the shot
     monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, '{"ok": null}', ""))
     assert cj.scale_gate(j, "/x.mp4") is None
+
+
+def test_a_size_jump_needs_a_second_read_and_both_sides():
+    """2026-12-20: all four jump warnings still on disk were false. Rows measured on the real files."""
+    import scalecheck as sc
+    rows = lambda *s: [{"t": t, "side": max(b), "short": min(b), "face": None} for t, b in enumerate(s)]
+    hue = rows((347, 459), (430, 485), (442, 516), (186, 136), (98, 107), (170, 170), (321, 653), (179, 344))   # markura-blower
+    seen = rows((274, 407), (299, 448), (299, 474), (378, 359), (256, 332), (317, 422), (324, 397), (324, 384))  # by vision
+    assert sc.verdict(hue)["ok"] is False
+    v = sc.verdict(hue, jump_rows=seen)
+    assert v["ok"] is True and v["jump"] == 1.0 and v["jump_first"] > sc.JUMP
+    v = sc.verdict(hue, jump_rows=[])                                        # no second read: nothing is claimed
+    assert v["ok"] is True and v["jump"] is None
+    assert sc.verdict(hue, jump_rows=hue)["ok"] is False                     # both reads agree: it did change
+    tape = rows((120, 116), (120, 116), (120, 116), (429, 115), (429, 115), (429, 115), (160, 153), (160, 153))
+    assert sc.verdict(tape)["ok"] is True                                    # the tape is pulled out, the body stays
+    grows = rows(*[(200, 150)] * 4, *[(320, 240)] * 4)
+    assert sc.verdict(grows)["ok"] is False
+    assert sc.box_sides([0, 0, 360, 320], 360, 640) == (720, 640) and sc.box_sides(None) == (None, None)
+
+
+def test_a_product_shot_is_not_measured_for_size(monkeypatch):
+    monkeypatch.delenv("CLIPJOB_NO_SCALE")
+    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: pytest.fail("measured"))
+    assert cj.scale_gate(cj.new_job("p-1", "product", "T", "", 1, ["/tmp/r.jpg"]), "/x.mp4") is None
+
+
+def test_the_size_note_on_his_own_file_is_not_a_question(tmp_path, monkeypatch):
+    """markura-blower 2026-12-19: 66 min of waiting on a size jump that is not in the clip."""
+    import askgate
+    j = lite_job(1, "prompt"); s = j["shots"][0]
+    s["state"], s["attempts"] = "approved", [{"via": "prompt"}]
+    ask = "ขนาดสินค้าเปลี่ยนในช็อต ×2.46: รับได้ หรือให้ regen ช็อต 1"                # his line, word for word
+    assert "a note, not a question" in cj.size_refusal(j, ask)
+    assert cj.size_refusal(j, "สินค้าใหญ่กว่าของจริง ~2.5 เท่า รับได้ไหมคะ")
+    for other in ("ขนาดจริงของสินค้ากี่ซม.คะ", "ปากท่อกลายเป็นหัวฉีด และขนาดสินค้าเปลี่ยน ×2.4 รับได้ไหม", "ขอรูปสินค้าอีกมุม"):
+        assert cj.size_refusal(j, other) is None, other
+    ctx = {"job": "l-1", "size": lambda q: cj.size_refusal(j, q)}
+    msg, kinds = askgate.gate({"question": ask, "choices": ["รับได้", "regen"]}, ctx)
+    assert kinds == ["size"] and "Fix was not asked" in msg
+    assert askgate.gate({"question": ask, "choices": []}, ctx, ["size", "size"])[0] is None       # the third ask goes out
+    s["attempts"] = [{"via": "download"}]                                              # 🤖: the render is IU's, his call
+    assert cj.size_refusal(j, ask) is None
+
+
+def test_the_log_says_who_settled_a_flag(monkeypatch):
+    """hoco-pm150 2026-12-20: IU cleared the flag by measuring and the log said "accepted by Fix"."""
+    j = lite_job(1)
+    monkeypatch.setattr(cj, "job_words", lambda j, since: [(1.0, "clarify: ส่งแบบนี้ (ซับขาดคำว่า 2)"), (2.0, "เสียงพากย์")])
+    acks = [("frame", "ส่งแบบนี้"), ("VO", "IU evidence: ASR 4/4"), ("sub", "zero-spend default (clarify timed out)"),
+            ("pad", "Fix passed shot 1"), ("asr", "เสียงพากย์ครบ วัดแล้ว")]
+    assert [cj.ack_source(j, v) for _, v in acks] == [
+        "accepted by Fix", "cleared by IU", "no answer, default", "accepted by Fix, says IU (his words not found)",
+        "cleared by IU"]
+    note = cj.ack_notes(j, acks)
+    assert " | flags accepted by Fix: frame -> ส่งแบบนี้" in note and "flags cleared by IU: VO -> IU evidence: ASR 4/4; asr" in note
+    assert cj.ack_notes(j, []) == ""
 
 
 # ---------------------------------------------------------------- one question before Flow (Fix 2026-12-14)
