@@ -82,7 +82,7 @@
   with `--shot K` instead of asking.
 - **`ขนาดสินค้าเปลี่ยนในช็อต ×N` on his own 📝 file is a note** (12-20): `wait` and `clarify` refuse it as a question (markura-blower:
   66 min of waiting on a wrong number). Look at the frames, go on; a size that really moves = one line on deliver `--notes`.
-  A jump now needs a second read by vision, and 📦 is not measured (its camera pushes in).
+  A jump now needs a second read by vision and both sides of the product growing.
 - Right after `ingest`, `ready` and `assemble-check` refuse while the AI upscale runs: start `clipjob.py ai-wait <job>`
   as a background terminal job with `notify_on_complete` and end the turn.
 - **Quote every `ready` value with a space:** `--frame "flag:logo" --identity "drift:acer logo missing in tiles 2-7"`;

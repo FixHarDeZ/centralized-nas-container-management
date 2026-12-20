@@ -3607,15 +3607,11 @@ def test_a_size_jump_needs_a_second_read_and_both_sides():
     assert sc.verdict(hue, jump_rows=hue)["ok"] is False                     # both reads agree: it did change
     tape = rows((120, 116), (120, 116), (120, 116), (429, 115), (429, 115), (429, 115), (160, 153), (160, 153))
     assert sc.verdict(tape)["ok"] is True                                    # the tape is pulled out, the body stays
+    macro = rows((468, 576), (404, 576), (223, 576), (490, 1017), (475, 1024), (569, 998), (598, 896), (598, 820))   # remax-fp60 📦
+    assert sc.verdict(macro)["ok"] is True and sc.verdict([{**r, "short": None} for r in macro])["ok"] is False
     grows = rows(*[(200, 150)] * 4, *[(320, 240)] * 4)
     assert sc.verdict(grows)["ok"] is False
     assert sc.box_sides([0, 0, 360, 320], 360, 640) == (720, 640) and sc.box_sides(None) == (None, None)
-
-
-def test_a_product_shot_is_not_measured_for_size(monkeypatch):
-    monkeypatch.delenv("CLIPJOB_NO_SCALE")
-    monkeypatch.setattr(cj.subprocess, "run", lambda *a, **k: pytest.fail("measured"))
-    assert cj.scale_gate(cj.new_job("p-1", "product", "T", "", 1, ["/tmp/r.jpg"]), "/x.mp4") is None
 
 
 def test_the_size_note_on_his_own_file_is_not_a_question(tmp_path, monkeypatch):
@@ -3626,7 +3622,8 @@ def test_the_size_note_on_his_own_file_is_not_a_question(tmp_path, monkeypatch):
     ask = "ขนาดสินค้าเปลี่ยนในช็อต ×2.46: รับได้ หรือให้ regen ช็อต 1"                # his line, word for word
     assert "a note, not a question" in cj.size_refusal(j, ask)
     assert cj.size_refusal(j, "สินค้าใหญ่กว่าของจริง ~2.5 เท่า รับได้ไหมคะ")
-    for other in ("ขนาดจริงของสินค้ากี่ซม.คะ", "ปากท่อกลายเป็นหัวฉีด และขนาดสินค้าเปลี่ยน ×2.4 รับได้ไหม", "ขอรูปสินค้าอีกมุม"):
+    for other in ("ขนาดจริงของสินค้ากี่ซม.คะ", "ปากท่อกลายเป็นหัวฉีด และขนาดสินค้าเปลี่ยน ×2.4 รับได้ไหม", "ขอรูปสินค้าอีกมุม",
+                  "ซูมเข้าหาโลโก้ ×1.2 ได้ไหมคะ"):
         assert cj.size_refusal(j, other) is None, other
     ctx = {"job": "l-1", "size": lambda q: cj.size_refusal(j, q)}
     msg, kinds = askgate.gate({"question": ask, "choices": ["รับได้", "regen"]}, ctx)

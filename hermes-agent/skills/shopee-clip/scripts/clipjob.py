@@ -1268,7 +1268,7 @@ def to_presenter(j, why, unique=None, fix=None):
 
 
 # "ขนาดสินค้าเปลี่ยนในช็อต ×2.46: รับได้ หรือให้ regen" — never a question what the real size is
-SIZE_DOUBT_RE = re.compile(r"ขนาด[^\n]{0,30}(?:เปลี่ยน|ไม่คงที่|ไม่เท่า|โตขึ้น|เล็กลง|ใหญ่ขึ้น|เกินจริง)|(?:ใหญ่|เล็ก)กว่า(?:ของ)?จริง|[×x]\s?\d\.\d", re.I)
+SIZE_DOUBT_RE = re.compile(r"ขนาด[^\n]{0,30}(?:เปลี่ยน|ไม่คงที่|ไม่เท่า|โตขึ้น|เล็กลง|ใหญ่ขึ้น|เกินจริง)|(?:ใหญ่|เล็ก)กว่า(?:ของ)?จริง")
 OTHER_DEFECT_RE = re.compile(r"เพี้ยน|หาย|ผิด|ไม่ตรง|หลุด|งอก|กลายเป็น|เปลี่ยนรูป|บัง")
 
 
@@ -4568,7 +4568,9 @@ GO_AHEAD_RE = re.compile(r"ส่ง|ผ่าน|รับได้|ใช้|�
 def ack_source(j, value):
     """Who settled a flag: his own words since the job started, nobody (the question timed out), or IU on evidence. Every
     `--ack` went into the log as "accepted by Fix", also hoco-pm150's (12-20), which IU had cleared by measuring."""
-    flat = lambda s: re.sub(r"[\s\"'“”«»]+", "", s).lower()
+    def flat(s):
+        return re.sub(r"[\s\"'“”«»]+", "", s).lower()
+
     if NO_ANSWER_RE.search(value):
         return "no answer, default"
     if re.match(r"\s*IU\b", value):
@@ -5495,9 +5497,8 @@ SCALE_CMD = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", 
 def scale_gate(j, raw, fix_review=False):
     """scalecheck.py: product size vs the face (and vs j["real_size"]) + the in-shot jump. 🤖: a wrong size fails the
     gate (Fix sees it in the review); 📝 (his file is his review): a warning in the 'รับแล้ว' note. None = fine or not
-    measurable (never blocks). 📦 is never measured: no face to compare with, and its camera pushes in on purpose (remax-fp60
-    12-19: the macro read as ×1.75). CLIPJOB_NO_SCALE=1 skips it (tests)."""
-    if os.environ.get("CLIPJOB_NO_SCALE") or not j.get("refs") or j["mode"] == "product":
+    measurable (never blocks). CLIPJOB_NO_SCALE=1 skips it (tests)."""
+    if os.environ.get("CLIPJOB_NO_SCALE") or not j.get("refs"):
         return None
     cmd = [*SCALE_CMD, raw, "--ref", j["refs"][0]]
     real = (j.get("real_size") or {}).get("max_cm")

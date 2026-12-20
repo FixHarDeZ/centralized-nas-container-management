@@ -11,13 +11,13 @@ her face) and let a box grow ~20 % when lifted; the Omni case of the same day wa
 
 Product box = autogfx `boxes` (hue model, else ONE vision call). Face = facecheck.detect (Haar + skin), whose box
 on an adult is ≈ FACE_CM tall. side = the box's longer side; est_cm = median(side / face) × FACE_CM. A product
-held toward the lens reads bigger (depth), so the band is wide: flagged only past BIG / under SMALL. ✋ (no face):
-only the in-shot jump is measured. 📦 is not measured (clipjob): its camera pushes in on purpose.
+held toward the lens reads bigger (depth), so the band is wide: flagged only past BIG / under SMALL. ✋/📦 (no
+face): only the in-shot jump is measured.
 
 The in-shot jump (2026-12-20): all 4 warnings still on disk were false. A hue box holds the parts the hue sees
 (markura-blower ×2.46 = the red battery alone in 3 frames, the MSI laptop = its orange screen), a tape measure grew by
 its pulled-out tape. So a hue jump counts only when a vision read of the same frames has it too (markura ×1.0, MSI
-×1.05), and only when the box's short side jumps with the long one.
+×1.05), and only when the box's short side jumps with the long one (the 📦 macro of remax-fp60: ×1.75 -> ×1.22).
 """
 import argparse
 import json
