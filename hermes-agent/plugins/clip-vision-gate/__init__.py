@@ -189,11 +189,12 @@ def _session_key():
 
 
 def _waited_on(key):
-    """A background command of this chat that will wake the agent itself when it ends (Flow's Chrome never does)."""
+    """A background command of this chat that will wake the agent itself when it ends (Flow's Chrome never does). Not
+    `clipjob.py ai-wait`: turn-gate sees that one itself, and a second order may be IU's move while the AI runs."""
     from terminal_backends.process_registry import process_registry
     for p in process_registry.list_sessions(session_key=key):
         s = process_registry.get(p["session_id"]) if p.get("status") == "running" else None
-        if s is not None and s.notify_on_complete and "remote-debugging-port" not in s.command:
+        if s is not None and s.notify_on_complete and "remote-debugging-port" not in s.command and " ai-wait " not in s.command:
             return p["command"][:80]
     return None
 

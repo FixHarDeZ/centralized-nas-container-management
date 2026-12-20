@@ -563,3 +563,27 @@ def test_a_gate_past_its_wall_clock_lets_the_call_run(monkeypatch, tmp_path):
     t0 = _t.monotonic()
     assert m._pre_tool_call("terminal", {"command": "ls"}) is None
     assert _t.monotonic() - t0 < 1.0
+
+
+# ---------------------------------------------------------------- two clips overlapping (Fix 2026-12-20)
+@pytest.mark.parametrize("j,yes", [
+    (rec("packed", production="prompt"), True), (rec("packed", "approved", production="prompt"), True),
+    (rec("pending", production="prompt"), False), (rec("approved", production="prompt"), False),
+    (rec("packed", production="prompt", _repack=[1]), False),                              # an edited prompt is hers to send again
+    (rec("approved", _ai={"left": 20, "waiter": True}), True), (rec("approved", _ai={"left": 20, "waiter": False}), False),
+    (rec("in_review"), False), (rec("submitted"), False),                                  # 🤖 holds the one Chrome
+    (rec(mode="gameplay"), False), (intake(), False), (intake(board={"sent": "150"}), False),
+    (rec(mode="gameplay", events=[{"ts": "1", "msg": "wait: ขอลิงก์เทรลเลอร์"}, {"ts": "2", "msg": "note: x"}]), True),
+    (rec("pending", events=[{"ts": "1", "msg": "wait: next turn"}]), False),
+    ({**rec("packed", production="prompt"), "status": "delivered"}, False)])
+def test_parked_is_said_positively(j, yes):
+    assert tg.parked(j) is yes
+
+
+def test_the_older_clip_first_then_the_overlapping_one():
+    a, b = rec("packed", production="prompt"), intake(queued_behind=["al14"], _held=False)
+    assert "job amd" in tg.decide([a, b], turn(calls="pack al14"), {}, float)["continue"]
+    a["shots"][0].update(state="approved")                                                # his file came in: A's post first
+    assert "job al14" in tg.decide([a, {**b, "_held": True}], turn(calls="amd"), {}, float)["continue"]
+    mine = intake(board={"sent": "150"}, _held=False, _said=[])
+    assert tg.decide([mine], turn(said=[(160.0, "ผ่าน · al14")], calls="amd"), {}, float)["allow"]      # not B's board answer

@@ -205,3 +205,12 @@ def test_the_taps_are_swept_even_with_no_open_job(tmp_path, monkeypatch, capsys)
         raise SystemExit("TELEGRAM_BOT_TOKEN missing")
     monkeypatch.setitem(sys.modules, "clipjob", types.SimpleNamespace(account_sweep=no_token))
     assert hb.main() == 0 and capsys.readouterr().out == ""
+
+
+def test_the_overlapping_order_is_the_running_one():
+    import datetime as dt
+    now = dt.datetime(2026, 12, 20, 12, 0, tzinfo=dt.timezone(dt.timedelta(hours=7)))
+    a = {**JOB, "updated": "2026-12-20T11:30:00+07:00"}
+    b = {"job": "b", "status": "open", "queued_behind": [JOB["job"]], "updated": "2026-12-20T11:50:00+07:00"}
+    assert hb.open_job([a, b], now)["job"] == JOB["job"]
+    assert hb.open_job([a, {**b, "overlap_from": "2026-12-20T11:40:00+07:00"}], now)["job"] == "b"

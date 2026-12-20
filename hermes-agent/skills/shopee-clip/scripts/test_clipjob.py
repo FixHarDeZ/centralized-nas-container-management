@@ -4522,3 +4522,114 @@ def test_a_link_another_job_holds_or_he_only_showed_does_not_stop_deliver(closin
 
 def test_a_compaction_summary_is_not_fix():
     assert cj.by_system("[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns …") and not cj.by_system("ผ่าน")
+
+
+# ---------------------------------------------------------------- two clips overlapping, 📝 first (Fix 2026-12-20)
+@pytest.fixture
+def pair(tmp_path, monkeypatch):
+    """A = a 📝 job whose prompt is with Fix; `order()` takes B in behind it."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
+    monkeypatch.setattr(cj, "HERMES_DB", str(tmp_path / "none.db")); monkeypatch.setattr(cj, "CHAR_DIR", str(tmp_path))
+    monkeypatch.delenv("CLIPJOB_NO_TG", raising=False)
+    (tmp_path / "น้องมุก.jpg").write_bytes(b"p")
+    sent = []
+    monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: sent.append(p) or {"message_id": 1})
+    a = cj.new_job("a-1", "product", "ไขควง Deli รุ่นแรก", "https://s.shopee.co.th/aaaaaa1", 1, ["/tmp/ref.jpg"], str(tmp_path / "work" / "a-1"),
+                   model="omni360")
+    os.makedirs(a["workdir"])
+    cj.log(a, "created"); cj.set_production(a, "prompt")
+    with open(os.path.join(a["workdir"], "shot1.txt"), "w") as f:
+        f.write("p")
+    a["shots"][0].update(state="packed", pack_sig=cj.hashlib.sha256(b"p").hexdigest()[:16], attempts=[{"via": "prompt"}]); cj.save(a)
+
+    def order(job="b-1", product="โคมไฟ Baseus รุ่นสอง"):
+        assert cj.main(["intake", job, "--product", product, "--link", "https://s.shopee.co.th/bbbbbb2", "--mode", "product"]) == 0
+        return cj.load(job)
+    return {"order": order, "sent": sent, "tmp": tmp_path, "mp": monkeypatch}
+
+
+def test_an_order_starts_at_once_while_the_job_ahead_waits_on_fix(pair, capsys):
+    b = pair["order"]()
+    nxt = json.loads(capsys.readouterr().out)["next"]
+    assert "STARTS NOW" in nxt and "gated until" not in nxt and "photo b-1" in nxt
+    assert "คู่กัน" in pair["sent"][-1]["text"] and "คิวที่" not in pair["sent"][-1]["text"]
+    assert b["queued_behind"] == ["a-1"] and b["overlap_from"] and not cj.held(b)
+    assert cj.active_job()["job"] == "b-1" and cj.active_job(path=cj.load("a-1")["workdir"] + "/x.jpg")["job"] == "a-1"
+    assert cj.queue_gate(b) is None                                          # no queue wait in its timing
+    c = pair["order"]("c-1", "พัดลมตั้งโต๊ะรุ่นสาม")
+    assert cj.held(c) and "คิวที่ 3" in pair["sent"][-1]["text"]                # two at a time, never three
+
+
+def test_packing_the_first_starts_the_queued_one(pair, capsys):
+    a = cj.load("a-1"); a["shots"][0]["state"] = "pending"; cj.save(a)
+    b = pair["order"]()
+    assert cj.held(b) and "overlap_from" not in b and cj.queue_next("a-1") is None       # A is still IU's move
+    assert cj.active_job()["job"] == "a-1"
+    a["shots"][0]["state"] = "packed"; cj.save(a)
+    assert "START the next order now: b-1" in cj.queue_next("a-1")
+    assert cj.main(["note", "b-1", "photo done"]) == 0 and cj.load("b-1")["overlap_from"]
+    a["shots"][0]["state"] = "approved"; cj.save(a)                             # his file is in: A's post goes first
+    assert cj.held(cj.load("b-1")) and cj.active_job()["job"] == "a-1"
+    a["status"] = "delivered"; cj.save(a)
+    assert "b-1" in cj.queue_next("a-1")
+
+
+def test_delivering_the_second_does_not_restart_the_parked_first(pair):
+    b = pair["order"](); b["status"] = "delivered"; cj.save(b)
+    assert cj.queue_next("b-1") is None
+
+
+def _board_out(pair, *rows):
+    pair["order"]()
+    b = cj.load("b-1"); t = cj.now() - 600
+    b["board"] = {"sent": cj.iso(t)}; cj.save(b)
+    n = len(list(pair["tmp"].glob("s*.db")))
+    pair["mp"].setattr(cj, "HERMES_DB", hermes_db(pair["tmp"] / f"s{n}.db", [(t + 10 + i, *r) for i, r in enumerate(rows)]))
+    return b
+
+
+def _tap(question, answer):
+    return ("tool", json.dumps({"responses": [{"question": question, "user_response": answer, "status": "answered"}]}), "clarify")
+
+
+def test_an_answer_about_the_first_clip_never_approves_the_second_board(pair):
+    """The one that would spend credits: A's answer read as B's approval."""
+    for row in (("user", "✅ ผ่าน ช็อต 1 · a-1", None), ("user", '[Replying to: "[ช็อต 1 · a-1] prompt"]\nโอเค ลุยเลย', None),
+                _tap("a-1 ช็อต 1 เสียงเพี้ยน ส่งเลยไหมคะ", "ผ่าน"), _tap("บอร์ด ไขควง Deli รุ่นแรก · 1 ช็อต ผ่านไหมคะ", "ผ่าน + ฟิกกดเอง 📝")):
+        b = _board_out(pair, row)
+        with pytest.raises(cj.Refused):
+            cj.board_gate(b, "product")
+        os.remove(cj.path_of("b-1"))
+    b = _board_out(pair, _tap("บอร์ด โคมไฟ Baseus รุ่นสอง · 1 ช็อต 8 วิ ผ่านไหมคะ", "ผ่าน + ฟิกกดเอง 📝"))
+    assert "ผ่าน" in cj.board_gate(b, "product")["answer"]
+
+
+def test_a_bare_go_counts_only_when_the_first_clip_needs_no_word(pair):
+    b = _board_out(pair, ("user", "ผ่าน", None))
+    assert cj.board_gate(b, "product")["answer"] == "ผ่าน"                      # A waits for a file, not for a word
+    a = cj.load("a-1"); a["shots"][0]["state"] = "failed"; cj.save(a)
+    with pytest.raises(cj.Refused, match="does not say which one"):
+        cj.board_gate(b, "product")
+
+
+def test_his_file_goes_to_the_prompt_he_replied_to(pair):
+    b = pair["order"]()
+    b.update(shots=[{"k": 1, "state": "packed", "attempts": []}], production="prompt", stage="flow"); cj.save(b)
+    rows = [(cj.now() + 5, "user", '[Replying to: "[ช็อต 1 · a-1] ช็อต 1/1"]\n[file /x/video_aa.mp4]', None),
+            (cj.now() + 6, "user", "[file /x/video_bb.mp4]", None), (cj.now() + 7, "user", "อันนี้โคมไฟ", None)]
+    pair["mp"].setattr(cj, "HERMES_DB", hermes_db(pair["tmp"] / "f.db", rows))
+    cj.file_owner_check(cj.load("a-1"), "/x/video_aa.mp4")
+    with pytest.raises(cj.Refused, match="reply to a-1 shot 1"):
+        cj.file_owner_check(b, "/x/video_aa.mp4")
+    with pytest.raises(cj.Refused, match="replies to no"):
+        cj.file_owner_check(b, "/x/video_bb.mp4")
+    cj.file_owner_check(b, "/x/video_bb.mp4", sure="อันนี้โคมไฟ")
+    cj.file_owner_check(b, "/opt/data/downloads/flow.mp4")                      # not a chat file: nothing to compare
+
+
+def test_each_clip_counts_its_own_photo_reads(pair):
+    b = pair["order"](); a = cj.load("a-1"); t = cj.job_start(b)
+    a["created"] = cj.iso(t - 3600); a.pop("started", None); cj.save(a)
+    pair["mp"].setattr(cj, "HERMES_DB", _gate_db(str(pair["tmp"] / "v.db"), [
+        (t - 1800, "vision", "s", ("v1", "/opt/data/cache/documents/a.jpg")), (t + 5, "vision", "s", ("v2", "/opt/data/cache/documents/b.jpg"))]))
+    assert cj.job_vision(a, t + 60)["calls"] == 1 and cj.job_vision(b, t + 60)["calls"] == 1

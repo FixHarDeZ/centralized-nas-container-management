@@ -53,7 +53,7 @@ def intake_step(j, said, epoch, open_names=()):
     if (j.get("status") != "open" or j.get("stage") != "intake" or j.get("shots")
             or j.get("mode") not in (None, *FLOW_MODES)):
         return None
-    if any(n in open_names for n in j.get("queued_behind") or []):
+    if j["_held"] if "_held" in j else any(n in open_names for n in j.get("queued_behind") or []):
         return None
     job, sent = j["job"], (j.get("board") or {}).get("sent")
     if not sent:
@@ -117,6 +117,24 @@ def iu_step(j):
     return (f"ช็อต {k} ยังไม่ได้ gen",
             f"shot {k} is approved for Flow and not sent. {CHROME}; then the flow-driver steps (chips, prompt from shot{k}.txt, "
             f"`clipjob.py reserve {job} {k}`, Start once, `submitted`), then download, idcheck / scan, `ready`")
+
+
+def parked(j):
+    """Nothing on this job is IU's to do until Fix or the AI upscale is done, so the next order may start (Fix 2026-12-20:
+    two clips overlapping, 📝 first). Said positively: `iu_step` is also None for a 🎬 job or one before its board, which
+    ARE her move. `_repack` / `_ai` as for iu_step. A 🤖 job counts only for its AI upscale or a `wait`: its render and its
+    review sit in the one Chrome."""
+    if j.get("status") != "open":
+        return False
+    last = next((e["msg"] for e in reversed(j.get("events") or []) if not e["msg"].startswith("note:")), "")
+    if last.startswith("wait:") and not asks_nothing(last[5:]):
+        return True
+    shots = j.get("shots") or []
+    if j.get("mode") not in FLOW_MODES or not shots or not j.get("production") or iu_step(j):
+        return False
+    if all(s["state"] == "approved" for s in shots):
+        return bool(j.get("_ai"))
+    return j["production"] == "prompt" and any(s["state"] in FIX_STATES for s in shots)
 
 
 def wait_refusal(j, text):
@@ -188,7 +206,7 @@ def waits_on_fix(j, since, epoch):
 
 
 def decide(jobs, turn, told, epoch):
-    """jobs: open job records. turn: {ended, calls, nudged, unanswered, said (Fix's [(ts, text)], newest first),
+    """jobs: open job records, the one to finish first in front (`_said` = the part of `said` about that job). turn: {ended, calls, nudged, unanswered, said (Fix's [(ts, text)], newest first),
     fix_at}.
     told: {job: {sig, n, total, at, capped}}. -> {"continue", "job", "sig", "n", "tell"} | {"allow", "why", …}."""
     if not turn.get("ended"):
@@ -203,8 +221,9 @@ def decide(jobs, turn, told, epoch):
         return {"allow": True, "why": "the turn was not about a clip job"}
     why = "no open Flow job is IU's move"
     for j in jobs:
-        step = iu_step(j) or intake_step(j, turn["said"], epoch, {x["job"] for x in jobs if x.get("status") == "open"})
-        if j.get("status") == "open" and j.get("mode") in FLOW_MODES and fix_gens(j, turn["said"], epoch):
+        said = j.get("_said", turn["said"])
+        step = iu_step(j) or intake_step(j, said, epoch, {x["job"] for x in jobs if x.get("status") == "open"})
+        if j.get("status") == "open" and j.get("mode") in FLOW_MODES and fix_gens(j, said, epoch):
             step = hand_over(j)
         if not step:
             continue

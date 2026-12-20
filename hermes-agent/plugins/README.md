@@ -49,3 +49,6 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
   `state.db` by `clipjob.py account-sweep` at every Telegram turn end and every 5 min from the `clip heartbeat` cron.
   No config key needed. Log: `grep "account tap\|account sweep" /opt/data/logs/agent.log`. Needs the skills sync first
   (an older `clipjob.py` has no `account-tap`: the shim logs it and IU handles the tap).
+
+  0.7.1 (2026-12-20): a running `clipjob.py ai-wait` no longer switches the turn gate off, because a second clip may be IU's
+  move during the upscale (`turn-gate` sees the waiter itself). Without it the overlap works, only unwatched in that time.

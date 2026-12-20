@@ -475,12 +475,36 @@ def not_an_answer(txt):
     return None
 
 
-def board_replies(since, db=None, cut=120):
+def names_job(raw, j):
+    """Does this raw row (reply quote and buttons included) name job `j`: its slug, or its product title?"""
+    title = re.sub(r"\s+", " ", j.get("product") or "")[:40].strip()
+    return bool(re.search(rf"(?<![\w-]){re.escape(j['job'])}(?![\w-])", raw or "")
+                or (len(title) >= 8 and title in re.sub(r"\s+", " ", raw or "")))
+
+
+def needs_his_word(j):
+    """The job waits on a word from Fix, not on a file: a bare «ผ่าน» could be for it."""
+    last = next((e["msg"] for e in reversed(j.get("events") or []) if not e["msg"].startswith("note:")), "")
+    return last.startswith("wait:") or any(s["state"] in ("in_review", "failed") for s in j.get("shots") or [])
+
+
+def about_job(raw, j, others, tapped=False):
+    """With two jobs open, is this row about `j`? It names one of them, or it is bare: then yes, unless another job also
+    waits on his word (a tapped answer sits under its own question)."""
+    if names_job(raw, j):
+        return True
+    if any(names_job(raw, o) for o in others):
+        return False
+    return tapped or not any(needs_his_word(o) for o in others)
+
+
+def board_replies(since, db=None, cut=120, j=None):
     """[(epoch, text)] of Fix's replies after `since`: his messages + answered `clarify` calls (state.db).
     None = the db cannot be read (no verdict). plaid-shoulder-blanket 2026-11-23: Fix's 'ไอยูทำใน flow ให้เลยนะ'
     (01:02, before the board existed at 01:19) sat queued through two timed-out board asks, was replayed at 01:41
     and taken as approval: 60 cr on a board he never saw. A queued message keeps its ARRIVAL time, so it is older
     than the board and does not count here."""
+    others = [o for o in open_jobs() if o["job"] != j["job"]] if j else []      # `j`: only what is about that job
     db = db or HERMES_DB
     if not os.path.exists(db):
         return None
@@ -489,12 +513,13 @@ def board_replies(since, db=None, cut=120):
         try:
             out = [(ts, t[:cut]) for ts, txt in c.execute(
                 "SELECT timestamp, content FROM messages WHERE role='user' AND timestamp > ? ORDER BY timestamp", (since,))
-                   if (t := fix_text(txt)) and not by_system(t)]
+                   if (t := fix_text(txt)) and not by_system(t) and (not others or about_job(txt, j, others))]
             for ts, txt in c.execute("SELECT timestamp, content FROM messages WHERE role='tool' AND tool_name='clarify' "
                                      "AND timestamp > ? ORDER BY timestamp", (since,)):
                 try:
                     for r in json.loads(txt or "{}").get("responses", []):
-                        if r.get("status") == "answered":
+                        if r.get("status") == "answered" and (not others or about_job(
+                                f"{r.get('question')} {r.get('user_response')}", j, others, tapped=True)):
                             out.append((ts, "clarify: " + str(r.get("user_response", ""))[:cut - 10]))
                 except (ValueError, AttributeError):
                     continue
@@ -521,7 +546,10 @@ def board_gate(old, mode):
     if not b.get("sent"):
         raise Refused("no storyboard on record: send the board, run `clipjob.py board <job>`, wait for Fix's reply "
                       "(router step 6 — a standing gate, \"don't ask me\" does not waive it)")
-    replies = board_replies(_epoch(b["sent"]))
+    replies = board_replies(_epoch(b["sent"]), j=old)
+    if not replies and replies is not None and (loose := board_replies(_epoch(b["sent"]))):
+        raise Refused(f"two jobs are open and Fix's {loose[-1][1][:60]!r} does not say which one it is for: it is no approval of "
+                      f"{old['job']}. Ask its board question again as one `clarify` (the question names the product)")
     if replies is None:
         return {**b, "answer": None, "unverified": "state.db unreadable"}
     if not replies:
@@ -761,6 +789,42 @@ def _finished(jj):
     return None                                         # still open
 
 
+def job_records(skip=()):
+    """Every readable job record on disk."""
+    for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
+        if f.endswith(".json") and f != "pacing.json" and f[:-5] not in skip:
+            jj = read_dict(os.path.join(DIR, f))
+            if jj.get("job"):
+                yield jj
+
+
+def with_live_state(j):
+    """The record plus what turngate reads off the disk: shots edited after their pack, the AI upscale."""
+    return {**j, "_repack": [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)],
+            "_ai": {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None}
+
+
+def parked(j):
+    return turngate.parked(with_live_state(j))
+
+
+def held(j, parked_too=()):
+    """Must this queued order still wait? Free once the jobs ahead are done, or when ONE is left and it waits on Fix / the AI
+    upscale (two clips at a time, never three). `parked_too` = a job about to park (its ai-wait starts next)."""
+    names = set(j.get("queued_behind") or [])
+    if not names:
+        return False
+    ahead = [jj for n in sorted(names) if (jj := read_dict(path_of(n))).get("status") == "open"
+             and now() - _epoch(jj["updated"]) < ACTIVE_FRESH_H * 3600]
+    return len(ahead) > 1 or any(jj["job"] not in parked_too and not parked(jj) for jj in ahead)
+
+
+def overlap_spans(j, end):
+    """[(start, end)] in which a later order was worked on while this job was parked."""
+    return [(job_start(jj), min(end, _finished(jj) or end)) for jj in job_records({j["job"]})
+            if jj.get("overlap_from") and j["job"] in (jj.get("queued_behind") or [])]
+
+
 def queue_gate(j, end=None):
     """Epoch at which this job's own work could start: the end of every job that was open ahead of it when it
     arrived (its `queued_behind`, or for a job intaken before that stamp existed, any job created before it and
@@ -771,6 +835,8 @@ def queue_gate(j, end=None):
     post frame sheet."""
     end = end if end is not None else now()
     start, names, gate = job_start(j), j.get("queued_behind"), None
+    if j.get("overlap_from"):                       # it started while the job ahead was parked
+        end = max(start, min(end, _epoch(j["overlap_from"])))
     for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
         if not f.endswith(".json") or f in ("pacing.json", f"{j['job']}.json"):
             continue
@@ -800,8 +866,9 @@ def job_vision(j, end=None, skip=None):
     gate = max(start, queue_gate(j, end) or start)
     work = WORK.rstrip("/") + "/"
     mine = j["workdir"].rstrip("/") + "/"
+    later = overlap_spans(j, end)                  # his photos for the order that overlaps this one are that order's reads
     calls = [(a, b) for a, b, url in vision_calls(start, end, urls=True, skip=skip)
-             if url.startswith(mine) or (not url.startswith(work) and a >= gate)]
+             if url.startswith(mine) or (not url.startswith(work) and a >= gate and not any(x <= a <= y for x, y in later))]
     return {"calls": len(calls), "budget": vision_budget(j), "min": round(sum(b - a for a, b in calls) / 60),
             "timeouts": sum(1 for a, b in calls if b - a >= VISION_TIMEOUT_S)}
 
@@ -828,12 +895,16 @@ VISION_MORE = 3            # reads one `vision-more` (Fix asked for another look
 ACTIVE_FRESH_H = 24        # an open job untouched this long is abandoned, not the one being worked on
 
 
-def active_job(t=None):
-    """The open job the agent is working on: open, touched within ACTIVE_FRESH_H, not queued behind another open
-    job; the most recently updated wins. None = no clip job (the gate stays out of other conversations)."""
+def active_job(t=None, path=""):
+    """The open job the agent is working on: the one whose workdir holds `path`, else open, touched within ACTIVE_FRESH_H, not
+    held behind another open job, not parked while one is not; the most recently updated wins. None = no clip job (the gate
+    stays out of other conversations)."""
     rows = open_jobs(t)
-    names = {jj["job"] for jj in rows}
-    free = [jj for jj in rows if not (set(jj.get("queued_behind") or []) & names)]
+    if path and (own := next((jj for jj in rows if path.startswith(jj["workdir"].rstrip("/") + "/")), None)):
+        return own
+    free = [jj for jj in rows if not held(jj)]
+    if len(free) > 1:
+        free = [jj for jj in free if not parked(jj)] or free
     return max(free, key=lambda jj: _epoch(jj["updated"])) if free else None
 
 
@@ -958,7 +1029,7 @@ def vision_gate(session, call=None, url="", t=None, db=None):
     t = now() if t is None else t
     if (msg := leading_question(session, call, url, t, db)):
         return msg
-    j = active_job(t)
+    j = active_job(t, url)
     if not j:
         return None
     more = j.get("vision_more") or []
@@ -1060,7 +1131,7 @@ def job_words(j, since):
     """[(epoch, text)] Fix wrote or tapped about THIS job after `since`: up to his next order (a Shopee link). Read without
     that end, nailgun-1 got «ใช้รูปนี้ได้เลย เครื่องเป่าลม», his answer on the job after it."""
     out = []
-    for ts, txt in board_replies(since, cut=4000) or []:
+    for ts, txt in board_replies(since, cut=4000, j=j) or []:
         if BASKET_RE.search(txt) and not txt.startswith("clarify: ") and not (
                 link_key(j.get("link")) and link_key(j["link"]) in txt):              # its own order / its new link
             break
@@ -1787,6 +1858,7 @@ def character_pool(t=None, male=False):
     rows = [r for r in read_jsonl(CLIP_LOG) if r.get("character")]
     newest = rows[-1]["character"] if rows else None
     used = {r["character"] for r in rows if r.get("date") == today}
+    used |= {jj["character"] for jj in open_jobs() if jj.get("character") and parked(jj)}      # the clip this one overlaps
     males = male_names()
     if male:
         names = [n for n in roster_names() + sorted(males) if n in males and character_image(n)]
@@ -1987,10 +2059,10 @@ def turn_state(session, db=None):
     if not rows:
         return None
     turn = {"ended": rows[0][0] == "assistant" and not json.loads(rows[0][2] or "[]"), "calls": "", "nudged": False,
-            "unanswered": False, "said": [], "fix_at": 0}
+            "unanswered": False, "said": [], "src": [], "fix_at": 0}
     inside, asked, tool_seen = True, False, False
     for role, content, calls, tool, ts in rows:                 # newest first
-        text = None
+        text, src = None, content
         if role == "tool" and inside and not tool_seen:         # the turn's last tool result
             tool_seen, turn["blocked"] = True, PLUGIN_BLOCK in (content or "") and "pre_tool_call" in (content or "")
         if role == "assistant" and inside:
@@ -2013,6 +2085,7 @@ def turn_state(session, db=None):
                 text = None
         if text and text.strip():
             turn["said"].append((ts, text.strip()))
+            turn["src"].append((src or "", role == "tool"))           # the raw row: its quote / question names the job
             turn["fix_at"] = max(turn["fix_at"], ts)
     return turn
 
@@ -2053,9 +2126,11 @@ def turn_gate(session, t=None, db=None, retry=True):
     if retry and turn.get("blocked"):
         # screw-extractor 12-16: 3 nudges in 54 s into a refused-tool window, then "ต่อ" from Fix
         return {"allow": True, "why": "the turn ended on Hermes' plugin-timeout block", "retry": PLUGIN_BLOCK_S}
+    jobs = [with_live_state(j) for j in sorted(jobs, key=lambda j: j.get("created") or "")]     # the older clip ships first
     for j in jobs:
-        j["_repack"] = [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)]
-        j["_ai"] = {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None
+        others = [o for o in jobs if o["job"] != j["job"]]
+        j["_held"] = held(j)
+        j["_said"] = [x for x, (raw, tapped) in zip(turn["said"], turn["src"]) if not others or about_job(raw, j, others, tapped)]
     return turngate.decide(jobs, turn, turn_log(), _epoch)
 
 
@@ -2072,9 +2147,12 @@ def ask_gate(session, args, db=None, t=None):
         return None
     jobs = open_jobs(t)
     text = json.dumps(args, ensure_ascii=False)
-    j = next((x for x in jobs if x["job"] in text), jobs[0] if jobs else None)
+    j = next((x for x in jobs if names_job(text, x)), None) or active_job(t) or (jobs[0] if jobs else None)
     said = (turn_state(session, db) or {}).get("said") or []
     last = next((x for _, x in said if BASKET_RE.search(x)), None)
+    if j and len(jobs) > 1:                                      # his newest order may be the other clip's
+        key = link_key(j.get("link"))
+        last = next((x for _, x in said if key and key in x), None)
     if not j and not last:
         return None                                              # not about a clip: every other skill asks freely
     named = orderread.read(last) if last else (j.get("order") or {})
@@ -2228,6 +2306,9 @@ def shot(j, k):
 def log(j, msg):
     j["events"].append({"ts": iso(), "msg": msg})
     j["updated"] = iso()
+    if j.get("queued_behind") and not j.get("overlap_from") and not held(j) and any(
+            jj["job"] in j["queued_behind"] and jj.get("status") == "open" for jj in job_records({j["job"]})):
+        j["overlap_from"] = iso()                   # first work on it while the job ahead is parked: its clock starts here
 
 
 def need_open(j):
@@ -2319,12 +2400,12 @@ def jobs_ahead(job, t=None):
     return sorted(rows, key=lambda r: r.get("created") or "")
 
 
-def queue_next(job):
+def queue_next(job, parking=()):
     """The order waiting behind `job`, as a `next` instruction, or None. wo-long-2-sw 2026-11-26: queued at
     10:07 behind village-shade-sw; after that delivery `next` said "end the turn", Hermes wrote "ไปต่อ Wo Long 2
     เมื่อฟิกสั่งนะคะ" and the order sat 38 min until Fix typed "ต่อ" (barrel-pants the same day: "ต่อได้เลย").
     Fix already ordered it when he sent it: start it in this turn, never ask."""
-    q = jobs_ahead(job)
+    q = [jj for jj in jobs_ahead(job) if not held(jj, parking) and not parked(jj)]
     if not q:
         return None
     n = q[0]
@@ -2340,6 +2421,10 @@ def queue_text(j, ahead):
     nothing for 7 min apart from the gateway's English "Interrupting current task". The product name comes from
     Hermes (gateway image pre-analysis slips Chinese in): CJK -> the job slug, like send_status' gate."""
     name = j["job"] if CJK_RE.search(j.get("product") or "") else j["product"]
+    if not held(j):
+        a = ahead[0]
+        why = "กำลังขยายภาพ" if a.get("shots") and all(s["state"] == "approved" for s in a["shots"]) else "รอฟิกอยู่"
+        return f"📥 รับงานแล้วค่ะ · {name}\n{a['job']} {why} ไอยูเริ่มงานนี้คู่กันไปเลยค่ะ"
     return (f"📥 รับคิวแล้วค่ะ · {name}\nคิวที่ {len(ahead) + 1} ต่อจาก {', '.join(a['job'] for a in ahead)}"
             " — ไอยูทำงานก่อนหน้าให้เสร็จก่อน แล้วเริ่มงานนี้ต่อเลยค่ะ")
 
@@ -2360,7 +2445,7 @@ def promote_intake(old, new):
     return new
 
 
-INTAKE_KEEPS = ("spec", "queued_behind", "plate", "real_size", "order", "photo", OVER_TOLD_KEY, "switched")
+INTAKE_KEEPS = ("spec", "queued_behind", "overlap_from", "plate", "real_size", "order", "photo", OVER_TOLD_KEY, "switched")
 
 
 def driver_model(s, prod):
@@ -2948,6 +3033,31 @@ def shot_tag(job, k):
 def parse_tag(text):
     m = TAG_RE.search(text or "")
     return (m.group(2), int(m.group(1))) if m else None
+
+
+def file_owner_check(j, path, sure=None, db=None):
+    """With two 📝 jobs out, a file goes to the job whose prompt Fix replied to (141 of 142 files 11-25..12-20 are such
+    replies; the quoted prompt carries the tag), never to the one IU happens to be on."""
+    others = [o for o in open_jobs() if o["job"] != j["job"] and any(s["state"] == "packed" for s in o.get("shots") or [])]
+    db = db or HERMES_DB
+    if not others or not os.path.exists(db):
+        return
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            row = c.execute("SELECT content FROM messages WHERE role='user' AND instr(content, ?)>0 ORDER BY id DESC LIMIT 1",
+                            (os.path.basename(path),)).fetchone()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return
+    tag = parse_tag(row[0]) if row else None
+    if tag and tag[0] in {o["job"] for o in others}:
+        raise Refused(f"Fix sent this file as a reply to {tag[0]} shot {tag[1]}, not {j['job']}: `clipjob.py ingest {tag[0]} {path} "
+                      f"--shot {tag[1]}`")
+    if row and not tag and not (sure and fix_said(sure, job_start(j), db)):
+        raise Refused(f"{' and '.join([j['job'], *(o['job'] for o in others)])} both wait for a file and this one replies to no "
+                      "prompt: ask Fix which clip it is for (one `clarify`, one button per product), then --sure \"<his words>\"")
 
 
 TRIES_RE = re.compile(r"(?:รอบ(?:ที่)?|gen|ครั้ง(?:ที่)?)\s*(\d{1,2})\b|\b(\d{1,2})\s*(?:รอบ|ครั้ง|tries|gens?)", re.I)
@@ -5899,6 +6009,7 @@ def main(argv=None):
                    help="attach no start frame this round (the chain line says so; the prompt must not ask for one)")
     s = sub.add_parser("ingest"); s.add_argument("job"); s.add_argument("file")
     s.add_argument("--reply-text"); s.add_argument("--shot", type=int)
+    s.add_argument("--sure", help="two 📝 jobs open and the file replied to nothing: Fix's words naming the clip it is for")
     s.add_argument("--credits", type=int, help="the real spend when Fix names it (the file's length already "
                                                  "tells Lite from Omni)")
     s.add_argument("--tries", type=int, help="gens Fix ran in Flow for this file (his caption: 'รอบ 3')")
@@ -6064,7 +6175,11 @@ def main(argv=None):
             sn = spec_next(j) if j.get("spec") else None
             if sn:
                 nxt = f"{sn}. Then: {nxt}"
-            if ahead:
+            if ahead and not held(j):
+                nxt = (f"{ahead[0]['job']} waits on Fix / the AI upscale, so this order STARTS NOW (the line to Fix went out, send no "
+                       f"other): {nxt}. Two clips are open: Fix's file or answer for {ahead[0]['job']} goes first when it comes, then "
+                       "back to this one; every `clarify` names its product")
+            elif ahead:
                 nxt = (f"queue line (คิวที่ {len(ahead) + 1}) already sent to Fix — send no other. clipjob.py note "
                        f"{j['job']} \"gated until {ahead[-1]['job']} delivered\", then finish {ahead[0]['job']} first")
             return out({**summary(j), **({"queued_behind": j["queued_behind"]} if ahead else {}), "next": nxt})
@@ -6507,7 +6622,9 @@ def main(argv=None):
             v = job_vision(j)
             warn = vision_warning(v)
             tb = timebox(j)
-            return out({**summary(j), "events": j["events"][-5:], "vision": v, **({"warning": warn} if warn else {}),
+            q = queue_next(a.job) if a.cmd == "wait" else None
+            return out({**summary(j), **({"next": f"this job waits on Fix. Meanwhile {q}"} if q else {}),
+                        "events": j["events"][-5:], "vision": v, **({"warning": warn} if warn else {}),
                         **({"timebox": tb} if tb else {})})
         if a.cmd == "mirror":
             m = (j.get("delivery") or {}).get("mirror")
@@ -6557,8 +6674,10 @@ def main(argv=None):
             return out({**summary(j), "pack_shots": todo, "next": f"clipjob.py pack {a.job}"})
         if a.cmd == "pack":
             sent = cmd_pack(j, a.shot, a.no_send, a.no_start_frame, a.ref); save(j)
-            return out({"packed": sent, "next": "wait for Fix's replies; each reply -> clipjob.py ingest"})
+            q = queue_next(j["job"])
+            return out({"packed": sent, "next": "wait for Fix's replies; each reply -> clipjob.py ingest" + (f". Meanwhile {q}" if q else "")})
         if a.cmd == "ingest":
+            file_owner_check(j, a.file, a.sure)
             if a.shot:
                 k = a.shot
             else:
@@ -6598,7 +6717,8 @@ def main(argv=None):
                         **({"ai_upscale": f"running, ~{ai_left(j)} min for the job, Fix was told. `file` is usable now (plain "
                                           "720p) and turns sharper in place. Go on with `next`; when every shot is approved "
                                           f"run `clipjob.py ai-wait {a.job}` in the background (notify_on_complete) and end "
-                                          "the turn"} if ai and ai["state"] in ai_upscale.OPEN else {}),
+                                          "the turn" + (f". With ai-wait running, {q}" if (q := queue_next(a.job, (a.job,))) else "")}
+                           if ai and ai["state"] in ai_upscale.OPEN else {}),
                         "start_frame_sent": sent_sf if sf and sf["file"] else None,
                         **({"start_frame": {kk: sf[kk] for kk in ("from", "faceless", "unchecked")}} if sf else {}),
                         "next": (f"clipjob.py ready {a.job} {k} --raw {dst} — Fix's reply is his review: no vision, no "

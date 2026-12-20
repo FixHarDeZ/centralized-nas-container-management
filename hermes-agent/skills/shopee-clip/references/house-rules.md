@@ -55,11 +55,10 @@
 - **Fix cannot inspect the Flow UI.** Verify from the DOM and read-backs and report results as text; never ask him to look.
 - **A queue of clips:** start clip N+1's submit before composing clip N's delivery (clipjob paces submits across jobs).
   Compute clip N+1's hook and character only after clip N's log row is written, and frame-check every clip on its own.
-- **A new ORDER arriving while another job is mid-run:** capture it at once — `intake` + a note
-  `gated until <job> delivered` — then finish the open job first. Intaking immediately is what survives a context
-  loss; the gate keeps one heavy job at a time and stops the two jobs' submits/paces from interleaving.
-  `intake` itself sends Fix "📥 รับคิวแล้วค่ะ · คิวที่ N ต่อจาก <job>" (the gateway already said รับคิวแล้ว
-  the moment it arrived): send no second "รับออเดอร์" line, go straight back to the open job.
+- **A new ORDER while another job is open:** `intake` it at once (survives a context loss) and do what its `next` says.
+  The open job is yours to work on → the order queues: note `gated until <job> delivered`, finish the open job first.
+  The open job waits on Fix (📝 prompt out) or the AI upscale → the order STARTS NOW, two clips at most
+  (`command-gotchas.md` → Two clips at once). `intake` sends Fix the 📥 line itself: send no second one.
   **When that job delivers, start the queued one in the same turn** (`next: START …`): he ordered it already.
 - **`note` is refused after `deliver`** (`REFUSED: job <x> is delivered`): put a wrap-up in a `send_status.py` line.
 - **Called off (`เลิกทำ` / `หยุด` / `พอแล้ว`):** `clipjob.py cancel`, no clip-log row. There is no cancel control in Flow:

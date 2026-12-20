@@ -1,5 +1,5 @@
 name: clip-vision-gate
-version: "0.7.0"
+version: "0.7.1"
 description: Shopee clip gates - vision_analyze past the vision budget / re-read loop, one working call past the 🎬 time box or the 🧑/📦/✋ post box, a turn that ends while the job is still IU's move, a clarify whose answer is already settled, and a 💳 / 🆓 account tap stored without an LLM turn (asks clipjob.py).
 author: centralized-nas-container-management
 hooks:

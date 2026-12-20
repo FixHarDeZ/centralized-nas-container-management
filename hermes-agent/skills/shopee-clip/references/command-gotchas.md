@@ -6,8 +6,21 @@
 ## Intake and board
 - **Duplicate check:** match the `"product"` field, not the whole row (a plain grep also hits YouTube `watch?v=` URLs in
   `notes`): `grep -i '"product": "[^"]*<type noun>' /opt/data/clips/logs/clip-log.jsonl`.
-- **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one. An open job
-  queues the new intake ("queued behind") and blocks `new` until it closes.
+- **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one.
+- **Two clips at once (Fix 2026-12-20, 📝 first):** an order behind ONE open job starts as soon as that job waits on Fix or on
+  the AI upscale; a third one queues. `intake`, `pack`, `wait` and `ingest` say so in `next` (`START the next order now`).
+  - The older clip goes first: when its file or answer comes, `ingest` + `ready` + its post, then back to the other.
+  - Every `clarify` names its product or job. A bare «ผ่าน» while the other clip also waits on his word approves nothing:
+    `new` refuses, ask the board question again.
+  - His file belongs to the prompt he replied to: `ingest` refuses the wrong job and prints the right command. A file with
+    no reply while both wait: ask him which clip, then `ingest … --sure "<his words>"`.
+  - Still one at a time: Flow's Chrome, the post build, the AI upscale.
+- **He moves the clip to another listing** («เปลี่ยนไปโพสสินค้านี้แทน» + a link, 12-19): `clipjob.py link <job> <url> --product
+  "<title>"`. `deliver` refuses while he sent a link no job holds: swap it, `intake` it as its own order, or
+  `link … --not-mine "<his words>"`.
+- **First look at his photo: never name the tool in the vision question** (12-19: "is it an impact wrench or a nail gun?" →
+  wrong product, wrong clip). The gate refuses and prints the outline question. «รูปไม่ตรงกับลิงก์» goes to Fix only
+  with the outline that was read.
 - **Once `intake` settles the mode, no later `clarify` offers mode buttons** (🎬/🧑/📦/✋): the gateway refuses it. A
   blocked 🎬 job asks in plain text with the measured number and the options on one line.
 - **A direct question from Fix** ("ใช้ได้กี่วิ", "ทำยังไงต่อ") is answered in plain text with the real number, not a `clarify`.
