@@ -67,8 +67,8 @@ on a face.
    `source_check.py`). A revision of a delivered clip: `clipjob.py reopen <job> --reason …`, then
    `deliver` again (logs REVISED). Stop reading here for 🎬.
 5. **Photo — the best picture there is, never a stop.** Pick the one that shows the product best, then
-   `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg` and, for an ad card or a small
-   picture, the 📎 line for the board. An ad card works: the prompt tells Flow the graphics are not on the product.
+   `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg`, prints the board's 📎 line (ad card /
+   small) + 🔎 line = the outline Flow gets: compare it (`command-gotchas.md` → Shape).
    Ask him only when NO picture shows the product or its type/model/printed brand differs from the listing name (both as
    buttons; `--none "<why>"` first). «ใช้รูปนี้» = settled. Only an ad card = drift risk on ⚠️.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
@@ -77,12 +77,12 @@ on a face.
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
-   refuses/warns, paste `photo_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags (EVERY board) → send it as its
+   refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags (EVERY board) → send it as its
    own message (`S/send_status.py`) → `--check` again → ONE `clarify` = its `approval_question`, char for char
    (`command-gotchas.md` → Board order).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
-   - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** settle the name
-     BEFORE the board; a swap later = a new job (`<job>-2`) + a new board. `new --character` refuses any other face unless
+   - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** name it
+     BEFORE the board; a swap = a new job (`<job>-2`) + board; Flow refused the face: `face-refused`. `new` refuses others without
      `CLIPJOB_CHAR_OK=1`. Gender-only order (ตัวละครผู้ชาย, never a clarify) + look line: `templates/storyboard.md` →
      Character pick. She speaks the Thai VO inside Flow.
    - 🧑 + child: cast + category in `references/kids-mode.md`.

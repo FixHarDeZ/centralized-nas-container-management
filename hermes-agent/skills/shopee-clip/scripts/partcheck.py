@@ -2,7 +2,7 @@
 """Is the product in a Flow shot BUILT like the reference? A blind quiz, 0 calls of Hermes' vision budget.
 
     uv run --with 'opencv-python-headless<5' --with numpy python partcheck.py SHOT.mp4 --ref ref1.jpg [--ref ref2.jpg]
-        [--times 0.4,2,3.6,5.2,6.8,7.9] [--sheet out.jpg]
+        [--times 0.4,2,3.6] [--sheet out.jpg]      (default: six moments inside the shot, whatever its length)
 
 Why (iphone-duo-slimcase-standout, 2026-12-13): Flow drew an ordinary phone with its cameras in a vertical column for
 the whole shot; the idcheck read answered "consistently show the reference … correct horizontal camera cutout". Two
@@ -35,6 +35,7 @@ ROUNDS = 3                 # every quiz must report the part; 2 let a shot throu
 MIN_TILES = 3              # a part judged from fewer readable tiles is not judged
 SHARE = 0.6                # of the tiles that show the part
 CELL = 400
+FRACS = (0.05, 0.25, 0.45, 0.65, 0.82, 0.96)     # of the shot: fixed seconds up to 7.9 left every 6 s shot unread (6 shots on 12-20)
 W, H = 720, 1280
 STOP = {"the", "of", "a", "and", "main", "product", "overall", "part", "parts", "body", "shape", "position", "layout",
         "colour", "color", "arrangement", "number", "count", "type"}
@@ -172,6 +173,16 @@ def ask(img, text):
         return json.load(r)["choices"][0]["message"]["content"]
 
 
+def times_in(video, fracs=FRACS):
+    """Moments that lie inside the video, in seconds."""
+    import cv2
+    cap = cv2.VideoCapture(video)
+    fps, n = cap.get(cv2.CAP_PROP_FPS), cap.get(cv2.CAP_PROP_FRAME_COUNT)
+    if not fps or n < 2:
+        raise RuntimeError(f"no length in {video}")
+    return [round((n - 2) / fps * f, 2) for f in fracs]
+
+
 def crops(video, ref, times):
     """The product cut out of each frame with a small margin -> [(time, crop)]; a frame without it is left out."""
     import autogfx as ag
@@ -239,7 +250,7 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("video")
     ap.add_argument("--ref", action="append", required=True)
-    ap.add_argument("--times", default="0.4,2,3.6,5.2,6.8,7.9")
+    ap.add_argument("--times", help="seconds, comma separated; default = FRACS of the shot")
     ap.add_argument("--sheet")
     a = ap.parse_args(argv)
     if not os.path.exists(a.video):
@@ -247,7 +258,8 @@ def main(argv=None):
         return 2
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     try:
-        res = check(a.video, a.ref, [float(t) for t in a.times.split(",") if t.strip()], a.sheet)
+        times = [float(t) for t in a.times.split(",") if t.strip()] if a.times else times_in(a.video)
+        res = check(a.video, a.ref, times, a.sheet)
     except Exception as e:                          # key, network, timeout: not measured, never a block
         res = {"verdict": "unread", "why": str(e)[:200], "flags": [], "parts": []}
     print(json.dumps(res, ensure_ascii=False))

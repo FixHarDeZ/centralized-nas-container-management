@@ -20,6 +20,12 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   `--pixel-ok "<the hand / shadow / glare over it>"`, a real change is `--identity drift:<part, from s>`.
   `shot<K>_prod.jpg` = the product straightened at those moments. `no-match` (round, glossy, soft products) =
   nothing measured, not a pass. It cannot see a product wrong from its first frame — the parts check does.
+- **Shape check (2026-12-20): `idcheck` also outlines the shot's product alone and compares it with the outline of the picture.** A `SHAPE
+  CHECK` in `next` quotes both texts. The id sheet holds reference and shot in one picture, and there vision answers MATCH for another
+  product (atmos, 2 of 2), so decide from the two texts: the same big part differs = `--identity drift:<part>`. `ready` puts the
+  difference on Fix's review as ⚠️ either way. Silence is not a proof: it misses a product that is only thinner or flatter (yoobao 12-20).
+- **ℹ️ on the review = not measured:** `parts` could not read the shot, or the product is cloth (folds read as parts, a folded duvet as a
+  wrong size). Look at that point yourself before `ready`.
 - **Parts check (2026-12-13; `idcheck` takes ~1 min, run it with `timeout 180`): `idcheck` also runs `scripts/partcheck.py`.** Flow drew
   an ordinary phone with its cameras in a column for a whole shot (iphone-duo-slimcase-standout take 1) and the sheet
   read answered "consistently show the reference". The cause is the picture: with the reference and the shot in one

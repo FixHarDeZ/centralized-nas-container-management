@@ -4579,3 +4579,30 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 
 **Proposals (NOT built, waiting for Fix):** 1 `shape` on every product, from an outline read of the ref alone that clipjob makes itself, shown on the board's 🔎 line; `shots` refuses a spec without it (atmos, yoobao; not proven that Flow then draws it right) · 2 the review read in two pictures: ref outline (already stored by 1) against an outline of the shot crops alone, as a ⚠ note in the review first, not a stop (atmos) · 3 `parts` gets times inside the shot and says so in the review when it did not run (6 shots; no defect caught today) · 4 board / `shots` refuse คะ / ค่ะ for a man and ครับ / ผม for a woman (shaver) · 5 `pick-character` skips a face Flow refused as a prominent person on this product, and `new` accepts the next one (one question less) · 6 `scale` and `parts` abstain on bedding / cloth (ergolab).
 - **Synced 22:09 (`e21a479`, docs + `flow_ws.py` only, no restart):** no open job before or after; container suite 1145 passed / 10 skipped. Next review starts at the 12-20 22:09 mark. NAS scratch deleted.
+
+## 2026-12-20 (6) 🛠 — Fix: «ทำ 1-6» → all six proposals of (5) built and pushed · NOT synced yet (surface-pro-12 was open)
+1. **Outline off the real picture** (`scripts/shaperead.py`, new). `clipjob.py photo` reads `ref1.jpg` blind (never told what the product
+   is), stores `photo.shape`, prints `shape_line` (🔎 ทรงจากรูปจริง …) for the board; `board --check` warns when it is missing. `shots`
+   writes the outline as the SHAPE line of the prompt (a tool keeps its own `shape`) and refuses `product` words that contradict the
+   picture. Another colour / pack than ordered: `photo <job> --shape "<outline>"`. Cloth or a failed read = no line, never a stop.
+2. **Review in two pictures:** `idcheck` outlines the shot's product alone and compares the two texts; a difference = `SHAPE CHECK` for IU
+   and a ⚠️ `shape` line on Fix's review. It does not fail the shot.
+   How both decide: a text comparison proposes, word classes in code filter (round / angular, gold / black), then the picture answers a P/Q question
+   in both orders.
+3. **Parts check** samples inside the shot (fractions, not fixed seconds up to 7.9); `unread` = an ℹ️ line on the review.
+4. **Particles:** `board` + `shots` refuse ค่ะ / คะ from a man, ครับ from a woman. ผม is left out on purpose: it also means hair.
+5. **`clipjob.py face-refused <job> --why`:** the face rests 14 days (`characters/refused.json`), the next one is picked, `new` takes it without
+   `CLIPJOB_CHAR_OK`. Explicit on purpose: the same Flow card also comes from product pictures and plates.
+6. **Cloth / bedding** (`toolshape.is_soft`): size and parts readings become an ℹ️ line, no failed gate, no extra vision read. Nothing is hidden.
+
+**Replayed (real calls, finished jobs):**
+- Spec check, 21 jobs, 12 of them not used for tuning: atmos caught on both parts. Right about senka (white cap written, blue sold) and acer (grey stand
+  written, black sold). Debatable: aira (fan colour), lg-27g41wb (neck form). yoobao was a false count, fixed after the run.
+- Shot check: the two known wrong products, 8 repeats before the last fix = 6 caught (atmos 3/4, nailgun-1 3/4); after it, one end-to-end run on atmos =
+  caught. On the other 19 jobs: 17 clean, 1 false note (ultra5-225, the cooler inside a PC), 1 unread (trashbag). It does NOT see yoobao (same block, only flatter).
+- Particles: 95 specs + 95 boards = the two ergonoz jobs only. End to end on copies (atmos, nuc14, duvet): `idcheck` 111 / 26 / 55 s.
+- One model answer hung 15 min (urllib's timeout is per read) → 40 s wall clock per call + retry.
+
+**Unproven:** that Flow draws the product right once SHAPE is in the prompt (needs a real gen); `face-refused` on a real refusal.
+Tests: 1130 passed / 31 skipped on the Mac (`test_shaperead.py` new). **Pending: sync when no job is open** (`clipjob.py status` as its own step, then
+`make hermes-skills`).

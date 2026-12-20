@@ -55,8 +55,21 @@
 - **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
   that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย: a rotation,
   not a roll, so it names the same man until a clip with him ships.
-- **Swapping a face Flow refused** (ergonoz-shaver 12-20): pick the new name BEFORE `cancel`. `pick-character --male` gives the refused
-  man again: ask Fix once with the other men as buttons, then `new --character <name>` with `CLIPJOB_CHAR_OK=1`.
+- **Swapping a face Flow refused** (ergonoz-shaver 12-20): only after flow-driver `references/pitfalls.md` pinned the refusal on the
+  CHARACTER chip (the same card also comes from the product picture or a plate): `clipjob.py face-refused <job> --why "<what Flow said,
+  what you tried>"`, BEFORE `cancel`. The face rests 14 days, the next one is picked for you, `new` takes it without `CLIPJOB_CHAR_OK`.
+  Do not ask Fix who; the new board says the swap in one ⚠️ line.
+- **Shape (2026-12-20):** the product's outline is read off `ref1.jpg` by a reader that is not told what it is, once, at `photo`
+  (`scripts/shaperead.py`, 0 of your vision budget). cm-atmos2-pro-gold: the spec said `a round pump block`, `three black fans`; the shop's
+  is octagonal with gold blades; Flow drew the words, and the idcheck read said MATCH.
+  - Board: paste `shape_line` (🔎 ทรงจากรูปจริง …) word for word. Compare it with the picture first.
+  - `shots` puts the outline in the prompt as SHAPE by itself (a tool keeps the `shape` you wrote) and refuses `product` lines that
+    contradict the picture: reword them. Never describe a product from memory or from its category.
+  - The picture shows another colour, a pack of two, or an option he did not order: `clipjob.py photo <job> --shape "<outline of the ordered
+    one, in words, no digits>"`; then write the 🔎 line yourself.
+  - No 🔎 line = cloth, or the read failed: go on, it never stops a job.
+- **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
+  `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run
   `perf.py pick-hook` before writing the opener, not after.
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in

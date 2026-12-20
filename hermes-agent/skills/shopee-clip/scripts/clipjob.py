@@ -660,6 +660,54 @@ def board_vo(text):
     return rows
 
 
+# คะแนน / คะน้า / แคะ are not the particle; ผม is hair as often as it is "I", so it is not judged
+FEMALE_SAID_RE = re.compile(r"ค่ะ|(?<![เแโ])คะ(?![ก-๙])|ดิฉัน")
+MALE_SAID_RE = re.compile(r"ครับ|คร้าบ|ค้าบ|กระผม")
+
+
+def said_by_the_wrong_one(text, name, cast=None):
+    """A woman's particle in a man's mouth, or a man's in a woman's -> the words, '' = fits or nobody is named.
+    ergonoz-shaver-2 2026-12-20: น้องวิน said `ระคายผิวบ้างคะ`; the line was written for a woman and the cast was a man."""
+    if os.environ.get("VO_PARTICLE_OK") or not (name or cast == "family"):
+        return ""
+    male = name in male_names() and cast != "family"             # family: only the mother speaks
+    return ", ".join(sorted({m.group(0) for m in (FEMALE_SAID_RE if male else MALE_SAID_RE).finditer(text or "")}))
+
+
+def particle_why(where, words, name, male):
+    return (f"{where}: {name or 'the mother'} is a {'man' if male else 'woman'} and says {words}: write "
+            f"{'ครับ' if male else 'ค่ะ / คะ'} or no particle (VO_PARTICLE_OK=1 only when Fix wrote that exact line)")
+
+
+def particle_board_check(j):
+    """`board`: the พากย์ lines against the one person the board names (before `new` the job has no character)."""
+    path = os.path.join(j["workdir"], "board.txt")
+    if j.get("mode") != "presenter" or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    names = board_names(text) or ([j["character"]] if j.get("character") else [])
+    if len(names) != 1:
+        return
+    bad = []
+    for k, ln in enumerate((ln for ln in text.splitlines() if BOARD_SHOT_RE.match(ln)), 1):
+        m = BOARD_VO_RE.search(ln)
+        said = " ".join(re.findall(r'["“]([^"“”]+)["”]', m.group(1))) if m else ""
+        if w := said_by_the_wrong_one(said, names[0], j.get("cast")):
+            bad.append(particle_why(f"shot {k}", w, names[0], names[0] in male_names()))
+    if bad:
+        raise Refused(f"{path}: " + "; ".join(bad))
+
+
+def particle_problems(j, spec):
+    """`shots`: the same check on the lines Flow will speak."""
+    if j.get("mode") != "presenter":
+        return []
+    name, cast = j.get("character"), j.get("cast")
+    return [particle_why(f"shot {k} vo", w, None if cast == "family" else name, name in male_names() and cast != "family")
+            for k, x in enumerate(spec.get("shots") or [], 1) if (w := said_by_the_wrong_one(str(x.get("vo") or ""), name, cast))]
+
+
 def vo_board_check(j):
     """Every พากย์ fills its shot, checked before Fix sees the board: after his tap the line is his script. 🧑 only:
     ✋ / 📦 speak in post, where product_build flags footage that runs past the VO."""
@@ -1890,9 +1938,42 @@ MALE_PICK_H = 6            # a `pick-character --male` pool lets `new` take one 
 MALE_PICK = os.environ.get("CLIPJOB_MALE_PICK", os.path.join(CHAR_DIR, "male-pick.json"))
 
 
+FACE_REFUSED_DAYS = 14     # then the face is tried again: the classifier judges one request, not the person
+
+
+def refused_faces(t=None):
+    """name -> row of the faces Flow refused within FACE_REFUSED_DAYS (`face-refused`)."""
+    t = now() if t is None else t
+    try:
+        with open(os.path.join(CHAR_DIR, "refused.json"), encoding="utf-8") as f:
+            rows = json.load(f)
+        return {n: r for n, r in rows.items() if 0 <= t - _epoch(r["at"]) < FACE_REFUSED_DAYS * 86400}
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return {}
+
+
+def face_refused(j, why):
+    """ergonoz-shaver 2026-12-20: Flow refused น้องเอิร์ธ, the rotation named him again at once, and Fix was asked which
+    man to use. The face rests FACE_REFUSED_DAYS; the caller picks the next one."""
+    name = j.get("character")
+    if not name:
+        raise Refused(f"job {j['job']} has no character: the refusal is about a product or plate picture (flow-driver "
+                      "references/pitfalls.md), not a face")
+    rows = refused_faces()
+    rows[name] = {"at": iso(), "job": j["job"], "why": why}
+    os.makedirs(CHAR_DIR, exist_ok=True)
+    tmp = os.path.join(CHAR_DIR, "refused.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, os.path.join(CHAR_DIR, "refused.json"))
+    log(j, f"face refused by Flow: {name} ({why})")
+    return name
+
+
 def character_pool(t=None, male=False):
     """Roster names with a portrait (female, or `male` = characters/male.txt), minus every face used today and the
-    newest clip's face (only the newest when that leaves fewer than POOL_MIN / MALE_POOL_MIN)."""
+    newest clip's face (only the newest when that leaves fewer than POOL_MIN / MALE_POOL_MIN), and minus the faces Flow
+    refused lately (kept only when nobody else is left)."""
     today = dt.date.fromtimestamp(now() if t is None else t).isoformat()
     rows = [r for r in read_jsonl(CLIP_LOG) if r.get("character")]
     newest = rows[-1]["character"] if rows else None
@@ -1904,10 +1985,13 @@ def character_pool(t=None, male=False):
         names = list(dict.fromkeys(names))
     else:
         names = [n for n in roster_names() if n not in males and character_image(n)]
+    refused = sorted(set(refused_faces(t)) & set(names))
+    names = [n for n in names if n not in refused] or names
     pool, fallback = [n for n in names if n not in used and n != newest], False
     if len(pool) < (MALE_POOL_MIN if male else POOL_MIN):
-        pool, fallback = [n for n in names if n != newest], True
-    return {"pool": pool, "newest": newest, "today": sorted(used), "males": sorted(males), "fallback": fallback}
+        pool, fallback = [n for n in names if n != newest] or (names if refused else []), True
+    return {"pool": pool, "newest": newest, "today": sorted(used), "males": sorted(males), "fallback": fallback,
+            **({"refused": refused} if refused else {})}
 
 
 def male_pick(t=None):
@@ -1962,9 +2046,55 @@ def character_check(name, t=None):
                       "otherwise `clipjob.py pick-character`")
     info = character_pool(t)
     if name in roster_names() and name not in info["pool"]:
-        why = "the newest clip's face" if name == info["newest"] else "already used today"
+        why = ("a face Flow refused lately" if name in info.get("refused", ()) else
+               "the newest clip's face" if name == info["newest"] else "already used today")
         raise Refused(f"{name} is {why} — `clipjob.py pick-character` picks from {', '.join(info['pool'])} "
                       "(CLIPJOB_CHAR_OK=1 only when Fix named her)")
+
+
+def pick_character(male=False, seed=None):
+    """`pick-character` -> its JSON: the face for the next job, its recorded look, what to do with both."""
+    import random
+    info = character_pool(male=male)
+    if not info["pool"]:
+        raise Refused(f"no {'male' if male else 'female'} roster name with a portrait is left — create a "
+                      "character (flow-driver templates/character-prompt.md) or ask Fix")
+    rng = random.Random(seed)
+    if male:          # rotation, not a roll: the man whose last clip is oldest (never shipped first)
+        last = male_last_use(info["pool"])
+        low = min(last.values())
+        pick = rng.choice([n for n in info["pool"] if last[n] == low])
+    else:
+        pick = rng.choice(info["pool"])
+    nxt = f"name {pick} on the board; new ... --character {pick}"
+    extra = {}
+    if not male:      # aiiz 12-12: her look stayed in prose nobody copied -> a stranger
+        look = character_look(pick)
+        extra["look"] = look or None
+        nxt += ("; shots.json `presenter` = 'The presenter is the attached character chip — <look>' with "
+                "`look` word-for-word (pack/reserve refuse a prompt without it)" if look else
+                f"; no recorded look: describe characters/{pick}.jpg face + hair in one line and append "
+                f"`{pick} | <look>` to characters/female.txt")
+    if male:          # the order said "a man": `new` takes this man only (no clarify, no CHAR_OK)
+        os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
+        with open(MALE_PICK, "w", encoding="utf-8") as f:
+            json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
+        look = male_lines().get(pick) or ""
+        extra["look"] = look or None
+        nxt += (f" ({MALE_PICK_H} h). Attach HIS Characters chip (🤖 and the 📝 pack alike: the 11-27 "
+                "clip-log note 'ไม่แนบ chip (บทเรียนงานคีม)' is retired 12-12 - airnub ran ภูมิ prompt-only and "
+                "Flow drew a stranger; a refusal follows flow-driver pitfalls.md) and copy `look` word-for-word "
+                "into every shot (face / hair / build), then write the outfit + setting for THIS product"
+                if look else
+                f" ({MALE_PICK_H} h). He has no recorded look: describe his portrait's face / hair / build in "
+                "one line, use it, and append it to characters/male.txt as `name | look`")
+        today = dt.date.fromtimestamp(now()).isoformat()
+        rep = jobs_with_character(pick, today)
+        if rep:         # 4 men, 6 tool orders on 12-07: a repeat is allowed, a lookalike clip is not
+            extra["repeat_of"] = rep
+            nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
+                    "different setting than those shot*.txt, said on the board")
+    return {"pick": pick, **info, **extra, "next": nxt}
 
 
 TIMEBOX_MIN = 150     # 🎬 work minutes (waits on Fix excluded): 41 delivered 🎬 jobs ran 36-166 normally, the long
@@ -4194,19 +4324,101 @@ def photo_pick(j, use=None, none=None):
     return row
 
 
+SHAPEREAD_CMD = ["uv", "run", "-q", "--no-project", "--with", "opencv-python-headless<5", "--with", "numpy", "python",
+                 os.path.join(HERE, "shaperead.py")]
+SHAPE_MARK = "🔎 ทรงจากรูปจริง"
+
+
+def shaperead(what, ref, *args, data=None, timeout=90):
+    """shaperead.py -> its JSON; {"error"} when it could not read (never blocks). CLIPJOB_NO_SHAPE=1 skips it (tests)."""
+    if os.environ.get("CLIPJOB_NO_SHAPE"):
+        return {"error": "skipped"}
+    try:
+        p = subprocess.run([*SHAPEREAD_CMD, what, ref, *args], input=json.dumps(data or {}), capture_output=True, text=True,
+                           timeout=timeout)
+        return json.loads(p.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+        return {"error": f"{type(e).__name__}"}
+
+
+def photo_shape(j):
+    """The product's outline read blind off its picture -> {"en": [...], "th", "ref_sig", "by"?} on the job, or None (no picture, cloth,
+    not readable). cm-atmos2-pro-gold 2026-12-20: the words came from IU's memory (`a round pump block`), the shop sells an
+    octagonal one, and Flow drew the words. One read per picture, at `photo`, else at the next step that needs it."""
+    pic = (j.get("photo") or {}).get("file")
+    if not pic or not os.path.exists(pic) or toolshape.is_soft(j.get("product")):
+        return None
+    have, sig = j["photo"].get("shape") or {}, ref_sig(pic)
+    if have.get("ref_sig") == sig:
+        return have
+    r = shaperead("ref", pic)
+    if not r.get("en"):
+        return None
+    j["photo"]["shape"] = {"en": r["en"], "th": r.get("th") or "", "ref_sig": sig}
+    log(j, f"shape read off {os.path.basename(pic)}: {r['en'][0][:200]}")
+    return j["photo"]["shape"]
+
+
+def shape_line(sh):
+    return f"{SHAPE_MARK}: {sh['th']}" if sh and sh.get("th") else ""
+
+
+def set_shape(j, text):
+    """`photo <job> --shape`: the picture shows another colour / a pack of two / an option he did not order."""
+    pic = (j.get("photo") or {}).get("file")
+    if not pic:
+        raise Refused("no picture on the job yet: clipjob.py photo <job> --use <img> first")
+    if toolshape.DIGIT_RE.search(text) or len(text.split()) < 6:
+        raise Refused("--shape is the outline in words, part by part, no digits (Flow paints numerals)")
+    j["photo"]["shape"] = {"en": [" ".join(text.split())], "th": "", "ref_sig": ref_sig(pic), "by": "hand"}
+    log(j, f"shape set by hand: {text[:200]}")
+    return j["photo"]["shape"]
+
+
+def spec_shape(j, spec):
+    """`shots`: the outline read off the picture becomes the SHAPE line, and the spec's own words must not contradict it.
+    -> (problems, note). A tool keeps its own `shape` (toolshape.py wants its grip and ratios) and gets the read when it has none."""
+    sh = photo_shape(j)
+    if not sh:
+        return [], ""
+    own, tool = str(spec.get("shape") or "").strip(), toolshape.is_tool(j.get("product"))
+    if not (tool and own):
+        spec["shape"] = toolshape.prompt_words(sh["en"][0])
+    note = (f"SHAPE in the prompt = the outline read off the picture: {spec['shape']}" if not (tool and own) else "")
+    if sh.get("by") == "hand" or os.environ.get(toolshape.SHAPE_OVERRIDE):
+        return [], note
+    said = " ".join([own, *[str(x) for x in spec.get("product") or [] if "prohibition" not in str(x)]]).strip()
+    if not said:
+        return [], note
+    sig = hashlib.sha256((sh["ref_sig"] + said).encode()).hexdigest()[:16]
+    last = j.get("shape_check") or {}
+    if last.get("sig") != sig:
+        r = shaperead("spec", j["photo"]["file"], data={"a": sh["en"], "b": said})
+        if "rows" not in r:
+            return [], note
+        last = j["shape_check"] = {"sig": sig, "rows": r["rows"]}
+    if not last["rows"]:
+        return [], note
+    rows = "; ".join(f"{r['part']}: the picture = {r['a']}, your words = {r['b']}" for r in last["rows"])
+    return [f"`product` / `shape` contradict the product's picture (it was asked twice, without being told what the product is): {rows}. "
+            "Flow draws the words (cm-atmos2-pro-gold 12-20: `a round pump block` for an octagonal one = another product in the clip). "
+            f"Reword those parts as the picture shows them: \"{sh['en'][0]}\". Only when the picture shows another colour, a pack, or an "
+            f"option he did not order: clipjob.py photo {j['job']} --shape \"<the outline of the ordered one>\""], note
+
+
 def photo_board_check(j, res):
-    """`board --check`: the 📎 line of an ad-card / small reference goes on the board; it is a note, not a question."""
-    line = (j.get("photo") or {}).get("line")
-    if not line:
-        return
+    """`board --check`: the 📎 line of an ad-card / small reference and the 🔎 outline read off the picture go on the board; notes,
+    not questions: a wrong outline is seen by Fix before anything is spent."""
     try:
         with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
-            if "📎" in f.read():
-                return
+            text = f.read()
     except OSError:
         return
-    res["photo_line"] = line
-    res["warning"] = "; ".join(x for x in (res.get("warning"), "add `photo_line` to board.txt before you send it") if x)
+    for key, mark, line in (("photo_line", "📎", (j.get("photo") or {}).get("line")),
+                            ("shape_line", SHAPE_MARK, shape_line(photo_shape(j)))):
+        if line and mark not in text:
+            res[key] = line
+            res["warning"] = "; ".join(x for x in (res.get("warning"), f"add `{key}` to board.txt before you send it") if x)
 
 
 def spec_scan(j):
@@ -4959,6 +5171,19 @@ def parts_check(raw, refs, out):
         return {"verdict": "unread", "why": str(e)[:200], "flags": []}
 
 
+def shape_check(j, raw):
+    """shaperead.py shot: the rendered product outlined alone, against the outline of the picture. A ⚠ line for Fix and the facts for
+    IU's identity read; never a stop (2 known wrong products of 28 replayed were both caught)."""
+    sh = (j.get("photo") or {}).get("shape")
+    if not sh or sh.get("by") == "hand" or not os.path.exists(j["photo"].get("file") or ""):
+        return None
+    r = shaperead("shot", j["photo"]["file"], "--raw", raw, data={"a": sh["en"]}, timeout=150)
+    if "rows" not in r:
+        return {"verdict": "unread", "why": r.get("error") or "", "flags": []}
+    return {"verdict": "change" if r["rows"] else "ok", "flags": [f"{x['part']}: the picture = {x['a']}; the shot = {x['b']}" for x in r["rows"]],
+            "sold": sh["en"][0], "drawn": r.get("seen") or ""}
+
+
 def pixel_summary(px):
     return {"verdict": (px or {}).get("verdict"), "flags": pixel_flags(px), **({"sheet": px["sheet"]} if
                                                                                 (px or {}).get("sheet") else {})}
@@ -4976,16 +5201,21 @@ def cmd_idcheck(j, k, raw):
     sheet, times = id_sheet(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_id.jpg"), info["dur"])
     if not sheet:
         raise Refused(f"ffmpeg made no identity sheet from {raw}")
-    with ThreadPoolExecutor(2) as ex:             # side by side: Hermes' terminal kills a command at 180 s
+    with ThreadPoolExecutor(3) as ex:             # side by side: Hermes' terminal kills a command at 180 s
         px = ex.submit(prod_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg"))
         parts = ex.submit(parts_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_parts.jpg"))
-        px, parts = pixel_summary(px.result()), parts.result()
+        shape = ex.submit(shape_check, j, raw)
+        px, parts, shape = pixel_summary(px.result()), parts.result(), shape.result()
+    soft = toolshape.is_soft(j.get("product"))
+    if soft and parts["verdict"] == "change":     # a fold reads as another part (ergolab-duvet 12-20): kept as a reading, asks nothing
+        parts = {**parts, "verdict": "soft"}
     sig = file_sig(raw)
     if parts["verdict"] == "change" and sig not in j.setdefault("parts_flagged", []):
         j["parts_flagged"].append(sig)
-    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts}
+    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {})}
     log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else "")
-        + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}"))
+        + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}")
+        + (f" shape: {'; '.join(shape['flags']) or shape['verdict']}" if shape else ""))
     q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES)
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
            "--frame pass|flag:<…> --identity match|drift:<…>|count:<…>|presenter:<…>")
@@ -5000,7 +5230,12 @@ def cmd_idcheck(j, k, raw):
                 f"vision_analyze on {parts.get('sheet') or sheet} with parts.ask_vision, word for word (it holds only "
                 "the shot: a picture with the reference in it makes vision answer MATCH). It sees what the check saw = "
                 "--identity drift:<part>. It sees the as-sold option = --identity match --parts-ok \"<its answer>\"")
-    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, "ask_vision": q, "next": nxt}
+    if shape and shape["flags"]:
+        nxt += (f" — SHAPE CHECK: the picture and the shot were outlined apart, and differ ({'; '.join(shape['flags'])}). As sold: "
+                f"\"{shape['sold']}\". Drawn: \"{shape['drawn']}\". A sheet with the reference in it makes vision answer MATCH "
+                "(cm-atmos2-pro-gold 12-20), so its MATCH does not settle this: the same big part differs in these two texts = "
+                "--identity drift:<part>. Fix sees the ⚠️ line either way")
+    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {}), "ask_vision": q, "next": nxt}
 
 
 def parse_identity(arg):
@@ -5039,8 +5274,11 @@ def cmd_shots(j, spec_path):
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
     shape = ref_shape(j, shotbuild)
     card = (j.get("photo") or {}).get("verdict") in ("card", "painted")
+    written = dict(spec)                          # a `ring` in the read outline is not a part IU has to pose
+    shape_probs, shape_note = spec_shape(j, spec)
+    probs += shape_probs + particle_problems(j, spec)
     probs += toolshape.problems(spec, j.get("product"), card)
-    probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(spec, j.get("product"), shape)
+    probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     if "real_size" not in j:
         probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
                      "infographic — the photo gate reads it) or --unknown \"<why>\"; the spec's `size` words come from it")
@@ -5071,7 +5309,7 @@ def cmd_shots(j, spec_path):
     ok = all(v == "ok" for v in gates.values())
     warns = {k: w for k, w in shotbuild.negation_warnings(spec).items() if k in ks}
     return {"job": j["job"], "wrote": [os.path.join(j["workdir"], f"shot{k}.txt") for k in ks],
-            **({"warnings": warns} if warns else {}),
+            **({"warnings": warns} if warns else {}), **({"shape": shape_note} if shape_note else {}),
             **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": (shots_next(j) if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
 
@@ -5283,7 +5521,7 @@ def send_review(j, k):
         raise Refused(f"shot send FAILED: {out[-300:]} {err[-300:]}")
     lines = [f"🎬 รีวิวช็อต {k}/{total} · {j['product']}", ""]
     for name, g in gates.items():
-        lines.append(("⚠️ " if g.get("warn") else "✅ " if g.get("ok") else "❌ ") + name
+        lines.append(("ℹ️ " if g.get("info") else "⚠️ " if g.get("warn") else "✅ " if g.get("ok") else "❌ ") + name
                      + (f" — {g['note']}" if g.get("note") else ""))
     count = (gates.get("identity") or {}).get("kind") == "count"
     if count:
@@ -5351,6 +5589,8 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
         gates["pixel"] = pixel
     if parts:
         gates["parts"] = parts
+    if shape := shape_gate(j, k):
+        gates["shape"] = shape
     mark_ready(j, k, file, gates)
     res = {"shot": k, "pass": gates_passed(gates), "file": os.path.abspath(file), "gates": gates}
     if not no_send:
@@ -5382,6 +5622,10 @@ def parts_gate(j, k, identity, parts_ok):
     """iphone-duo-slimcase-standout 2026-12-13: Flow drew an ordinary phone (cameras in a column, not a row) for the
     whole shot, the id read answered "consistent", and the gate line told Fix it passed. Same shape as pixel_gate."""
     pc = (shot(j, k).get("idcheck") or {}).get("parts") or {}
+    if identity and pc.get("verdict") == "unread":       # 6 shots of 12-20 went unchecked and nobody was told
+        return {"ok": True, "info": True, "note": "ตัวเช็คชิ้นส่วนอ่านช็อตนี้ไม่ได้ ดูทรงสินค้าเองอีกที"}
+    if identity and pc.get("verdict") == "soft":
+        return {"ok": True, "info": True, "note": f"สินค้าเป็นผ้า ตัวเช็คอ่านรอยพับไม่แม่น (เห็นต่าง {len(pc['flags'])} จุด) ดูทรงเองอีกที"}
     if pc.get("verdict") != "change" or not identity:
         return None
     if not identity["ok"]:
@@ -5392,6 +5636,15 @@ def parts_gate(j, k, identity, parts_ok):
                       "only, no reference in the picture): the same difference = --identity drift:<part>; the as-sold "
                       "option = keep match and add --parts-ok \"<its answer>\"")
     return {"ok": True, "note": f"parts check answered: {parts_ok.strip()}"}
+
+
+def shape_gate(j, k):
+    """The ⚠ line of shape_check: the shot stays passable, Fix reads what differs before his ✅."""
+    sc = (shot(j, k).get("idcheck") or {}).get("shape") or {}
+    if not sc.get("flags"):
+        return None
+    return {"ok": True, "warn": True, "note": "ทรงอาจไม่ตรงรูปจริง — " + "; ".join(sc["flags"]).replace("the picture = ", "รูปจริง = ")
+            .replace("the shot = ", "ในคลิป = ")}
 
 
 def fix_reviewed(j, k):
@@ -5511,6 +5764,9 @@ def scale_gate(j, raw, fix_review=False):
         return None
     if v.get("ok") is not False:
         return None
+    if toolshape.is_soft(j.get("product")):      # a duvet held folded is not its listing size (ergolab-duvet 12-20)
+        return None if fix_review else {"ok": True, "info": True, "note": "สินค้าเป็นผ้า วัดขนาดได้ไม่แม่น: " + v["note"],
+                                        "est_cm": v.get("est_cm")}
     size_wrong = v.get("ratio") is not None and "เท่า" in (v.get("note") or "")
     if fix_review or not size_wrong:          # a jump alone / 📝 = a warning (the fix may be free: a crop in post)
         return {"ok": True, "warn": True, "note": v["note"], "est_cm": v.get("est_cm"), "jump": v.get("jump")}
@@ -6041,6 +6297,7 @@ def main(argv=None):
     s = sub.add_parser("photo"); s.add_argument("job")
     s.add_argument("--use", help="the picture that shows the whole product best (img2.jpg, or a crop in the workdir)")
     s.add_argument("--none", help="why no picture shows this product (the only case Fix is asked)")
+    s.add_argument("--shape", help="the outline of the ORDERED option, when the picture shows another colour / a pack")
     s = sub.add_parser("size"); s.add_argument("job"); s.add_argument("text", nargs="?", default="")
     s.add_argument("--unknown", help="why no size exists (no unit in the title or any image)")
     s = sub.add_parser("tries"); s.add_argument("job"); s.add_argument("shot", type=int, nargs="?")
@@ -6130,6 +6387,7 @@ def main(argv=None):
     s = sub.add_parser("account")
     s.add_argument("job")
     s.add_argument("account", choices=sorted(ACCOUNT_BTN))
+    s = sub.add_parser("face-refused"); s.add_argument("job"); s.add_argument("--why", required=True)
     s = sub.add_parser("pick-character"); s.add_argument("--seed", type=int)
     s.add_argument("--male", action="store_true", help="the order asks for a man (characters/male.txt)")
     s = sub.add_parser("wait"); s.add_argument("job"); s.add_argument("text")
@@ -6266,6 +6524,7 @@ def main(argv=None):
                 showcase_board_check(j)
                 cast_board_check(j)
                 vo = vo_board_check(j)
+                particle_board_check(j)
                 sh_next = shade_board_check(j)
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
@@ -6283,7 +6542,7 @@ def main(argv=None):
                 if j["mode"] in FLOW_MODES:
                     res["approval_question"] = approval_question(j, a.model or (j.get("order") or {}).get("model"),
                                                                  res.get("model_advice"))
-                    photo_board_check(j, res)
+                    photo_board_check(j, res); save(j)
                 return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
                             + ", then clipjob.py board <job> --hook-id <id>, then ONE clarify = `approval_question` as "
                               "printed (no model question, no driver question, no photo question)"})
@@ -6300,6 +6559,7 @@ def main(argv=None):
             showcase_board_check(j)
             cast_board_check(j)
             vo_board_check(j)
+            particle_board_check(j)
             shade_board_check(j)
             adv = model_advice(j).get("recommend") if j["mode"] in FLOW_MODES else None
             t = iso()
@@ -6411,54 +6671,31 @@ def main(argv=None):
                         "next": "quote `line` on the board's 💳 line verbatim; a live read in Flow or Fix's figure -> "
                                 "credits --set N --src 'live read'|'Fix' [--reset YYYY-MM-DD]"})
         if a.cmd == "pick-character":
-            import random
-            info = character_pool(male=a.male)
-            if not info["pool"]:
-                raise Refused(f"no {'male' if a.male else 'female'} roster name with a portrait is left — create a "
-                              "character (flow-driver templates/character-prompt.md) or ask Fix")
-            rng = random.Random(a.seed)
-            if a.male:          # rotation, not a roll: the man whose last clip is oldest (never shipped first)
-                last = male_last_use(info["pool"])
-                low = min(last.values())
-                pick = rng.choice([n for n in info["pool"] if last[n] == low])
-            else:
-                pick = rng.choice(info["pool"])
-            nxt = f"name {pick} on the board; new ... --character {pick}"
-            extra = {}
-            if not a.male:      # aiiz 12-12: her look stayed in prose nobody copied -> a stranger
-                look = character_look(pick)
-                extra["look"] = look or None
-                nxt += ("; shots.json `presenter` = 'The presenter is the attached character chip — <look>' with "
-                        "`look` word-for-word (pack/reserve refuse a prompt without it)" if look else
-                        f"; no recorded look: describe characters/{pick}.jpg face + hair in one line and append "
-                        f"`{pick} | <look>` to characters/female.txt")
-            if a.male:          # the order said "a man": `new` takes this man only (no clarify, no CHAR_OK)
-                os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
-                with open(MALE_PICK, "w", encoding="utf-8") as f:
-                    json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
-                look = male_lines().get(pick) or ""
-                extra["look"] = look or None
-                nxt += (f" ({MALE_PICK_H} h). Attach HIS Characters chip (🤖 and the 📝 pack alike: the 11-27 "
-                        "clip-log note 'ไม่แนบ chip (บทเรียนงานคีม)' is retired 12-12 - airnub ran ภูมิ prompt-only and "
-                        "Flow drew a stranger; a refusal follows flow-driver pitfalls.md) and copy `look` word-for-word "
-                        "into every shot (face / hair / build), then write the outfit + setting for THIS product"
-                        if look else
-                        f" ({MALE_PICK_H} h). He has no recorded look: describe his portrait's face / hair / build in "
-                        "one line, use it, and append it to characters/male.txt as `name | look`")
-                today = dt.date.fromtimestamp(now()).isoformat()
-                rep = jobs_with_character(pick, today)
-                if rep:         # 4 men, 6 tool orders on 12-07: a repeat is allowed, a lookalike clip is not
-                    extra["repeat_of"] = rep
-                    nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
-                            "different setting than those shot*.txt, said on the board")
-            return out({"pick": pick, **info, **extra, "next": nxt})
+            return out(pick_character(a.male, a.seed))
+        if a.cmd == "face-refused":
+            j = load(a.job); need_open(j)
+            name = face_refused(j, a.why); save(j)
+            res = pick_character(name in male_names())
+            return out({"job": a.job, "refused": name, "rests_days": FACE_REFUSED_DAYS, "pick": res["pick"], "look": res.get("look"),
+                        "next": (f"do not ask Fix who: clipjob.py cancel {a.job} --reason \"Flow refused {name}\", then `intake` a new "
+                                 f"job (<job>-2) and send its board with {res['pick']} and the line `⚠️ Flow ไม่รับหน้า{name} "
+                                 f"เปลี่ยนเป็น{res['pick']}`; `new --character {res['pick']}` takes it. " + res["next"])})
         if a.cmd == "photo":
-            j = load(a.job); row = photo_pick(j, a.use, a.none); save(j)
+            j = load(a.job)
+            if a.shape:
+                need_open(j); sh = set_shape(j, a.shape); save(j)
+                return out({"job": a.job, "shape": sh, "next": f"write its Thai line on the board yourself: `{SHAPE_MARK}: …`"})
+            row = photo_pick(j, a.use, a.none); save(j)
+            sh = photo_shape(j) if row["verdict"] != "none" and (j.get("mode") in (None, *FLOW_MODES)) else None
+            save(j)
             return out({"job": a.job, "photo": row,
                         "next": ("ONE clarify: no picture shows this product — ask him for one (say what is missing)"
                                  if row["verdict"] == "none" else
                                  "the photo is settled: no question about it, no more crops. "
                                  + (f"Put this line on the board: {row['line']} " if row.get("line") else "")
+                                 + (f"And this one, word for word: {shape_line(sh)} . Compare it with the picture: it is the outline Flow "
+                                    f"gets. Wrong, or another option than he ordered = clipjob.py photo {a.job} --shape \"<outline>\". "
+                                    if shape_line(sh) else "")
                                  + "Go on with the board; `new` takes ref1.jpg by itself")})
         if a.cmd == "size":
             j = load(a.job); need_open(j)

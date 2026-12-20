@@ -28,6 +28,12 @@ TOOL_RE = re.compile(
 # a box, bag or set named before the tool IS the product: no single silhouette to describe
 CONTAINER_RE = re.compile(r"กล่อง|กระเป๋า|เป้|เข็มขัด|ชุด|\d+\s*ชิ้น|\b(?:tool\s?box|tool\s?bag|bag|backpack|set)\b", re.I)
 
+# bedding and loose cloth have no outline of their own: a fold reads as a part, a folded duvet as a wrong size (ergolab-duvet 12-20).
+# Worn clothes are not here: their cut is the product.
+SOFT_RE = re.compile(r"ผ้านวม|ผ้าห่ม|ผ้าปู|ผ้ารองที่นอน|ปลอกหมอน|ปลอกผ้านวม|ชุดเครื่องนอน|ผ้าม่าน|ผ้าเช็ด(?:ตัว|ผม|หน้า|มือ)|ผ้าขนหนู|ผ้าคลุม(?:เตียง|โซฟา|ไหล่)|"
+                     r"\b(?:duvet|comforter|quilt|blankets?|bed\s?sheets?|bedding|pillow\s?cases?|curtains?|towels?)\b", re.I)
+SOFT_NOT_RE = re.compile(r"ถุง|กล่อง|เครื่อง|ราว|ไม้|น้ำยา|ตะกร้า|ชั้น|คลิป|หนีบ|แขวน|\b(?:rack|hanger|box|bag|dryer|warmer|clips?)\b", re.I)
+
 PART_SPLIT_RE = re.compile(r"[,;→]|\bthen\b|\bwith\b")
 PLACE_RE = re.compile(r"\b(?:front|rear|back|top|bottom|under|underneath|below|behind|above|in line|beneath)\b", re.I)
 RATIO_RE = re.compile(r"\b(?:half|third|quarter|quarters|thirds|twice|times)\b|\bas (?:long|wide|thick|tall|deep) as\b|"
@@ -51,10 +57,26 @@ PRINT_RE = re.compile(r"\b(?:print(?:ed)?|figure|marking|engraved|lettering|writ
 TOKEN_RE = re.compile(r"[A-Za-z]*\d[\w./]*", re.I)
 
 
+def prompt_words(outline):
+    """The read outline as it may enter the prompt: no digit, no word the graphics gate keeps out (a `label` is drawn as a caption)."""
+    t = DIGIT_RE.sub("", str(outline))
+    for rx, to in ((r"\blabels?\b", "panel"), (r"\bpill[- ]shaped\b", "oval"), (r"\bpills?\b", "oval piece"), (r"\bcaptions?\b", "strip"),
+                   (r"\bfonts?\b|\bsubtitles?\b", "")):
+        t = re.sub(rx, to, t, flags=re.I)
+    return " ".join(t.split())
+
+
 def is_tool(title):
     t = title or ""
     m, c = TOOL_RE.search(t), CONTAINER_RE.search(t)
     return bool(m and (not c or m.start() < c.start()))
+
+
+def is_soft(title):
+    """The product itself is bedding / a loose cloth, not a thing that holds, dries or washes one."""
+    t = title or ""
+    m = SOFT_RE.search(t)
+    return bool(m and not SOFT_NOT_RE.search(t[:m.start()]) and not re.search(r"\b(?:rack|hanger|dryer|warmer|clips?)\b", t[m.end():m.end() + 12], re.I))
 
 
 def prompt_text(spec):
