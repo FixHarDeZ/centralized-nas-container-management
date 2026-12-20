@@ -82,10 +82,10 @@ def test_flags_need_fix_decision():
     rep = {"flags": ["scene1: Flow said 'xx' @3.1-3.6s not in script",
                      "no CTA pill in final scene -> auto-added 'Link below!' 6.0-8.2"], "v_dur": 8, "a_dur": 8}
     gfx = {"headlines": [{"text": "x"}]}
-    probs = cj.deliver_problems(j, rep, gfx, "#a", [])
+    probs = cj.deliver_problems(j, rep, gfx, TAGS, [])
     assert len(probs) == 1 and "not decided" in probs[0] and "auto-added" not in probs[0]
     acks = cj.parse_acks(["not in script=Fix: ส่งแบบนี้ได้"])
-    assert cj.deliver_problems(j, rep, gfx, "#a", acks) == []
+    assert cj.deliver_problems(j, rep, gfx, TAGS, acks) == []
     with pytest.raises(cj.Refused):
         cj.parse_acks(["no reason given"])
 
@@ -363,7 +363,7 @@ def approved_job(mode="presenter"):
 def test_deliver_gate_clean():
     j = approved_job()
     assert cj.deliver_problems(j, {"flags": [], "v_dur": 8.0, "a_dur": 8.0},
-                               {"headlines": [{"text": "x"}]}, "#a #b") == []
+                               {"headlines": [{"text": "x"}]}, TAGS) == []
 
 
 def test_deliver_gate_blocks():
@@ -375,16 +375,20 @@ def test_deliver_gate_blocks():
         assert needle in text, needle
 
 
+TAGS = "#Zentor #มีดคัตเตอร์ #คัตเตอร์อเนกประสงค์ #เครื่องมือช่าง"
+
+
 def test_hashtags_gate():
-    assert cj.hashtag_problems("#ของดี #ShopeeTH") == []
-    assert cj.hashtag_problems("#好物")
-    assert cj.hashtag_problems("#ราคาดี")
+    assert cj.hashtag_problems(TAGS) == []
+    assert cj.hashtag_problems(TAGS + " #好物")
+    assert cj.hashtag_problems(TAGS + " #ราคาดี")
+    assert "PRODUCT tags" in cj.hashtag_problems("#ของดี #ShopeeTH")[0]
 
 
 def test_gameplay_skips_shot_gates_but_not_hashtags():
     j = cj.new_job("g-1", "gameplay", "Game", "https://s.shopee.co.th/x")
-    assert cj.deliver_problems(j, {"flags": []}, {}, "#game") == []
-    assert cj.deliver_problems(j, {"flags": []}, {}, "#เกม #好")
+    assert cj.deliver_problems(j, {"flags": []}, {}, TAGS) == []
+    assert cj.deliver_problems(j, {"flags": []}, {}, TAGS + " #好")
 
 
 # ---------------------------------------------------------------- CLI smoke (state on disk)
@@ -452,7 +456,7 @@ def test_regen_flags_a_rendered_next_shot_and_fix_decides():
     cj.mark_ready(j, 1, "/tmp/s1b.mp4", {"probe": {"ok": True}}); cj.decide(j, 1, "approve")
     with pytest.raises(cj.Refused, match="keep/regen"):
         cj.assemble_files(j)
-    assert any("keep/regen" in p for p in cj.deliver_problems(j, {}, {"headlines": [1]}, "#a"))
+    assert any("keep/regen" in p for p in cj.deliver_problems(j, {}, {"headlines": [1]}, TAGS))
     cj.decide(j, 2, "approve")                 # keep it
     assert cj.assemble_files(j) == ["/tmp/s1b.mp4", "/tmp/s2.mp4"]
     # the other choice: regenerate the stale shot although it was approved
@@ -537,7 +541,7 @@ def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
     final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 0
     row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
@@ -569,7 +573,7 @@ def test_a_revision_keeps_the_first_delivery_timing(tmp_path, monkeypatch):
     final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 0
     first = cj.load("g-1")["timing"]
@@ -585,7 +589,7 @@ def test_a_revision_keeps_the_first_delivery_timing(tmp_path, monkeypatch):
 def test_flow_mode_still_needs_a_report(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
     j = job(shots=1, mode="product", prod="prompt"); cj.save(j)
-    assert cj.main(["deliver", "t-1", "--final", "/nope.mp4", "--hashtags", "#a", "--cover", "/c.jpg", "--caption", "c"]) == 1
+    assert cj.main(["deliver", "t-1", "--final", "/nope.mp4", "--hashtags", TAGS, "--cover", "/c.jpg", "--caption", "c"]) == 1
     assert "--report" in capsys.readouterr().err
 
 
@@ -625,7 +629,7 @@ def test_hands_mode_is_a_flow_mode_with_no_presenter_gates(tmp_path, monkeypatch
     j = cj.load("t-1")
     assert set(j["shots"][0]["gates"]) == {"probe", "frame", "identity"}   # a silent shot is fine: no speech asked
     cj.decide(j, 1, "approve")
-    probs = cj.deliver_problems(j, {"v_dur": 10, "a_dur": 10}, {}, "#a", [])
+    probs = cj.deliver_problems(j, {"v_dur": 10, "a_dur": 10}, {}, TAGS, [])
     assert any("graphics" in p for p in probs)
 
 
@@ -1016,7 +1020,7 @@ def closing(tmp_path, monkeypatch):
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(wd)]) == 0
     final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(POSTER)
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     sent.clear()
     assert cj.main(args) == 0
@@ -1157,7 +1161,7 @@ def mirroring(tmp_path, monkeypatch):
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(wd)]) == 0
     final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(POSTER)
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "cap",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "cap",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     return {"args": args, "calls": calls, "fail": fail, "sent": sent, "monkeypatch": monkeypatch}
 
@@ -1173,7 +1177,7 @@ def test_secretary_copy_sends_clip_and_buttons_as_the_secretary_bot(mirroring):
     assert mc[2][4].endswith("finals/g-1_cover.jpg")            # the kept cover
     assert all(c[1] == f"TG_TOKEN_ENV={cj.MIRROR_TOKEN_ENV}" and "555" in c for c in mc)
     assert mc[0][4].endswith("finals/g-1.mp4")                  # the kept copy, which cleanup never deletes
-    assert mc[1][4:6] == ["#game", "https://s.shopee.co.th/x"]
+    assert mc[1][4:6] == [cj.hashtags.complete(TAGS), "https://s.shopee.co.th/x"]
     assert mc[1][-2:] == ["ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "เล่นจบกันมั่งยังเพื่อนๆ"]   # 🪝 + 💬 buttons
     assert not any("SECRET-TOKEN-VALUE" in x for c in mirroring["calls"] for x in c)   # token never on argv
     j = cj.load("g-1")
@@ -1652,7 +1656,7 @@ def test_gameplay_deliver_refuses_a_cut_end_card(tmp_path, monkeypatch, capsys):
     cut = {"ok": False, "hits": [{"t": 24.6, "text": "IPER ELITE", "side": "right"}]}
     monkeypatch.setattr(cj, "run", lambda cmd: (1, json.dumps(cut), "") if cmd[-2].endswith("endcard_check.py")
                         else (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-2", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
+    args = ["deliver", "g-2", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 1 and "IPER ELITE" in capsys.readouterr().err
     monkeypatch.setenv("ENDCARD_OK", "1")
     assert cj.main(args) == 0
@@ -1678,7 +1682,7 @@ def test_prompt_mode_end_to_end_needs_no_tap_and_no_ack(tmp_path, monkeypatch, c
     assert cj.main(["assemble-check", "t-1"]) == 0
     j = cj.load("t-1")
     assert cj.deliver_problems(j, {"flags": [], "v_dur": 16.0, "a_dur": 16.0},
-                               {"headlines": [{"text": "x"}]}, "#a #b") == []
+                               {"headlines": [{"text": "x"}]}, TAGS) == []
     assert cj.billed_credits(j) == [30, 30]
 
 
@@ -2011,7 +2015,7 @@ def test_deliver_refuses_without_a_post_hook_and_logs_it(tmp_path, monkeypatch, 
     final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-9", "--final", str(final), "--hashtags", "#game", "--cover", str(cover), "--caption", "c"]
+    args = ["deliver", "g-9", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c"]
     monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "cr" / "credits.json")); (tmp_path / "cr").mkdir()
     cj.credits_set(700, src="Fix")
     sent = []
@@ -2227,7 +2231,7 @@ def test_deliver_refuses_a_conflicting_number_in_caption_graphics_and_subs(tmp_p
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     gfx = tmp_path / "gfx.json"; gfx.write_text(json.dumps({"headlines": [{"text": "800A", "start": 1, "end": 2}],
                                                            "image_stickers": [{"image": "keem-800a/ref1.jpg"}]}))
-    base = ["deliver", "g-8", "--final", str(final), "--hashtags", "#weld", "--cover", str(cover),
+    base = ["deliver", "g-8", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover),
             "--post-hook", "งานเชื่อมทั้งวันด้ามจับก็ยังเย็น", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main([*base, "--caption", "คีมเชื่อมลวด 800A ด้ามจับถนัดมือ", "--gfx", str(gfx)]) == 1
     err = capsys.readouterr().err
@@ -2934,8 +2938,8 @@ def test_family_deliver_needs_the_family_post_report():
     j["cast"], j["kid"] = "family", KID
     rep = {"flags": [], "v_dur": 8.0, "a_dur": 8.0}
     gfx = {"headlines": [{"text": "x"}]}
-    assert any("solo one" in p for p in cj.deliver_problems(j, rep, gfx, "#a"))
-    assert cj.deliver_problems(j, {**rep, "cast": "family"}, gfx, "#a") == []
+    assert any("solo one" in p for p in cj.deliver_problems(j, rep, gfx, TAGS))
+    assert cj.deliver_problems(j, {**rep, "cast": "family"}, gfx, TAGS) == []
 
 
 def test_the_documented_family_prompt_passes_every_pack_gate(tmp_path):

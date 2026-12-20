@@ -117,8 +117,8 @@ Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame r
 - **Speak a brand name in the VO only when its Thai reading is certain** (else the product type). Two reads naming
   different brands = illegible mark: keep it out of VO and pills; judge identity by shape, colour and counts.
 - Per-run artifacts: `templates/style-card.md` block in every prompt; hook by category, least recently used
-  (`perf.py pick-hook`, never the same `hook_id` for a category within 5 rows); hashtags from the category pool in
-  `templates/hashtags.md` (4 product + 3 vibe + 1 platform).
+  (`perf.py pick-hook`, never the same `hook_id` for a category within 5 rows); 6-8 product hashtags per
+  `templates/hashtags.md` (the code adds the five fixed ones and fills to 150).
   Picking rules (category id, subject swap, placeholders): `templates/hooks.md` → Picking.
 - Presenter build = graphics v2 (default since 2026-11-07): `presenter_fx.py` → `post_presenter.py` →
   `graphics_layer.py --report report.json` (`references/presenter-graphics.md`). Product stills are cut-out stickers

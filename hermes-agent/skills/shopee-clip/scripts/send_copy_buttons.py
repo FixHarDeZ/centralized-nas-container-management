@@ -17,6 +17,9 @@ comment under his own post.
 Fix (2026-12-20): "อยากเรียงปุ่มตอนส่งคลิปใหม่เป็น Hook > hashtags > link > comment" -> buttons and text blocks in that
 order (no hook / no comment = that row is skipped). It replaces his 12-12 order (hashtags first).
 
+Fix (2026-12-20): five fixed tags on every clip and a set close to 150 characters -> hashtags.py completes whatever is
+passed here too, so the close-out without a clip (no `deliver`) gets the same set.
+
 Usage:
   send_copy_buttons.py "<hashtags>" "<basket link>" [chat_id] [product label] [post hook] [comment]
 Exit 0 only when Telegram answers ok:true with a message_id and every button is echoed back.
@@ -25,6 +28,8 @@ copy_text is limited to 256 chars; hashtags are capped at 150 by house rule anyw
 import importlib.util, json, os, sys, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import hashtags  # noqa: E402
 spec = importlib.util.spec_from_file_location("send_clip", os.path.join(HERE, "send_clip.py"))
 sc = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sc)
@@ -57,7 +62,7 @@ def main():
     hook = sys.argv[5] if len(sys.argv) > 5 else ""
     comment = sys.argv[6] if len(sys.argv) > 6 else ""
     try:
-        body, want = build(sys.argv[1], sys.argv[2], chat, label, hook, comment)
+        body, want = build(hashtags.complete(sys.argv[1]), sys.argv[2], chat, label, hook, comment)
     except ValueError as e:
         sys.exit(str(e))
     req = urllib.request.Request(f"https://api.telegram.org/bot{sc.read_token()}/sendMessage",

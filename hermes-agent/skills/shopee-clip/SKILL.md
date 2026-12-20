@@ -24,7 +24,7 @@ metadata:
   ราคาดี in a voiceover count too: say the spec or the use instead. A price-angle brief is no
   waiver (`references/run-mode-gates.md` → Price-angle brief).
 - No link CTA anywhere (ลิงก์ / ใต้คลิป / `Link below!`, Fix 12-04): house-rules → No link CTA.
-- Hashtags ≤150 chars, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message from `deliver`, never fenced code.
+- 6-8 PRODUCT hashtags, no CJK (`templates/hashtags.md`); basket link = https Shopee. Both go out as ONE tap-to-copy message from `deliver`, never fenced code.
 - EN pills ≤2 words. Flow must draw no on-screen text (the block in `references/presenter-post.md`).
 - **Garment fit: never a body part or a sexy word** (Flow refuses): `templates/clip-prompt.md` → Garment fit.
 - One heavy job at a time (whisper, render, ffmpeg; 12 GB NAS, gateway fenced at 4 GB).

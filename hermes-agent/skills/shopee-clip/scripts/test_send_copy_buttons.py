@@ -42,3 +42,17 @@ def test_limits():
         scb.build("#a", "http://x", "1")
     with pytest.raises(ValueError):
         scb.build("#a", LINK, "1", "", "ก" * 257)
+
+
+def test_main_completes_the_tags(monkeypatch):
+    """The close-out without a clip calls this script directly, so `deliver` never saw the tags."""
+    sent = {}
+    monkeypatch.setattr(scb.sc, "read_token", lambda: "t")
+
+    def fake(req, timeout):
+        sent.update(scb.json.loads(req.data))
+        raise OSError("offline")
+    monkeypatch.setattr(scb.urllib.request, "urlopen", fake)
+    monkeypatch.setattr(scb.sys, "argv", ["x", "#REMAX #PowerBank", LINK])
+    assert scb.main() == 1
+    assert "#ShopeeVideo #HappyNewYear #ของดีบอกต่อ #ของมันต้องมี" in sent["text"]

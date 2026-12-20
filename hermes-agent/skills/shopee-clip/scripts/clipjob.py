@@ -103,6 +103,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_upscale  # noqa: E402
+import hashtags  # noqa: E402
 import toolshape  # noqa: E402
 import turngate  # noqa: E402
 
@@ -4398,15 +4399,12 @@ def assemble_files(j):
 
 
 def hashtag_problems(tags):
-    out = []
-    if len(tags) > 150:
-        out.append(f"{len(tags)} chars > 150")
+    """The tags as IU typed them. Length and the fixed tags: hashtags.py (Fix 2026-12-20)."""
+    out = hashtags.problems(tags)
     if CJK_RE.search(tags):
         out.append("CJK/full-width characters")
     if MONEY_RE.search(tags):
         out.append("price/discount wording")
-    if not tags.strip().startswith("#"):
-        out.append("not a hashtag string")
     return out
 
 
@@ -5817,6 +5815,7 @@ def cmd_deliver(j, a):
     gfx = json.load(open(a.gfx, encoding="utf-8")) if a.gfx else {}
     acks = parse_acks(a.ack)
     probs = deliver_problems(j, report, gfx, a.hashtags, acks)
+    a.hashtags = hashtags.complete(a.hashtags)       # this set goes to the buttons, the log row and the Reel
     fdigest = sha256(a.final) if os.path.exists(a.final) else None
     probs += [f"post hook: {p}" for p in post_hook_problems(a.post_hook, j, fdigest)]
     probs += [f"comment: {p}" for p in comment_problems(a.comment, j, a.post_hook, fdigest)]
