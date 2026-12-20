@@ -4540,3 +4540,5 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - **Replay on the last 100 sets:** median 87 → 147, range 131-150, 4 refused (3 too short, 1 space).
 - **Verify:** Mac 1081 passed / 31 skipped, container 1145 / 10 at the sync; live files run on the yoobao set = 149 characters. No open job before the sync; IU's live edit (`flow-browser-env.md`) ported first (`bcb1acbd`).
 - **Open:** not seen on a real delivery yet. `#HappyNewYear` goes stale in January: remove it from `FIXED` when Fix says so.
+- **Closed (Fix: «จบงาน»):** built, live, pushed; nothing half done. Next session: `make hermes-skills ARGS=--pull` first, then read the hashtag set of `asus-nuc14`.
+- **Open job at close:** `asus-nuc14` (🧑🤖, shot 1 submitted 15:21, shot 2 pending), the first job on the new hashtag code. No sync until it closes.
