@@ -33,7 +33,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   `clipjob.py cost <job>` (Lite 10, no Length; Omni 360p 1/s). Status says Omni without `360p` (= 720p, 3/s)
   and Fix never said 720p → `clipjob.py model <job> omni`. A fresh project opens on Omni (30 cr):
   switch BEFORE typing (`references/flow-browser-env.md` → Model switch); `reserve` cannot see it. Omni length:
-  `scripts/flow_settings.py --seconds N` (exit 0 = Flow shows N; never set the slider by hand).
+  `scripts/flow_settings.py --seconds N` before EVERY shot (it persists; exit 0 = Flow shows N).
 - **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
   attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.

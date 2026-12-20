@@ -4,6 +4,7 @@
 # The script is piped over ssh (no scp on DSM) to /tmp/rv_<name> in the container; TZ = Bangkok.
 set -euo pipefail
 f="$1"; shift
+[ -f "$f" ] || f="$(dirname "$0")/$f"      # a bare name = one of the helpers here
 name="$(basename "$f")"
 case "$name" in
   scale.py) run="cd /tmp && uv run -q --with 'opencv-python-headless<5' --with numpy python /tmp/rv_$name" ;;

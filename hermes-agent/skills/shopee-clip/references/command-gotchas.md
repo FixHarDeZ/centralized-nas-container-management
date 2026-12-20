@@ -53,7 +53,12 @@
 - **`cost <job>`** prices the job's planned shots and ignores every other flag, so before `new` it answers 0 (wrench-graphic
   12-19). Before `new`, leave the job out: `cost --model omni360 --seconds 8,6`. Never put a 0 on the board.
 - **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
-  that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย.
+  that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย: a rotation,
+  not a roll, so it names the same man until a clip with him ships.
+- **Swapping a face Flow refused** (ergonoz-shaver 12-20): pick the new name BEFORE `cancel`. `pick-character --male` gives the refused
+  man again: ask Fix once with the other men as buttons, then `new --character <name>` with `CLIPJOB_CHAR_OK=1`.
+- **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run
+  `perf.py pick-hook` before writing the opener, not after.
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in
   shots.json's `size` words. Give the listing text as it is: a screen's lone `27 นิ้ว` is read as its diagonal (→ width,
   21:9 for an ultrawide), and a whole size table (`S 33x45 … XL 60x90 cm`, `60-90 cm`) keeps its range, so the gate
@@ -66,10 +71,10 @@
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not
   another listing image, or Flow draws the other variant.
 - `vofit`: one line per shot, and `--seconds` has one length per line (one shot = `--seconds 8`); 8 s = 76–92 chars,
-  10 s = 95–115 chars. 🧑 only: a 📦 / ✋ line is sized for post (product-mode.md → Voiceover), where `fits` overshoots `vo_end`.
+  10 s = 95–115 chars, 4 / 5 / 6 s = 38–46 / 48–57 / 57–69. 🧑 only: a 📦 / ✋ line is sized for post (product-mode.md → Voiceover), where `fits` overshoots `vo_end`.
 - **Hands ledger:** every `hands` entry carries the literal `products = <item>` (same string every beat) plus each holder;
   without it = `missing product`. A hand holding the product in every beat is written as holding it (`holds the <item>
-  raised toward the camera`); a bare movement verb (pulling, lifting, raised, up) reads as a free hand = `floats`. Two
+  raised toward the camera`); a bare movement verb (pulling, lifting, raised, up, points, tucks, strokes) reads as a free hand = `floats`. Two
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
 - Edit `shots.json` with a small JSON rewrite in the terminal. A strap, lanyard, ring or hinge needs its own `product` line: where
   it joins the body + the pose the ref shows (`attached at the top end, hanging straight down`), or the spec is refused.
@@ -77,7 +82,14 @@
 - A packed prompt is refused by plain `pack`: rebuild with `shots`, then `clipjob.py pack <job> --shot K` (never
   hand-edit `shot<K>.txt`). `--shot` re-sends a changed ref itself; a NEW ref file (a crop) goes with `--ref <file>`.
 
+- **Bedding, cloth, anything sold rolled or folded** (ergolab-duvet 12-20): the product line names the form the shot shows (spread on
+  the bed, or rolled as in the photo), and the size words set the listing size against the whole body, never the hand.
+- `label` in an action line is refused as a style word: write `printed side`.
+
 ## Ingest, ready, deliver
+- **`decide --text` takes the FULL button label** (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅` is refused, `ready --approve` does not exist.
+- **Bedding, cloth, anything sold rolled or folded** (ergolab-duvet 12-20): `parts` ("as sold = rolled") and `scale` ("6× smaller") fail a
+  quilt that is simply spread on the bed. Say in the review that it is the packed form against the used form, not a wrong product.
 - `ingest` refuses a paraphrased / cut reply ("not a reply to a shot prompt"): when the quoted tag names the shot, rerun
   with `--shot K` instead of asking.
 - **`ขนาดสินค้าเปลี่ยนในช็อต ×N` on his own 📝 file is a note** (12-20): `wait` and `clarify` refuse it as a question (markura-blower:

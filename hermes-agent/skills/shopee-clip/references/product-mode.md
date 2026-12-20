@@ -35,7 +35,8 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
     names the word and the line it stands in. On a tool, `finger grip` and a plain `ring` pass; `trim ring` / `ribbed ring`
     pass on any product. A fixed part it still names: call it `rear handle` or `band`. A real moving part (trigger, hinge) needs one positive pose line: `hinged at <where>, resting in the ref's
     pose`, with no negation next to it.
-  - Paste `board --check`'s `credits_line` verbatim under the board's 💳 line; `--check` warns when it is not quoted.
+  - Paste `board --check`'s `credits_line` verbatim under the board's 💳 line; `--check` warns when it is not quoted. Also paste its `photo_line` (the 📎 line) as its own line in the board body. Re-run `board --check` after editing: the warning is only cleared by a re-check, not by the edit.
+  - Shot line form that passes `board --check` for a single 📦 shot: `1. [R 10 วิ] <stage/light/camera beats> — พากย์: "..." — กราฟิก: pill "<≤2 words>", สติกเกอร์สินค้า (ถ้ามีที่วาง)`. Use the seconds of the ordered length; `--seconds` on `new` takes the same number.
 - Every prompt carries **"no speech, no voiceover, no music — natural ambient sound only"**. The VO is added in
   post, and Flow speech would fight it. Add the no-on-screen-text block from `presenter-post.md`.
 - A 📦 prompt has NO `Audio (Thai voiceover):` line, so `ctarule.py` has nothing to check there (since 2026-12-04
@@ -75,6 +76,12 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   `max_inner_pause` save under 1 s). Keep a 10 s script to ~4 phrases ≈ 60–65 Thai chars — 74 chars in 4 phrases measured vo_end 8.38 s, the
   ceiling of the 8.4 window, so there is no headroom above 65; when `vo_end`
   overshoots by more than ~1.5 s, cut phrases and take a NEW take — re-timing cannot fix it.
+- **Undershoot is fixed by re-timing, not a new take:** a 10 s script that lands `vo_end` under DUR−3 (4 phrases,
+  lead 0.10, gaps 0.35/0.30/0.30 gave 6.8 s) is re-timed with `--from-take <take>` at lead 0.20 and gaps
+  0.55/0.50/0.50 (7.5 s, 0 requests), then `tail = DUR − vo_end` in the build plan. Check `vo_end` against DUR−3…DUR−1.6 again after each re-time.
+- **VO facts come only from the listing / ad-card text.** A benefit the listing does not state (reliability,
+  "ไม่ดับ", noise, temperature claims) is an unverified claim: rewrite it to a spec the listing shows (grade,
+  wattage, warranty wording on the listing) before the board is sent, never after approval.
 - ASR the take with `gameplay-clips/scripts/asr_th.py` and compare it phrase by phrase with the script before
   building — **then compare the TIMING as well as the words**: each `subs.ass` Dialogue window must overlap the
   ASR span of its own phrase. ps2-hdd-175 (2026-11-24) cut phrase 1 at 1.38 s (spoken to 3.55 s) because the

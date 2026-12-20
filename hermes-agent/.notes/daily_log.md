@@ -4542,3 +4542,39 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - **Open:** not seen on a real delivery yet. `#HappyNewYear` goes stale in January: remove it from `FIXED` when Fix says so.
 - **Closed (Fix: «จบงาน»):** built, live, pushed; nothing half done. Next session: `make hermes-skills ARGS=--pull` first, then read the hashtag set of `asus-nuc14`.
 - **Open job at close:** `asus-nuc14` (🧑🤖, shot 1 submitted 15:21, shot 2 pending), the first job on the new hashtag code. No sync until it closes.
+
+## 2026-12-20 (5) 🔎 — review of 12-20 11:15 → 21:34 (9 delivered Flow clips, 1 cancelled, 1 🎬) · proposals NOT built
+- **Pull:** 5 live files by IU, ported (docs only), plus IU's own `flow-driver/scripts/flow_ws.py` (byte-identical; its docs pointed at a file the repo did not own). Router and flow-driver SKILL are at their caps, so the new facts went to `pitfalls.md` and `command-gotchas.md`. Corrected while porting: `pick-character --male` is a rotation, not a fresh roll; the quilt's `identity` / `scale` failure was a false alarm, not a lesson. `flow-steps.md` still had the 12-12 button order: fixed. Mac suite 1123 passed / 32 skipped.
+- **Helper fixed (`scale.py`):** its times ran past the end of a 4-6 s shot, which killed the whole vision read, and it measured the face on the raw 360p frame against a box in 720x1280, so every cm figure on a 360p raw was doubled. `rv.sh` now takes a bare script name.
+
+| job | mode / model | min | verdict |
+|---|---|---|---|
+| nextool-k40 | 🎬 | 94 | delivered, no remark from Fix (not looked at) |
+| yoobao-pd12 | 🧑🤖 360p 6+4 s | 28 | ⚠ upright slab with the cable on top; ref = a thick, near-square rounded block with the cable loop below. Flagged to Fix on both shots, he tapped ✅ |
+| asus-nuc14 | 🧑🤖 360p 6+4 s | 41 | ✅ last 2 s: the PC is cut by the left frame edge |
+| cm-atmos2-pro-gold | 📦🤖 360p 10 s | 19 | ❌ wrong product: ref = HEXAGONAL black textured pump head with a gold rim + GOLD fan blades; clip = round gold disc with an invented logo + black fans. IU told Fix «ตรงกับรูปอ้างอิง» |
+| cm-mwe-gold-v4-1000 | 📦🤖 360p 10 s | 20 | ⚠ body right, print garbled (`MWE GOLD` → `CIR…`, side `MWE` → `MWO`), also in the macro |
+| cm-riser-pcie4-200 | 🧑🤖 360p 10 s | 21 | ✅ |
+| kioxia-ssd-1tb | 🧑🤖 360p 8 s | 31 | ✅ ≈9 cm, steady |
+| senka-perfect-whip | 🧑🤖 360p 5+5 s | 38 | ✅ ≈21 cm |
+| ergolab-duvet | 🧑🤖 360p 10 s | 30 | ✅ two gates failed it, both wrongly |
+| ergonoz-shaver | 🧑🤖 | 16 | cancelled: Flow "may include a prominent person" on น้องเอิร์ธ, credits refunded |
+| ergonoz-shaver-2 | 🧑🤖 360p 8 s | 21 | ⚠ the man says «ใครเคยโกนแล้วระคายผิวบ้าง**คะ**»; ≈8-11 cm; button / display move a little on the front |
+
+15 shots, 1.0 gen per shot. Median 28 min. No complaint from Fix; his words: «เปลี่ยนตัวละครผู้ชาย», «ต่อ», and taps (incl. «ใช้น้องวิน (override)»).
+
+**Findings:**
+1. **Atmos and yoobao: the prompt described another product, and Flow drew it.** Atmos: «a round pump block», «exactly three black fans» (board: หัวปั๊มทรงกลม). Yoobao: «rectangular … about the size of a smartphone», against its own size line («fits inside her closed hand»). The rule to read the product words off `ref1` was live and stopped neither. An outline read of the ref ALONE (`toolshape.SHAPE_Q`) gave the right form every time: atmos hexagonal / octagonal with gold blades 5 of 5, yoobao a thick rounded block with a cable loop 5 of 5, on the crop and on the whole card. 📦 prompts carry no SHAPE line: 7 of the 8 December ones on disk.
+2. **The review read cannot catch it.** The id sheet holds ref and shot in one picture: vision called the ref's pump «circular» and gave the shot gold blades. IU had put its own wrong words into the question, but the canned question, re-run twice, gives the same two errors. The shot crop alone = «flat, circular disc».
+3. **`parts` gate:** (a) never ran on a shot of 6 s or less: `partcheck.py` samples to 7.9 s and `parts_check` passes no times → `no frame at 5.2 / 6.8 s` → `unread`, silently; 6 of the 7 unreads since 12-01, all today. (b) Re-run with times that fit: `ok` on every one, yoobao included, so (a) alone would have caught nothing. (c) Atmos: `ok` 3 of 3, although one quiz did see «fan blades: Gold → Black»; each of the 3 quizzes asks other questions, so they rarely agree on a part.
+4. **Tried, not good enough:** one fixed quiz on the cropped ref, 3 votes on the shot: flags atmos and yoobao, but also 3 of 5 good clips (mwe screws, shaver front, riser direction).
+5. **Man with a female particle:** the VO was written for the woman of the order and kept after «เปลี่ยนตัวละครผู้ชาย»; it passed two boards. ASR hears «คะ». 2 of 21 male jobs on disk, both today; no gate looks.
+6. **`pick-character --male` names the refused man again** (the rotation moves only when a clip ships) and `new` refuses anyone else: one extra question to Fix, after IU had already cancelled the job.
+7. **Quilt:** `scale` «6.2× too small» compared the lifted corner with 254 cm; `parts` compared rolled (as sold) with spread (in use).
+8. **IU misread the yoobao card:** it says 10000 mAh (last 0 half under "mAh"), IU reported «1000mAh ไม่ตรงกัน» to Fix twice. Listing «1/20000» = the 10000 / 20000 options: no conflict.
+9. Board credit lines priced as Lite on Omni boards (kioxia ≈10 for 8, senka 10 + 10 for 5 + 5); the approval buttons were right.
+10. IU ended the turn right after the board tap on 5 of 10 🤖 orders; the clip-continue gate pushed it on each time.
+
+**Watch items:** hashtags ✅ proven: asus-nuc14 145 characters, all 8 clips after the sync 145-150 with the five fixed tags (yoobao = 94, delivered before that sync) · button order: the live code has hook > hashtags > link > comment and every send was ok, but no record of the message itself, so only Fix's screen can confirm · two clips at once: never happened, still unproven · size jump: no false alarm · IU asking about size in plain text: not seen · `shape` on a tool, 🤖 shot 2 face gate ❌: no case.
+
+**Proposals (NOT built, waiting for Fix):** 1 `shape` on every product, from an outline read of the ref alone that clipjob makes itself, shown on the board's 🔎 line; `shots` refuses a spec without it (atmos, yoobao; not proven that Flow then draws it right) · 2 the review read in two pictures: ref outline (already stored by 1) against an outline of the shot crops alone, as a ⚠ note in the review first, not a stop (atmos) · 3 `parts` gets times inside the shot and says so in the review when it did not run (6 shots; no defect caught today) · 4 board / `shots` refuse คะ / ค่ะ for a man and ครับ / ผม for a woman (shaver) · 5 `pick-character` skips a face Flow refused as a prominent person on this product, and `new` accepts the next one (one question less) · 6 `scale` and `parts` abstain on bedding / cloth (ergolab).

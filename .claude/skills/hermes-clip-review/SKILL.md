@@ -59,6 +59,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
   `scale.py`): count its flags vs what the frames show — the 1.7× threshold is unproven (hinge smoke = 2.18×).
 - ✋/📦 post keeps the Flow audio as a ducked bed (`product_build.py` `bed_gain`) — Flow speech leaks through.
 - `model_advice` (`board --check`) is advisory: check `board.txt` for `(แนะนำ)` on the advised model.
+- `parts` = `unread` (`no frame at N s`) on every shot of 6 s or less until proposal 3 of 12-20 (5) is built; `ok` is no proof either. Look at
+  the ref full size next to `shot1_parts.jpg`: the pump head of cm-atmos2-pro-gold passed every gate.
+- A vision question on a sheet that holds the ref AND the shot answers "match" for a wrong product; read each side alone.
 - Haar face box ≈ 15 cm; `scale.py` repeating one box every second = a coarse vision box, trust the jump not the cm.
 
 ## Gotchas
