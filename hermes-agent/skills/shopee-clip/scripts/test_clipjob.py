@@ -4481,3 +4481,44 @@ def test_the_measured_seconds_decide_the_switch(tmp_path, monkeypatch):
 def test_what_a_footage_wait_is_about(text, kind):
     import askgate
     assert askgate.footage_kind(text, asks=False) == kind
+
+
+# ---------------------------------------------------------------- basket link he changed mid-job (wrench-graphic 2026-12-19)
+NEW_LINK = "https://s.shopee.co.th/2VuBuDVrKo"
+SWAP = ("[Replying to: \"[ช็อต 1 · g-1] ช็อต 1/1\"]\nผมว่า gen ออกมา เหมือนสินค้านี้มากกว่า ทำซับสำหรับคลิปนี้และเปลี่ยนไปโพสสินค้านี้แทนเลย "
+        f"ลองดู ประแจไฟฟ้า ที่ Shopee {NEW_LINK}")
+
+
+def _said(tmp_path, monkeypatch, job, *texts):
+    t0 = cj._epoch(cj.load(job)["created"])
+    monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "said.db", [(t0 + 60 + i, "user", x, None) for i, x in enumerate(texts)]))
+
+
+def test_deliver_waits_for_the_link_fix_changed(closing, tmp_path, monkeypatch, capsys):
+    j = cj.load("g-1"); j["status"] = "open"; cj.save(j)
+    _said(tmp_path, monkeypatch, "g-1", SWAP)
+    assert cj.main(closing["args"]) == 1
+    err = capsys.readouterr().err
+    assert NEW_LINK in err and "clipjob.py link g-1" in err and "intake" in err
+    assert cj.main(["link", "g-1", "https://s.shopee.co.th/madeUp99"]) == 1            # only a link from his messages
+    assert cj.main(["link", "g-1", NEW_LINK, "--product", "ประแจไฟฟ้า"]) == 0
+    j = cj.load("g-1")
+    assert (j["link"], j["product"], j["old_links"]) == (NEW_LINK, "ประแจไฟฟ้า", ["https://s.shopee.co.th/x"])
+    assert [t for _, t in cj.job_words(j, 0)]                                         # his words with the new link are this job's
+    assert cj.main(closing["args"]) == 0 and cj.load("g-1")["delivery"]
+
+
+def test_a_link_another_job_holds_or_he_only_showed_does_not_stop_deliver(closing, tmp_path, monkeypatch):
+    j = cj.load("g-1"); j["status"] = "open"; cj.save(j)
+    _said(tmp_path, monkeypatch, "g-1", f"ลองดู {NEW_LINK}ทำคลิป shopee 8 วิ", "ดู https://shopee.co.th/list/xbox/one/controller")
+    assert cj.loose_link(j)[1] == NEW_LINK
+    b = cj.intake_job("next-1", "Second", NEW_LINK + "?x=1"); cj.save(b)
+    assert cj.loose_link(j) is None                                                   # taken in as its own order
+    os.remove(cj.path_of("next-1"))
+    assert cj.main(["link", "g-1", NEW_LINK, "--not-mine", "แค่ให้ดู"]) == 0
+    j = cj.load("g-1")
+    assert cj.loose_link(j) is None and j["link"] == "https://s.shopee.co.th/x"
+
+
+def test_a_compaction_summary_is_not_fix():
+    assert cj.by_system("[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns …") and not cj.by_system("ผ่าน")

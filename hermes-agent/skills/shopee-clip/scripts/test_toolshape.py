@@ -59,3 +59,28 @@ def test_the_shape_goes_first_in_the_product_block():
     assert t.SHAPE_HEAD + SHAPE + "." in txt and txt.index(t.SHAPE_HEAD) < txt.index("Product structure")
     assert shotbuild.style_word_hits(txt) == []
     assert t.SHAPE_HEAD not in shotbuild.build({k: v for k, v in json.loads(json.dumps(spec)).items() if k != "shape"}, 1, 1, "presenter")
+
+
+# matikaili-wrench-graphic 2026-12-19: `shape` was right, `cordless impact wrench` in the product lines won
+WRENCH = "Matikaili ประแจกระแทกไร้สาย"
+WSHAPE = ("front to rear: a short silver square-drive pin, a stepped gunmetal collar with grooves, a longer glossy teal barrel, a black "
+          "ribbed section with a thin teal trim band, then a glossy teal rear handle at an angle under the rear body, about two-thirds "
+          "as long as the barrel, ending in a short rounded teal cap")
+WSPEC = {"set": "a garage", "size": "about as long as a forearm", "shape": WSHAPE,
+         "product": ["Product structure (keep exact): ONE single cordless impact wrench, one front square drive chuck, one rear battery end"],
+         "shots": [{"actions": ["(0-4 วิ) the tool turns a wheel nut"], "hands": [], "vo": "ประแจไฟฟ้าไร้สาย"}]}
+
+
+def test_impact_wrench_needs_a_battery_foot_in_the_shape():
+    p = t.problems(WSPEC, WRENCH, env={})
+    assert len(p) == 1 and "`cordless impact wrench`" in p[0] and "no battery pack or cord" in p[0]
+    assert t.problems({**WSPEC, "product": ["ONE long teal barrel tool"]}, WRENCH, env={}) == []
+    pistol = WSHAPE.replace("a short rounded teal cap", "a wide battery pack")
+    assert t.problems({**WSPEC, "shape": pistol}, WRENCH, env={}) == []
+
+
+@pytest.mark.parametrize("title,word", [
+    ("HYUNDAI ประแจปากปรับได้ 6-12 นิ้ว", "adjustable wrench"), ("HYUNDAI ประแจลูกบิดสองทาง", "ratchet wrench"),
+    ("ดอกสว่านเจาะเหล็ก", "drill bit"), ("ดอกสว่านเจาะเหล็ก", "drill")])
+def test_hand_tools_and_bits_keep_their_name(title, word):
+    assert t.problems({**WSPEC, "product": [f"one {word}"]}, title, env={}) == []

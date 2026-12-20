@@ -10,6 +10,8 @@ Unknown wording = let it through: a missed block costs one tap, a wrong one cost
 """
 import re
 
+from toolshape import SHAPE_Q, TOOL_RE
+
 BLOCK_MAX = 2                 # refusals per job and kind; the third ask goes through (the gate may be wrong)
 
 BOARD_RE = re.compile(r"ผ่าน|อนุมัติ")
@@ -55,6 +57,14 @@ def doubts_picture(text, choices):
         return False
     modes = {m for c in choices for m, rx in MODE_RE.items() if rx.search(c)}
     return bool(PICTURE_DOUBT_RE.search(both)) and len(modes) < 2 and not any(BOARD_RE.search(c) for c in choices)
+
+
+OTHER_RE = re.compile(r"ไม่ใช่|คนละ|ไม่ตรง|แต่รูป|แต่ภาพ")
+
+
+def says_other_product(text):
+    """"your link is a nail gun but the picture is an impact wrench": a claim about what a tool is, read off a picture."""
+    return bool(OTHER_RE.search(text) and re.search(PIC, text) and len({m.lower() for m in TOOL_RE.findall(text)}) > 1)
 
 
 def about_picture(args):
@@ -134,6 +144,10 @@ def verdict(k, ctx):
     if k == "credit":
         return ("the board question lost its 💳 line (what is left of today's credits: Fix 2026-12-18 wants it at this very "
                 "tap). Send the board question exactly as printed")
+    if k == "mismatch":
+        return (f"that claim rests on a guess: no outline of the picture was read. One vision_analyze on it with exactly: \"{SHAPE_Q}\" "
+                "Same form as the listing = it is the product, go on without asking. Still different = ask, and put the outline you "
+                "got into the question (form, parts, colours) instead of a tool name")
     if k == "picture" and ctx.get("picked"):
         return (f"Fix already said «{ctx['picked']}»: that picture IS the product he sells, whatever it looks like to you (nailgun-1 "
                 "12-19: asked again after «ใช้รูปนี้แหละ», he cancelled the job). Use it: "
@@ -191,6 +205,8 @@ def gate(args, ctx, blocked=()):
         k = kind(text, choices)
         if ctx.get("footage") and k != "board" and (fk := footage_kind(text + " " + " ".join(choices))):
             k = fk
+        if ctx.get("outline") is False and says_other_product(text):
+            k = "mismatch"
         if ctx.get("picked") and not ctx.get("footage") and doubts_picture(text, choices):
             k = "picture"
         if ctx.get("credit_line") and board_buttons(choices) and not CREDIT_RE.search(text):

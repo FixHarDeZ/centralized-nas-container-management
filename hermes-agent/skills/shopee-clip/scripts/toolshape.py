@@ -35,9 +35,17 @@ RATIO_RE = re.compile(r"\b(?:half|third|quarter|quarters|thirds|twice|times)\b|\
                       r"\bsame (?:length|width|thickness|height)\b", re.I)
 DIGIT_RE = re.compile(r"[0-9\u0E50-\u0E59]")
 
-# (title, the category word in the prompt, what in `shape` makes that word true, how to name it instead)
-PULLS = ((re.compile(r"ตะปู|\bnail", re.I), re.compile(r"\bnail[\s-]?(?:gun|er|driver)s?\b", re.I),
-          re.compile(r"\bmagazine\b", re.I), "a pistol body with a nail magazine"),)
+# (title, the category word in the prompt, what in `shape` makes that word true, how Flow draws the word, what `shape` lacks)
+PULLS = (
+    (re.compile(r"ตะปู|\bnail", re.I), re.compile(r"\bnail[\s-]?(?:gun|er|driver)s?\b", re.I),
+     re.compile(r"\bmagazine\b", re.I), "a pistol body with a nail magazine", "magazine"),
+    # matikaili-wrench-graphic 12-19: an in-line teal barrel with an angled handle and no battery came back as a pistol-grip
+    # impact wrench. A hand wrench / a drill BIT has no such twin, so only powered titles
+    (re.compile(r"ประแจ(?:กระแทก|ไฟฟ้า|ลม)|ประแจ[^\n]{0,20}ไร้สาย|(?<!ดอก)สว่าน|\bimpact\b|\bcordless\b|\bdrill\b(?!\s*bit)", re.I),
+     re.compile(r"\b(?:(?:impact|cordless|electric|power)\s+)*(?:wrench(?:es)?|drills?)\b(?!\s*bit)|\bimpact\s+(?:gun|driver)s?\b", re.I),
+     re.compile(r"\bbatter(?:y|ies)\s+(?:foot|pack|base|block|box)\b|\b(?:power\s+)?cord\b|\bair\s+hose\b", re.I),
+     "a pistol grip with a battery foot under it", "battery pack or cord"),
+)
 
 PRINT_RE = re.compile(r"\b(?:print(?:ed)?|figure|marking|engraved|lettering|written|logo|decal)\b", re.I)
 TOKEN_RE = re.compile(r"[A-Za-z]*\d[\w./]*", re.I)
@@ -88,11 +96,12 @@ def problems(spec, title, card=False, env=None):
                        "then a curved teal grip at an angle below the rear end, about a third as long as the barrel` (nailgun-1 12-19: "
                        f"two gens drew another tool; templates/clip-prompt.md → Shape of a tool; {SHAPE_OVERRIDE}=1 only "
                        "when the product has no tool silhouette)")
-        for title_re, word_re, true_re, drawn in PULLS:
+        for title_re, word_re, true_re, drawn, lacks in PULLS:
             hits = sorted({h.lower() for h in word_re.findall(prompt_text(spec) + " " + shape)})
             if hits and title_re.search(title) and not true_re.search(shape):
-                out.append(f"{' / '.join(f'`{h}`' for h in hits)} makes Flow draw {drawn}, and `shape` has no magazine: call it by "
-                           "its form everywhere (`the long teal barrel tool`), the Thai line may keep the real name")
+                out.append(f"{' / '.join(f'`{h}`' for h in hits)} makes Flow draw {drawn}, and `shape` has no {lacks}: call it by "
+                           "its form everywhere (`the long teal barrel tool`), the Thai line may keep the real name. Really there "
+                           f"in the picture? Say where in `shape`")
     if card and not env.get(PRINT_OVERRIDE):
         named = {t.lower() for t in TOKEN_RE.findall(title)}
         bad = sorted({t for x in [*(spec.get("product") or []), shape] if PRINT_RE.search(str(x))

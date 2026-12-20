@@ -103,6 +103,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_upscale  # noqa: E402
+import toolshape  # noqa: E402
 import turngate  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -448,7 +449,7 @@ def fix_text(txt):
 
 # rows Hermes stores as role=user that Fix never typed: background-process results, gateway notices, the
 # max-iterations line. Counted as "his reply" they approved a board nobody answered (found 2026-11-30)
-SYSTEM_RE = re.compile(r"^\[(?:IMPORTANT:|INTERNAL NOTIFICATION|SYSTEM)|^You've reached the maximum")
+SYSTEM_RE = re.compile(r"^\[(?:IMPORTANT:|INTERNAL NOTIFICATION|SYSTEM|CONTEXT COMPACTION)|^You've reached the maximum")
 
 
 def by_system(text):
@@ -494,7 +495,7 @@ def board_replies(since, db=None, cut=120):
                 try:
                     for r in json.loads(txt or "{}").get("responses", []):
                         if r.get("status") == "answered":
-                            out.append((ts, "clarify: " + str(r.get("user_response", ""))[:110]))
+                            out.append((ts, "clarify: " + str(r.get("user_response", ""))[:cut - 10]))
                 except (ValueError, AttributeError):
                     continue
         finally:
@@ -885,6 +886,64 @@ def call_asked(call, db=None):
         return None
 
 
+def vision_questions(session, since=0, call=None, db=None):
+    """[(call id, question)] of the session's vision calls since `since`, the ones this gate refused left out; with `call`,
+    only that one. Best effort: unreadable = []."""
+    db = db or HERMES_DB
+    if not os.path.exists(db):
+        return []
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            if call:
+                rows = c.execute("SELECT tool_calls FROM messages WHERE role='assistant' AND tool_calls LIKE ? "
+                                 "ORDER BY id DESC LIMIT 1", (f'%"{call}"%',)).fetchall()
+            else:
+                rows = c.execute("SELECT tool_calls FROM messages WHERE session_id=? AND role='assistant' AND timestamp>=? AND "
+                                 "tool_calls LIKE '%vision_analyze%' ORDER BY id", (session, since)).fetchall()
+            out = []
+            for (tc,) in rows:
+                for x in json.loads(tc or "[]"):
+                    cid, fn = x.get("id") or x.get("call_id"), x.get("function") or {}
+                    if fn.get("name") != "vision_analyze" or (call and cid != call):
+                        continue
+                    args = fn.get("arguments") or "{}"
+                    args = json.loads(args) if isinstance(args, str) else args
+                    out.append((cid, str(args.get("question") or args.get("prompt") or "")))
+            bad = set() if call else _gate_blocked(c, [cid for cid, _ in out if cid])
+        finally:
+            c.close()
+    except (sqlite3.Error, ValueError, TypeError, AttributeError):
+        return []
+    return [(cid, q) for cid, q in out if cid not in bad]
+
+
+ORDER_PIC_RE = re.compile(r"^/opt/data/cache/(?!scratch/)")      # the photo Fix sent, before it is a job's ref
+ORDER_FRESH_S = 6 * 3600
+
+
+def last_order(session, t, db=None):
+    """(epoch, text) of Fix's newest message with a Shopee link in this session, within ORDER_FRESH_S, else None."""
+    said = (turn_state(session, db) or {}).get("said") or []
+    return next(((ts, x) for ts, x in said if BASKET_RE.search(x) and t - ts < ORDER_FRESH_S), None)
+
+
+def leading_question(session, call, url, t, db=None):
+    """A question on Fix's own photo that names a kind of tool gets that kind back. matikaili-wrench-graphic 12-19, before
+    the intake: "is it an impact wrench or a nail gun?" -> "impact wrench", IU told Fix his photo was not his listing, and
+    the clip was made as the wrong product. nailgun-1 the same day: 3 such questions. -> block message or None."""
+    if not call or not ORDER_PIC_RE.search(url or ""):
+        return None
+    q = next((q for _, q in vision_questions(session, call=call, db=db)), "")
+    named = sorted({m.group(0).lower() for m in toolshape.TOOL_RE.finditer(q)})
+    if not named or not (open_jobs(t) or last_order(session, t, db)):
+        return None
+    return (f"BLOCKED ({GATE_MARK}): the question names {' / '.join(named)} — vision answers with the name it is offered "
+            "(matikaili-wrench-graphic 12-19: wrong product, wrong clip). Ask again on the same picture without any tool name: "
+            f"\"{toolshape.SHAPE_Q}\" Brand / model text is its own question: `Read every word printed on the product itself`. "
+            "The product's name comes from Fix's order and the listing title, never from vision")
+
+
 def rereads(urls):
     """How many reads in `urls` re-read: the same image again, or a crop/zoom saved under cache/scratch/."""
     seen, n = set(), 0
@@ -897,6 +956,8 @@ def rereads(urls):
 def vision_gate(session, call=None, url="", t=None, db=None):
     """-> a block message for this vision_analyze, or None to let it run."""
     t = now() if t is None else t
+    if (msg := leading_question(session, call, url, t, db)):
+        return msg
     j = active_job(t)
     if not j:
         return None
@@ -1000,10 +1061,74 @@ def job_words(j, since):
     that end, nailgun-1 got «ใช้รูปนี้ได้เลย เครื่องเป่าลม», his answer on the job after it."""
     out = []
     for ts, txt in board_replies(since, cut=4000) or []:
-        if BASKET_RE.search(txt) and not txt.startswith("clarify: "):
+        if BASKET_RE.search(txt) and not txt.startswith("clarify: ") and not (
+                link_key(j.get("link")) and link_key(j["link"]) in txt):              # its own order / its new link
             break
         out.append((ts, txt))
     return out
+
+
+def link_key(url):
+    """The part of a Shopee product link that names the product (short code, or …i.<shop>.<item>), else None."""
+    m = re.search(r"https?://(s\.)?shopee\.[a-z.]+/([^\s?#]+)", url or "", re.I)
+    if not m:
+        return None
+    path = m.group(2).rstrip("/.,;)»\"'")
+    if not m.group(1) and not re.search(r"i\.\d+\.\d+|product/\d+/\d+", path):
+        return None                                          # a shop / category page is not a basket link
+    return path if not m.group(1) else path.split("/")[-1]
+
+
+def fix_links(j):
+    """[(epoch, url)] of every Shopee product link Fix sent since this job started."""
+    import orderread
+    return [(ts, u) for ts, txt in board_replies(job_start(j), cut=4000) or [] for u in orderread.LINK_RE.findall(txt)
+            if link_key(u)]
+
+
+def loose_link(j):
+    """Fix's newest link since this job started that no job holds: a replacement for this job's basket link, or an order
+    nobody took in. matikaili-wrench-graphic 12-19: «เปลี่ยนไปโพสสินค้านี้แทนเลย» + a new link, delivered with the old one; no
+    command could change it. The only such link in 25 days of chat."""
+    held = {link_key(u) for u in (j.get("link"), *(j.get("links_not_mine") or []))}
+    for f in os.listdir(DIR) if os.path.isdir(DIR) else []:
+        if f.endswith(".json") and f != "pacing.json":
+            jj = read_dict(os.path.join(DIR, f))
+            held |= {link_key(u) for u in (jj.get("link"), *(jj.get("old_links") or []))}
+    return next(((ts, u) for ts, u in reversed(fix_links(j)) if link_key(u) not in held), None)
+
+
+def link_problems(j):
+    got = loose_link(j)
+    if not got:
+        return []
+    ts, u = got
+    return [f"Fix sent {u} at {iso(ts)[11:16]} and no job holds it (this one still has {j.get('link') or 'none'}). He wants this "
+            f"clip on that product -> `clipjob.py link {j['job']} {u} --product \"<its title>\"`, then check the name in pills, "
+            "caption and comment; it is another order -> `clipjob.py intake` it now; neither (he only showed it) -> "
+            f"`clipjob.py link {j['job']} {u} --not-mine \"<his words>\"`"]
+
+
+def set_link(j, url, product=None, not_mine=None):
+    """Change the basket link to one Fix sent since the job started; the old one stays on record."""
+    need_open(j)
+    key = link_key(url)
+    if not key:
+        raise Refused(f"{url!r} is not a Shopee product link")
+    if key not in {link_key(u) for _, u in fix_links(j)}:
+        raise Refused(f"{url} is not in Fix's messages since this job started: the link is his to give, copy it from his message")
+    if not_mine:
+        j.setdefault("links_not_mine", []).append(url)
+        log(j, f"link {url} is not for this clip: {not_mine.strip()[:120]}")
+        return
+    if key == link_key(j.get("link")):
+        raise Refused(f"the job already has {url}")
+    if j.get("link"):
+        j.setdefault("old_links", []).append(j["link"])
+    log(j, f"link {j.get('link') or '-'} -> {url}" + (f", product {j['product']!r} -> {product!r}" if product else ""))
+    j["link"] = url
+    if product:
+        j["product"] = product
 
 
 def picture_words(j):
@@ -1954,6 +2079,9 @@ def ask_gate(session, args, db=None, t=None):
         return None                                              # not about a clip: every other skill asks freely
     named = orderread.read(last) if last else (j.get("order") or {})
     ctx = {"job": j["job"] if j else None, "mode": named.get("mode"), "secs": named.get("seconds")}
+    if any(askgate.says_other_product(q) for q, _ in askgate.questions(args)):
+        since = next((ts for ts, x in said if BASKET_RE.search(x)), _epoch(j["created"]) if j else 0)
+        ctx["outline"] = any(re.search(r"outline|part by part", q, re.I) for _, q in vision_questions(session, since, db=db))
     if j:
         if j.get("mode") == "gameplay":
             ctx.update(footage=True, yt=yt_state(j))
@@ -4735,7 +4863,6 @@ def cmd_shots(j, spec_path):
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
     shape = ref_shape(j, shotbuild)
     card = (j.get("photo") or {}).get("verdict") in ("card", "painted")
-    import toolshape
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(spec, j.get("product"), shape)
     if "real_size" not in j:
@@ -5533,6 +5660,7 @@ def cmd_deliver(j, a):
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
+    probs += link_problems(j)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
     rc, out, err = run(["python3", os.path.join(HERE, "verify-clip.py"), a.final])
@@ -5802,6 +5930,8 @@ def main(argv=None):
     s.add_argument("--unique", type=float, help="unique clean seconds when windows.py counted one film twice")
     s.add_argument("--fix", help="Fix's own words asking for 🧑")
     s = sub.add_parser("note"); s.add_argument("job"); s.add_argument("text")
+    s = sub.add_parser("link"); s.add_argument("job"); s.add_argument("url")      # Fix moved the clip to another listing
+    s.add_argument("--product", help="the new listing's title"); s.add_argument("--not-mine", help="Fix's words: that link is not for this clip")
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
     s = sub.add_parser("tool-gate", help=argparse.SUPPRESS); s.add_argument("--tool", default="")   # the plugin's
@@ -6071,6 +6201,10 @@ def main(argv=None):
                                 + ". Do it in this turn, without asking")}
             return out({**summary(j), **nxt, **({"board": j["board"]} if j.get("board") else {}),
                         "vo_rate": {k: f"{r[0]} chars / {r[1]} s = {r[2]}/s" for k, r in rates.items() if r}})
+        if a.cmd == "link":
+            j = load(a.job); set_link(j, a.url, a.product, a.not_mine); save(j)
+            return out({"job": a.job, "link": j["link"], "product": j["product"],
+                        "next": "go on" if a.not_mine else "the product name in pills, caption, comment and cover must fit the new listing"})
         if a.cmd == "vision-more":
             j = load(a.job); res = vision_more(j, a.fix); save(j)
             return out({**res, "next": "one more look is allowed now; settle it, then answer Fix"})

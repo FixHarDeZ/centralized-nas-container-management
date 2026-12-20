@@ -209,3 +209,40 @@ def test_over_five_clean_seconds_is_not_asked_unless_he_named_a_length():
     q = ("เช็กครบ 3 คลิปแล้ว ช่วงสะอาดรวม 9.5 วิ ไม่ถึง 15 วิ ทำสั้นตามนี้ไหมคะ", ["ทำ 9 วิ", "ยกเลิก"])
     assert "Fix 2026-12-18" in ag.gate(call(q), {"job": "a"})[0]
     assert ag.gate(call(q), {"job": "a", "secs": 20})[0] is None          # his order named 20 s: still his
+
+
+# matikaili-wrench-graphic 12-19 22:33, word for word
+OTHER = ("ลิงก์ที่ฟิกส่งเป็นปืนยิงตะปู แต่รูปที่ส่งมาเป็น Matikaili ประแจกระแทก (ไม่ใช่ปืนยิงตะปู) และลิงก์ Shopee เปิดดึงข้อมูลไม่ได้ "
+         "จะให้ทำคลิปเรื่องตัวไหนดีคะ?", ["ประแจกระแทก Matikaili (ตามรูปที่ส่ง)", "ปืนยิงตะปู (ตามลิงก์) — ฟิกจะส่งรูปปืนมาให้"])
+
+
+def vision(db, question, cid="v1", ts=150.0, result="a teal barrel"):
+    c = sqlite3.connect(db)
+    c.execute("INSERT INTO messages (session_id, role, tool_calls, timestamp) VALUES ('s','assistant',?,?)", (json.dumps(
+        [{"id": cid, "function": {"name": "vision_analyze", "arguments": json.dumps({"image_url": PIC, "question": question})}}]), ts))
+    c.commit(); c.close()
+
+
+PIC = "/opt/data/cache/documents/native-inputs/ab/img_5be9.jpg"
+
+
+def test_picture_is_another_tool_needs_an_outline_read_first(desk):
+    db = chat(desk, ORDER.replace("ทิชชู่เปียก", "ปืนยิงตะปู"))
+    assert "outline" in cj.ask_gate("s", call(OTHER), db=db)                        # no job yet: it still holds
+    vision(db, ag.SHAPE_Q)
+    assert cj.ask_gate("s", call(OTHER), db=db) is None
+    assert not ag.says_other_product("รูปประแจนี้ไม่ใช่สีดำใช่ไหม") and not ag.says_other_product("ราคาไม่ตรง")
+
+
+def test_a_vision_question_that_names_a_tool_is_refused_before_the_job_exists(desk):
+    db = chat(desk, ORDER); t = 200.0
+    vision(db, "Identify the exact product: is it an impact wrench (ประแจกระแทก) or a nail gun?", "lead")
+    vision(db, ag.SHAPE_Q, "plain"); vision(db, "Read every word printed on the product itself", "words")
+    msg = cj.vision_gate("s", "lead", PIC, t, db)
+    assert cj.GATE_MARK in msg and "wrench" in msg and ag.SHAPE_Q in msg
+    assert cj.vision_gate("s", "plain", PIC, t, db) is None and cj.vision_gate("s", "words", PIC, t, db) is None
+    assert cj.vision_gate("s", "lead", "/opt/data/clips/work/a/ref1.jpg", t, db) is None           # a ref check names its tool freely
+    assert cj.vision_gate("s", "gone", PIC, t, db) is None                                         # unreadable = open
+    talk = desk / "y"; talk.mkdir(); other = chat(talk, "สว่านตัวนี้ดีไหม")
+    vision(other, "Which drill is this?", "lead")
+    assert cj.vision_gate("s", "lead", PIC, t, other) is None                                      # not a clip order
