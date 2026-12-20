@@ -106,8 +106,11 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   quotes, ≤11.5 per second on the final shot and ≤12/s elsewhere (`clipjob.py new` prints it as `vo_rate`; `pack`
   refuses past it). The gate fires only after Fix has approved, so a line over it can then be fixed only by
   editing the script he signed off on — measure first, send second. Measure the line AS WRITTEN FOR THE BOARD,
-  before `send_status.py` — `new`/`pack` are the only automated checks and both run after the approval tap:
-  `len(re.findall(r'[ก-๙A-Za-z0-9]', line)) / seconds` per shot. **That number counts CHARACTERS, not seconds of
+  before `send_status.py`: run `clipjob.py vofit "<line>" --seconds <n>` per shot — it is the counter `board --check`,
+  `new` and `pack` all use, and a hand count with `len(re.findall(r'[ก-๙A-Za-z0-9]', line))` DISAGREES with it on the
+  same string (Thai combining marks sit in that range), so a line that looks inside the window by regex can still come
+  back `too long` — iterate candidates through `vofit` until it prints `verdict: ok`, never trust a hand count.
+  `vofit`'s chars / seconds is also the rate for the ≤11.5 / ≤12 per-second rule. **That number counts CHARACTERS, not seconds of
   speech** — a Thai syllable averages ~2.9 of them, so `chars / 4` is NOT a duration: divide by ~2.9 first, then by
   the ~4 syllables/s rate (110 chars ≈ 38 syllables ≈ 9.5 s, which fills a 10 วิ shot). Sizing a shot from
   `chars / 4` reads every line ~3× too long and gets a line that already fills the shot cut down. An approved line still coming back over is

@@ -6,6 +6,8 @@ face cascade.
 1. **Layout.** `clipjob.py assemble-check <job>` prints the approved file (already 720x1280): copy it to
    `W/scene1_raw.mp4`, the product picture to `W/ref1.jpg`, write `W/plan.json`:
    `{"scenes":[{"video":"scene1_raw.mp4","script":"<VO line exactly as on the board>","pills":[{"text":"<EN ≤2 words>","start":0.4,"end":2.2}]}],"xfade":0,"seam_whoosh":false,"model":"auto","trim":"auto","product":"ref1.jpg"}`
+   Pill tokens are whitespace-split: a spaced number counts as a word (`4 IN 1` = 3, refused). Write `4-IN-1` (one token) or drop a word.
+   If `assemble-check` refuses while the AI upscale runs, start `clipjob.py ai-wait <job>` as a background job with notify and end the turn; `ai-skip` only when Fix says he is in a hurry. The file it prints is the one to copy (usually `shotK_a1.mp4`; no `_720` copy appears).
 2. **Subs + pills** (1–2 min, background it and poll):
    `uv run -q --with faster-whisper --with numpy --with pillow --with pythainlp python S/post_presenter.py W/plan.json --workdir W --out out.mp4`
    (`--out` is taken from `--workdir`: the bare name; a relative `W/out.mp4` becomes `W/W/out.mp4` and ffmpeg dies with exit 254).
@@ -24,7 +26,7 @@ face cascade.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
 5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <hero source> --times 2.0,4.0,6.5 --out <workdir>/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),
-   where `<hero source>` is the exact file `clipjob.py assemble-check` printed (the approved 720x1280 copy, e.g. `shotK_raw_720.mp4`), NEVER the `ready` raw `shotK_raw.mp4` and never `W/scene1_raw.mp4` (the post copy). `deliver` refuses a hero from any other path ("not a raw shot") and the cover then needs a second run; put `hero.jpg` in the workdir, not `W/`, so `cover_spec.json`'s `hero` matches. Run `hero_pick` once with the right source.
+   where `<hero source>` is the exact file `clipjob.py assemble-check` printed (the approved 720x1280 copy, e.g. `shotK_raw_720.mp4` or `shotK_a1.mp4` after upscale; if the `_720` name does not exist, use what assemble-check printed, not a guessed name, otherwise hero_pick answers `unreadable`), NEVER the `ready` raw `shotK_raw.mp4` and never `W/scene1_raw.mp4` (the post copy). `deliver` refuses a hero from any other path ("not a raw shot") and the cover then needs a second run; put `hero.jpg` in the workdir, not `W/`, so `cover_spec.json`'s `hero` matches. Run `hero_pick` once with the right source.
    Give `cover_spec.json` the same absolute hero path,
    `W/cover_spec.json`, `uv run --with pillow python S/make_poster_cover.py W/cover_spec.json --out W/cover.jpg` (`poster-cover.md`).
    Never a frame of `final.mp4`: it carries the sub and the pill, `deliver` refuses it.

@@ -4468,3 +4468,40 @@ A replay on the NAS after `ea236493` (scratch `scale.py` via `rv.sh`) showed tha
 - **Old, not from this restart:** `default plugins ensure failed` at boot (also 12-17), `tools.override` deny for the plugin (every boot).
 - **Closed 21:40 («จบงาน»):** first real 🆓 tap went through the hook at 21:01 (markura-blower, stored in the job, no IU turn). The lost tap of `tplink-deco-be85-pack2` (12-18 20:50, 🆓) was past the sweep's 24 h when the gateway came up, so it was stored by hand with `clipjob.py account`. No error in agent.log since the restart, no open job. Everything is committed and pushed; scratch removed.
 - **Next review:** starts from the mark of 12-19 17:19 (`/hermes-clip-review`): nailgun-1 and markura-blower are not reviewed as clips yet. Candidate not built: `literule` does not refuse aim / fire verbs (ยิง) on a Lite board.
+
+## 2026-12-20 🔎 — review of 12-19 17:19 → 12-20 11:00 (7 jobs) + Fix: «ระบบทำคลิป shopee … ทำพร้อมกันมากกว่า 1 clip ได้ไหม» · read-only, nothing built, NOT synced
+- **Pull:** 5 live files by IU, ported (docs only). The router additions were over budget and mostly already in `command-gotchas.md`: router left as it was, the new facts went there. Corrected while porting: `cost <job>` ignores every other flag and answers 0 before `new` (the old note said `cost <job> --shots N` works); the `VO GATE WARN` self-ack must say `IU evidence:`. Local gate 1033 passed / 31 skipped.
+- **Open job: `nextool-k40` (🎬, stage vo)** → no sync, no restart. When it closes: `git checkout -- hermes-agent/skills` in the NAS clone, then `clipjob.py status`, then `make hermes-skills`.
+
+| job | mode / model | min | verdict |
+|---|---|---|---|
+| nailgun-1 | 🧑🤖 360p | 95 | ❌ cancelled (causes in 12-19 (4)) |
+| markura-blower | 🧑📝 360p | 113 (75 = Fix away) | ⚠ open wide mouth grows a thin nozzle at 3.0 s; he was asked about a size jump that is not there |
+| deli-thermo | 🧑📝 360p | 36 | ✅/⚠ display drawn in two rows (25.0 / 60), listing shows one row (25 42): the spec said "two lines" |
+| matikaili-wrench-graphic | 📦📝 360p | 16 | ❌ wrong product: ordered + pictured a nail tool, clip shows an impact wrench; delivered with the OLD link |
+| zentor-cutter4in1 | 🧑📝 360p | 39 | ✅ 15-16 cm measured vs 15 real; opener end drifts a little 0-3 s |
+| anitech-opa818 | 🧑📝 360p | 353 (night, board unanswered 02:26-07:22) | ✅/⚠ keyboard right, mouse drawn plain (ref: sculpted, thumb side) |
+| hoco-pm150 | 📦📝 360p 10 s | 85 (19 = Fix) | ✅ the show works; sub sits on the `hoco.` logo in the macro (5-7 s) |
+
+(tplink-deco was reviewed 12-19; only its account tap is new.) 7 jobs, gens per approved shot 1.0.
+
+**Findings:**
+1. **wrench-graphic, wrong product from the first minute.** Order title = ปืนยิงตะปู, picture = the nailgun-1 tool (long straight barrel, pin tip, angled ribbed grip). IU had just grepped the log for `matikaili|impact` and asked vision «is it an impact wrench (ประแจกระแทก) or a nail gun?» → "impact wrench, not a nail gun". IU told Fix his picture is a wrench; he tapped "(ตามรูปที่ส่ง)". The later `shape` read (names no tool) described the real tool correctly, but the product lines still said "impact wrench … square drive chuck … rear battery end", and Flow drew a generic impact wrench. Third failure on this one tool in two days.
+2. **The new link was ignored.** Fix 22:45: «ผมว่า gen ออกมา เหมือนสินค้านี้มากกว่า ไม่อยากให้คลิปเสียเปล่า ทำซับสำหรับคลิปนี้และเปลี่ยนไปโพสสินค้านี้แทนเลย» + `…/2VuBuDVrKo`. Delivered (copy button + Secretary copy) with `…/qlxuOLvHU` = the nail tool. IU said so at the end and asked him to say it again. There is no clipjob command that changes the link after `new`; `note` is all IU had. Fix told to check the post.
+3. **markura-blower: a false size alarm cost 66 min, the real defect was not asked.** `scale` said ×2.46; the boxes at 3.5-5.5 s hold only part of the blower (186x134 px against 414x491), on the frames the size is steady. IU asked Fix after the 31 min upscale and waited 19:42-20:48. The mouth → nozzle change is only in the deliver note. Made before the 20:57 sync: the spec said "a short round nozzle at the front", which the ref does not have; the `shape` rule (live since) covers เครื่องเป่า.
+4. **moving-part gate:** 3 refusals in a row on wrench-graphic for `rings` / `trim ring` / `finger grip` of a fixed body; the refusal never names the word, IU read the source to find it.
+5. **text gate on 📦:** the floor reflection of `hoco.` was read as `poco` and flagged. IU's doc rule (do not cut, do not regen) is ported; the gate is still wrong.
+6. **`flags accepted by Fix`** is written to the clip log for every `--ack`, also hoco's, which IU cleared on its own evidence.
+7. **AI upscale = 26-33 min on every 📝 360p file** (5 of 5), the largest block of a 📝 job; pace 17.1 s a frame instead of ~8.5 while the post of the same job ran.
+
+**Watch items:** first tool from a `shape` ❌ broke (finding 1: category words in the product lines win) · first 📦 show ✅ 2 of 2, both approved on the first gen · face gate: no ❌ yet, checked by hand that it is alive (models present; markura 0.63, deli 0.63, zentor 0.65, anitech 0.72, all pass) · 💳/🆓 taps ✅ all stored. Not seen: 🤖 shot 2 start frame, same-prompt refusal, settled-picture refusal, `to-presenter`, SHORT clip, next squat case on Lite. Ring still unsolved.
+
+**More than one clip at a time (measured, not built):**
+- Delivered jobs since 12-12: 📝 🧑 (38) median 39 min, an IU turn runs 18 of them, 46 % of the time nobody is working. 🤖 🧑 (36) 28 min, 9 % idle (IU polls the render inside the turn). 🎬 (15) 27 min, 6 % idle. A `clarify` wait counts as busy, so the real gap is larger.
+- Today: a second order is intaken, gets "คิวที่ 2", and waits until the first is delivered. That is a text rule (house-rules.md, `intake`'s `next`); `new` / `pack` do not refuse. 6 of 169 orders since 12-06 were queued.
+- Cannot run side by side: heavy post / whisper (4 GB fence, one lock; peaks 1.3 GB median, up to 4.5), the AI upscale (one at a time, 8 threads are no faster than 4), Flow's Chrome (one profile, 300 s between submits), one Telegram session = one turn (`busy_input_mode: interrupt`).
+- Can overlap: order B's intake → board → pack while A waits on Fix's Flow run or the upscale. Estimate for 📝: 2 clips 78 → ~65 min, 4 clips 156 → ~117, because the upscale becomes the queue; clips that skip it gain most. Credits stay the same: ≈86 a day ≈ 10 Omni 360p clips of 8 s on the main account.
+- Must change with it: "ahead in the queue" = only a job that is IU's move; `active_job` (vision budget) and `ask_gate` (`jobs[0]`) take the job named in the call; bare «ผ่าน / ต่อ / รับได้» with two jobs waiting needs the job in the button or the reply; turn gate order (finish the older one first); cap 2.
+- Separate sessions (Telegram topics, real parallel turns): the gateway source has it, not tried; clipjob sends everything to the main chat without a thread id and the locks above stay. Not recommended first.
+
+**Proposals (NOT built, waiting for Fix):** 1 `clipjob.py link <job> <url>` + `deliver` refuses while his newer Shopee link differs from the job's · 2 the first vision question on an order picture may not name candidate products (vision gate), and a "picture ≠ listing" question carries the outline it saw · 3 `toolshape`: impact wrench / drill words need a pistol body with a battery foot in `shape`, as nail gun needs a magazine · 4 scale jump ignores boxes that hold only part of the product, and a 📝 size warning is a note, never a `wait` · 5 moving-part refusal names the word; fixed `ring` / `finger grip` on a tool passes · 6 text gate skips a mirrored product print in 📦 · 7 ack label says who accepted · 8 overlap of two jobs (above), 📝 first.

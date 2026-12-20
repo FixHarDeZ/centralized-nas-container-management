@@ -20,8 +20,23 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
     at their brightest, sparkles burst behind it`. Checked: 3 of push-in / orbit / macro / hero over the clip.
   - The CAMERA travels, the product stands still: a full turntable turn shows a back the ref never showed.
   - The board line says the same in Thai (stage + light + camera), so he approves the show he gets.
-  - No person word in a 📦 spec (her, hand, smile, ถือ, ยิ้ม): `shots` refuses it. `size` = `palm-sized` alone, or against
-    the plinth.
+  - The set's floor reflection mirrors the product's own print, so `ready`'s OCR text gate reads it backwards as a
+    different word (`hoco.` → `poco` at the bottom of the frame) and flags stray on-screen text: it is the product's
+    print in a mirror, which the style card already excludes — an informational warn, not a defect. Never cut or
+    freeze the span, and never regen for it.
+  - No person word in a 📦 spec (her, hand, smile, ถือ, ยิ้ม): `shots` refuses it — inside a prohibition too
+    (`any people … stay out of the video` still refuses), so name only what may appear (`any phones`). `size`
+    carries no body part either: `palm-sized` alone or against the plinth (`in one hand` refuses;
+    `about as big as a phone but thicker` passes).
+  - **Tools need a `shape` line from the ref, not from memory.** `shots` refuses a tool without it. Get it from ONE
+    vision read of the ref asking for the outline part by part, front end to rear end, with each part's form, colour,
+    join and relative length, and whether the grip sits in line or at an angle. Write that as `front to rear: …`.
+    Name no tool kind in the read; it is only the outline.
+  - **The moving-part gate trips on plain words.** `shotbuild.py` treats `ring`, `finger grip` / `finger loop`, `kickstand`,
+    `lanyard` and `ห่วง` anywhere in the spec as a moving part. Describe a fixed grip as `rear handle` and a trim as
+    `band`. A real moving part (trigger, hinge) needs one positive pose line: `hinged at <where>, resting in the ref's
+    pose`, with no negation next to it.
+  - Paste `board --check`'s `credits_line` verbatim under the board's 💳 line; `--check` warns when it is not quoted.
 - Every prompt carries **"no speech, no voiceover, no music — natural ambient sound only"**. The VO is added in
   post, and Flow speech would fight it. Add the no-on-screen-text block from `presenter-post.md`.
 - A 📦 prompt has NO `Audio (Thai voiceover):` line, so `ctarule.py` has nothing to check there (since 2026-12-04
@@ -48,6 +63,9 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   across the two lines differently; the `say` can stay as long as the pacing needs.
 - `vo_end` must land in `DUR−3 … DUR−1.6`. Fit it from stdout as the gameplay skill does (`--from-take`
   costs 0 requests).
+- **Never `vofit` a 📦/✋ board line.** That window is Flow's in-shot speech rate, and `vo_board_check` runs only
+  for 🧑 — at 10 s it calls the post script "short" (wants 95–115 chars) while the vo_end budget below wants
+  60–65; padding to its verdict overshoots `vo_end` and buys a new take. Size the line from this section only.
 - **8 s single shot (the common 📦 order): the window is 5.0–6.4 s, so the whole script is ~2 phrases ≈ 50–55 Thai chars**
   (Gemini ran 13–17 ch/s on these takes, lead 0.10, gap 0.30). Measured: a ~70-char, 2-phrase script landed at vo_end
   7.6 s (over the window, a re-take); a ~55-char one at 5.8 s (passed). A 4-phrase, ~80-char script landed at 10.2 s.
@@ -55,7 +73,8 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
 - **Size the script to that window BEFORE the first take.** On a 10 s clip the window is 1.4 s wide, and
   Gemini's real rate runs under the char-rate estimate (the first phrase often lands ~7–9 ch/s), so a 5–6
   phrase script overshoots by seconds and `--from-take` cannot buy it back (tempo ≤1.07 +
-  `max_inner_pause` save under 1 s). Keep a 10 s script to ~4 phrases ≈ 60–65 Thai chars; when `vo_end`
+  `max_inner_pause` save under 1 s). Keep a 10 s script to ~4 phrases ≈ 60–65 Thai chars — 74 chars in 4 phrases measured vo_end 8.38 s, the
+  ceiling of the 8.4 window, so there is no headroom above 65; when `vo_end`
   overshoots by more than ~1.5 s, cut phrases and take a NEW take — re-timing cannot fix it.
 - ASR the take with `gameplay-clips/scripts/asr_th.py` and compare it phrase by phrase with the script before
   building — **then compare the TIMING as well as the words**: each `subs.ass` Dialogue window must overlap the
@@ -101,6 +120,11 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
 - The VO pause gate scales with length (`vo_gates.gap_need`: one gap >0.25 s per 5 s of VO, so 2 on a 10 s
   clip, 4 on 20 s). `VO GATE WARN: N gaps > 0.25s, need M …` is therefore real: widen a `gap_after` to ≥0.30
   via `--from-take` (0 requests) before asking Fix. Never re-cut a verified VO just to silence it.
+- The boundary flag `VO GATE WARN: boundary … likely INSIDE a word` is NOT Fix's call — clear it yourself with
+  evidence (gameplay's product-footage.md says the same for 🎬): print a 10 ms RMS envelope of the raw take
+  around the cut — digital silence straddling it = a real pause, keep the take — ASR the VO phrase-by-phrase,
+  then `deliver --ack "VO GATE WARN=IU evidence: <what you measured>"`, never worded as Fix's call. The ack key is a substring of the flag (prompt-pack →
+  Deliver acks), so a short prefix works even though the flag text itself contains `=`.
 - **`autogfx.py gfx` works on a 📦 clip with no person** (checked on airnub-shaver: it places the graphics and logs `no face found`). `cv2 has no attribute 'CascadeClassifier'` = a run
   without the pin: `uv run -q --with numpy --with pillow --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/autogfx.py gfx …`.
   Never write `gfx.json` by hand for it. The subs sit at y ~274–432 there: a headline goes near y 480, inside the safe box (y 192–832).

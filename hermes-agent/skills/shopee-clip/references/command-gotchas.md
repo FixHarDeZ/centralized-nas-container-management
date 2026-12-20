@@ -37,7 +37,8 @@
 - **Picture ≠ listing** (zentor 12-18: a pen case under a "tool bag" link): ask once with the listing name and the picture's
   name as buttons, before any spend. The picture Fix picks is the product; the link only supplies price and basket.
 - **💳 line** = the `credits_line` value pasted verbatim (`--check` warns when it is missing).
-- **`cost`** refuses without a job: `cost <job>`, or `cost <job> --shots N` / `--model omni360 --seconds 8,6` before `new`.
+- **`cost <job>`** prices the job's planned shots and ignores every other flag, so before `new` it answers 0 (wrench-graphic
+  12-19). Before `new`, leave the job out: `cost --model omni360 --seconds 8,6`. Never put a 0 on the board.
 - **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
   that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย.
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in
@@ -51,7 +52,8 @@
 ## shots.json and pack
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not
   another listing image, or Flow draws the other variant.
-- `vofit`: one line per shot (extra lines are refused); 8 s = 76–92 chars, 10 s = 95–115 chars.
+- `vofit`: one line per shot, and `--seconds` has one length per line (one shot = `--seconds 8`); 8 s = 76–92 chars,
+  10 s = 95–115 chars. 🧑 only: a 📦 / ✋ line is sized for post (product-mode.md → Voiceover), where `fits` overshoots `vo_end`.
 - **Hands ledger:** every `hands` entry carries the literal `products = <item>` (same string every beat) plus each holder;
   without it = `missing product`. A hand holding the product in every beat is written as holding it (`holds the <item>
   raised toward the camera`); a bare movement verb (pulling, lifting, raised, up) reads as a free hand = `floats`. Two

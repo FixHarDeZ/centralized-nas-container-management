@@ -108,8 +108,8 @@ nothing to attach in Ingredients (a job never packed whole has no record of what
   to gen them IN ORDER with the start-frame photo `ingest` sends back (onesuper-basket 2026-11-22: two shots
   made in parallel drew a 2-compartment and a 3-compartment basket).
 - Fix changes the plan before any file (6+4 s failed → one 10 s scene): `clipjob.py reshape <job> --shots 1
-  --seconds 10`, rewrite `shot1.txt`, delete the extra shot files, `pack` again (gotg-encore-s2 was cancelled
-  and reopened instead).
+  --seconds 10`, then the Switch / reshape steps — retime beats in `shots.json`, re-run `shots`, re-fit the
+  VO line, `pack` again; delete the extra shot files (gotg-encore-s2 was cancelled and reopened instead).
 
 ## Fix's second Flow account (saved characters are per account)
 A saved character exists only in the Google account/project that made it; the other account's Characters list
@@ -201,7 +201,12 @@ nothing and the refusal repeats.
   `clipjob.py production <job> auto`; then flow-driver from the shot it names (never after `fallback`).
 - Fix asks for the prompt on a 🤖 job: `production <job> prompt` + `pack` (he runs Flow himself, above).
 - Fix changes the shot plan before anything rendered (6+4 s → one 10 s): `clipjob.py reshape <job> --shots N
-  [--seconds …]`, rewrite the shot files, pack again — never cancel and reopen.
+  [--seconds …]`, retime the beat labels in `shots.json`'s `actions` to the new duration, re-run
+  `clipjob.py shots <job> --spec <workdir>/shots.json` (never hand-edit `shot<K>.txt` — the gates run there),
+  `pack` again — never cancel and reopen. A LENGTH change re-fits the approved VO line to the new window too
+  (vofit `fits` for 🧑, product-mode.md's char budget for 📦): trim filler only, make the identical cut in
+  `board.txt` and the VO plan, note it in the job, and quote the NEW credit cost from reshape's output in the
+  status line — his board tap priced the old length.
 - Ingest details: with one shot waiting `--shot K` is the answer, not a
   guess. `ready` before `ingest` refuses with `ready needs --raw FILE and --frame …` — the ingested attempt is what
   makes `fix_reviewed` true and lets `ready` skip `--frame`.
