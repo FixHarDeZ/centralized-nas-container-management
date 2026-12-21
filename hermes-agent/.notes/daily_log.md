@@ -4612,3 +4612,12 @@ outlines: senka, trashbag, screw-extractor, hinge = pack; hori once (no line the
 
 Tests: 1139 passed / 31 skipped on the Mac (`test_shaperead.py` new). **Pending: sync when no job is open** (`clipjob.py status` as its own step, then
 `make hermes-skills`).
+
+**12-21 port (`4d2ea7b1`):** the first `--pull` hung on ssh 30 min with no output; a retry pulled IU's live edits of 12-20 23:19 → 12-21 08:10
+(SKILL.md, command-gotchas, clip-prompt, storyboard, gameplay-clips product-footage), 3-way merged on base `e21a479` (only the board-order hunk
+conflicted). Two of IU's notes were code bugs, fixed in code instead: `board --check`'s `next` said send-then-stamp (IU wrote "ignore that
+order") → now stamp, send, `--check`, clarify; `take_file` raised SameFileError on a file already in the workdir → skips the copy. Ported as
+written: duplicate grep on the `"product"` field, `ready` not waiting for the AI upscale (checked against `ai_settle`: only `assemble-check`
+refuses), same-day outfit/setting repeat for any face, blank-sign negation, product-footage query phrasings. Router back to 15,360 B (custom
+hook / vofit 10 s / 📝 files moved to command-gotchas). 1140 passed / 31 skipped. NAS clone tree reset. Sync still waits: 🎬 atelier-gameplay-3in1
+was open at 09:32.
