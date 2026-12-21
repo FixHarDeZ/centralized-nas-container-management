@@ -134,6 +134,9 @@
   reads as a hang). Only when EVERY shot is approved, start `clipjob.py ai-wait <job>` in the background with
   `notify_on_complete` and end the turn (ingest's `next` says so); the post chain, `assemble-check` included, runs
   when it exits.
+- **Timeouts while the upscale runs (IU 12-21, downy-sunrise-4l):** `ready` took over 120 s and `ai-wait` ran past a 600 s cap,
+  so a foreground call exits 124 and can leave the step half done. Run both as background jobs (`notify_on_complete`):
+  `ai-wait` = `timeout 3600`, `ready` / `assemble-check` = `timeout 560`. A 124 is no failed shot: run `ai-wait` again.
 - **Quote every `ready` value with a space:** `--frame "flag:logo" --identity "drift:acer logo missing in tiles 2-7"`;
   unquoted words exit 2 before any gate runs.
 - `nohup` / `&` wrappers are refused by the terminal tool: foreground with `timeout`, or

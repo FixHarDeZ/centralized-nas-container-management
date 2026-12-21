@@ -4644,5 +4644,15 @@ Asked first (Hermes `clarify` shows 4 choices at most, Q1 was full): **Fix picke
   time-box = Fix's call; `presenter` look verbatim, volume-only listing = `size --unknown`). Dropped: SameFileError note (fixed in
   code 12-21). NAS clone reset clean.
 Tests: 1189 passed / 31 skipped (Mac; +5 twin tests, +5 order-word cases).
-**Pending: sync** when no job is open (`clipjob.py status` as its own step, then `make hermes-skills`; the 4 pulled files pass via `.pulled`).
+**Second commit `c141587d` (advisor review):** twins share the product title → `names_job` lets the slug decide (a row naming
+`<job>-ft` is the twin's), ask-gate picks slug match, then a single title match, then the job being worked on; `queue_next` for
+a twin at intake prints `START the 🎬 twin now: … new <job>-ft --mode gameplay …` (no duplicate check, no Q1); `cancel` on a
+twin names the open partner. Checked: no dedupe on product/link in check_delivery / perf / gameplay scripts.
+**Third commit:** IU edited the live router again at 11:22 (downy-sunrise-4l): `ai-wait` / `ready` as background jobs with
+`timeout 3600` / `560` while the upscale runs (a 124 is no failed shot) → command-gotchas (router at budget). Re-pulled to record
+`.pulled`, clone reset clean. Dry run `make hermes-skills ARGS=-n` before that re-pull: NAS tests 1216 passed / 10 skipped, the
+only refusal was that new SKILL.md line; the other 3 pulled files pass via `.pulled`. Mac 1194 passed / 32 skipped.
+**Pending: sync** when no job is open (`clipjob.py status` as its own step, then `make hermes-skills`). Live = `e21a479` still.
+**Watch (overlap):** a 🎬 twin's download / windows.py / build will now often run during the 🧑's AI upscale (12-20 design
+allows it; heavylock covers whisper + builds); check heavy-log for a `start` with no `end` on the first twin.
 **Watch:** first 🎬+🧑 tap / order: twin made, 📥 line, the 🎬 starting on the `START` line while Fix renders 📝, a 🎬 twin cancelled for footage.
