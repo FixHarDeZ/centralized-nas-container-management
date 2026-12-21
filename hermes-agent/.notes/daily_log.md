@@ -4621,3 +4621,4 @@ written: duplicate grep on the `"product"` field, `ready` not waiting for the AI
 refuses), same-day outfit/setting repeat for any face, blank-sign negation, product-footage query phrasings. Router back to 15,360 B (custom
 hook / vofit 10 s / 📝 files moved to command-gotchas). 1140 passed / 31 skipped. NAS clone tree reset. Sync still waits: 🎬 atelier-gameplay-3in1
 was open at 09:32.
+**Fix 12-21 answers:** cloth stays ℹ️ (size/parts on bedding and loose cloth never ⚠); button order Hook > hashtags > link > comment is right on his screen. Both questions closed.
