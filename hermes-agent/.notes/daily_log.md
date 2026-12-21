@@ -4713,3 +4713,12 @@ weekly 65 % → not quota. agy on the volume is **1.6.1** (was 1.5.26 at install
   gemini-4-neon -q ok` → agent.log `API call #1: model=gemini-4-neon provider=antigravity-subscription-directsdk` in=28k,
   answer "ok" (56 s incl. a cold worker; no 429, no fallback). A try 15 s after the restart failed in the CLI ("check the
   setup") with nothing in agent.log = gateway still starting, not the provider.
+
+## 2026-12-21 — session close ✅
+Done today (this session): (2) 🎬+🧑 twin order, (3) story recipes + camera + ✂️ line, (4) picker never auto-picks rc-0 /
+no solo POV on family, (5) Antigravity `--agent` 429 fix. All committed + pushed to main; skills LIVE `742378a`; gateway
+redeployed 13:36 with `ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1` (verified gemini-4-neon answers). NAS clone clean.
+**Pending (Fix picked, not built):** 🧑 + 📦 insert shot; split-screen ก่อน/หลัง in post — waiting for Fix's go after a few
+real recipe boards. **Watch:** first recipe board (beats vs renamed classic), Lite camera moves with a held product,
+push-in → scalecheck jump warning, `pick-recipe` on ✋, Fix's first ✏️ recipe change, first 🎬+🧑 twin order, 🎬 twin overlapping
+the AI upscale (heavy log), agy self-update on the volume (1.5.26 → 1.6.1 on 12-19, cause unchecked).
