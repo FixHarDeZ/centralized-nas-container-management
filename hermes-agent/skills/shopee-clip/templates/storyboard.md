@@ -241,6 +241,10 @@ each**, 4 buttons max. A timeout = ONE re-ask of the same question, then zero sp
   child is one `--kid` look line (no chip, no photo); name both on the board.
 - **Pick once per job:** `pick-character` takes no job argument, and a second run returns another name. `new --character` and the portrait lookup take the
   name on the approved board.
+- **Same-day repeat (any gender):** settle outfit + setting against that character's OTHER clip from today: grep
+  `/opt/data/clips/logs/clip-log.jsonl` for `"character": "<pick>"` rows dated today, read that job's `shot*.txt`,
+  and take a DIFFERENT outfit colour/type AND a DIFFERENT setting — the `repeat_of` rule in the male section below
+  applies to every face (the same shirt in the same shop twice reads as one clip run twice).
 - **`clipjob.py pick-character` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and
   the flow-state note calls น้องบีม "MALE" while her portrait is a woman). It reads the FULL clip-log (never
   flow-state's `last_character_used`, never a filtered grep), drops `characters/male.txt` names (a male only when

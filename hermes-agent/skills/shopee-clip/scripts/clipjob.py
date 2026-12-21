@@ -3431,7 +3431,8 @@ def take_file(path, dst):
     still refuses a final that ends on black."""
     import adtail
     os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
-    shutil.copy2(path, dst)
+    if not (os.path.exists(dst) and os.path.samefile(path, dst)):      # a file already in the workdir (12-20: SameFileError)
+        shutil.copy2(path, dst)
     try:
         return adtail.clean(dst)
     except (OSError, ValueError, RuntimeError) as e:
@@ -6551,9 +6552,11 @@ def main(argv=None):
                     res["approval_question"] = approval_question(j, a.model or (j.get("order") or {}).get("model"),
                                                                  res.get("model_advice"))
                     photo_board_check(j, res); save(j)
-                return out({**res, "next": "send the board from board.txt now" + (f" — {sh_next}" if sh_next else "")
-                            + ", then clipjob.py board <job> --hook-id <id>, then ONE clarify = `approval_question` as "
-                              "printed (no model question, no driver question, no photo question)"})
+                return out({**res, "next": "stamp it first: clipjob.py board <job> --hook-id <id> with these same flags "
+                              "(a refused stamp after the send = a board Fix has that was never checked)"
+                            + (f" — {sh_next}" if sh_next else "")
+                            + ", then send the board from board.txt, then `--check` again and ONE clarify = its "
+                              "`approval_question` as printed (no model question, no driver question, no photo question)"})
             if not HOOK_ID_RE.match(a.hook_id or ""):
                 raise Refused("board needs --hook-id: the hooks.md id of the hook on this board (`perf.py pick-hook`), "
                               "or custom-<slug>-N for a line written for this clip. The picker counts every board as a "
@@ -6577,7 +6580,8 @@ def main(argv=None):
             j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **({"advice": adv} if adv else {})}
             log(j, f"board sent (hook {a.hook_id})")
             spec_scan(j); save(j)
-            nxt = ("NOW one clarify with `approval_question` as printed, then wait. "
+            nxt = ("NOW send the board from board.txt as its own message (send_status.py), then one clarify with "
+                   "`approval_question` as printed, then wait. "
                    "`new` refuses until Fix replies after this moment (stamped after his answer = refused)")
             sn = spec_next(j)
             aq = ({"approval_question": approval_question(j, a.model or (j.get("order") or {}).get("model"), model_advice(j))}

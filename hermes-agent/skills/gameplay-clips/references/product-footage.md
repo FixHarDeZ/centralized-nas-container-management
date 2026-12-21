@@ -28,6 +28,12 @@ and `hook_id: "pft-N"`.
 - Search with `source_check.py --search` (it retries a bot check): `ytsearch8:<brand> <exact model>`, plus `official` / `film` / `introducing` /
   `TVC`. Brand channels, the brand's Thai channel, and the brand's own site (CDN mp4s download
   directly with `curl`) are the only sources.
+- **Run 2–3 query phrasings before concluding nothing passes:** `<brand> <exact model> official`, `<exact model>
+  introducing`, `<exact model> <edition> official film`. Official campaign films often pass on their DESCRIPTION
+  tokens even when the title is generic, while a generically-titled launch film fails `missing_tokens` — one query's
+  result set is not the candidate list.
+- **Confirm a PDP fetch before grepping it:** the curl can come back as a few-KB `noindex` bot shell instead of the
+  page — check size/`noindex` first; a shell means fall back to the channel + search queries, no retry loop.
 - **Harvest the brand's PDP videos in the same pass as the channel search:** `curl -sL -A 'Mozilla/5.0' <product-page-url> -o page.html`, then extract every `.mp4` path AND every `videos/...` path that
   carries no extension (poster / `section*` assets) and append `.mp4` to those, range-checking each with
   `curl -r 0-1000 -o /dev/null -w '%{http_code}'` (206 = exists, 404 = skip). One product page yielded 10
@@ -56,7 +62,9 @@ and `hook_id: "pft-N"`.
   uv tool run yt-dlp --flat-playlist --no-warnings --playlist-end 15 -j "https://www.youtube.com/@<Brand>/search?query=<model>"
   ```
   For example, `@VITURE … query=pro%202` → "Introducing VITURE Pro 2 …" (50 s, 1080p) and "Sleek on Every Face"
-  (32 s, 4K), both 16:9 and both passing the gate.
+  (32 s, 4K), both 16:9 and both passing the gate. Resolve `<Brand>` first from a video that already passed the gate —
+  `uv tool run yt-dlp -j <that url>` → `channel_url` — because a guessed `@<Brand>` handle often 404s and the empty
+  result reads like "no official films exist".
 - **When the brand has no official channel at all, take the brand store's own marketplace listing videos** —
   they are the brand's own asset, so they do not trip the third-party-reviewer ban. A video-detail page carries
   the file in its meta tags: `curl -sL -A 'Mozilla/5.0' '<marketplace video-detail URL>' | grep -o 'og:video:url[^,]*'`

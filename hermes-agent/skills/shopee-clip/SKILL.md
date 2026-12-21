@@ -41,9 +41,9 @@ on a face.
    (no caption = a returning shot until `status` says otherwise).
    Resume the job that message is about (a reply with a video, a ✅/🔁 tap, "ต่อ"), not from memory.
    After a context loss continue from the row's `last` + the workdir, never `session_search`.
-   Duplicate check: `grep -i "<most specific type noun>" /opt/data/clips/logs/clip-log.jsonl` (exit 1 = none, no
-   `2>/dev/null`), then the BRAND; a hit is confirmed with Fix before any spend (may ride on the ⚠️ line); not a
-   duplicate: `references/run-mode-gates.md` → Duplicate order.
+   Duplicate check: `grep -i '"product": "[^"]*<most specific type noun>' /opt/data/clips/logs/clip-log.jsonl` (exit 1 =
+   none, no `2>/dev/null`), then the BRAND the same way; a hit is confirmed with Fix before any spend
+   (may ride on the ⚠️ line); not a duplicate: `references/run-mode-gates.md` → Duplicate order.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
    `clipjob.py note <job> "<done; next>"` after the photo and the board (🎬: `new` here instead). `intake` reads his own
    order message and prints the mode and length it settles.
@@ -76,9 +76,9 @@ on a face.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
-   Wait for approval (standing gate; "don't ask me" does not waive it): `clipjob.py board <job> --check` (fix what it
-   refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags (EVERY board) → send it as its
-   own message (`S/send_status.py`) → `--check` again → ONE `clarify` = its `approval_question`, char for char
+   Wait for approval (standing; "don't ask me" never waives it): `clipjob.py board <job> --check` (fix what it
+   refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone
+   (`S/send_status.py`) → `--check` again → ONE `clarify` = `approval_question` verbatim
    (`command-gotchas.md` → Board order).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** name it

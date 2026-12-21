@@ -2311,9 +2311,19 @@ def test_board_check_runs_before_the_send_and_needs_a_mode(tmp_path, monkeypatch
     assert not cj.load("c-1").get("board")                       # a check never stamps
     (wd / "board.txt").write_text(BOARD_OK, encoding="utf-8")
     assert cj.main(["board", "c-1", "--check", "--mode", "presenter"]) == 0
+    nxt = json.loads(capsys.readouterr().out)["next"]          # 12-20: the old text said send, then stamp
+    assert nxt.index("--hook-id") < nxt.index("send the board")
     assert cj.main(["board", "c-1", "--hook-id", "fashion-4"]) == 0
+    assert "send the board" in json.loads(capsys.readouterr().out)["next"]
     j = cj.load("c-1")
     assert j["mode"] == "presenter" and j["board"]["hook_id"] == "fashion-4"
+
+
+def test_take_file_keeps_a_file_already_at_its_place(tmp_path):
+    """12-20: ingest of a file already in the workdir died on shutil.SameFileError."""
+    f = tmp_path / "shot1_raw.mp4"; f.write_bytes(b"not a video")
+    cj.take_file(str(f), str(f))
+    assert f.read_bytes() == b"not a video"
 
 
 def _board(line, secs="8", name="น้องพีช"):

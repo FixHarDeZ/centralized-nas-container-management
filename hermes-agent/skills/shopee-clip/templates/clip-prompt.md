@@ -89,7 +89,10 @@ Google's Veo guide: never write "no" / "don't" — the model reads `NO power str
 of 12-09/10 carried ~35 negations each. In the spec (set, product, actions, extra) say what IS in frame: `the table
 holds only her laptop and a coffee cup` (not `NO power strip, NO cables`), `the two orange buttons face the camera`
 (not `NEVER make the buttons blue or red`), `she holds it upright, silver chuck at the top` (not `NEVER upside down`).
-Keep a negation only where nothing positive says it (the ON-SCREEN TEXT block, the price rule). `shots` warns past 6
+Keep a negation only where nothing positive says it (the ON-SCREEN TEXT block, the price rule). For a store set the
+blank-sign clause already ships in every shot through the baked `Rules baked in:` line — do not repeat it in the spec's
+`set`; that redundant copy is the first negation to drop when `shots` warns past 6, and the protection itself stays in
+the baked line. `shots` warns past 6
 negations in a shot's spec text; a retake after a defect rewrites the beat positively, it does not stack a `NEVER`.
 
 ## Variant: mechanism-driven products (pest control, cleaners, repair gels)

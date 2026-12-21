@@ -6,6 +6,12 @@
 ## Intake and board
 - **Duplicate check:** match the `"product"` field, not the whole row (a plain grep also hits YouTube `watch?v=` URLs in
   `notes`): `grep -i '"product": "[^"]*<type noun>' /opt/data/clips/logs/clip-log.jsonl`.
+- **Custom hook (IU 12-20):** `pick-hook` ignores product type (a multiplayer hook on a single-player game). Do not force it: write
+  a line for this product and stamp it `custom-<slug>-N` with the same `--hook-id` flag. `vofit` counts characters: a 10 s shot
+  needs 95–120 (the last shot 95–115), 8 s = 76–96 / 76–92 — run it, do not count by eye.
+- **📝 files (IU 12-20):** `ready` refuses a shot still `pending` (only `ingest` moves it to `submitted`), so a file already on
+  disk, an older job's too, goes through `ingest` first. A cancelled job cannot be reopened (`reopen` = delivered jobs only):
+  a re-run is a new job with its own board approval, even when Fix approved the same board.
 - **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one.
 - **Two clips at once (Fix 2026-12-20, 📝 first):** an order behind ONE open job starts as soon as that job waits on Fix or on
   the AI upscale; a third one queues. `intake`, `pack`, `wait` and `ingest` say so in `next` (`START the next order now`).
@@ -30,7 +36,7 @@
   typed Lite (then 8 s a shot).
 - **Board order (12-18/19):** (a) `board <job> --check --mode … [--model …]` with the SAME flags you will stamp with;
   (b) `board <job> --hook-id <id>` + those flags must succeed BEFORE the send (a board sent first and refused at the stamp
-  went out unstamped); (c) send it: `S/send_status.py "$(cat board.txt)"`; (d) run `--check` again and copy its CURRENT
+  went out unstamped; until 12-21 `--check`'s own `next` printed send-then-stamp, now it prints stamp first); (c) send it: `S/send_status.py "$(cat board.txt)"`; (d) run `--check` again and copy its CURRENT
   `approval_question` + choices (the text changes with the stamp and the model). Gate refuses it → `--check` once more, paste
   the new one, send once more; still refused = send the question as a plain message, end the turn, wait. Never improvise one.
   A `warning` in the check output is a fix to make before the send, not a note.
@@ -110,8 +116,11 @@
 - **`ขนาดสินค้าเปลี่ยนในช็อต ×N` on his own 📝 file is a note** (12-20): `wait` and `clarify` refuse it as a question (markura-blower:
   66 min of waiting on a wrong number). Look at the frames, go on; a size that really moves = one line on deliver `--notes`.
   A jump now needs a second read by vision and both sides of the product growing.
-- Right after `ingest`, `ready` and `assemble-check` refuse while the AI upscale runs: start `clipjob.py ai-wait <job>`
-  as a background terminal job with `notify_on_complete` and end the turn.
+- `ready` does NOT wait for the AI upscale: ingest's `next` marks `file` usable now, and `ready` runs while it still
+  goes — but its ASR under that contention takes minutes, so run it with `timeout 600` (a 180 s run dies mid-ASR and
+  reads as a hang). Only when EVERY shot is approved, start `clipjob.py ai-wait <job>` in the background with
+  `notify_on_complete` and end the turn (ingest's `next` says so); the post chain, `assemble-check` included, runs
+  when it exits.
 - **Quote every `ready` value with a space:** `--frame "flag:logo" --identity "drift:acer logo missing in tiles 2-7"`;
   unquoted words exit 2 before any gate runs.
 - `nohup` / `&` wrappers are refused by the terminal tool: foreground with `timeout`, or
