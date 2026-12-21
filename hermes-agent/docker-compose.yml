@@ -14,6 +14,11 @@ services:
       - HERMES_GID=${HERMES_GID:-100}
       - HERMES_HOME=/opt/data
       - TELEGRAM_BOT_TOKEN=${HERMES_TELEGRAM_BOT_TOKEN}
+      # antigravity-subscription-directsdk 1.0.35 spawns agy with `--agent hermes-inference-backend`
+      # by default. On agy 1.6.x every custom-agent call answers 429 RESOURCE_EXHAUSTED (agy retries
+      # 8x, ~130 s) while the same call without --agent succeeds in 7 s and `agy usage` shows quota
+      # left (2026-12-21). agy >= 1.5.17 also bills custom agents at 4x quota (upstream #94).
+      - ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1
     volumes:
       - hermes_agent_data:/opt/data
     labels:

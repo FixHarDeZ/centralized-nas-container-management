@@ -4693,3 +4693,18 @@ move away from — the first 🧑 board after the sync would have been the same 
   (`ดันเข้า` in 7/8 recipes) / `ถอยออก` may add a "ขนาดสินค้าเปลี่ยนในช็อต" note on 🤖 shots. **Watch** — if it shows up on
   recipe shots, exempt the jump when the shot's `camera` has ดันเข้า/ถอยออก (keep the absolute size vs face check).
 Tests: Mac 1203 passed / 32 skipped.
+
+## 2026-12-21 (5) 🛠 — Antigravity fallback: every call 429 since 12-19 = the plugin's custom agent, not quota (compose env, NOT deployed yet)
+Fix: «sdk ของ antigravity ต้อง update อะไรไหม … สลับ model แล้วเดี๋ยวนี้ใช้ไม่เคยได้เลย». agent.log: every gemini turn since
+12-19 13:00 = `RESOURCE_EXHAUSTED (code 429)` → fallback (12-08..12-18 worked, many turns/day). `agy usage` now: Gemini 5h 100 %,
+weekly 65 % → not quota. agy on the volume is **1.6.1** (was 1.5.26 at install 12-08, file dated 12-19 08:46).
+- Repro in the container, same token, isolated HOME like the plugin: `agy --print … --model gemini-4-neon --effort low` = ok in
+  7 s; the same + `--agent hermes-inference-backend` (the plugin's agent.md) = 429 ×8 retries, ERROR after 130 s. A one-off
+  `hermes chat --provider antigravity-subscription-directsdk` (served by the running gateway) = 429 after 160 s then mimo.
+- Plugin 1.0.35 (pin `6e46b46`) passes `--agent` by default on agy >= 1.5.16. Upstream 1.0.36 made it opt-in (#94: agy >= 1.5.17
+  bills custom agents at 4x quota) and **deprecated the provider** (#95). Kept the pin; compose sets
+  `ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1` on hermes-gateway (the plugin reads it per spawn).
+- **Not deployed**: 2 open jobs (doudou-cabinet-12, mali-diaper-24 AI upscale) — recreate would kill the upscale. IU runs on
+  Claude Haiku now (Fix's /model), so gemini is not in the live path. Deploy `./scripts/deploy.sh -s hermes-agent -y` when
+  `clipjob.py status` shows no open job, then verify: one-off `hermes chat --provider antigravity-subscription-directsdk -m
+  gemini-4-neon -q ok` → agent.log `API call #1: model=gemini-4-neon` (not mimo).

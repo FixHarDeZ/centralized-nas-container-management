@@ -98,3 +98,7 @@ once as the gateway user (`hermes`, HOME `/opt/data`; token `~/.gemini/antigravi
 Plugins live in `/opt/data/plugins/`; a new provider plugin is picked up on first use without a gateway restart.
 Check the chain with `hermes fallback check --live`, and confirm a real answer by `model=` in `agent.log`.
 Caveats: Google restricts third-party use of personal Antigravity OAuth, and the token carries `cloud-platform` scope.
+The plugin is pinned at 1.0.35 (upstream deprecated the provider in 1.0.36). Compose sets
+`ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1`: with its default `--agent hermes-inference-backend`, agy 1.6.x answers every
+call with 429 `RESOURCE_EXHAUSTED` (8 retries, ~130 s) while quota is left, and agy >= 1.5.17 bills custom agents at 4x.
+A 429 with `agy usage` showing quota = reproduce with and without `--agent` before blaming quota.
