@@ -4652,7 +4652,32 @@ twin names the open partner. Checked: no dedupe on product/link in check_deliver
 `timeout 3600` / `560` while the upscale runs (a 124 is no failed shot) → command-gotchas (router at budget). Re-pulled to record
 `.pulled`, clone reset clean. Dry run `make hermes-skills ARGS=-n` before that re-pull: NAS tests 1216 passed / 10 skipped, the
 only refusal was that new SKILL.md line; the other 3 pulled files pass via `.pulled`. Mac 1194 passed / 32 skipped.
-**Pending: sync** when no job is open (`clipjob.py status` as its own step, then `make hermes-skills`). Live = `e21a479` still.
+**Synced** with (3) below at 12:3x (`4bb432f`).
 **Watch (overlap):** a 🎬 twin's download / windows.py / build will now often run during the 🧑's AI upscale (12-20 design
 allows it; heavylock covers whisper + builds); check heavy-log for a `start` with no `end` on the first twin.
 **Watch:** first 🎬+🧑 tap / order: twin made, 📥 line, the 🎬 starting on the `START` line while Fix renders 📝, a 🎬 twin cancelled for footage.
+
+## 2026-12-21 (3) 🛠 — story recipes + camera + post-trick line on 🧑/✋ boards (`4bb432f1`) · LIVE with (2) at `4bb432f`
+Fix: «ถ้าอยากให้ storyboard มีความสร้างสรรขึ้น ไม่ใช่แค่ถือสินค้าพูดเฉยๆทำได้ไหม». Read 25 recent boards: almost every 🧑 board =
+one static shot, product in hand from frame 1, «ทำหน้าลังเลถามคนดู → หัน/เอียงโชว์ → ยิ้ม». The product rules that cause it stay
+(pick-up = wrong product 3/4, Lite contact moves 4/4 wrong, back flip tumbles). Asked Fix: he picked **all four** — camera + set +
+acting, a rotating recipe set, 🧑 + 📦 insert, post tricks — and **IU picks on the board** (no question; ✏️ to change).
+Built (1, 2, 4 of those; the 📦 insert NOT yet):
+- `scripts/recipe.py`: rc-0 classic · rc-1 ก่อน/หลัง · rc-2 เดินคุยแบบวล็อก · rc-3 ใช้งานจริงกลางกิจกรรม · rc-4 ค้นพบฟีเจอร์ ·
+  rc-5 3 เหตุผลนับนิ้ว · rc-6 POV เล่าให้เพื่อน · rc-7 ✋ POV มือ. Closed camera list (`นิ่ง ดันเข้า ถอยออก เดินตาม แพนตาม
+  สไลด์ข้าง มุมต่ำ มุมสูง มือถือ`), no orbit (shows the back), ✋ = no walking / low angle.
+- `clipjob.py pick-recipe <job>` (LRU, never one of the last 3 boards); `board --check` + stamp `--recipe rc-N` refuse a board
+  without the 🎨 line, a shot line without `กล้อง:`, an all-static board, no `✂️ ตัดต่อ:` line, the stock ลังเล opener under any
+  recipe but rc-0, a recipe of the wrong mode or of the last 3 boards (`RECIPE_OK=1` = Fix asked). Stored on `board.recipe(s)` and
+  the clip-log row `recipe` (`perf.py report --by recipe` later).
+- shots.json `camera` per shot, required once the board has a recipe → prompt `Camera: …` line (shotbuild).
+- askgate kind `recipe`: a recipe question to Fix is refused. liftrule / storyboard hints no longer prescribe ลังเล → โชว์ → ยิ้ม.
+- ✂️ line → `autogfx --punch-at` / `--product-sticker --sticker-at` / number pills (presenter-graphics.md).
+- Replay 30 real boards: appending `กล้อง:` changes no VO parse; the stock opener matches 9 (real use beats like the blower /
+  wrench pass). Router 15,338 B (send_status + production-fallback notes moved to command-gotchas).
+Tests: Mac 1202 passed / 32 skipped; NAS sync gate 1224 passed / 10 skipped. No open job at the sync; NAS clone clean.
+**Not built (Fix picked it, next):** (a) 🧑 + 📦 insert shot in one job — per-shot kind needs exemptions in startframe /
+`reserve --chips`, hands ledger, LOCATION vs STAGE, character chip; no speech in it (pill + music, ≤4 s, Omni only; skip on
+Lite 8 s); (b) split-screen ก่อน/หลัง in post (does not exist; 9:16 halves face + product, needs graphics_layer bands).
+**Watch:** first recipe board (does IU write the beats or rename the classic?), camera moves on Lite with a held product
+(unproven: drift / size jump), `pick-recipe` on ✋, first ✏️ recipe change from Fix, first twin order.
