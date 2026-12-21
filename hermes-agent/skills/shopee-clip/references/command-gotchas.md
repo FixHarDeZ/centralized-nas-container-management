@@ -17,6 +17,8 @@
   («ทำอันนี้ ยกเลิกงานเก่า» = `cancel <old job> --reason …`), never by IU deciding alone.
 - **🧑 `presenter` field (IU 12-21):** paste the character's recorded look word for word from the `shots` gate message (a
   generic look is refused: it draws a stranger). A listing that gives only a volume (4 ลิตร) = `size --unknown "<why>"`.
+- **`production <job> prompt|auto`** never takes `fallback`: that locks out `auto` for the job.
+- **`S/send_status.py`** posts its FIRST argument as is (no flags, never `--help`).
 - **Intake sheet:** the vision pass on `intake_images.py`'s `sheet` key takes `question=` only (`prompt=` is ignored); a
   guessed path burns a slot.
 - **🎬 + 🧑 from one order (Fix 2026-12-21):** his Q1 tap «🎬+🧑 ทั้งสองแบบ» = `clipjob.py twin <job>`; an order that names

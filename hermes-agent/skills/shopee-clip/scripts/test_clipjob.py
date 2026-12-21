@@ -44,8 +44,10 @@ POSTER = b"\xff\xd8\xff\xfe\x00\x40poster-cover v2 spec=/elsewhere|hero=file:ref
 # a 🧑/✋ prompt passes handsrule only with its hand ledger (yuedpao-cardigan-2026); test_handsrule covers the rules
 LEDGER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, nothing floats in mid-air.\n"
           "Beat 1 hands: left = holds the product; right = free, points at it; products = product in left\n")
-BOARD_OK = ("😣 ปัญหาลูกค้า: อากาศเย็นแล้วไม่มีเสื้อคลุมบางๆ ใส่\n"
-            "1. [P 8 วิ] ถือโชว์ — พากย์: \"" + "ก" * 84 + "\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ\n")
+RECIPE_LINES = "🎨 สูตร: ก่อน/หลัง ในช็อตเดียว (rc-1)\n✂️ ตัดต่อ: ซูมกระแทกตอนเห็นผลลัพธ์ @5\n"     # recipe.py, Fix 12-21
+BOARD_OK = ("😣 ปัญหาลูกค้า: อากาศเย็นแล้วไม่มีเสื้อคลุมบางๆ ใส่\n" + RECIPE_LINES +
+            "1. [P 8 วิ] ถือโชว์ — พากย์: \"" + "ก" * 84 + "\" — มือ: ซ้าย ถือสินค้า / ขวา ชี้สินค้า · สินค้า มือซ้ายจนจบ"
+            " — กล้อง: มุมสูง → ดันเข้า\n")
 
 
 def job(shots=3, mode="presenter", prod=None):
@@ -1979,8 +1981,9 @@ def test_board_needs_the_hook_id_and_keeps_every_boarded_hook(tmp_path, monkeypa
     assert cj.main(["board", "h-1"]) == 1
     assert "--hook-id" in capsys.readouterr().err
     assert cj.main(["board", "h-1", "--hook-id", "เบื่อเกม"]) == 1           # an id, not the line
-    assert cj.main(["board", "h-1", "--hook-id", "game-2"]) == 0
-    assert cj.main(["board", "h-1", "--hook-id", "custom-metroid-1"]) == 0   # Fix rewrote the hook: v2 board
+    assert cj.main(["board", "h-1", "--hook-id", "game-2"]) == 1 and "pick-recipe" in capsys.readouterr().err
+    assert cj.main(["board", "h-1", "--hook-id", "game-2", "--recipe", "rc-1"]) == 0
+    assert cj.main(["board", "h-1", "--hook-id", "custom-metroid-1", "--recipe", "rc-1"]) == 0   # Fix rewrote the hook: v2 board
     b = cj.load("h-1")["board"]
     assert b["hook_id"] == "custom-metroid-1"
     assert [h["id"] for h in b["hooks"]] == ["game-2", "custom-metroid-1"]   # the first pick still counts as used
@@ -2310,10 +2313,10 @@ def test_board_check_runs_before_the_send_and_needs_a_mode(tmp_path, monkeypatch
     assert cj.main(["board", "c-1", "--check", "--mode", "presenter"]) == 1 and "มือ:" in capsys.readouterr().err
     assert not cj.load("c-1").get("board")                       # a check never stamps
     (wd / "board.txt").write_text(BOARD_OK, encoding="utf-8")
-    assert cj.main(["board", "c-1", "--check", "--mode", "presenter"]) == 0
+    assert cj.main(["board", "c-1", "--check", "--mode", "presenter", "--recipe", "rc-1"]) == 0
     nxt = json.loads(capsys.readouterr().out)["next"]          # 12-20: the old text said send, then stamp
-    assert nxt.index("--hook-id") < nxt.index("send the board")
-    assert cj.main(["board", "c-1", "--hook-id", "fashion-4"]) == 0
+    assert nxt.index("--hook-id") < nxt.index("send the board") and "--recipe included" in nxt
+    assert cj.main(["board", "c-1", "--hook-id", "fashion-4", "--recipe", "rc-1"]) == 0
     assert "send the board" in json.loads(capsys.readouterr().out)["next"]
     j = cj.load("c-1")
     assert j["mode"] == "presenter" and j["board"]["hook_id"] == "fashion-4"
@@ -2327,8 +2330,8 @@ def test_take_file_keeps_a_file_already_at_its_place(tmp_path):
 
 
 def _board(line, secs="8", name="น้องพีช"):
-    return (f"🎬 Storyboard: Wipes · 8 วิ · presenter {name}\n😣 ปัญหาลูกค้า: เบาะหนังหมอง\n"
-            f"1. [P {secs} วิ] {name}ถือแพ็ก 21.5 นิ้ว — พากย์: \"{line}\" — มือ: ซ้าย ถือแพ็ก / ขวา ว่าง · สินค้า มือซ้ายจนจบ — กราฟิก: pill \"Leather Care\"\n"
+    return (f"🎬 Storyboard: Wipes · 8 วิ · presenter {name}\n😣 ปัญหาลูกค้า: เบาะหนังหมอง\n" + RECIPE_LINES +
+            f"1. [P {secs} วิ] {name}ถือแพ็ก 21.5 นิ้ว — พากย์: \"{line}\" — มือ: ซ้าย ถือแพ็ก / ขวา ว่าง · สินค้า มือซ้ายจนจบ — กราฟิก: pill \"Leather Care\" — กล้อง: ดันเข้า\n"
             "📌 แบรนด์เดียวกันวันนี้: ทิชชู่เช็ดครัว (น้องคิม)\n")
 
 
@@ -2343,12 +2346,12 @@ def test_a_board_line_that_does_not_fill_its_shot_is_refused(tmp_path, monkeypat
     assert cj.main(["intake", "v-1", "--product", "Wipes", "--mode", "presenter", "--workdir", str(wd)]) == 0
     (wd / "board.txt").write_text(_board(real), encoding="utf-8")
     for args in (["--check"], ["--hook-id", "home-2"]):
-        assert cj.main(["board", "v-1", *args]) == 1 and "66 chars is too short for 8 s (fits 76-92" in capsys.readouterr().err
+        assert cj.main(["board", "v-1", *args, "--recipe", "rc-1"]) == 1 and "66 chars is too short for 8 s (fits 76-92" in capsys.readouterr().err
     monkeypatch.setenv("VO_SHORT_OK", "1")
-    assert cj.main(["board", "v-1", "--check"]) == 0
+    assert cj.main(["board", "v-1", "--check", "--recipe", "rc-1"]) == 0
     monkeypatch.delenv("VO_SHORT_OK"); (wd / "board.txt").write_text(_board("ก" * 84), encoding="utf-8")
     capsys.readouterr()
-    assert cj.main(["board", "v-1", "--check"]) == 0 and '"fits": "76-92"' in capsys.readouterr().out
+    assert cj.main(["board", "v-1", "--check", "--recipe", "rc-1"]) == 0 and '"fits": "76-92"' in capsys.readouterr().out
 
 
 def test_the_face_on_the_board_is_the_face_of_the_clip(tmp_path, monkeypatch):

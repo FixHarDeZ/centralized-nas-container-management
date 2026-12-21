@@ -2509,7 +2509,7 @@ def need_flow(j):
         raise Refused(f"mode {j['mode']} has no Flow shots")
 
 
-INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin")
+INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin", "pick-recipe")
 
 
 def intake_job(job, product, link="", mode=None, workdir=None):
@@ -4245,6 +4245,35 @@ def squat_model_check(j, k):
                       f"clipjob.py model {j['job']} lite")
 
 
+def recipe_uses(exclude=None):
+    """[(iso time, recipe id)] of every board stamped with --recipe (another job's only when `exclude` names this one)."""
+    out = []
+    for p in glob.glob(os.path.join(DIR, "*.json")):
+        o = read_dict(p)
+        if o.get("job") and o["job"] != exclude:
+            out += [(r["at"], r["id"]) for r in (o.get("board") or {}).get("recipes") or [] if r.get("at") and r.get("id")]
+    return out
+
+
+def recipe_board_check(j, rid):
+    """🧑 / ✋ board: a story recipe, a camera move on every shot line, a post-trick line (recipe.py, Fix 2026-12-21:
+    «อยากให้ storyboard มีความสร้างสรรค์ขึ้น ไม่ใช่แค่ถือสินค้าพูดเฉยๆ», IU picks, no question)."""
+    if j.get("mode") not in HANDS_MODES:
+        return
+    path = os.path.join(j["workdir"], "board.txt")
+    if not os.path.exists(path):
+        return
+    import recipe
+    with open(path, encoding="utf-8") as f:
+        text = f.read()
+    _, recent = recipe.pick(j["mode"], recipe_uses(exclude=j["job"]))
+    probs = recipe.board_problems(text, rid, j["mode"], () if os.environ.get(recipe.OVERRIDE) else recent)
+    if os.environ.get(recipe.OVERRIDE):
+        probs = [p for p in probs if "every shot is" not in p]
+    if probs:
+        raise Refused(f"{path}: " + "; ".join(probs) + ". Fix the board (templates/storyboard.md → Recipe), then run board again")
+
+
 def hook_board_check(j, hook_id=""):
     """Product hooks open on the buyer's problem (hookrule.py, Fix 2026-12-12): a `😣 ปัญหาลูกค้า:` line on the board,
     no personal-use claim in any พากย์, no retired stock opener. Game / 🎬 footage boards are skipped."""
@@ -5384,6 +5413,10 @@ def cmd_shots(j, spec_path):
     written = dict(spec)                          # a `ring` in the read outline is not a part IU has to pose
     shape_probs, shape_note = spec_shape(j, spec)
     probs += shape_probs + particle_problems(j, spec)
+    if (j.get("board") or {}).get("recipe") and j["mode"] in HANDS_MODES:
+        probs += [f"shot {k}: no `camera` — copy the board's กล้อง: for this shot (recipe "
+                  f"{j['board']['recipe']}, Fix 12-21: not just standing and talking)"
+                  for k, sh in enumerate(spec.get("shots") or [], 1) if not str(sh.get("camera") or "").strip()]
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     if "real_size" not in j:
@@ -6232,7 +6265,7 @@ def cmd_deliver(j, a):
         row = {"date": dt.date.today().isoformat(), "product": j["product"], "category": a.category,
                "style": a.style or j["mode"], "character": j.get("character"),
                **({"cast": j["cast"]} if j.get("cast") else {}), "edit_id": edit_ids[-1] if edit_ids else None,
-               "sha256": digest, "hook_id": a.hook_id, "post_hook": a.post_hook.strip(),
+               "sha256": digest, "hook_id": a.hook_id, "recipe": (j.get("board") or {}).get("recipe"), "post_hook": a.post_hook.strip(),
                "comment": a.comment.strip(), "hashtags": a.hashtags,
                "duration_s": round(float(report.get("v_dur") or 0), 2),
                "credits": (0 if j["mode"] == "gameplay" else
@@ -6391,6 +6424,7 @@ def main(argv=None):
                    "1 cr/s) | omni720 (3 cr/s, only when Fix asked for 720p)")
     s = sub.add_parser("board"); s.add_argument("job")
     s.add_argument("--hook-id"); s.add_argument("--mode", choices=MODES)
+    s.add_argument("--recipe", help="🧑/✋: the story recipe on this board (`clipjob.py pick-recipe <job>`, recipe.py)")
     s.add_argument("--check", action="store_true")
     s.add_argument("--model", choices=sorted(MODEL_ARGS), help="omni = the order named Omni: use beats may stay on the "
                                                            "shot lines (Lite boards show hold-and-show)")
@@ -6468,6 +6502,8 @@ def main(argv=None):
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s.add_argument("--identity", help="📝 Flow job with refs: match | drift:<what>@<s> from the post sheet read")
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)
+    s = sub.add_parser("pick-recipe", help="🧑/✋: the story recipe for this board (IU picks, Fix 12-21)"); s.add_argument("job")
+    s.add_argument("--mode", choices=("presenter", "hands"))
     s = sub.add_parser("twin", help="Fix tapped 🎬+🧑 (or typed both): this intake job = 🧑, <job>-ft = its 🎬 twin, queued behind it")
     s.add_argument("job")
     s = sub.add_parser("to-presenter"); s.add_argument("job")
@@ -6622,6 +6658,18 @@ def main(argv=None):
                 nxt = f"{nxt}. {twin_next(j, twin)}"
                 j = load(j["job"])
             return out({**summary(j), **({"queued_behind": j["queued_behind"]} if ahead else {}), "next": nxt})
+        if a.cmd == "pick-recipe":
+            import recipe
+            j = load(a.job)
+            mode = a.mode or j.get("mode")
+            if mode not in HANDS_MODES:
+                raise Refused(f"recipes are for 🧑 / ✋ boards; {a.job} is {mode or 'mode-less'} (--mode presenter|hands)")
+            rid, recent = recipe.pick(mode, recipe_uses(exclude=j["job"]))
+            return out({**recipe.card(rid), "recent": recent,
+                        "next": f"write board.txt in this recipe: its `board_line` as is, its beats, `กล้อง: <move>` on every "
+                                f"shot line ({' / '.join(recipe.CAMERA)}), one `✂️ ตัดต่อ: <trick> @<วิ>` line; then `board "
+                                f"{a.job} --check --recipe {rid}` (same flag on the stamp) and `camera` per shot in shots.json. "
+                                "Never ask Fix which recipe: he changes it with ✏️ on the board"})
         if a.cmd == "twin":
             j = load(a.job)
             t = make_twin(j)
@@ -6639,6 +6687,7 @@ def main(argv=None):
                 board_hands_check(j)
                 lift_board_check(j)
                 hook_board_check(j, a.hook_id)
+                recipe_board_check(j, a.recipe)
                 lite_board_check(j, a.model)
                 showcase_board_check(j)
                 cast_board_check(j)
@@ -6663,6 +6712,8 @@ def main(argv=None):
                                                                  res.get("model_advice"))
                     photo_board_check(j, res); save(j)
                 return out({**res, "next": "stamp it first: clipjob.py board <job> --hook-id <id> with these same flags "
+                              + ("(--recipe included) " if j["mode"] in HANDS_MODES else "")
+                              + 
                               "(a refused stamp after the send = a board Fix has that was never checked)"
                             + (f" — {sh_next}" if sh_next else "")
                             + ", then send the board from board.txt, then `--check` again and ONE clarify = its "
@@ -6676,6 +6727,7 @@ def main(argv=None):
             board_hands_check(j)
             lift_board_check(j)
             hook_board_check(j, a.hook_id)
+            recipe_board_check(j, a.recipe)
             lite_board_check(j, a.model)
             showcase_board_check(j)
             cast_board_check(j)
@@ -6687,8 +6739,11 @@ def main(argv=None):
             hooks = [*((j.get("board") or {}).get("hooks") or []), {"id": a.hook_id, "at": t}]
             if j["mode"] in FLOW_MODES and "เกิน" in approval_question(j, a.model or (j.get("order") or {}).get("model"))["question"]:
                 j[OVER_TOLD_KEY] = f"{int(day_start(now(), credits_plan(credits_load())))}"     # reserve need not say it again
-            j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **({"advice": adv} if adv else {})}
-            log(j, f"board sent (hook {a.hook_id})")
+            rcp = {}
+            if a.recipe and j["mode"] in HANDS_MODES:
+                rcp = {"recipe": a.recipe, "recipes": [*((j.get("board") or {}).get("recipes") or []), {"id": a.recipe, "at": t}]}
+            j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **rcp, **({"advice": adv} if adv else {})}
+            log(j, f"board sent (hook {a.hook_id}" + (f", recipe {a.recipe})" if rcp else ")"))
             spec_scan(j); save(j)
             nxt = ("NOW send the board from board.txt as its own message (send_status.py), then one clarify with "
                    "`approval_question` as printed, then wait. "

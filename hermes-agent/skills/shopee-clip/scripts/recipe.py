@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Story recipes and camera moves for 🧑 / ✋ boards (Fix 2026-12-21: «อยากให้ storyboard มีความสร้างสรรค์ขึ้น ไม่ใช่แค่ถือ
+สินค้าพูดเฉยๆ»). Stdlib only.
+
+Why: 25 boards in a row (12-17..12-21) were one shot of "holds it from the first frame, looks unsure, turns it to the camera,
+smiles", a static camera. The gates that made the product draw right stay (in her hand from frame 1, no back flip, no
+contact move on Lite); what changes is the story, the camera and the acting, picked by IU (no question to Fix):
+
+  clipjob.py pick-recipe <job>          # least recently used recipe that fits the mode, not one of the last RECENT boards
+  board.txt: `🎨 สูตร: <name> (rc-N)`, every shot line `กล้อง: <move> [→ <move>]`, one `✂️ ตัดต่อ: …` line
+  clipjob.py board <job> --check --recipe rc-N … / board <job> --hook-id … --recipe rc-N
+  shots.json: every shot `"camera": "<the same Thai moves>"` -> a Camera line in the prompt
+
+A camera move never circles a hand-held product (an orbit shows its back: the flip that tumbled acer-predator-atlas 12-17)
+and never leaves the SET (shots chain from the last frame).
+"""
+import re
+
+OVERRIDE = "RECIPE_OK"        # Fix asked for this very recipe again / a static board
+RECENT = 3                    # a recipe on one of the last RECENT 🧑/✋ boards is not picked again
+
+# Thai label on the board -> the prompt words (shotbuild). Closed list: Flow draws these without touching the product.
+CAMERA = {
+    "นิ่ง": "a locked-off camera at her eye level",
+    "ดันเข้า": "the camera slowly pushes in toward her and the product",
+    "ถอยออก": "the camera slowly pulls back to reveal more of the set",
+    "เดินตาม": "a handheld tracking shot: the camera moves backward ahead of her as she walks toward it through the set",
+    "แพนตาม": "the camera pans smoothly to follow her",
+    "สไลด์ข้าง": "the camera slides slowly sideways past her (a lateral dolly), the product stays front-on",
+    "มุมต่ำ": "a low-angle shot looking up at her",
+    "มุมสูง": "a high-angle shot looking down at her and the product",
+    "มือถือ": "a casual, slightly handheld phone-camera feel at her eye level",
+}
+NO_FACE_OK = {"นิ่ง", "ดันเข้า", "ถอยออก", "แพนตาม", "สไลด์ข้าง", "มุมสูง", "มือถือ"}       # ✋: no face, no walking toward
+ORBIT_RE = re.compile(r"โคจร|หมุนรอบ|วนรอบ|360|orbit|circl|around (?:her|the product)", re.I)
+CAMERA_RE = re.compile(r"กล้อง\s*:\s*([^—·\n]+)")
+RECIPE_LINE_RE = re.compile(r"🎨\s*สูตร\s*:[^\n]*?\((rc-\d+)\)")
+CUT_LINE_RE = re.compile(r"✂️?\s*ตัดต่อ\s*:\s*\S")
+SHOT_RE = re.compile(r"^\s*\d+\.\s*\[", re.M)
+CLICHE_RE = re.compile(r"ทำหน้าลังเล(?:ถามคนดู)?[^—\n]{0,90}?(?:โชว์|เอียง|หัน[^—\n]{0,20}?กล้อง|ชู|ยิ้ม)")   # the stock opener
+
+# beats = what the shot line(s) do; every recipe keeps the product in her hand(s) from the first frame
+RECIPES = {
+    "rc-0": {"th": "ลังเล → โชว์ → ยิ้ม (คลาสสิก)", "modes": ("presenter",),
+             "beats": "ถือสินค้าตั้งแต่เฟรมแรก ทำหน้าลังเลถามคนดู → หันจุดเด่นเข้ากล้อง → ยิ้มมั่นใจ",
+             "camera": "นิ่ง → ดันเข้า", "cut": "ซูมกระแทกตอนหันจุดเด่น"},
+    "rc-1": {"th": "ก่อน/หลัง ในช็อตเดียว", "modes": ("presenter", "hands"),
+             "beats": "ปัญหาเห็นได้ในฉากจริง (ของเลอะ/รก/ร้อน/แบตหมด) หน้าหงุดหงิด สินค้าอยู่ในมือแนบตัว → ใช้/โชว์จุดที่แก้ → ผลลัพธ์ หน้าโล่งใจ",
+             "camera": "มุมสูง → ดันเข้า", "cut": "ซูมกระแทกตอนเห็นผลลัพธ์ · สติกเกอร์ 'ก่อน'/'หลัง'"},
+    "rc-2": {"th": "เดินคุยแบบวล็อก", "modes": ("presenter",),
+             "beats": "เดินเข้าหากล้องในที่ที่ใช้สินค้าจริง (ร้าน/ออฟฟิศ/ทางเดิน) ถือสินค้าคุยเหมือนวล็อก → หยุด ยกจุดเด่นเข้ากล้อง",
+             "camera": "เดินตาม → นิ่ง", "cut": "ซูมกระแทกตอนหยุดเดิน"},
+    "rc-3": {"th": "ใช้งานจริงกลางกิจกรรม", "modes": ("presenter", "hands"),
+             "beats": "กำลังทำกิจกรรมที่สินค้าช่วย (ทำงาน/เดินทาง/ทำอาหาร/เล่นเกม) ใช้สินค้าตัวเดียว (Lite: ถือ/สวม/ใช้ตัวมันเอง) → หันมาเล่าจุดเด่น",
+             "camera": "สไลด์ข้าง → ดันเข้า", "cut": "สติกเกอร์ฟีเจอร์เด้งข้างสินค้า"},
+    "rc-4": {"th": "ค้นพบฟีเจอร์ (รีแอคชั่น)", "modes": ("presenter",),
+             "beats": "พูดกับคนดูอยู่แล้วชะงัก 'เดี๋ยวนะ' → ยกสินค้าเข้าใกล้กล้อง ตาโต → มืออีกข้างชี้จุดเด่น (มือที่ถือไม่ชี้)",
+             "camera": "นิ่ง → ดันเข้า", "cut": "ซูมกระแทกตอนตาโต · สติกเกอร์ฟีเจอร์"},
+    "rc-5": {"th": "3 เหตุผล นับนิ้ว", "modes": ("presenter",),
+             "beats": "มือหนึ่งถือสินค้าหันจุดเด่น อีกมือนับนิ้ว 1-2-3 ตามพากย์ทีละข้อ",
+             "camera": "มุมต่ำ → ดันเข้า", "cut": "pill เลข 1 / 2 / 3 ตามจังหวะนับ"},
+    "rc-6": {"th": "POV เล่าให้เพื่อนฟัง", "modes": ("presenter",),
+             "beats": "นั่งโต๊ะคาเฟ่/โซฟา คุยกับกล้องเหมือนเพื่อนนั่งตรงข้าม ยื่นสินค้าเข้าหากล้องให้ดู (ไม่มีคนอื่นในเฟรม)",
+             "camera": "มือถือ → ดันเข้า", "cut": "ซูมกระแทกตอนยื่นสินค้า"},
+    "rc-7": {"th": "POV มือ ใช้งานจริง", "modes": ("hands",),
+             "beats": "มุมมองคนใช้ เห็นแค่มือ ใช้สินค้ากับงานของมันในฉากจริง ทีละขั้น",
+             "camera": "มุมสูง → ดันเข้า", "cut": "สติกเกอร์ฟีเจอร์ทีละขั้น"},
+}
+
+
+def fits(rid, mode):
+    return rid in RECIPES and mode in RECIPES[rid]["modes"]
+
+
+def card(rid):
+    r = RECIPES[rid]
+    return {"id": rid, "name": r["th"], "beats": r["beats"], "camera": r["camera"], "cut": r["cut"],
+            "board_line": f"🎨 สูตร: {r['th']} ({rid})"}
+
+
+def pick(mode, uses):
+    """uses = [(iso time, recipe id)] of every stamped board. -> the least recently used recipe for `mode` outside the last
+    RECENT distinct ones (all used recently = the oldest)."""
+    pool = [r for r in RECIPES if fits(r, mode)]
+    seq = [rid for _, rid in sorted(uses) if rid in pool]
+    recent = []
+    for rid in reversed(seq):
+        if rid not in recent:
+            recent.append(rid)
+    recent = recent[:min(RECENT, max(1, len(pool) - 1))]
+    last = {rid: i for i, rid in enumerate(seq)}
+    cands = [r for r in pool if r not in recent] or pool
+    return sorted(cands, key=lambda r: (last.get(r, -1), int(r.split("-")[1])))[0], recent
+
+
+def camera_moves(text):
+    """'มุมสูง → ดันเข้า' -> (['มุมสูง', 'ดันเข้า'], [unknown words]). A label may carry a few words after it ('ดันเข้าช้าๆ')."""
+    labels, bad = [], []
+    for part in re.split(r"→|->|,|แล้ว", text):
+        p = part.strip()
+        if not p:
+            continue
+        hit = next((k for k in sorted(CAMERA, key=len, reverse=True) if p.startswith(k)), None)
+        (labels if hit else bad).append(hit or p)
+    return labels, bad
+
+
+def prompt_line(text):
+    labels, bad = camera_moves(text or "")
+    if bad or not labels:
+        return None
+    return "Camera: " + ", then ".join(CAMERA[k] for k in labels) + ". The product stays front-on to the camera the whole shot."
+
+
+def board_problems(text, rid, mode, recent=()):
+    """-> [reason] for a 🧑 / ✋ board.txt stamped with recipe `rid`."""
+    probs = []
+    if not rid:
+        return ["no recipe: run `clipjob.py pick-recipe <job>`, write the board in that recipe and pass the same --recipe to "
+                "`board --check` and the stamp"]
+    if rid not in RECIPES:
+        return [f"--recipe {rid}: unknown (rc-0 … rc-{len(RECIPES) - 1})"]
+    if not fits(rid, mode):
+        probs.append(f"{rid} ({RECIPES[rid]['th']}) is not a {mode} recipe: `clipjob.py pick-recipe <job>` picks one that is")
+    if rid in recent:
+        probs.append(f"{rid} ({RECIPES[rid]['th']}) was on one of the last {RECENT} boards: take the one `pick-recipe` prints "
+                     f"({OVERRIDE}=1 only when Fix asked for this recipe)")
+    m = RECIPE_LINE_RE.search(text)
+    if not m or m.group(1) != rid:
+        probs.append(f"the board has no `{card(rid)['board_line']}` line (Fix reads which recipe it is; ✏️ to change it)")
+    if not CUT_LINE_RE.search(text):
+        probs.append(f"no `✂️ ตัดต่อ: …` line: the post trick of this recipe ({RECIPES[rid]['cut']}), the second it lands "
+                     "(autogfx --punch-at / --sticker-at take it)")
+    shots = [ln for ln in text.splitlines() if SHOT_RE.match(ln)]
+    still = 0
+    for n, ln in enumerate(shots, 1):
+        cam = CAMERA_RE.search(ln)
+        if not cam:
+            probs.append(f"shot line {n} has no `กล้อง: <move>` ({' / '.join(CAMERA)}; e.g. `{RECIPES[rid]['camera']}`)")
+            continue
+        if ORBIT_RE.search(cam.group(1)):
+            probs.append(f"shot line {n} circles the product ({cam.group(1).strip()!r}): an orbit shows its back, Flow tumbles a "
+                         "hand-held product (acer-predator-atlas 12-17). Push in / slide sideways instead")
+            continue
+        labels, bad = camera_moves(cam.group(1))
+        if bad:
+            probs.append(f"shot line {n} camera {', '.join(map(repr, bad))}: not a move Flow is told how to do — use "
+                         f"{' / '.join(CAMERA)}")
+        if mode == "hands" and any(k not in NO_FACE_OK for k in labels):
+            probs.append(f"shot line {n}: {', '.join(k for k in labels if k not in NO_FACE_OK)} shows a person walking toward / "
+                         "looking at the camera, a ✋ clip shows no face")
+        if labels and set(labels) == {"นิ่ง"}:
+            still += 1
+    if shots and still == len(shots):
+        probs.append("every shot is `กล้อง: นิ่ง`: at least one move (Fix 12-21: not just standing and talking)")
+    if rid != "rc-0":
+        hit = next((n for n, ln in enumerate(shots, 1) if CLICHE_RE.search(ln)), None)
+        if hit:
+            probs.append(f"shot line {hit} is the classic ลังเล → โชว์ → ยิ้ม (rc-0), not {RECIPES[rid]['th']}: write its beats "
+                         f"({RECIPES[rid]['beats']})")
+    return probs

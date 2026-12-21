@@ -41,6 +41,8 @@ GO_RE = re.compile(r"ต่อ(?:เลย|ได้)?\s*(?:ไหม|มั้�
 CREDIT_RE = re.compile(r"วันนี้ใช้(?:ได้อีก|ครบแล้ว|เกินไปแล้ว)")        # clipjob.credit_head
 GEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen|ไม่ตรงกับ|เพี้ยน|failed|error|เครดิตอีก", re.I)
 
+# which story / recipe / concept the board takes: IU's pick (Fix 2026-12-21 «ไอยูเลือกเองบนบอร์ด»)
+RECIPE_Q_RE = re.compile(r"สูตร|แนว(?:เรื่อง|เล่า|คลิป)|คอนเซ็?ปต์|concept|recipe|rc-\d", re.I)
 REGEN_RE = re.compile(r"gen\s*ใหม่|เจนใหม่|🔁|regen", re.I)        # a button that renders again spends credits: his
 
 PIC = r"(?:รูป(?!แบบ)|ภาพ|การ์ด)"
@@ -120,6 +122,9 @@ def kind(text, choices):
         return "board"
     if len(choices) >= 2 and all(MODEL_RE.search(c) for c in choices) or not choices and MODEL_Q_RE.search(text):
         return "model"
+    if len(choices) >= 2 and RECIPE_Q_RE.search(text) and not any(BOARD_RE.search(c) for c in choices) \
+            and not {m for c in choices for m, rx in MODE_RE.items() if rx.search(c)}:
+        return "recipe"
     if len(choices) >= 2 and all(DRIVER_RE.search(c) for c in choices):
         return "driver"
     if len(choices) >= 2 and all(SECS_RE.search(c) for c in choices):
@@ -153,6 +158,9 @@ def verdict(k, ctx):
                 "12-19: asked again after «ใช้รูปนี้แหละ», he cancelled the job). Use it: "
                 f"`clipjob.py photo {job} --use <that picture>`, describe its outline part by part in `shape` / `product`, "
                 "run `shots`, go on")
+    if k == "recipe":
+        return (f"the story recipe is IU's pick (Fix 2026-12-21: «ไอยูเลือกเองบนบอร์ด»): `clipjob.py pick-recipe {job}`, write the "
+                "board in it with its 🎨 line; he changes it with ✏️ on the board question")
     if k == "letters":
         return "the choices came out as single letters: pass `choices` as a JSON list of strings, not one string"
     if k == "model":

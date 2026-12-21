@@ -30,8 +30,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   list (the item sits on a shelf, then appears in a hand with no transition) is refused even when the story is right.
   **The product is in her hand from the first frame; no หยิบขึ้นมา beat in a set full of its kind (Fix 2026-12-14).**
   `ยืนหน้าชั้นโน้ตบุ๊ก … แล้วหยิบเครื่องนี้ขึ้นมา` came back wrong on 3 of 4 takes (acer, msi ×2): the spot she lifted it from
-  still had a laptop, or one popped up in her hand; the clean one (dell) got a bare counter by luck. Write `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเลถามคนดู → หันจอ/เอียงโชว์ →
-  ยิ้ม`, `มือ: ซ้าย ถือ<สินค้า>` from beat 1 (the ledger then needs no resting place); the problem is her face and the พากย์,
+  still had a laptop, or one popped up in her hand; the clean one (dell) got a bare counter by luck. Write `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป` + the recipe's beats (→ Recipe),
+  `มือ: ซ้าย ถือ<สินค้า>` from beat 1 (the ledger then needs no resting place); the problem is her face and the พากย์,
   never an old one on the shelf. The shop itself may stay as the backdrop. A clip that needs the lift: `เคาน์เตอร์โล่ง มีเครื่องเดียว`. `board --check` refuses the line
   (`scripts/liftrule.py`), `shots` refuses the same beat in shots.json; `clip-prompt.md` → Lifting the product.
   **A product held in BOTH hands is never turned to its back on camera (Fix 2026-12-17).** acer-predator-atlas shot 2
@@ -154,6 +154,21 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   cover in Thai prose (`ชื่อเกมภาษาญี่ปุ่นสีเงิน` plus the Latin subtitle when the box prints one) and write the VO
   without the title (the wordmark is on the box in frame).
 
+## Recipe (🧑 / ✋, Fix 2026-12-21 «ไม่ใช่แค่ถือสินค้าพูดเฉยๆ», IU picks, never a question)
+25 boards in a row (12-17..12-21) were one static shot of "holds it, looks unsure, turns it to the camera, smiles". The
+product rules above stay; the story, the camera and the acting change, one recipe per board (`scripts/recipe.py`):
+1. `clipjob.py pick-recipe <job>` → the least recently used recipe for the mode, never one of the last 3 boards. Its card
+   gives `board_line` (paste as is), `beats` (the shape of the shot lines), `camera`, `cut`.
+2. Every shot line: `— กล้อง: <move> [→ <move>]` from the closed list (`นิ่ง` `ดันเข้า` `ถอยออก` `เดินตาม` `แพนตาม`
+   `สไลด์ข้าง` `มุมต่ำ` `มุมสูง` `มือถือ`); at least one shot moves; never an orbit (it shows the back: the flip rule);
+   walking stays inside the SET. ✋ = no `เดินตาม` / `มุมต่ำ` (no face).
+3. One `✂️ ตัดต่อ: <trick> @<วินาที>` line: the post trick (punch zoom, feature sticker, number pills) and when it lands.
+4. `board --check --recipe rc-N` and the stamp with the same flag; `shots.json` copies each shot's กล้อง: into `"camera"`
+   (`shots` refuses a missing one; it becomes the prompt's Camera line).
+5. Write the recipe's beats, not rc-0's ลังเล → โชว์ → ยิ้ม under another name (`board --check` refuses it). Lite rules
+   still hold: rc-3 "ใช้งานจริง" on Lite = the product used alone, no contact move. The ✏️ answer that changes the recipe =
+   a new board in his recipe (`RECIPE_OK=1` when he picked one of the last 3).
+
 ## Running an approved board
 - Each shot is its own independent generation (Settings: Video, Ingredients, 9:16, 720p, the shot's seconds, x1). Shot 2 onward starts from the previous shot's last frame (router step 6; `clipjob.py pack` sends that frame and `reserve` enforces the order). Repeat one continuity block (presenter look, backdrop, lighting) verbatim in every shot prompt.
 - Chips per shot type: `H` = product crops only. `P`/`R` = product crops plus the character. Re-attach before each submit, because the box clears its chips on submit.
@@ -188,10 +203,12 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ## Format sent to Fix (Telegram text, then STOP and wait)
 ```
 🎬 Storyboard: <product> · <N> วิ · presenter <character>
+🎨 สูตร: <recipe name> (rc-N)
 แหล่งไอเดีย: รูป 2 (ก่อน-หลัง), รูป 7 (วิธีใช้ 4 ขั้น)
 
-1. [P 4 วิ] <action> — พากย์: "..." — มือ: ซ้าย ถือ<…> / ขวา ว่าง→ชี้จุดเด่น · สินค้า มือซ้ายจนจบ — กราฟิก: pill "..."
-2. [H 4 วิ] <action> — (ไม่มีเสียงพูด) — มือ: ซ้าย <…> / ขวา <…> · สินค้า <…> — กราฟิก: zoom ...
+1. [P 4 วิ] <action> — พากย์: "..." — มือ: ซ้าย ถือ<…> / ขวา ว่าง→ชี้จุดเด่น · สินค้า มือซ้ายจนจบ — กราฟิก: pill "..." — กล้อง: มุมสูง → ดันเข้า
+2. [H 4 วิ] <action> — (ไม่มีเสียงพูด) — มือ: ซ้าย <…> / ขวา <…> · สินค้า <…> — กราฟิก: zoom ... — กล้อง: สไลด์ข้าง
+✂️ ตัดต่อ: ซูมกระแทกตอนเห็นผลลัพธ์ @5 · สติกเกอร์ฟีเจอร์ @6.5
 3. ...
 
 📊 สรุป: <N> ช็อต · รวม <T> วิ

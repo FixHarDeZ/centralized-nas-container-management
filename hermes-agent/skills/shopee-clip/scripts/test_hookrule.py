@@ -14,7 +14,8 @@ PROBLEM = "😣 ปัญหาลูกค้า: พกเครื่อง�
 
 
 def board(vo, problem=PROBLEM):
-    return problem + f'1. [P 8 วิ] ยกกระเป๋าโชว์ — พากย์: "{vo}" — มือ: ซ้าย ถือ / ขวา ชี้ · สินค้า มือซ้ายจนจบ\n'
+    return (problem + "🎨 สูตร: ก่อน/หลัง ในช็อตเดียว (rc-1)\n✂️ ตัดต่อ: ซูมกระแทก @5\n"
+            + f'1. [P 8 วิ] ยกกระเป๋าโชว์ — พากย์: "{vo}" — มือ: ซ้าย ถือ / ขวา ชี้ · สินค้า มือซ้ายจนจบ — กล้อง: ดันเข้า\n')
 
 
 def test_fixs_two_quotes_are_refused():
@@ -69,11 +70,11 @@ def test_board_stamp_refuses_a_retired_opener(tmp_path, monkeypatch, capsys):
     assert cj.main(["intake", "h-1", "--product", "Zentor กระเป๋าช่างคาดเอว", "--mode", "presenter"]) == 0
     wd = pathlib.Path(cj.load("h-1")["workdir"]); wd.mkdir(parents=True, exist_ok=True)
     (wd / "board.txt").write_text(board("ของที่ใช้ทุกวันจริงๆ มีไม่กี่ชิ้น กระเป๋าใบนี้"), encoding="utf-8")
-    assert cj.main(["board", "h-1", "--check"]) == 1 and "personal-use" in capsys.readouterr().err
-    assert cj.main(["board", "h-1", "--hook-id", "gadget-6"]) == 1
+    assert cj.main(["board", "h-1", "--check", "--recipe", "rc-1"]) == 1 and "personal-use" in capsys.readouterr().err
+    assert cj.main(["board", "h-1", "--hook-id", "gadget-6", "--recipe", "rc-1"]) == 1
     assert not cj.load("h-1").get("board")
     (wd / "board.txt").write_text(board("พกเครื่องมือช่างลำบาก หาของไม่เจออยู่ไหม กระเป๋าใบนี้"), encoding="utf-8")
-    assert cj.main(["board", "h-1", "--check"]) == 0
+    assert cj.main(["board", "h-1", "--check", "--recipe", "rc-1"]) == 0
     monkeypatch.setenv("CLIPJOB_HOOK_OK", "1")
     (wd / "board.txt").write_text(board("ของที่ใช้ทุกวันจริงๆ มีไม่กี่ชิ้น"), encoding="utf-8")
-    assert cj.main(["board", "h-1", "--check"]) == 0
+    assert cj.main(["board", "h-1", "--check", "--recipe", "rc-1"]) == 0

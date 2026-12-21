@@ -23,6 +23,7 @@ shots.json:
     {"actions": ["(0-2 วิ) … holds it beside her cheek, at shoulder height, front side to the camera", "(2-4 วิ) …"],
      "hands": ["left = …; right = …; products = …", "…"],          # one per action (🧑/✋)
      "vo": "the Thai line, spoken in this shot",                     # 🧑 only
+     "camera": "มุมสูง → ดันเข้า",                                  # 🧑/✋ on a recipe board: the board's กล้อง: (recipe.py)
      "extra": ["optional extra lines for this shot only"]}
   ]
 }
@@ -40,6 +41,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import liftrule  # noqa: E402
+import recipe  # noqa: E402
 import literule  # noqa: E402
 import showcase  # noqa: E402
 import toolshape  # noqa: E402
@@ -227,6 +229,11 @@ def spec_problems(spec, mode, n_shots):
             probs.append(f"shot {k}: {len(s.get('hands') or [])} hand row(s) for {len(acts)} action(s)")
         if mode == "presenter" and not str(s.get("vo") or "").strip():
             probs.append(f"shot {k}: 🧑 shot needs `vo`")
+        if s.get("camera") and not recipe.prompt_line(s["camera"]):
+            probs.append(f"shot {k}: camera {s['camera']!r} — Thai moves from the closed list only ({' / '.join(recipe.CAMERA)}), "
+                         "the same as the board's กล้อง:")
+        elif s.get("camera") and recipe.ORBIT_RE.search(str(s["camera"])):
+            probs.append(f"shot {k}: camera circles the product — an orbit shows its back")
         if mode != "presenter" and s.get("vo"):
             probs.append(f"shot {k}: `vo` in a {mode} shot — 📦/✋ VO is added in post (product_build)")
     return probs
@@ -263,9 +270,10 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     # 📦: its own card; the 🧑 one asks for soft light, a smile and the product held up (baseus, remax 12-19)
     style, close = ((b["show"], [STAGE, b["tail"][1]]) if mode == "product" else
                     (b["card"], [b["tail"][0], LOCATION, b["tail"][1]]))
+    cam = recipe.prompt_line(s.get("camera")) if s.get("camera") and mode != "product" else None
     sections = [head,
                 [f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}"],
-                seq, hands, product, [str(x).strip() for x in s.get("extra") or []], [style],
+                seq, [cam] if cam else [], hands, product, [str(x).strip() for x in s.get("extra") or []], [style],
                 [b["onscreen"], audio], close]
     return "\n\n".join("\n".join(x) for x in sections if x) + "\n"
 

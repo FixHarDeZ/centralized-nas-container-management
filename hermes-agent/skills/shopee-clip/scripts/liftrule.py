@@ -176,8 +176,8 @@ def board_why(text):
         return ""
     return ("; ".join(f'shot line {n} picks the product up ("{u}") in a set full of its kind ("{w}")' for n, u, w in h)
             + " — Flow refills the spot it left, or the product pops up in her hand (3 of 4 laptop takes 12-14). Write "
-              "the shot line with the product in her hands from the start: `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป ทำหน้าลังเลถามคนดู "
-              "→ หันจอ/เอียงโชว์ → ยิ้ม`, and `มือ:` = `ซ้าย ถือ<สินค้า>` from the first beat; the clip needs the lift = "
+              "the shot line with the product in her hands from the start: `ถือ<สินค้า>ไว้ในมือตั้งแต่ต้นคลิป` + the beats of the "
+              "board's recipe (🎨), and `มือ:` = `ซ้าย ถือ<สินค้า>` from the first beat; the clip needs the lift = "
               "`เคาน์เตอร์โล่ง มีเครื่องเดียว` as the scene (templates/storyboard.md → Hand plan). "
               f"Fix asked for the pick-up in that very set: {OVERRIDE}=1")
 
@@ -285,7 +285,7 @@ def flip_board_why(text):
     return ("; ".join(f'shot line {n} "{w}"' for n, w in res)
             + " — a product held in both hands turned to its back on camera: Flow tumbles it and draws the back upright "
               "from the photo (acer-predator-atlas 12-17, 3 gens). Write `ถือ<สินค้า>สองมือ หันด้านหน้าเข้ากล้องตั้งแต่ต้นจนจบ "
-              "→ เอียงโชว์เล็กน้อย → ยิ้ม`; the back = รูปด้านหลังแปะเป็นสติกเกอร์ตอนตัดต่อ (0 เครดิต) — say so on the board — or "
+              "→ เอียงโชว์เล็กน้อย` inside the board's recipe beats; the back = รูปด้านหลังแปะเป็นสติกเกอร์ตอนตัดต่อ (0 เครดิต) — say so on the board — or "
               f"leave it out. Fix asked for the turn on camera anyway: {FLIP_OVERRIDE}=1")
 
 

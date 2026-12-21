@@ -243,6 +243,10 @@ Run once per RAW scene, BEFORE post_presenter. It touches video only and copies 
 - **Settle the board's punches and its product sticker with `--punch-at` / `--product-sticker` (top of this file)
   BEFORE `post_presenter`.** A punch added after post re-runs fx → post (whisper) → gfx; a cut-out or punch
   the flags leave out is reported to Fix as not fitting, never placed by hand.
+- **The board's `✂️ ตัดต่อ:` line (recipe, Fix 12-21) is the source of those flags:** `ซูมกระแทก … @T` = `--punch-at
+  T-(T+2):face|product` (scene-local, out of the hook card), `สติกเกอร์ฟีเจอร์ @T` = `--product-sticker ref1.jpg --sticker-at
+  T-(T+3)`, `pill เลข 1 / 2 / 3` = pills at the counted beats in `plan.json`. A trick the measures refuse goes on deliver
+  `--notes` as not fitting.
 
 ### 2. `post_presenter.py`
 Run it as `uv run --with numpy --with faster-whisper --with pillow --with pythainlp python …/post_presenter.py <plan> --workdir <wd> --out out.mp4`,

@@ -76,6 +76,7 @@ on a face.
    More refs: `<workdir>/ref2.jpg …`.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
+   🧑/✋: `clipjob.py pick-recipe <job>` (story, camera, cut: `templates/storyboard.md` → Recipe).
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing; "don't ask me" never waives it): `clipjob.py board <job> --check` (fix what it
    refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone
@@ -99,8 +100,7 @@ on a face.
    `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
    Credits: `clipjob.py cost <job>`; a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed.
 8. **Who runs Flow = his tap on the board.** `new` reads it, sets production + model and prints `next`; do that now.
-   No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`
-   (no `fallback` here: it locks out `auto`).
+   No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`.
    "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
    Credits short / 📝→🤖 / new plan: `references/prompt-pack.md` → Credits, Switch / reshape.
 9. **Shots.**
@@ -149,4 +149,3 @@ Fix's message → ask Fix one line, end the turn (house-rules).
 - Phone reader: buttons over typing, short text; never ask him to check a UI.
 - **An open `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).
-- `S/send_status.py` posts its FIRST argument as is (no flags, never `--help`).
