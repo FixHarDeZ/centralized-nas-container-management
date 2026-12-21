@@ -4652,7 +4652,7 @@ twin names the open partner. Checked: no dedupe on product/link in check_deliver
 `timeout 3600` / `560` while the upscale runs (a 124 is no failed shot) → command-gotchas (router at budget). Re-pulled to record
 `.pulled`, clone reset clean. Dry run `make hermes-skills ARGS=-n` before that re-pull: NAS tests 1216 passed / 10 skipped, the
 only refusal was that new SKILL.md line; the other 3 pulled files pass via `.pulled`. Mac 1194 passed / 32 skipped.
-**Synced** with (3) below at 12:3x (`4bb432f`).
+**Synced** with (3) below at ~11:50 (`4bb432f`).
 **Watch (overlap):** a 🎬 twin's download / windows.py / build will now often run during the 🧑's AI upscale (12-20 design
 allows it; heavylock covers whisper + builds); check heavy-log for a `start` with no `end` on the first twin.
 **Watch:** first 🎬+🧑 tap / order: twin made, 📥 line, the 🎬 starting on the `START` line while Fix renders 📝, a 🎬 twin cancelled for footage.
