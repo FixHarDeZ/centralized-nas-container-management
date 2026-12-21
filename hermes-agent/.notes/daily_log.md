@@ -4622,3 +4622,27 @@ refuses), same-day outfit/setting repeat for any face, blank-sign negation, prod
 hook / vofit 10 s / 📝 files moved to command-gotchas). 1140 passed / 31 skipped. NAS clone tree reset. Sync still waits: 🎬 atelier-gameplay-3in1
 was open at 09:32.
 **Fix 12-21 answers:** cloth stays ℹ️ (size/parts on bedding and loose cloth never ⚠); button order Hook > hashtags > link > comment is right on his screen. Both questions closed.
+
+## 2026-12-21 (2) 🛠 — 🎬 footage + 🧑 presenter from one order (`33dd8597`, pushed, NOT synced: downy-sunrise-4l open)
+Fix: «อยากเพิ่มว่ากรณีอยากทำคลิปแบบ footage กับ presenter พร้อมกันจากที่สั่งงานทีเดียวเลย ทำ choice นี้ให้เลือกด้วยได้ไหม».
+Asked first (Hermes `clarify` shows 4 choices at most, Q1 was full): **Fix picked 📦 to give way** (7 of the last 150 clips; 🧑 110,
+🎬 27, ✋ 6) and **🧑 first, 🎬 while waiting**.
+- **Q1 buttons:** 🎬 / 🧑 / **🎬+🧑 ทั้งสองแบบ (2 คลิป)** / ✋. 📦 = typed in the order or ✏️ Other. Kids variant: 👩‍👧 for 🎬, 📦 for 🎬+🧑.
+- **`clipjob.py twin <job>`** (his tap): the intake job becomes 🧑, `<job>-ft` = 🎬 (same product + link) queued behind it,
+  `twin` key on both (kept by `new`). Refused without his words (Q1 tap / ✏️ Other «ทั้งสองแบบ», «footage + presenter») since the
+  job started. An order naming both does the same inside `intake` (orderread `twin`), one 📥 line «รับงาน 2 คลิป» to Fix.
+- **Order:** existing two-clips-at-once queue: the 🎬 starts when the 🧑 waits on his 📝 file or the AI upscale (`START the next
+  order now: <job>-ft`), else after the 🧑 delivers (🤖 runs in Chrome: no overlap).
+- **Twin with no footage** (≤5 s clean / download blocked to the end): `to-presenter` refuses (a second 🧑 clip of the same
+  product), the ask gate says `cancel <job>-ft` + one line. ask-gate uses the job's own mode for a twin (the shared order names both).
+- orderread: twin only with the presenter noun (`presenter` / `พรีเซนเตอร์`); `gameplay ตัวละคร…`, `footage present`, a child
+  = Q1 as before. **Replay 670 real orders in state.db: 0 flip to twin** (2 old «gameplay + graphic ตัวละครผู้หญิง» stay a question).
+- Router 15,359 / 15,360 B (sheet-vision note + 12b detail moved to command-gotchas / run-mode-gates).
+- **Live-edit port (same commit):** `--pull` got 4 files (IU after 08:10); 3-way merge on `e21a4795` (live never got 4d2ea7b1/0596751d):
+  kept the repo side of both conflicts, took IU's new: gameplay-pitfalls (windows.py misses burned-in promo text → `ocr_scan.py`;
+  endcard_crop OCR deps; fonts from gameplay-clips/fonts + fontsdir; short-clip MarginV 465 patch), command-gotchas (queue /
+  time-box = Fix's call; `presenter` look verbatim, volume-only listing = `size --unknown`). Dropped: SameFileError note (fixed in
+  code 12-21). NAS clone reset clean.
+Tests: 1189 passed / 31 skipped (Mac; +5 twin tests, +5 order-word cases).
+**Pending: sync** when no job is open (`clipjob.py status` as its own step, then `make hermes-skills`; the 4 pulled files pass via `.pulled`).
+**Watch:** first 🎬+🧑 tap / order: twin made, 📥 line, the 🎬 starting on the `START` line while Fix renders 📝, a 🎬 twin cancelled for footage.
