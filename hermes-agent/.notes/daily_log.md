@@ -4681,3 +4681,15 @@ Tests: Mac 1202 passed / 32 skipped; NAS sync gate 1224 passed / 10 skipped. No 
 Lite 8 s); (b) split-screen ก่อน/หลัง in post (does not exist; 9:16 halves face + product, needs graphics_layer bands).
 **Watch:** first recipe board (does IU write the beats or rename the classic?), camera moves on Lite with a held product
 (unproven: drift / size jump), `pick-recipe` on ✋, first ✏️ recipe change from Fix, first twin order.
+
+## 2026-12-21 (4) 🛠 — recipe picker fix (`742378aa`) · LIVE `742378a` (no open job, NAS gate 1224 passed)
+Review after (3): with no stamped recipe yet, the LRU tie-break picked the lowest id = **rc-0, the classic opener** Fix asked to
+move away from — the first 🧑 board after the sync would have been the same ลังเล → โชว์ → ยิ้ม, and again every 7 boards.
+- `recipe.pickable()`: rc-0 has `auto: False` (valid only when Fix names it with ✏️), rc-6 POV has `solo: True` (never on a
+  `cast: family` board — the child is in frame; `board --check` refuses it too via `cast_problem`). Live: `pick("presenter", [])`
+  = rc-1, `pick("hands", [])` = rc-1.
+- `to-presenter` next line now runs `pick-recipe` before the board and `board --check --recipe <rc-N>` (was one refusal round-trip).
+- Size gate vs camera moves: `scalecheck` jump alone = a **warning** (`scale_gate` → ok True, warn), never a fail; a push-in
+  (`ดันเข้า` in 7/8 recipes) / `ถอยออก` may add a "ขนาดสินค้าเปลี่ยนในช็อต" note on 🤖 shots. **Watch** — if it shows up on
+  recipe shots, exempt the jump when the shot's `camera` has ดันเข้า/ถอยออก (keep the absolute size vs face check).
+Tests: Mac 1203 passed / 32 skipped.
