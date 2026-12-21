@@ -52,3 +52,24 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
 
   0.7.1 (2026-12-20): a running `clipjob.py ai-wait` no longer switches the turn gate off, because a second clip may be IU's
   move during the upscale (`turn-gate` sees the waiter itself). Without it the overlap works, only unwatched in that time.
+
+## Local patches on third-party plugins (`patches/`)
+
+Third-party plugins live as git clones in `/opt/data/plugins/` on the volume. Hermes rebuilds its runtime copy
+(`/opt/data/runtime/provider-plugins/…`) from that clone at gateway start, so patch the clone, never the runtime copy, then
+restart `hermes-gateway` with no clip job mid-render. A reinstall or `git checkout` of the clone drops the patch: re-apply with
+`git apply` from the repo copy.
+
+```sh
+ssh nas "sudo -n /usr/local/bin/docker exec -i -u hermes -w /opt/data/plugins/antigravity-subscription-directsdk hermes-gateway git apply" \
+  < hermes-agent/plugins/patches/antigravity-subscription-directsdk-1.0.35-no-effort-on-suffixed-id.patch
+```
+
+- `antigravity-subscription-directsdk-1.0.35-no-effort-on-suffixed-id.patch` (2026-12-21, on pin `6e46b46`): drop `--effort`
+  when the resolved id already ends in `-<effort>` (`gemini-4-neon-low`). With both flags, agy (1.5.26 on 12-18, 1.6.1 on 12-21)
+  now and then failed one turn mid-session with `invalid model selection (--model "gemini-4-neon-low" --effort "low"):
+  --effort is not supported for model …`. Hermes reads that as model-not-found (no retry) and the turn falls back to mimo.
+  Measured on agy 1.6.1: a bare `-low` id thinks as much as `-low --effort low` (649 vs 676 thinking tokens; `-high` 1478),
+  on a fresh call and on `--conversation` resume. Upstream deprecated the provider in 1.0.36 and has no fix.
+  ⚠️ agy on the volume updates itself; the plugin notes that agy 1.2.x refused a suffixed id without `--effort`. After an agy
+  update, run one provider call and check the agent.log line `API call #1: model=gemini-4-neon` (not mimo).

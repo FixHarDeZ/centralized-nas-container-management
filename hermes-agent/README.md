@@ -102,3 +102,6 @@ The plugin is pinned at 1.0.35 (upstream deprecated the provider in 1.0.36). Com
 `ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1`: with its default `--agent hermes-inference-backend`, agy 1.6.x answers every
 call with 429 `RESOURCE_EXHAUSTED` (8 retries, ~130 s) while quota is left, and agy >= 1.5.17 bills custom agents at 4x.
 A 429 with `agy usage` showing quota = reproduce with and without `--agent` before blaming quota.
+The volume clone also carries a local patch (`plugins/patches/`, 2026-12-21): no `--effort` when the id already ends
+in its level (`gemini-4-neon-low`). Passing both made agy fail a turn now and then with `--effort is not supported for
+model`, and Hermes then fell back to mimo. Re-apply it after any reinstall of the plugin.

@@ -1,0 +1,31 @@
+compiled
+diff --git a/client.py b/client.py
+index 2d70269..c639022 100644
+--- a/client.py
++++ b/client.py
+@@ -1073,7 +1073,11 @@ class AntigravityClient:
+                 cmd_args.extend(["--conversation", conversation_id])
+             if model:
+                 cmd_args.extend(["--model", model])
+-            if effort:
++            # Local patch (centralized-nas hermes-agent, 2026-12-21): an id that already
++            # carries its level (gemini-4-neon-low) runs at that level without --effort;
++            # passing both made agy 1.5.26/1.6.1 fail a turn now and then with
++            # "--effort is not supported for model" -> Hermes falls back to mimo.
++            if effort and not (model or "").endswith(f"-{effort}"):
+                 cmd_args.extend(["--effort", effort])
+ 
+             proc = subprocess.Popen(
+@@ -1194,7 +1198,11 @@ class AntigravityClient:
+             cmd_args[1:1] = ["--input-format", "stream-json"]
+         if model:
+             cmd_args.extend(["--model", model])
+-        if effort:
++        # Local patch (centralized-nas hermes-agent, 2026-12-21): an id that already
++        # carries its level (gemini-4-neon-low) runs at that level without --effort;
++        # passing both made agy 1.5.26/1.6.1 fail a turn now and then with
++        # "--effort is not supported for model" -> Hermes falls back to mimo.
++        if effort and not (model or "").endswith(f"-{effort}"):
+             cmd_args.extend(["--effort", effort])
+ 
+         # Register ownership atomically with spawn, before stdin can block.

@@ -4722,3 +4722,28 @@ redeployed 13:36 with `ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1` (verified gemini-4-ne
 real recipe boards. **Watch:** first recipe board (beats vs renamed classic), Lite camera moves with a held product,
 push-in → scalecheck jump warning, `pick-recipe` on ✋, Fix's first ✏️ recipe change, first 🎬+🧑 twin order, 🎬 twin overlapping
 the AI upscale (heavy log), agy self-update on the volume (1.5.26 → 1.6.1 on 12-19, cause unchecked).
+
+## 2026-12-21 (6) 🛠 Antigravity fallback again: `--effort is not supported for model "gemini-4-neon-low"` (plugin patch, LIVE 15:16)
+Fix: «⚠️ Model fallback: gemini-4-neon … invalid model selection (--model "gemini-4-neon-low" --effort "low"): --effort is not
+supported … using mimo-v2.6-flash อีกแล้ว». This is **not** the 429 from (5); it is a different, rare error. agent.log has 2 hits:
+12-18 20:41 (agy 1.5.26, background turn, so the notice was not shown) and 12-21 15:02 (`baby-swaddle-85` intake, call #4).
+Each time the same worker had just answered calls #1–3 with the same args. The plugin always sends
+`--model gemini-4-neon-low --effort low` (resolved from `agy models`, which on 1.6.1 lists only suffixed ids). Hermes reads
+the error as model-not-found, so it does not retry and goes straight to mimo (calls #4–6 of that turn).
+- Not reproduced. Fresh call, `--conversation` resume, image read, and 7 spawns in a plugin-style temp HOME all returned
+  SUCCESS with both flags. The agy binary has the string `--effort is not supported for model %q`, so it is agy's
+  own model-config check, and it goes wrong now and then.
+- Fix = never pass both. The plugin clone `/opt/data/plugins/antigravity-subscription-directsdk` (pin `6e46b46`) now skips
+  `--effort` when the id already ends in `-<effort>`. Both sites are patched: worker spawn and oneshot. Patch file:
+  `plugins/patches/antigravity-subscription-directsdk-1.0.35-no-effort-on-suffixed-id.patch`. Measured first: a bare
+  `gemini-4-neon-low` = 649 thinking tokens, `-low --effort low` = 676, `-high` = 1478 → the same level. Upstream deprecated
+  the provider in 1.0.36 and has no fix.
+- Plugin unit tests were not run: there is no pytest in the Hermes venv. `py_compile` OK.
+- Someone else committed and deployed `11e5ff44` (HERMES_REF → v1.0.8) at 15:11, mid-investigation; it recreated the
+  container. Before my restart I ran `clipjob.py status` as its own step: 1 open job, `baby-swaddle-85`, at `intake`, idle
+  since 15:02, nothing rendering. Then I ran `docker restart hermes-gateway`.
+- Verify after restart: both runtime copies have the patch (v1.0.8 moved them to `runtime/provider-plugins/owned-*/<hash>/`).
+  A one-off `hermes chat --provider antigravity-subscription-directsdk -m gemini-4-neon` gave agent.log
+  `API call #1: model=gemini-4-neon` and the answer. The live agy worker argv ends `--model gemini-4-neon-low` with no `--effort`.
+- **Watch:** no `effort is not supported` in agent.log. agy updates itself on the volume (the plugin says 1.2.x refused a
+  suffixed id without `--effort`): after any agy version change, run one provider call. A plugin reinstall drops the patch.
