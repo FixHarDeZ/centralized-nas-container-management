@@ -4775,7 +4775,7 @@ def test_the_twin_starts_when_the_presenter_waits_on_his_file(twinned):
     cj.set_production(j, "prompt"); j["shots"][0]["state"] = "pending"; cj.save(j)
     assert cj.queue_next("game-1") is None
     j["shots"][0].update(state="packed", attempts=[{"via": "prompt"}]); cj.save(j)
-    assert "START the next order now: game-1-ft" in cj.queue_next("game-1")
+    assert "START the 🎬 twin now: game-1-ft" in cj.queue_next("game-1")
     assert not cj.held(cj.load("game-1-ft"))
 
 
@@ -4814,3 +4814,26 @@ def test_the_new_q1_buttons_are_still_a_mode_question():
           "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]
     assert askgate.kind("Logitech G304 ทำคลิปโหมดไหนดีคะ", q1) == "mode"
     assert cj.TWIN_TAP_RE.search("clarify: " + q1[2]) and not any(cj.TWIN_TAP_RE.search(c) for c in q1[:2] + q1[3:])
+
+
+def test_twins_share_a_title_so_the_slug_decides(twinned):
+    m, t = cj.load("game-1"), cj.load("game-1-ft")
+    raw = "Pragmata PS5 · game-1-ft: ฟุตเทจทางการคลีนรวม 2 วิ ไม่พอ ทำยังไงดีคะ"
+    assert cj.names_job(raw, t) and not cj.names_job(raw, m)
+    assert cj.about_job(raw, m, [t]) is False and cj.about_job(raw, t, [m]) is True
+    both = "Pragmata PS5 ผ่านไหมคะ"                                   # the title alone: either one
+    assert cj.names_job(both, m) and cj.names_job(both, t)
+    twinned["mp"].setattr(cj, "ASK_LOG", str(twinned["tmp"] / "ask.json"))
+    db = hermes_db(twinned["tmp"] / "s.db", [(cj.now() - 60, "user", TWIN_ORDER, None)])
+    msg = cj.ask_gate("s", {"question": raw, "choices": ["ทำ presenter แทน", "ยกเลิก"]}, db=db)
+    assert msg and "cancel game-1-ft" in msg and "to-presenter" not in msg
+
+
+def test_the_twin_starts_on_its_own_command_and_a_cancel_names_it(twinned, capsys):
+    m = cj.load("game-1"); m["status"] = "delivered"; cj.save(m)
+    nxt = cj.queue_next("game-1")
+    assert "START the 🎬 twin now: game-1-ft" in nxt and "new game-1-ft --mode gameplay" in nxt and "No duplicate check" in nxt
+    m["status"] = "open"; cj.save(m)
+    assert cj.main(["cancel", "game-1", "--reason", "Fix: ไม่เอา presenter"]) == 0
+    res = json.loads(capsys.readouterr().out)
+    assert res["twin"]["job"] == "game-1-ft" and "game-1-ft is still open" in res["next"] and "START the 🎬 twin" in res["next"]

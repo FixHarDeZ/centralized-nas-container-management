@@ -478,11 +478,19 @@ def not_an_answer(txt):
     return None
 
 
+def names_slug(raw, slug):
+    return bool(slug) and bool(re.search(rf"(?<![\w-]){re.escape(slug)}(?![\w-])", raw or ""))
+
+
 def names_job(raw, j):
-    """Does this raw row (reply quote and buttons included) name job `j`: its slug, or its product title?"""
+    """Does this raw row (reply quote and buttons included) name job `j`: its slug, or its product title? Twins share the title:
+    a row that names the partner's slug is the partner's."""
+    if names_slug(raw, j["job"]):
+        return True
+    if names_slug(raw, j.get("twin")):
+        return False
     title = re.sub(r"\s+", " ", j.get("product") or "")[:40].strip()
-    return bool(re.search(rf"(?<![\w-]){re.escape(j['job'])}(?![\w-])", raw or "")
-                or (len(title) >= 8 and title in re.sub(r"\s+", " ", raw or "")))
+    return len(title) >= 8 and title in re.sub(r"\s+", " ", raw or "")
 
 
 def partners(j, jobs=None):
@@ -2323,7 +2331,9 @@ def ask_gate(session, args, db=None, t=None):
         return None
     jobs = open_jobs(t)
     text = json.dumps(args, ensure_ascii=False)
-    j = next((x for x in jobs if names_job(text, x)), None) or active_job(t) or (jobs[0] if jobs else None)
+    named = [x for x in jobs if names_job(text, x)]
+    j = (next((x for x in named if names_slug(text, x["job"])), None) or (named[0] if len(named) == 1 else None)
+         or active_job(t) or (named or jobs or [None])[0])     # twins share a title: the slug, else the job being worked on
     said = (turn_state(session, db) or {}).get("said") or []
     last = next((x for _, x in said if BASKET_RE.search(x)), None)
     if j and len(jobs) > 1:                                      # his newest order may be the other clip's
@@ -2623,9 +2633,10 @@ def make_twin(j):
 
 def twin_next(j, t):
     return (f"two clips: {j['job']} = 🧑 (photo, board, his tap first), {t['job']} = 🎬, queued behind it. Do NOT start "
-            f"{t['job']} now: a `next` saying `START the next order now: {t['job']}` (when {j['job']} waits on Fix's 📝 file or "
+            f"{t['job']} now: a `next` saying `START the 🎬 twin now: {t['job']}` (when {j['job']} waits on Fix's 📝 file or "
             f"the AI upscale, or after its delivery) starts it with `clipjob.py new {t['job']} --mode gameplay --product … --link …` "
-            "+ skill gameplay-clips. The 📥 line to Fix went out, send no other")
+            f"+ skill gameplay-clips. Both carry the same product title: every `clarify` names its slug ({j['job']} / {t['job']}). "
+            "The 📥 line to Fix went out, send no other")
 
 
 QUEUE_FRESH_H = 12   # = clip_heartbeat FRESH_H: an open job untouched this long is abandoned, not ahead in the queue
@@ -2659,6 +2670,11 @@ def queue_next(job, parking=()):
         return None
     n = q[0]
     more = f" ({len(q) - 1} more after it)" if len(q) > 1 else ""
+    if n.get("twin") and n.get("mode") == "gameplay" and n.get("stage") == "intake":
+        return (f"START the 🎬 twin now: {n['job']} (Fix ordered it with 🧑 {n['twin']}){more} — `clipjob.py new {n['job']} --mode "
+                f"gameplay --product \"{n['product']}\" --link {n.get('link') or '<url>'}`, then skill gameplay-clips, in this same "
+                f"turn. No duplicate check (the 🧑 row is its twin), no Q1, no question whether to start; every `clarify` about it "
+                f"names {n['job']}. A {CLOSE_BTN} tap that arrives mid-turn: `clipjob.py decide --text` it, then carry on")
     return (f"START the next order now: {n['job']} (Fix sent it at {n['created'][11:16]}, stage "
             f"{n.get('stage') or 'open'}){more} — `clipjob.py status {n['job']}`, continue from its last note in "
             f"this same turn. Do NOT ask Fix whether to start it; he ordered it. A {CLOSE_BTN} tap that arrives "
@@ -7200,6 +7216,12 @@ def main(argv=None):
             ai_stop(j, "job cancelled")
             j["status"] = "cancelled"; log(j, f"cancelled: {a.reason}"); save(j)
             notify(f"ยกเลิกงาน {a.job} แล้วค่ะ")
+            tw = read_dict(path_of(j["twin"])) if j.get("twin") else {}
+            if tw.get("status") == "open":
+                return out({**summary(j), "spent_shots": spent_shots(j), "twin": summary(tw),
+                            "next": f"its twin {tw['job']} is still open. Fix's words called off both clips: `clipjob.py cancel "
+                                    f"{tw['job']} --reason …` too. Otherwise go on with it: "
+                                    + (queue_next(j["job"]) or f"`clipjob.py status {tw['job']}`, continue from its last step")})
             return out({**summary(j), "spent_shots": spent_shots(j)})
     except Refused as e:
         print(f"REFUSED: {e}", file=sys.stderr)

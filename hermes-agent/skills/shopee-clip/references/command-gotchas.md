@@ -21,9 +21,10 @@
   guessed path burns a slot.
 - **🎬 + 🧑 from one order (Fix 2026-12-21):** his Q1 tap «🎬+🧑 ทั้งสองแบบ» = `clipjob.py twin <job>`; an order that names
   footage + presenter makes the twin inside `intake`. The job = 🧑 (photo, board, his tap first), `<job>-ft` = 🎬, queued
-  behind it: it starts when `next` says `START the next order now: <job>-ft` (🧑 waits on his 📝 file or the AI upscale, or
+  behind it: it starts when `next` says `START the 🎬 twin now: <job>-ft` (🧑 waits on his 📝 file or the AI upscale, or
   after its delivery), with `new <job>-ft --mode gameplay` + gameplay-clips. 📦 is no button any more: he types it (✏️ Other).
   No usable footage on the twin = `cancel <job>-ft --reason …` + one line, never `to-presenter` (the 🧑 clip is on its way).
+  Both share the product title: every `clarify` names its slug. No duplicate check and no Q1 for the twin.
 - **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one.
 - **Two clips at once (Fix 2026-12-20, 📝 first):** an order behind ONE open job starts as soon as that job waits on Fix or on
   the AI upscale; a third one queues. `intake`, `pack`, `wait` and `ingest` say so in `next` (`START the next order now`).
