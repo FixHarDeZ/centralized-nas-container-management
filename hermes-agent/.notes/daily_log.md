@@ -4708,3 +4708,8 @@ weekly 65 % → not quota. agy on the volume is **1.6.1** (was 1.5.26 at install
   Claude Haiku now (Fix's /model), so gemini is not in the live path. Deploy `./scripts/deploy.sh -s hermes-agent -y` when
   `clipjob.py status` shows no open job, then verify: one-off `hermes chat --provider antigravity-subscription-directsdk -m
   gemini-4-neon -q ok` → agent.log `API call #1: model=gemini-4-neon` (not mimo).
+- **Deployed 13:36** (`deploy.sh -s hermes-agent -y`, after `clipjob.py status` = no open job, no heavy process). Container env
+  has `ANTIGRAVITY_DISABLE_CUSTOM_AGENT=1`. Verify: one-off `hermes chat --provider antigravity-subscription-directsdk -m
+  gemini-4-neon -q ok` → agent.log `API call #1: model=gemini-4-neon provider=antigravity-subscription-directsdk` in=28k,
+  answer "ok" (56 s incl. a cold worker; no 429, no fallback). A try 15 s after the restart failed in the CLI ("check the
+  setup") with nothing in agent.log = gateway still starting, not the provider.
