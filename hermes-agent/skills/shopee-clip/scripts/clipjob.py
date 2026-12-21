@@ -4266,8 +4266,10 @@ def recipe_board_check(j, rid):
     import recipe
     with open(path, encoding="utf-8") as f:
         text = f.read()
-    _, recent = recipe.pick(j["mode"], recipe_uses(exclude=j["job"]))
+    _, recent = recipe.pick(j["mode"], recipe_uses(exclude=j["job"]), j.get("cast"))
     probs = recipe.board_problems(text, rid, j["mode"], () if os.environ.get(recipe.OVERRIDE) else recent)
+    if cp := recipe.cast_problem(rid, j.get("cast")):
+        probs.append(cp)
     if os.environ.get(recipe.OVERRIDE):
         probs = [p for p in probs if "every shot is" not in p]
     if probs:
@@ -6664,7 +6666,7 @@ def main(argv=None):
             mode = a.mode or j.get("mode")
             if mode not in HANDS_MODES:
                 raise Refused(f"recipes are for 🧑 / ✋ boards; {a.job} is {mode or 'mode-less'} (--mode presenter|hands)")
-            rid, recent = recipe.pick(mode, recipe_uses(exclude=j["job"]))
+            rid, recent = recipe.pick(mode, recipe_uses(exclude=j["job"]), j.get("cast"))
             return out({**recipe.card(rid), "recent": recent,
                         "next": f"write board.txt in this recipe: its `board_line` as is, its beats, `กล้อง: <move>` on every "
                                 f"shot line ({' / '.join(recipe.CAMERA)}), one `✂️ ตัดต่อ: <trick> @<วิ>` line; then `board "
@@ -7263,8 +7265,8 @@ def main(argv=None):
             sw = to_presenter(j, a.why, a.unique, a.fix); save(j)
             pic = "" if j.get("photo") else f"`clipjob.py photo {a.job} --use <the picture that shows it best>`, "
             return out({**summary(j), "switched": sw,
-                        "next": f"no question to Fix, go on in this turn: {pic}`clipjob.py pick-character`, board.txt "
-                                f"(templates/storyboard.md, 🧑), `clipjob.py board {a.job} --check`, send it, stamp it, then the ONE "
+                        "next": f"no question to Fix, go on in this turn: {pic}`clipjob.py pick-character`, `clipjob.py pick-recipe {a.job}`, "
+                                f"board.txt (templates/storyboard.md, 🧑), `clipjob.py board {a.job} --check --recipe <rc-N>`, send it, stamp it, then the ONE "
                                 "clarify = `approval_question` (it says why the footage fell through)"})
         if a.cmd == "cancel":
             need_open(j)

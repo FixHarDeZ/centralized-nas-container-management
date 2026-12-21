@@ -157,7 +157,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ## Recipe (🧑 / ✋, Fix 2026-12-21 «ไม่ใช่แค่ถือสินค้าพูดเฉยๆ», IU picks, never a question)
 25 boards in a row (12-17..12-21) were one static shot of "holds it, looks unsure, turns it to the camera, smiles". The
 product rules above stay; the story, the camera and the acting change, one recipe per board (`scripts/recipe.py`):
-1. `clipjob.py pick-recipe <job>` → the least recently used recipe for the mode, never one of the last 3 boards. Its card
+1. `clipjob.py pick-recipe <job>` → the least recently used recipe for the mode, never one of the last 3 boards, never rc-0 (the classic: only when Fix names it
+   with ✏️), never rc-6 on a family board. Its card
    gives `board_line` (paste as is), `beats` (the shape of the shot lines), `camera`, `cut`.
 2. Every shot line: `— กล้อง: <move> [→ <move>]` from the closed list (`นิ่ง` `ดันเข้า` `ถอยออก` `เดินตาม` `แพนตาม`
    `สไลด์ข้าง` `มุมต่ำ` `มุมสูง` `มือถือ`); at least one shot moves; never an orbit (it shows the back: the flip rule);

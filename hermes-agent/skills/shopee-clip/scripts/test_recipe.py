@@ -47,8 +47,9 @@ def test_a_hands_board_has_no_face_moves():
 
 
 def test_the_picker_rotates_least_recently_used_and_skips_the_last_three():
-    pres = [r for r in recipe.RECIPES if recipe.fits(r, "presenter")]
-    assert recipe.pick("presenter", [])[0] == "rc-0"                       # never used: lowest id first
+    pres = [r for r in recipe.RECIPES if recipe.pickable(r, "presenter")]
+    assert recipe.pick("presenter", [])[0] == "rc-1"                       # never used: lowest id first, never rc-0
+    assert "rc-0" not in pres
     uses = [(f"2026-12-21T0{i}:00", r) for i, r in enumerate(["rc-0", "rc-1", "rc-2", "rc-3"])]
     got, recent = recipe.pick("presenter", uses)
     assert recent == ["rc-3", "rc-2", "rc-1"] and got == "rc-4"
@@ -78,7 +79,7 @@ def test_pick_recipe_command_and_the_stamp(tmp_path, monkeypatch, capsys):
     capsys.readouterr()
     assert cj.main(["pick-recipe", "pb-1"]) == 0
     got = json.loads(capsys.readouterr().out)
-    assert got["id"] == "rc-0" and got["board_line"] == "🎨 สูตร: ลังเล → โชว์ → ยิ้ม (คลาสสิก) (rc-0)" and "Never ask Fix" in got["next"]
+    assert got["id"] == "rc-1" and got["board_line"] == "🎨 สูตร: ก่อน/หลัง ในช็อตเดียว (rc-1)" and "Never ask Fix" in got["next"]
     (wd / "board.txt").write_text(HEAD + line(), encoding="utf-8")
     assert cj.main(["board", "pb-1", "--hook-id", "gadget-3", "--recipe", "rc-2"]) == 0
     b = cj.load("pb-1")["board"]
@@ -102,3 +103,10 @@ def test_a_recipe_question_to_fix_is_refused():
     assert askgate.kind(mode["question"], mode["choices"]) == "mode"
     board = ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈8 เครดิต)", "ผ่าน + ให้ไอยูกด 🤖 (Lite ≈10 เครดิต)"]
     assert askgate.kind("บอร์ดสูตรเดินคุย ผ่านไหมคะ", board) == "board"
+
+
+def test_a_family_board_never_gets_the_solo_pov_recipe():
+    uses = [(f"2026-12-21T0{i}:00", r) for i, r in enumerate(["rc-1", "rc-2", "rc-3", "rc-4", "rc-5"])]
+    assert recipe.pick("presenter", uses)[0] == "rc-6"
+    assert recipe.pick("presenter", uses, "family")[0] != "rc-6"
+    assert recipe.cast_problem("rc-6", "family") and recipe.cast_problem("rc-6", None) is None

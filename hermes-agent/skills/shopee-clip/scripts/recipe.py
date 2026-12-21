@@ -41,7 +41,7 @@ CLICHE_RE = re.compile(r"ทำหน้าลังเล(?:ถามคนด�
 
 # beats = what the shot line(s) do; every recipe keeps the product in her hand(s) from the first frame
 RECIPES = {
-    "rc-0": {"th": "ลังเล → โชว์ → ยิ้ม (คลาสสิก)", "modes": ("presenter",),
+    "rc-0": {"th": "ลังเล → โชว์ → ยิ้ม (คลาสสิก)", "modes": ("presenter",), "auto": False,   # Fix asked away from it: ✏️ only
              "beats": "ถือสินค้าตั้งแต่เฟรมแรก ทำหน้าลังเลถามคนดู → หันจุดเด่นเข้ากล้อง → ยิ้มมั่นใจ",
              "camera": "นิ่ง → ดันเข้า", "cut": "ซูมกระแทกตอนหันจุดเด่น"},
     "rc-1": {"th": "ก่อน/หลัง ในช็อตเดียว", "modes": ("presenter", "hands"),
@@ -59,7 +59,7 @@ RECIPES = {
     "rc-5": {"th": "3 เหตุผล นับนิ้ว", "modes": ("presenter",),
              "beats": "มือหนึ่งถือสินค้าหันจุดเด่น อีกมือนับนิ้ว 1-2-3 ตามพากย์ทีละข้อ",
              "camera": "มุมต่ำ → ดันเข้า", "cut": "pill เลข 1 / 2 / 3 ตามจังหวะนับ"},
-    "rc-6": {"th": "POV เล่าให้เพื่อนฟัง", "modes": ("presenter",),
+    "rc-6": {"th": "POV เล่าให้เพื่อนฟัง", "modes": ("presenter",), "solo": True,   # a family board has the child in frame
              "beats": "นั่งโต๊ะคาเฟ่/โซฟา คุยกับกล้องเหมือนเพื่อนนั่งตรงข้าม ยื่นสินค้าเข้าหากล้องให้ดู (ไม่มีคนอื่นในเฟรม)",
              "camera": "มือถือ → ดันเข้า", "cut": "ซูมกระแทกตอนยื่นสินค้า"},
     "rc-7": {"th": "POV มือ ใช้งานจริง", "modes": ("hands",),
@@ -78,10 +78,23 @@ def card(rid):
             "board_line": f"🎨 สูตร: {r['th']} ({rid})"}
 
 
-def pick(mode, uses):
+def pickable(rid, mode, cast=None):
+    """IU's own pick: rc-0 (the stock opener Fix asked to move away from, 12-21) only when Fix names it with ✏️; a solo
+    recipe never on a family board."""
+    r = RECIPES.get(rid) or {}
+    return fits(rid, mode) and r.get("auto", True) and not (r.get("solo") and cast == "family")
+
+
+def cast_problem(rid, cast):
+    if cast == "family" and (RECIPES.get(rid) or {}).get("solo"):
+        return f"{rid} has no other person in frame; a family board has the child in it: `pick-recipe` again"
+    return None
+
+
+def pick(mode, uses, cast=None):
     """uses = [(iso time, recipe id)] of every stamped board. -> the least recently used recipe for `mode` outside the last
-    RECENT distinct ones (all used recently = the oldest)."""
-    pool = [r for r in RECIPES if fits(r, mode)]
+    RECENT distinct ones (all used recently = the oldest). rc-0 is never picked (pickable)."""
+    pool = [r for r in RECIPES if pickable(r, mode, cast)]
     seq = [rid for _, rid in sorted(uses) if rid in pool]
     recent = []
     for rid in reversed(seq):
