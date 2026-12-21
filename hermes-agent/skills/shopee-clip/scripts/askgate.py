@@ -168,6 +168,10 @@ def verdict(k, ctx):
         return (f"over {SHORT_S:.0f} s of clean footage is enough (Fix 2026-12-18: «ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม "
                 "confirm»): build the clip at the counted length now (SKILL.md Short clip path, no padding, no held frame), "
                 f"write `DUR <n> s: <clean> s clean` with `clipjob.py note {job}` and put the count on deliver --notes")
+    if k in ("ytblock", "noclean") and ctx.get("twin") and (k == "noclean" and ctx.get("footage") or ctx.get("yt") == "blocked"):
+        return (f"{job} is the 🎬 twin of 🧑 {ctx['twin']} (Fix ordered both): no footage = no 🎬 clip, never a second presenter. "
+                "Blocked download: Steam's trailer, the brand page, then Dailymotion first; none left, or 5 s clean or less = "
+                f"`clipjob.py cancel {job} --reason \"<ไทยสั้นๆ>\"`, one line to Fix, no question")
     if k == "ytblock":
         if ctx.get("yt") == "blocked":
             return ("ytget gave up on it after its retries and Fix settled this case (2026-12-18/19): Steam's trailer or the brand page first, "

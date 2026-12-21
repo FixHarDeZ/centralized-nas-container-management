@@ -12,6 +12,18 @@
 - **📝 files (IU 12-20):** `ready` refuses a shot still `pending` (only `ingest` moves it to `submitted`), so a file already on
   disk, an older job's too, goes through `ingest` first. A cancelled job cannot be reopened (`reopen` = delivered jobs only):
   a re-run is a new job with its own board approval, even when Fix approved the same board.
+- **Queue and time box (IU 12-21):** `intake` may answer `queued_behind`: follow its `next` (it says when the order starts now,
+  two clips at once, or waits). A time-box refusal on `status` from an unrelated stale job is cleared only by Fix's call
+  («ทำอันนี้ ยกเลิกงานเก่า» = `cancel <old job> --reason …`), never by IU deciding alone.
+- **🧑 `presenter` field (IU 12-21):** paste the character's recorded look word for word from the `shots` gate message (a
+  generic look is refused: it draws a stranger). A listing that gives only a volume (4 ลิตร) = `size --unknown "<why>"`.
+- **Intake sheet:** the vision pass on `intake_images.py`'s `sheet` key takes `question=` only (`prompt=` is ignored); a
+  guessed path burns a slot.
+- **🎬 + 🧑 from one order (Fix 2026-12-21):** his Q1 tap «🎬+🧑 ทั้งสองแบบ» = `clipjob.py twin <job>`; an order that names
+  footage + presenter makes the twin inside `intake`. The job = 🧑 (photo, board, his tap first), `<job>-ft` = 🎬, queued
+  behind it: it starts when `next` says `START the next order now: <job>-ft` (🧑 waits on his 📝 file or the AI upscale, or
+  after its delivery), with `new <job>-ft --mode gameplay` + gameplay-clips. 📦 is no button any more: he types it (✏️ Other).
+  No usable footage on the twin = `cancel <job>-ft --reason …` + one line, never `to-presenter` (the 🧑 clip is on its way).
 - **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one.
 - **Two clips at once (Fix 2026-12-20, 📝 first):** an order behind ONE open job starts as soon as that job waits on Fix or on
   the AI upscale; a third one queues. `intake`, `pack`, `wait` and `ingest` say so in `next` (`START the next order now`).

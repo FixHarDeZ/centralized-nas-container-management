@@ -5,7 +5,10 @@
 each. His order = "ลองดู <title> ในราคา ฿… ที่ Shopee <link> ทำคลิป shopee <what he wants>": only the words after the
 link are his; the title sells "gameplay mouse" and "มีดมือ" too.
 
-  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict"} with only the keys he named
+  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict", "twin"} with only the keys he named
+
+🎬 footage + 🧑 presenter in one order (Fix 2026-12-21: «ทำคลิปแบบ footage กับ presenter พร้อมกันจากที่สั่งงานทีเดียว») = two
+clips, not a conflict: mode = presenter (its board goes first), twin = gameplay (clipjob.py makes the second job).
 """
 import json
 import re
@@ -21,6 +24,8 @@ MODES = {
 }
 # "graphic ล้วน present แบบอลังการ": present is the verb there (baseus, remax 12-19: asked for a mode, answered 📦 twice)
 CAST_RE = re.compile(r"presenter|พรีเซ[็]?น(?:เตอร์|ต์)|ตัวละคร", re.I)
+# two clips need the noun itself: "gameplay ตัวละครหญิง" can be the game's own hero, "footage พรีเซนต์" the verb
+TWIN_RE = re.compile(r"presenter|พรีเซ[็]?นเตอร์", re.I)
 FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
 CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
 SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
@@ -45,7 +50,9 @@ def read(text):
     got = [m for m, rx in MODES.items() if rx.search(t)]
     if set(got) == {"presenter", "product"} and not CAST_RE.search(t):
         got = ["product"]
-    if FAMILY_RE.search(t) and not set(got) - {"presenter"}:
+    if set(got) == {"gameplay", "presenter"} and TWIN_RE.search(t) and not FAMILY_RE.search(t) and not CHILD_RE.search(t):
+        out.update(mode="presenter", twin="gameplay")
+    elif FAMILY_RE.search(t) and not set(got) - {"presenter"}:
         out.update(mode="presenter", cast="family")
     elif len(got) > 1:
         out["conflict"] = got

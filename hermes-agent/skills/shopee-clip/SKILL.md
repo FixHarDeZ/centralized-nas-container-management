@@ -50,12 +50,13 @@ on a face.
 1. **Intake** (before any question that costs time). After step 0's `clipjob.py intake` (it makes the workdir):
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (never the shared
    root `/opt/data/clips/work`), then one
-   vision pass on the printed `sheet` key (`question=` only, `prompt=` is ignored; a guessed path burns a slot). The gateway already described each
+   vision pass on the printed `sheet` key (`command-gotchas.md` → Intake sheet). The gateway already described each
    image: a single-image read only for a tile the sheet leaves unclear (at most 2). You need the product name and
    the basket link (a missing link is asked with Q1). Edge cases: `references/product-image-prep.md` → Intake sheet.
 2. **Q1 — mode, only when `intake` says so** (`clarify`, buttons, max 4):
-   `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "📦 graphic ล้วน (ภาพสินค้า ไม่มีคน)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`.
-   Kids' product used with a child: put `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` in place of 🎬, keep 🧑 / 📦 / ✋ (`references/kids-mode.md`).
+   `["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "🎬+🧑 ทั้งสองแบบ (2 คลิป)", "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]`
+   (📦 = ✏️ Other). 🎬+🧑 → `clipjob.py twin <job>` (an order naming both: `intake` did it).
+   Kids' product with a child: `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` for 🎬, 📦 for 🎬+🧑 (`references/kids-mode.md`).
    Never guess from the product type (`references/run-mode-gates.md` → Mode cues).
 3. **Length and model are never asked.** Length = the order's, else 8 s. Model = his board tap; not named: 📝 = Omni 360p,
    🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names = `new --model …`, first button.
@@ -133,7 +134,7 @@ on a face.
     `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (no rephrasing).
     Open flag: ask once with its frame time; as-is = `--ack "<flag>=<his call>"` (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`; run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`, `command-gotchas.md`).
     No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end turn (🤖: Chrome down). A 🏁/💳/🆓 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
-12b. **Close-out with no clip** (Fix orders the skip, no shot file; never imply a clip) or 12c. **re-send of a delivered
+12b. **Close-out with no clip** (Fix orders the skip) or 12c. **re-send of a delivered
    package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Close-out / Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,
     close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed shot review (✅/🔁), never a cancel.

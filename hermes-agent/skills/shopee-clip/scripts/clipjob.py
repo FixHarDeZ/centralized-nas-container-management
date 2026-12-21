@@ -6,6 +6,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
 
   clipjob.py intake JOB --product "..." [--link URL] [--mode M]   # right after the duplicate check: the job exists
                                                     # another job open = sends Fix "📥 รับคิวแล้วค่ะ · คิวที่ N" itself
+  clipjob.py twin JOB                               # Q1 tap 🎬+🧑: JOB = 🧑, JOB-ft = 🎬 queued behind it (an order naming
+                                                    # footage + presenter does this inside `intake`)
   clipjob.py board JOB --hook-id ID                 # the storyboard just went out (again): Flow `new` needs a reply after it;
                                                     # ID = the hooks.md id (or custom-…) of the hook ON THIS board
                                                     # 🧑/✋: reads <workdir>/board.txt, every shot line needs 'มือ:'
@@ -1188,7 +1190,8 @@ def footage_wait_refusal(j, text):
     if j.get("mode") != "gameplay":
         return None
     k = askgate.footage_kind(text, asks=False)
-    return askgate.verdict(k, {"job": j["job"], "yt": yt_state(j), "secs": (j.get("order") or {}).get("seconds")}) if k else None
+    return askgate.verdict(k, {"job": j["job"], "yt": yt_state(j), "secs": (j.get("order") or {}).get("seconds"),
+                               "twin": j.get("twin")}) if k else None
 
 
 # «ใช้รูปนี้แหละ», «ใช้รูปนี้ได้เลย», a button "ใช้รูป Makita นี้"; never a question or a refusal of one
@@ -1295,6 +1298,10 @@ def to_presenter(j, why, unique=None, fix=None):
     need_open(j)
     if j.get("mode") != "gameplay":
         raise Refused(f"job {j['job']} is {j.get('mode')}, not 🎬")
+    if j.get("twin"):
+        raise Refused(f"{j['job']} is the 🎬 twin of 🧑 {j['twin']}: that presenter clip is already his, a second one is not. "
+                      f"`clipjob.py cancel {j['job']} --reason \"<ไทยสั้นๆ: ฟุตเทจทางการคลีนรวม N วิ / โหลดไม่ได้>\"`, one line to Fix "
+                      f"why there is no 🎬 clip, then go on with {j['twin']}")
     s, files = clean_seconds(j)
     said = bool(fix) and fix_said(fix, _epoch(j["created"]))
     if fix and not said:
@@ -2326,12 +2333,14 @@ def ask_gate(session, args, db=None, t=None):
         return None                                              # not about a clip: every other skill asks freely
     named = orderread.read(last) if last else (j.get("order") or {})
     ctx = {"job": j["job"] if j else None, "mode": named.get("mode"), "secs": named.get("seconds")}
+    if j and j.get("twin"):
+        ctx["mode"] = j["mode"]                     # one order, two jobs: the shared order message names both
     if any(askgate.says_other_product(q) for q, _ in askgate.questions(args)):
         since = next((ts for ts, x in said if BASKET_RE.search(x)), _epoch(j["created"]) if j else 0)
         ctx["outline"] = any(re.search(r"outline|part by part", q, re.I) for _, q in vision_questions(session, since, db=db))
     if j:
         if j.get("mode") == "gameplay":
-            ctx.update(footage=True, yt=yt_state(j))
+            ctx.update(footage=True, yt=yt_state(j), twin=j.get("twin"))
         ctx.update(picked=picture_words(j) if askgate.about_picture(args) else None, size=lambda q: size_refusal(j, q))
         ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
     key = j["job"] if j else session or "-"
@@ -2490,7 +2499,7 @@ def need_flow(j):
         raise Refused(f"mode {j['mode']} has no Flow shots")
 
 
-INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo")
+INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin")
 
 
 def intake_job(job, product, link="", mode=None, workdir=None):
@@ -2540,12 +2549,83 @@ def read_order(j, text=None):
     j["order"] = got
     if got.get("mode") and not j.get("mode"):
         j["mode"] = got["mode"]
+    if got.get("twin") and j.get("mode") in (None, "presenter"):
+        j["mode"] = "presenter"
+        length = f"{got['seconds']} s" if got.get("seconds") else "8 s (his default)"
+        return (f"his order names 🎬 footage + 🧑 presenter = TWO clips (Fix 2026-12-21): this job is the 🧑 one, {length}, its "
+                f"board goes first; {twin_slug(j['job'])} is the 🎬 twin, made now and queued behind it — do NOT ask mode or length")
     if not got.get("mode"):
         return ("his order names no mode" if not got.get("conflict") else
                 f"his order names two modes ({' + '.join(MODE_TH[m] for m in got['conflict'])})") + ": ask Q1 once"
     say = MODE_TH[got["mode"]] + (" แม่+ลูก (--cast family, references/kids-mode.md)" if got.get("cast") else "")
     length = "" if got["mode"] == "gameplay" else f", {got['seconds']} s" if got.get("seconds") else ", 8 s (his default)"
     return (f"his order settles the mode{' and length' if length else ''}: {say}{length} — do NOT ask mode or length")
+
+
+# ---------------------------------------------------------------- 🎬 + 🧑 from one order (two jobs, one queue)
+# Fix 2026-12-21: «อยากทำคลิปแบบ footage กับ presenter พร้อมกันจากที่สั่งงานทีเดียวเลย ทำ choice นี้ให้เลือกด้วย» — the 🧑 board goes
+# first while he is at the phone; the 🎬 cut runs while he renders 📝 / the AI upscale (two clips at once, 12-20), else after.
+TWIN_SUFFIX = "-ft"
+# his Q1 tap «🎬+🧑 …» or typed words for both kinds (✏️ Other)
+TWIN_TAP_RE = re.compile(r"🎬\s*\+\s*🧑|ทั้ง\s*(?:สอง|2)\s*แบบ|footage\s*(?:\+|&|และ|กับ)\s*(?:presenter|พรีเซ[็]?นเตอร์)", re.I)
+
+
+def twin_slug(job):
+    return job[:41 - len(TWIN_SUFFIX)].rstrip("-") + TWIN_SUFFIX
+
+
+def twin_said(j):
+    """Fix's own words since the job started that ask for both clips (his Q1 tap or typed), else None."""
+    if (j.get("order") or {}).get("twin"):
+        return "his order"
+    for _, txt in job_words(j, _epoch(j["created"])):
+        if TWIN_TAP_RE.search(txt):
+            return txt.removeprefix("clarify: ")[:80]
+    return None
+
+
+def make_twin(j):
+    """The 🧑 intake job `j` gets its 🎬 twin `<job>-ft`: same product and link, queued behind `j` (and whatever `j` waits behind),
+    so it starts by itself once `j` waits on Fix or the AI upscale (`held`), or after `j` closes. -> the twin record (saved)."""
+    need_open(j)
+    if j.get("twin"):
+        raise Refused(f"job {j['job']} already has its twin {j['twin']}")
+    if j.get("stage") != "intake" or j.get("mode") not in (None, "presenter"):
+        raise Refused(f"job {j['job']} is {j.get('mode')} at stage {j.get('stage')}: a twin is made at intake, from a 🧑 or "
+                      "mode-less job (a running job: `intake` the 🎬 as its own order)")
+    said = twin_said(j)
+    if not said:
+        raise Refused("Fix did not ask for both clips: no «🎬+🧑» tap and no footage + presenter in his words since this job "
+                      "started. Two clips are his call (Q1)")
+    slug = twin_slug(j["job"])
+    if os.path.exists(path_of(slug)):
+        raise Refused(f"job {slug} exists")
+    j["mode"] = "presenter"
+    j["order"] = {**(j.get("order") or {}), "mode": "presenter", "twin": "gameplay"}
+    j["twin"] = slug
+    log(j, f"twin: 🎬 {slug} (Fix: {said})")
+    t = intake_job(slug, j["product"], j.get("link") or "", "gameplay")
+    t.update(twin=j["job"], queued_behind=[*(j.get("queued_behind") or []), j["job"]], started=iso(),
+             order={**(j.get("order") or {}), "mode": "gameplay"})
+    log(t, f"intake (🎬 twin of {j['job']}, queued behind it)")
+    os.makedirs(t["workdir"], exist_ok=True)
+    save(j); save(t)
+    name = j["job"] if CJK_RE.search(j.get("product") or "") else j["product"]
+    try:
+        sent = tg("sendMessage", {"chat_id": CHAT, "text": f"📥 รับงาน 2 คลิปค่ะ · {name}\n🧑 presenter ก่อน บอร์ดตามมาเลยค่ะ · "
+                                                          "🎬 footage ไอยูตัดระหว่างรอไฟล์/ขยายภาพ หรือต่อจาก 🧑 ค่ะ"})
+        log(t, f"twin line msg {sent.get('message_id')}")
+    except (Refused, OSError, ValueError, SystemExit) as e:
+        log(t, f"twin line not sent: {str(e)[:120]}")
+    save(t)
+    return t
+
+
+def twin_next(j, t):
+    return (f"two clips: {j['job']} = 🧑 (photo, board, his tap first), {t['job']} = 🎬, queued behind it. Do NOT start "
+            f"{t['job']} now: a `next` saying `START the next order now: {t['job']}` (when {j['job']} waits on Fix's 📝 file or "
+            f"the AI upscale, or after its delivery) starts it with `clipjob.py new {t['job']} --mode gameplay --product … --link …` "
+            "+ skill gameplay-clips. The 📥 line to Fix went out, send no other")
 
 
 QUEUE_FRESH_H = 12   # = clip_heartbeat FRESH_H: an open job untouched this long is abandoned, not ahead in the queue
@@ -2614,7 +2694,8 @@ def promote_intake(old, new):
     return new
 
 
-INTAKE_KEEPS = ("spec", "queued_behind", "overlap_from", "plate", "real_size", "order", "photo", OVER_TOLD_KEY, "switched")
+INTAKE_KEEPS = ("spec", "queued_behind", "overlap_from", "plate", "real_size", "order", "photo", OVER_TOLD_KEY, "switched",
+                "twin")
 
 
 def driver_model(s, prod):
@@ -6269,6 +6350,8 @@ def summary(j):
         out["model"] = {s["k"]: MODELS[shot_model(s)] for s in j["shots"]}
     if j.get("stage"):
         out["stage"] = j["stage"]
+    if j.get("twin"):
+        out["twin"] = j["twin"]
     if left := ai_left(j):
         out["ai_upscale_min_left"] = left
     if j.get("fallback"):
@@ -6369,6 +6452,8 @@ def main(argv=None):
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s.add_argument("--identity", help="📝 Flow job with refs: match | drift:<what>@<s> from the post sheet read")
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)
+    s = sub.add_parser("twin", help="Fix tapped 🎬+🧑 (or typed both): this intake job = 🧑, <job>-ft = its 🎬 twin, queued behind it")
+    s.add_argument("job")
     s = sub.add_parser("to-presenter"); s.add_argument("job")
     s.add_argument("--why", required=True, help="Thai, short: goes on the board question (ฟุตเทจทางการ …)")
     s.add_argument("--unique", type=float, help="unique clean seconds when windows.py counted one film twice")
@@ -6502,6 +6587,7 @@ def main(argv=None):
             if order_images(j):
                 spec_scan(j)
             save(j)
+            twin = make_twin(j) if (j.get("order") or {}).get("twin") and j.get("mode") == "presenter" else None
             nxt = (f"{settled}. " + ("" if j.get("mode") == "gameplay" else
                                      f"Pick the product picture with `clipjob.py photo {j['job']}` (never ask him for one). ")
                    + "clipjob.py note <job> \"<done; next>\" after each stage (photo, board sent/approved); "
@@ -6516,7 +6602,15 @@ def main(argv=None):
             elif ahead:
                 nxt = (f"queue line (คิวที่ {len(ahead) + 1}) already sent to Fix — send no other. clipjob.py note "
                        f"{j['job']} \"gated until {ahead[-1]['job']} delivered\", then finish {ahead[0]['job']} first")
+            if twin:
+                nxt = f"{nxt}. {twin_next(j, twin)}"
+                j = load(j["job"])
             return out({**summary(j), **({"queued_behind": j["queued_behind"]} if ahead else {}), "next": nxt})
+        if a.cmd == "twin":
+            j = load(a.job)
+            t = make_twin(j)
+            return out({**summary(load(a.job)), "twin_job": summary(t),
+                        "next": f"{twin_next(j, t)}. Now the 🧑 one: `clipjob.py photo {j['job']}` … board (router step 5)"})
         if a.cmd == "board":
             j = load(a.job); need_open(j)
             if a.mode:

@@ -3780,7 +3780,13 @@ def test_the_model_follows_who_runs_flow_unless_fix_named_one():
     ("present ให้หน่อย", {"mode": "presenter"}),
     ("graphic ล้วน มี presenter", {"conflict": ["presenter", "product"]}),
     ("presenter omni 8 วิ", {"mode": "presenter", "seconds": 8, "model": "omni360"}),
-    ("presenter omni 720p", {"mode": "presenter", "model": "omni"}), ("presenter 360p", {"mode": "presenter", "model": "omni360"})])
+    ("presenter omni 720p", {"mode": "presenter", "model": "omni"}), ("presenter 360p", {"mode": "presenter", "model": "omni360"}),
+    # Fix 12-21: footage + presenter in one order = two clips, 🧑 first
+    ("footage + presenter", {"mode": "presenter", "twin": "gameplay"}),
+    ("ทำทั้ง footage กับพรีเซนเตอร์ 10 วิ", {"mode": "presenter", "twin": "gameplay", "seconds": 10}),
+    ("footage present แบบอลังการ", {"conflict": ["gameplay", "presenter"]}),             # present = the verb
+    ("gameplay ตัวละครผู้หญิง", {"conflict": ["gameplay", "presenter"]}),                  # the game's own hero?
+    ("footage + presenter ให้ลูกดู", {"conflict": ["gameplay", "presenter"]})])            # a child: a cast he names
 def test_order_words(words, want):
     import orderread
     assert orderread.read("ลองดู x https://s.shopee.co.th/abc ทำคลิป shopee " + words) == want
@@ -4730,3 +4736,81 @@ def test_a_wait_he_answered_is_no_longer_parked(pair):
     assert cj.parked(j)                                                                          # the next order is no answer
     pair["mp"].setattr(cj, "HERMES_DB", hermes_db(pair["tmp"] / "w2.db", [(t + 5, "user", "ใช้ตัวที่สองเลย", None)]))
     assert not cj.parked(j)
+
+
+# ---------------------------------------------------------------- 🎬 + 🧑 from one order (Fix 2026-12-21)
+TWIN_ORDER = "ลองดู ตัวเกม https://s.shopee.co.th/twin123 ทำคลิป shopee footage + presenter"
+
+
+@pytest.fixture
+def twinned(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
+    monkeypatch.setattr(cj, "HERMES_DB", str(tmp_path / "none.db")); monkeypatch.setattr(cj, "CHAR_DIR", str(tmp_path))
+    monkeypatch.delenv("CLIPJOB_NO_TG", raising=False)
+    (tmp_path / "น้องมุก.jpg").write_bytes(b"p")
+    sent = []
+    monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: sent.append(p) or {"message_id": 5})
+    assert cj.main(["intake", "game-1", "--product", "Pragmata PS5", "--link", "https://s.shopee.co.th/twin123",
+                    "--order", TWIN_ORDER]) == 0
+    return {"res": json.loads(capsys.readouterr().out), "sent": sent, "tmp": tmp_path, "mp": monkeypatch}
+
+
+def test_an_order_for_footage_and_presenter_opens_two_jobs_presenter_first(twinned):
+    m, t = cj.load("game-1"), cj.load("game-1-ft")
+    assert m["mode"] == "presenter" and m["twin"] == "game-1-ft" and t["twin"] == "game-1"
+    assert t["mode"] == "gameplay" and t["queued_behind"] == ["game-1"] and t["link"] == m["link"] and t["product"] == m["product"]
+    assert cj.held(t) and "overlap_from" not in t and cj.queue_next("game-1") is None     # 🧑 board first: still IU's move
+    (line,) = twinned["sent"]
+    assert "📥 รับงาน 2 คลิปค่ะ · Pragmata PS5" in line["text"] and "คิวที่" not in line["text"]
+    nxt = twinned["res"]["next"]
+    assert "TWO clips" in nxt and "do NOT ask mode" in nxt and "Do NOT start game-1-ft now" in nxt and "photo game-1" in nxt
+    assert twinned["res"]["twin"] == "game-1-ft" and cj.summary(t)["twin"] == "game-1"
+
+
+def test_the_twin_starts_when_the_presenter_waits_on_his_file(twinned):
+    m = cj.load("game-1")
+    j = cj.new_job("game-1", "presenter", m["product"], m["link"], 1, ["/tmp/ref.jpg"], m["workdir"], "น้องมุก", model="omni360")
+    j = cj.promote_intake(m, j)
+    assert j["twin"] == "game-1-ft"                                                   # `new` keeps it
+    cj.set_production(j, "prompt"); j["shots"][0]["state"] = "pending"; cj.save(j)
+    assert cj.queue_next("game-1") is None
+    j["shots"][0].update(state="packed", attempts=[{"via": "prompt"}]); cj.save(j)
+    assert "START the next order now: game-1-ft" in cj.queue_next("game-1")
+    assert not cj.held(cj.load("game-1-ft"))
+
+
+def test_the_footage_twin_never_turns_into_a_second_presenter(twinned):
+    t = cj.load("game-1-ft")
+    with pytest.raises(cj.Refused, match="twin of 🧑 game-1.*clipjob.py cancel game-1-ft"):
+        cj.to_presenter(t, "ฟุตเทจคลีน 2 วิ", fix="x")
+    import askgate
+    v = askgate.verdict("noclean", {"job": "game-1-ft", "footage": True, "twin": "game-1"})
+    assert "cancel game-1-ft" in v and "to-presenter" not in v
+    assert "to-presenter" in askgate.verdict("noclean", {"job": "x", "footage": True})
+
+
+def test_the_q1_tap_makes_the_twin_and_only_his_words_do(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setattr(cj, "WORK", str(tmp_path / "work"))
+    monkeypatch.setattr(cj, "HERMES_DB", str(tmp_path / "none.db"))
+    monkeypatch.setattr(cj, "tg", lambda m, p=None, files=None: {"message_id": 1})
+    assert cj.main(["intake", "mouse-1", "--product", "Logitech G304", "--link", "https://s.shopee.co.th/mouse12",
+                    "--order", "https://s.shopee.co.th/mouse12 ทำคลิป shopee"]) == 0
+    assert "ask Q1" in json.loads(capsys.readouterr().out)["next"]
+    assert cj.main(["twin", "mouse-1"]) == 1                                         # no tap from him yet
+    assert "Two clips are his call" in capsys.readouterr().err
+    t = cj.now()
+    monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "s.db", [(t + 5, *_tap(
+        "Logitech G304 ทำคลิปแบบไหนดีคะ", "🎬+🧑 footage + presenter (2 คลิป)"))]))
+    assert cj.main(["twin", "mouse-1"]) == 0
+    res = json.loads(capsys.readouterr().out)
+    assert res["mode"] == "presenter" and res["twin_job"]["job"] == "mouse-1-ft" and res["twin_job"]["mode"] == "gameplay"
+    assert cj.main(["twin", "mouse-1"]) == 1 and "already has its twin" in capsys.readouterr().err
+    assert cj.twin_slug("a" * 41) == "a" * 38 + "-ft" and cj.JOB_RE.match(cj.twin_slug("a" * 41))
+
+
+def test_the_new_q1_buttons_are_still_a_mode_question():
+    import askgate
+    q1 = ["🎬 footage จากวิดีโอทางการ (เกม/สินค้า, 0 เครดิต)", "🧑 presenter + graphic", "🎬+🧑 ทั้งสองแบบ (2 คลิป)",
+          "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]
+    assert askgate.kind("Logitech G304 ทำคลิปโหมดไหนดีคะ", q1) == "mode"
+    assert cj.TWIN_TAP_RE.search("clarify: " + q1[2]) and not any(cj.TWIN_TAP_RE.search(c) for c in q1[:2] + q1[3:])
