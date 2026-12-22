@@ -4898,5 +4898,8 @@ prompt, it would itself say "cron") → heartbeat `last_run_at` advances.
 ⚠️ `homora-bidet` (✋ intake, board sent 12:07) opened DURING the 3.5-min sync (his order came after the check): skills
 changed under an open job at intake, its board already checked. Plugin 0.7.2 still NOT installed / gateway NOT restarted
 (the cron guard is not live until then; the cancel / number / turngate gates are, via clipjob.py).
+**12:27 LIVE:** `status` = 0 open → plugin 0.7.2 tarred into `/opt/data/plugins` → `docker restart hermes-gateway` (12:27,
+plugin loaded). Hook called directly in the container: `cronjob_manage remove 963e6cff02cd` = block, legacy `cronjob pause
+"clip heartbeat"` = block, `list` = allow. Heartbeat ran 12:30:42 `ok` after the restart.
 **Watch:** cron-gate refusals in `agent.log` (`cron gate:`); cancel-gate refusals (`job … has paid shot(s)`); number-gate
 refusals (false hits?); a shrunk sub readable at 36 px on the phone?; `ingest` ℹ️ length line reaching Fix.
