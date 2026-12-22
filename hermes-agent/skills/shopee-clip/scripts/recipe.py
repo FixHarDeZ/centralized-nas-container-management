@@ -166,6 +166,10 @@ def board_problems(text, rid, mode, recent=()):
             still += 1
     if shots and still == len(shots):
         probs.append("every shot is `กล้อง: นิ่ง`: at least one move (Fix 12-21: not just standing and talking)")
+    # review 12-22: two rc-2 boards (nacon: seated hold-and-show) never walked; the recipe IS the walk
+    if rid == "rc-2" and shots and not any(re.search(r"เดิน", re.split(r"—", ln, 1)[0]) for ln in shots):
+        probs.append(f"{rid} ({RECIPES[rid]['th']}) has no shot where she walks: write the walk in a shot's action "
+                     f"(before the first —), e.g. {RECIPES[rid]['beats']}")
     if rid != "rc-0":
         hit = next((n for n, ln in enumerate(shots, 1) if CLICHE_RE.search(ln)), None)
         if hit:

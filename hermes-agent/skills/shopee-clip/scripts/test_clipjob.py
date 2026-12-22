@@ -3404,6 +3404,10 @@ def test_literule_flags_contact_moves_and_passes_hold_and_show():
              "2. [P 8 วิ] น้องเนยถือหัวชาร์จโชว์หน้าจอ — พากย์: \"ต่อสายได้ 4 เครื่อง\" — มือ: ขวา\n"
              "⚠️ ช็อตเสี่ยง: ถ้าเลือก Omni: ขันสกรูลงชั้นไม้\n")
     assert literule.board_hits(board) == [(1, ["ต่อสาย", "เสียบ"])]   # the VO and the ⚠️ line never count
+    quiet = ("1. [P 4 วิ] ถือมีดชี้ช่องเสียบมีดบนแท่น — พากย์: \"ใส่ได้ 6 เล่ม\" — กล้อง: นิ่ง → ดันเข้า\n"
+             "2. [H 4 วิ] วางที่เสียบปากกาบนโต๊ะ — (ไม่มีเสียงพูด) — กราฟิก: zoom — กล้อง: ดันเข้า")
+    assert literule.board_hits(quiet) == []                            # review 12-22: nouns and the camera move
+    assert literule.board_hits("1. [H 4 วิ] ดันเข้าช่องจนสุด — กล้อง: นิ่ง") == [(1, ["ดันเข้า"])]
     assert literule.negations("NO power strip, NEVER blue, ห้ามมีสาย, without cables") == 4
 
 
@@ -4962,3 +4966,14 @@ def test_a_second_order_in_another_mode_never_cancels_a_paid_shot(tmp_path):
     db = hermes_db(tmp_path / "tap2.db", [(t + 400, "tool", tap, "clarify")])
     assert cj.cancel_gate(j, db=db)                                        # the question's words are not his
     assert cj.cancel_gate(j, db=str(tmp_path / "none.db")) is None         # unreadable: fail open
+
+
+def test_report_info_puts_left_subs_and_an_unchecked_bed_in_front_of_fix():
+    """Review 12-22: surface 4/4, mali 3/3, dodo 2/4 subs left on the product; only report notes said so."""
+    rep = {"notes": ["sub 0.10-2.00 'abc' overlaps the product (62%) and no spot beside or above it misses her face - left in the band",
+                     "sub 2.00-4.00 'def' overlaps the product (55%) and no spot is clear of it - left in the band (a close-up)",
+                     "sub 4.00-5.00 'x' moved off the product (covered 50% -> 5%): centre x 360, bottom y 800",
+                     "Flow audio not checked for speech (No module named 'faster_whisper')"]}
+    assert cj.report_info(rep) == ["ℹ️ ซับทับสินค้า 2 ท่อน (ข้างและเหนือสินค้าไม่มีที่ว่าง) ดูก่อนโพสต์",
+                                   "ℹ️ ยังไม่ได้เช็กว่ามีเสียงพูดจาก Flow ปนในคลิปไหม ฟังก่อนโพสต์"]
+    assert cj.report_info({"notes": ["sub moved off the product"]}) == [] and cj.report_info({}) == [] and cj.report_info(None) == []

@@ -91,7 +91,7 @@ Fix orders the skip ("ข้ามทุก step ส่ง hashtag + ปัก�
   zero-spend default is the rule, and he can still order a 0-credit correction afterwards. Stalling past the
   second timeout is the failure, not the ack.
 - **Pre-flight with `deliver` before asking anything.** It validates the whole package in one output — flags, hashtags, gfx, cover file, shot approval, verify — and a refusal sends NOTHING: clear the mechanical refusals yourself, then put only the remaining flags into ONE clarify. A clean pass ships the clip, so pre-flight only when that is the intent; asking before it buys a second stall for the next blocker.
-- The senders parse no flags — `S/send_status.py "<line>"` posts its FIRST argument verbatim as the message body, so probing one with `--help` or any flag posts that literal text to the chat. Read the script's docstring instead of running it to ask what it does.
+- The senders parse no flags — `S/send_status.py "<line>"` posts its FIRST argument verbatim as the message body (a flag-only argument is refused since 12-22; the other senders still post it). Read the script's docstring instead of running it to ask what it does.
 
 ## Duplicate order — the same product arriving again
 A `clip-log.jsonl` row for that product does not say WHICH case this message is. Settle it before any spend.

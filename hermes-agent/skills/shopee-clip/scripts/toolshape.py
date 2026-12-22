@@ -30,7 +30,8 @@ CONTAINER_RE = re.compile(r"กล่อง|กระเป๋า|เป้|เ�
 
 # bedding and loose cloth have no outline of their own: a fold reads as a part, a folded duvet as a wrong size (ergolab-duvet 12-20).
 # Worn clothes are not here: their cut is the product.
-SOFT_RE = re.compile(r"ผ้านวม|ผ้าห่ม|ผ้าปู|ผ้ารองที่นอน|ปลอกหมอน|ปลอกผ้านวม|ชุดเครื่องนอน|ผ้าม่าน|ผ้าเช็ด(?:ตัว|ผม|หน้า|มือ)|ผ้าขนหนู|ผ้าคลุม(?:เตียง|โซฟา|ไหล่)|"
+# + review 12-22: a folded muslin / swaddle (mali scale ⚠); a disposable nappy is no cloth
+SOFT_RE = re.compile(r"ผ้าอ้อม(?!\s*(?:สำเร็จรูป|ผู้ใหญ่|แบบกางเกง|แบบเทป))|สาลู|มัสลิน|ผ้าห่อตัว|\b(?:muslins?|swaddles?)\b|ผ้านวม|ผ้าห่ม|ผ้าปู|ผ้ารองที่นอน|ปลอกหมอน|ปลอกผ้านวม|ชุดเครื่องนอน|ผ้าม่าน|ผ้าเช็ด(?:ตัว|ผม|หน้า|มือ)|ผ้าขนหนู|ผ้าคลุม(?:เตียง|โซฟา|ไหล่)|"
                      r"\b(?:duvet|comforter|quilt|blankets?|bed\s?sheets?|bedding|pillow\s?cases?|curtains?|towels?)\b", re.I)
 SOFT_NOT_RE = re.compile(r"ถุง|กล่อง|เครื่อง|ราว|ไม้|น้ำยา|ตะกร้า|ชั้น|คลิป|หนีบ|แขวน|\b(?:rack|hanger|box|bag|dryer|warmer|clips?)\b", re.I)
 

@@ -29,6 +29,8 @@ def test_what_a_recipe_board_needs():
     assert any("circles the product" in p for p in recipe.board_problems(HEAD + line(cam="โคจรรอบสินค้า"), "rc-2", "presenter"))
     assert any("'ซูมไปมา'" in p for p in recipe.board_problems(HEAD + line(cam="ซูมไปมา"), "rc-2", "presenter"))
     assert any("every shot is" in p for p in recipe.board_problems(HEAD + line(cam="นิ่ง"), "rc-2", "presenter"))
+    seated = line(act="นั่งที่โต๊ะถือจอยโชว์ปุ่ม แล้วยกเข้ากล้อง")                 # review 12-22 (nacon)
+    assert any("no shot where she walks" in p for p in recipe.board_problems(HEAD + seated, "rc-2", "presenter"))
     assert any("not a hands recipe" in p for p in recipe.board_problems(HEAD + line(), "rc-2", "hands"))
     assert any("last 3 boards" in p for p in recipe.board_problems(HEAD + line(), "rc-2", "presenter", recent=("rc-2",)))
 

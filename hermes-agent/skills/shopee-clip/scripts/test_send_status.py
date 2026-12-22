@@ -45,3 +45,11 @@ def test_check_mode_ok():
 def test_send_refuses_before_any_token_read():
     r = run("ช็อต 1 เสร็จ（ok）")
     assert r.returncode == 3 and "REFUSED" in r.stderr
+
+
+def test_a_flag_is_never_sent():
+    """Review 12-22: `send_status.py --help` posted «--help» to Fix."""
+    for flag in ("--help", "-h", " --version "):
+        r = run(flag)
+        assert r.returncode == 2 and "REFUSED" in r.stderr and "nothing sent" in r.stderr
+    assert run("--check", "-- ช็อต 1 เสร็จ").returncode == 0                 # a dash inside a real line passes

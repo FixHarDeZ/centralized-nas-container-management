@@ -101,8 +101,8 @@
   `perf.py pick-hook` before writing the opener, not after.
 - **`size` words in body terms:** convert a rigid product's listing figure to a body reference of the right length (forearm,
   torso width, the whole upper body) before writing shots.json's `size`. NOT for cloth sold folded: mali-diaper-24 (24x24 นิ้ว)
-  was held folded, which is right; its `scale` "2.9× too small" was the folded-vs-spread case (Fix 12-21: cloth = ℹ️), and
-  `toolshape.is_soft` does not know ผ้าอ้อม / สาลู yet.
+  was held folded, which is right; its `scale` "2.9× too small" was the folded-vs-spread case (Fix 12-21: cloth = ℹ️).
+  `toolshape.is_soft` takes ผ้าอ้อม / สาลู / มัสลิน / swaddle since 12-22 (not ผ้าอ้อมสำเร็จรูป / ผู้ใหญ่).
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in
   shots.json's `size` words. Give the listing text as it is: a screen's lone `27 นิ้ว` is read as its diagonal (→ width,
   21:9 for an ultrawide), and a whole size table (`S 33x45 … XL 60x90 cm`, `60-90 cm`) keeps its range, so the gate
@@ -134,8 +134,8 @@
   his own ยกเลิก / เลิก / ไม่เอา / เปลี่ยนเป็น <mode> (typed or tapped) since it began.
 - **Length 10 s on a 🧑 job:** Omni takes 10 s in ONE shot (router step 6: Omni ≤10). The 6+4 splits of 12-22 came back as 10 s files
   (nacon: both shots, ≈20 credits; arcade-dirty: shot 1, shot 2 never rendered): his Flow length stayed at 10 s.
-- **`send_status.py --help` posts the text «--help» to Fix** (no argument = usage only; a code bug, 12-22 review): run it
-  only with the real text.
+- **`send_status.py` takes no options:** a flag-only argument (`--help`, `-h`) is refused, nothing sent (12-22); read
+  its docstring instead.
 
 ## shots.json and pack
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not

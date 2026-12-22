@@ -35,8 +35,9 @@ ACTION_RE = re.compile(
     r"\battach(?:es|ing)?\b(?:\s+[\w'-]+){0,4}?\s+(?:to|onto)\b|"
     r"\b(?:snap|slot|click|fit|clip|hook|thread)(?:s|ped|ted|ing)?\b(?:\s+[\w'-]+){0,4}?\s+(?:into|onto)\b", re.I)
 # Thai board lines: the same moves
-BOARD_RE = re.compile(r"เสียบ|ต่อสาย|ขันสกรู|ไขสกรู|ขันน็อต|ไขน็อต|เจาะ|ติดตั้ง|ประกอบ|ร้อยสาย|หมุนเกลียว|"
-                      r"(?:ใส่|สอด|ยัด|ดัน)เข้า")
+# review 12-22: a noun (ช่องเสียบมีด, ที่เสียบ) and the camera move ดันเข้า are no action
+BOARD_RE = re.compile(r"(?<!ช่อง)(?<!ที่)(?<!หัว)เสียบ|ต่อสาย|ขันสกรู|ไขสกรู|ขันน็อต|ไขน็อต|เจาะ|ติดตั้ง|ประกอบ|ร้อยสาย|หมุนเกลียว|"
+                      r"(?:ใส่|สอด|ยัด|(?<!กล้อง)(?<!กล้อง )ดัน)เข้า")
 BOARD_SHOT_RE = re.compile(r"^\s*\d+\.\s*\[")
 # rigid products with a screen or small parts: Lite redraws them generic
 RIGID_DETAIL_RE = re.compile(
@@ -89,11 +90,11 @@ def shot_hits(text):
 
 
 def board_hits(text):
-    """Board shot lines: only the scene part (before '— พากย์'), never the VO or the graphics."""
+    """Board shot lines: only the scene part (before '— พากย์' / กราฟิก / กล้อง), never the VO, graphics or camera."""
     rows = []
     for ln in text.splitlines():
         if BOARD_SHOT_RE.match(ln):
-            rows.append(re.split(r"—\s*พากย์", ln, 1)[0])
+            rows.append(re.split(r"—\s*(?:พากย์|\(ไม่มีเสียงพูด\)|กราฟิก|กล้อง)", ln, 1)[0])
     return hits(rows, BOARD_RE)
 
 

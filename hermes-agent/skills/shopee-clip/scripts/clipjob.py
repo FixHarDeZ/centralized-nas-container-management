@@ -2439,6 +2439,19 @@ def ask_gate(session, args, db=None, t=None):
     return msg
 
 
+def report_info(report):
+    """ℹ️ lines for Fix's delivery message from the build report's notes. Review 12-22: subs left on the held product
+    (surface 4/4, mali 3/3, dodo 2/4) and a speech check that never ran sat only in report notes, never in front of him."""
+    notes = [str(n) for n in (report or {}).get("notes") or []]
+    out = []
+    stuck = sum(1 for n in notes if "overlaps the product" in n and "left in" in n)
+    if stuck:
+        out.append(f"ℹ️ ซับทับสินค้า {stuck} ท่อน (ข้างและเหนือสินค้าไม่มีที่ว่าง) ดูก่อนโพสต์")
+    if any(n.startswith("Flow audio not checked for speech") for n in notes):
+        out.append("ℹ️ ยังไม่ได้เช็กว่ามีเสียงพูดจาก Flow ปนในคลิปไหม ฟังก่อนโพสต์")
+    return out
+
+
 def newest_flags(wd):
     """Open flags of the newest report.json under the workdir, [] = checked and clean, None = no report."""
     found = [os.path.join(d, f) for d, _, fs in os.walk(wd or "") for f in fs if re.match(r"report.*\.json$", f)]
@@ -6403,8 +6416,10 @@ def cmd_deliver(j, a):
     arm_close(j)
     first = (j.get("timing_earlier") or [None])[0]
     ask = needs_account(j)
+    info = report_info(report)
     notify(f"ส่งงาน {j['job']} ครบแล้วค่ะ\n{timeline_text(j['timing'])}\n"
            + (f"(รอบแรก {timeline_text(first).removeprefix('⏱ ')})\n" if first else "")
+           + "".join(f"{x}\n" for x in info)
            + delivery_credit_text(j, ask) +
            f"กด {CLOSE_BTN} เพื่อปิดงาน · ไม่กดภายใน {CLOSE_S // 60} นาที ปิดให้เอง",
            close_keyboard(j["job"], ask))             # replaces the review reply keyboard

@@ -220,7 +220,9 @@ def test_the_parts_check_looks_inside_the_shot(monkeypatch):
 @pytest.mark.parametrize("title,soft", [
     ("ErgoLab ผ้านวมเส้นใยไผ่ออร์แกนิก", True), ("ชุดผ้าปูที่นอน 6 ฟุต", True), ("ผ้าเช็ดตัวนาโน", True), ("Cotton blanket 150x200", True),
     ("ถุงซักผ้านวม", False), ("เครื่องดูดไรฝุ่นที่นอน ผ้าห่ม", False), ("ไม้แขวนผ้าม่าน", False), ("Towel rack stainless", False),
-    ("ผ้าเบรกมอเตอร์ไซค์", False), ("Yuedpao เสื้อยืดโอเวอร์ไซส์", False), (None, False)])
+    ("ผ้าเบรกมอเตอร์ไซค์", False), ("Yuedpao เสื้อยืดโอเวอร์ไซส์", False), (None, False),
+    ("ผ้าอ้อมสาลู มัสลิน 6 ชั้น", True), ("Muslin swaddle 120x120", True), ("ผ้าอ้อมสำเร็จรูป MamyPoko", False),
+    ("ผ้าอ้อมผู้ใหญ่แบบเทป", False)])                                     # review 12-22 (mali)
 def test_which_titles_are_cloth(title, soft):
     assert toolshape.is_soft(title) is soft
 

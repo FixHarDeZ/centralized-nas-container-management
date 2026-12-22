@@ -66,6 +66,10 @@ def main():
     if not args or not args[0].strip():
         sys.exit(__doc__)
     text = args[0]
+    if re.fullmatch(r"\s*-{1,2}[A-Za-z][\w-]*\s*", text):    # review 12-22: «--help» reached Fix as a message
+        print(f"REFUSED: {text.strip()!r} is a flag, not a line for Fix — this script takes no options (read the docstring "
+              "at the top of send_status.py); nothing sent", file=sys.stderr)
+        sys.exit(2)
     refuse_cjk(text)
     if check:
         print("OK: no CJK/full-width characters")
