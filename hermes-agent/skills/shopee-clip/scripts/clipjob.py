@@ -452,7 +452,8 @@ def fix_text(txt):
 
 # rows Hermes stores as role=user that Fix never typed: background-process results, gateway notices, the
 # max-iterations line. Counted as "his reply" they approved a board nobody answered (found 2026-11-30)
-SYSTEM_RE = re.compile(r"^\[(?:IMPORTANT:|INTERNAL NOTIFICATION|SYSTEM|CONTEXT COMPACTION)|^You've reached the maximum")
+SYSTEM_RE = re.compile(r"^\[(?:IMPORTANT:|INTERNAL NOTIFICATION|SYSTEM|CONTEXT COMPACTION|ASYNC DELEGATION)|"
+                       r"^You've reached the maximum")
 
 
 def by_system(text):
@@ -3655,14 +3656,16 @@ def take_file(path, dst):
 
 def long_file_line(j, k, s, got):
     """Review 12-22: two 6+4 boards came back as 10 s files (nacon both shots, arcade-dirty shot 1): his Flow length stayed at
-    10 s, Flow filled the 4 s past the script with its own words, and nobody told him. -> one line for Fix, or None.
-    Omni only (Lite's length is not set); the board's current seconds (his ✏️ length change reshapes the shots first)."""
+    10 s and nobody told him. -> one line for Fix, or None.
+    Omni only (Lite's length is not set); the board's current seconds (his ✏️ length change reshapes the shots first).
+    nacon's extra seconds spoke shot 2's line, which shot1.txt carried in its pitch: 🧑 only, the end may run off-script."""
     if not got or got[0] not in OMNI or shot_model(s) not in OMNI or got[1] <= shot_seconds(s):
         return None
     plan, m = shot_seconds(s), got[0]
     left = [x["k"] for x in j["shots"] if x["k"] != k and x["state"] in ("pending", "packed", "regen_approved")]
     return (f"ℹ️ ช็อต {k} · {j['job']}: ไฟล์ยาว {got[1]} วิ แต่บอร์ดตั้ง {plan} วิ ({MODELS[m]} {got[1]} วิ = "
-            f"{gen_credits(m, got[1])} เครดิต แทน {gen_credits(m, plan)}) · Flow พูดเกินบทในวินาทีที่เกินมา"
+            f"{gen_credits(m, got[1])} เครดิต แทน {gen_credits(m, plan)})"
+            + (" · ช่วงท้ายอาจไม่ตรงบท" if j.get("mode") == "presenter" else "")
             + (f"\nช็อต {', '.join(map(str, left))} ตั้งความยาวใน Flow ตามบอร์ดก่อนกด gen นะคะ" if left else ""))
 
 

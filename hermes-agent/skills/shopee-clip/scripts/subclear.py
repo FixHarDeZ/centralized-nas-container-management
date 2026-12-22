@@ -148,8 +148,8 @@ def shrink(line_widths, prods, face, stuck, **kw):
     kw = choose()'s keywords (mv, faces, faceless). The burner prefixes the Dialogue text with SMALL_TAG."""
     w, h = size(line_widths, SMALL)
     ch = choose(w, h, prods, face, **kw)
-    if ch["how"] == "moved" and ch["cover"] < stuck["cover0"]:
-        return {**ch, "scale": SMALL, "w": w}
+    if ch["how"] in ("moved", "kept") and ch["cover"] < stuck["cover0"]:     # kept = the small one fits in the band
+        return {**ch, "how": "moved", "scale": SMALL, "w": w}
     return stuck
 
 

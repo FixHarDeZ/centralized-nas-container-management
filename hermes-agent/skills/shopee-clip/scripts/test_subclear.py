@@ -148,5 +148,13 @@ def test_a_stuck_sub_is_tried_smaller_before_it_stays_on_the_product():
     ch = sc.shrink(widths, [prod] * 3, face, stuck, mv=465)
     assert ch["how"] == "moved" and ch["scale"] == sc.SMALL and ch["cover"] <= sc.COVER_MAX
     assert ch["w"] == sc.size(widths, sc.SMALL)[0] < w
-    huge = [0, 270, 720, 1280]                                       # nothing to gain: stays stuck as it was
-    assert sc.shrink(widths, [huge] * 3, face, stuck, mv=465) is stuck
+    wall = [60, 400, 580, 832]                                       # under the face, the whole width: no spot at 75% either
+    st2 = sc.choose(w, h, [wall] * 3, face, mv=465)
+    assert st2["how"] == "stuck" and sc.shrink(widths, [wall] * 3, face, st2, mv=465) is st2
+
+
+def test_a_small_sub_that_fits_the_band_is_taken():
+    """shrink: a 75% sub with no move needed (kept at the small size) is still written small (tag + margins)."""
+    stuck = {"how": "stuck", "cover0": 0.5, "cover": 0.5, "rect": (0, 0, 1, 1), "cx": 330, "yb": 815}
+    ch = sc.shrink([300], [None, None, None], None, stuck, mv=465, faceless=True)
+    assert ch["how"] == "moved" and ch["scale"] == sc.SMALL and ch["cover"] == 0.0

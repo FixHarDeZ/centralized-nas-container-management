@@ -139,8 +139,8 @@
   and read back the `spent_shots` of each; an approved shot is already paid for. A job with a paid shot cancels only after
   his own ยกเลิก / เลิก / ไม่เอา / เปลี่ยนเป็น <mode> (typed or tapped) since it began.
 - **Length 10 s on a 🧑 job:** Omni takes 10 s in ONE shot (router step 6: Omni ≤10). The 6+4 splits of 12-22 came back as 10 s files
-  (nacon: both shots, ≈20 credits; arcade-dirty: shot 1, shot 2 never rendered): his Flow length stayed at 10 s, and Flow
-  spoke its own words past the script. Since 12-22 `ingest` sends Fix one ℹ️ line (file vs board seconds, credits).
+  (nacon: both shots, ≈20 credits; arcade-dirty: shot 1, shot 2 never rendered): his Flow length stayed at 10 s, and nacon's
+  extra 4 s spoke shot 2's line (shot1.txt carried it in the pitch). Since 12-22 `ingest` sends Fix one ℹ️ line (file vs board seconds, credits).
 - **`send_status.py` takes no options:** a flag-only argument (`--help`, `-h`) is refused, nothing sent (12-22); read
   its docstring instead.
 

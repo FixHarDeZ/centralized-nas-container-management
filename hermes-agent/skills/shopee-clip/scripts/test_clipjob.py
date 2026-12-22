@@ -4635,6 +4635,7 @@ def test_a_link_another_job_holds_or_he_only_showed_does_not_stop_deliver(closin
 
 def test_a_compaction_summary_is_not_fix():
     assert cj.by_system("[CONTEXT COMPACTION — REFERENCE ONLY] Earlier turns …") and not cj.by_system("ผ่าน")
+    assert cj.by_system("[ASYNC DELEGATION COMPLETE — deleg_9fd57ce7] A background subagent you dispatched earlier …")
 
 
 # ---------------------------------------------------------------- two clips overlapping, 📝 first (Fix 2026-12-20)
@@ -4981,12 +4982,13 @@ def test_report_info_puts_left_subs_and_an_unchecked_bed_in_front_of_fix():
 
 def test_a_file_longer_than_its_board_shot_is_told_to_fix():
     """Review 12-22: 6+4 boards came back as 10 s files (nacon, arcade-dirty); Flow spoke past the script, nobody told Fix."""
-    j = {"job": "nacon-1", "shots": [{"k": 1, "model": "omni360", "seconds": 6, "state": "packed"},
+    j = {"job": "nacon-1", "mode": "presenter", "shots": [{"k": 1, "model": "omni360", "seconds": 6, "state": "packed"},
                                      {"k": 2, "model": "omni360", "seconds": 4, "state": "packed"}]}
     s1 = j["shots"][0]
     line = cj.long_file_line(j, 1, s1, ("omni360", 10))
     assert line.startswith("ℹ️ ช็อต 1 · nacon-1: ไฟล์ยาว 10 วิ แต่บอร์ดตั้ง 6 วิ") and "10 เครดิต แทน 6" in line
-    assert "ช็อต 2 ตั้งความยาวใน Flow" in line
+    assert "ช็อต 2 ตั้งความยาวใน Flow" in line and "ช่วงท้ายอาจไม่ตรงบท" in line
+    assert "ไม่ตรงบท" not in cj.long_file_line({**j, "mode": "hands"}, 1, s1, ("omni360", 10))   # ✋ / 📦: no speech
     j["shots"][1]["state"] = "approved"
     assert "ตั้งความยาว" not in cj.long_file_line(j, 1, s1, ("omni360", 10))         # nothing left to render
     assert cj.long_file_line(j, 1, s1, ("omni360", 6)) is None                       # as planned

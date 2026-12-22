@@ -4869,7 +4869,8 @@ clip_heartbeat.py --deliver telegram:<chat> --failure-deliver local --timezone A
    atelier-rorona refused (= the bug), the other 10 allowed (first pass missed «เปลี่ยนตัวละคร…» / «จบงานดีกว่า»: added).
 4. **`ingest` tells Fix a long file:** Omni file longer than the board's current seconds → one ℹ️ line (seconds, credits,
    set Flow length for the shots left). **Correction to the 🔎 entry:** post did NOT cut nacon mid-word (`trim_s` 0,
-   `dur_s` 10.0): Flow spoke its own words in the 4 s past the 6 s script and the file ended at 9.98 s. A flag clarify now
+   `dur_s` 10.0): in the 4 s past the 6 s script Flow spoke shot 2's line «มีจอเล็กโชว์การตั้งค่า» (shot1.txt carried it in the
+   pitch), and the file ended at 9.98 s. The ℹ️ line says seconds + credits (+ «ช่วงท้ายอาจไม่ตรงบท» on 🧑 only). A flag clarify now
    quotes the report's numbers (doc rule, `presenter-single-scene-post.md` step 7).
 5. **Number gate:** `thainum.values` (digits + exact Thai readings, ร้อยยี่สิบ = 120, bare ร้อย/พัน ignored),
    `near_misses` (3+ digits, one digit off a title / Fix-order number), `say_sub_mismatch` (a spoken number the sub does
@@ -4878,7 +4879,10 @@ clip_heartbeat.py --deliver telegram:<chat> --failure-deliver local --timezone A
    🎬 vo_plan). Two-digit near misses dropped after the first test hit 13" vs "Pro 12".
 6. **Subs on the product:** `deliver` adds ℹ️ lines to Fix's delivery message from report notes (subs left on the product,
    Flow speech not checked). `subclear.shrink`: a stuck sub is placed again at 75% (`{\fscx75\fscy75}`) before it stays
-   (both `product_build` and `post_presenter`); synthetic sweep: 257 stuck cases rescued. One-line re-wrap not built.
+   (both `product_build` and `post_presenter`; a small sub that fits the band unmoved is taken too). Evidence: synthetic grid
+   only (257 stuck layouts rescued, no real denominator) + one libass render in the container (drawn box centred on the
+   computed rect, 75% size). Not replayed on surface / mali / dodo (needs fresh product boxes). One-line re-wrap not built.
+   `SYSTEM_RE` also drops `[ASYNC DELEGATION …]` rows (2 of 234 gateway rows were read as Fix's words).
 7. **Small:** `is_soft` += ผ้าอ้อม/สาลู/มัสลิน/swaddle (not สำเร็จรูป/ผู้ใหญ่); Lite `BOARD_RE` reads the action part only
    (camera ดันเข้า, ช่องเสียบ/ที่เสียบ/หัวเสียบ pass); `send_status.py` refuses a flag-only arg; rc-2 board needs a shot where
    she walks; speech check that did not run → ℹ️ (via 6).
