@@ -158,3 +158,15 @@ def test_speech_segments_keep_real_words_and_drop_ambient():
     segs = [("你好，这个纸巾盒很可爱", 0.1), ("...", 0.05), ("ฮืม", 0.2), ("Thank you.", 0.9), ("hello there", 0.3)]
     assert pb.speech_segments(segs) == ["你好，这个纸巾盒很可爱", "hello there"]
     assert pb.speech_segments([]) == []
+
+
+def test_with_margins_prefixes_a_smaller_sub():
+    ass = "[Events]\nDialogue: 0,0:00:00.00,0:00:01.00,Sub,,0,0,0,,สวัสดี\n"
+    out = pb.with_margins(ass, {1: (10, 20, 30, subclear_tag())})
+    assert out.splitlines()[1] == "Dialogue: 0,0:00:00.00,0:00:01.00,Sub,,10,20,30,,{\\fscx75\\fscy75}สวัสดี"
+    assert pb.with_margins(ass, {1: (10, 20, 30)}).splitlines()[1].endswith(",,สวัสดี")
+
+
+def subclear_tag():
+    import subclear
+    return subclear.SMALL_TAG

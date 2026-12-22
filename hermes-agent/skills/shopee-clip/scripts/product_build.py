@@ -293,9 +293,11 @@ def moments(events, durs, xf):
 def with_margins(ass_text, rows):
     """rows = {row index: (MarginL, MarginR, MarginV)} -> the ass text with those Dialogue rows' margins set."""
     lines = ass_text.splitlines()
-    for n, (ml, mr, mv) in rows.items():
+    for n, (ml, mr, mv, *tag) in rows.items():
         f = lines[n].split(",", 9)
         f[5], f[6], f[7] = str(ml), str(mr), str(mv)
+        if tag and tag[0]:
+            f[9] = tag[0] + f[9]                       # a smaller sub (subclear.shrink)
         lines[n] = ",".join(f)
     return "\n".join(lines) + "\n"
 
@@ -331,14 +333,17 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes):
             seen[i] += 1
     rows, rects = {}, []
     for (n, t0, t1, lines), bx in zip(events, boxes):
-        w, h = subclear.size([sub_width(ln) for ln in lines])
+        widths = [sub_width(ln) for ln in lines]
+        w, h = subclear.size(widths)
         ch = subclear.choose(w, h, bx, None, mv=SUB_MARGINV, faceless=True)
+        if ch["how"] == "stuck":
+            ch = subclear.shrink(widths, bx, None, ch, mv=SUB_MARGINV, faceless=True)
         rects.append([round(v) for v in ch["rect"]])
         label = f"sub {t0:.2f}-{t1:.2f} '{' / '.join(lines)[:24]}'"
         if ch["how"] == "moved":
-            rows[n] = subclear.margins(ch, w)
-            notes.append(f"{label} moved off the product (covered {ch['cover0']:.0%} -> {ch['cover']:.0%}): "
-                         f"centre x {ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
+            rows[n] = (*subclear.margins(ch, ch.get("w", w)), subclear.SMALL_TAG if ch.get("scale") else "")
+            notes.append(f"{label} {'shrunk to 75% and ' if ch.get('scale') else ''}moved off the product "
+                         f"(covered {ch['cover0']:.0%} -> {ch['cover']:.0%}): centre x {ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
         elif ch["how"] == "stuck":
             notes.append(f"{label} overlaps the product ({ch['cover0']:.0%}) and no spot is clear of it - left in "
                          "the band (a close-up the product fills)")

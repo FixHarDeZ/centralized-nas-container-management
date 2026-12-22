@@ -814,11 +814,15 @@ def main():
                 face = pillclear.head_box(pillclear.window(heads[k], *loc[n])) if heads[k] else None
                 pboxes[i] = boxes[3 * n:3 * n + 3]
                 ch = subclear.choose(*sizes[i], pboxes[i], face, mv=a.sub_marginv)
+                if ch["how"] == "stuck":
+                    ch = subclear.shrink([text_w(ln) * 48 / SUB_SIZE for ln in events[i]["lines"]], pboxes[i], face, ch,
+                                         mv=a.sub_marginv)
                 places[i] = ch
                 e = events[i]
                 if ch["how"] == "moved":
                     report.setdefault("notes", []).append(
-                        f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}' moved off the product "
+                        f"sub {e['t0']:.2f}-{e['t1']:.2f} '{' / '.join(e['lines'])[:24]}' "
+                        f"{'shrunk to 75% and ' if ch.get('scale') else ''}moved off the product "
                         f"(covered {ch['cover0']:.0%} -> {ch['cover']:.0%}): centre x {ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
                 elif ch["how"] == "stuck":       # a close-up insert the product fills: the frame check judges it
                     report.setdefault("notes", []).append(
@@ -854,8 +858,9 @@ def main():
     with open(os.path.join(wd, "subs.ass"), "w", encoding="utf-8") as f:
         f.write(STYLE_HDR.format(mv=a.sub_marginv))
         for e, ch, (w, h) in zip(events, places, sizes):
-            ml, mr, mv = subclear.margins(ch, w) if ch["how"] == "moved" else (0, 0, 0)
-            f.write(f"Dialogue: 0,{ts(e['t0'])},{ts(e['t1'])},Sub,,{ml},{mr},{mv},,{'\\N'.join(e['lines'])}\n")
+            ml, mr, mv = subclear.margins(ch, ch.get("w", w)) if ch["how"] == "moved" else (0, 0, 0)
+            tag = subclear.SMALL_TAG if ch["how"] == "moved" and ch.get("scale") else ""
+            f.write(f"Dialogue: 0,{ts(e['t0'])},{ts(e['t1'])},Sub,,{ml},{mr},{mv},,{tag}{'\\N'.join(e['lines'])}\n")
 
     # ---- 3. pills: validate
     # no link CTA on screen (Fix 2026-12-04): the auto `Link below!` pill is gone, a planned one is refused

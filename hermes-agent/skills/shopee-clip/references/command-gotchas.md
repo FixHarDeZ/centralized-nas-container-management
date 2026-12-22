@@ -123,6 +123,9 @@
   «ฟุตเทจ … อีกคลิป»). Other wording it refuses: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
 - **`note` does not set the mode:** the mode comes from `intake` or `new`; a note saying «mode=presenter» leaves it null.
   `intake` can also leave `mode: null` without printing `ask Q1`: read `status`, never assume a mode.
+- **Subs on the held product (12-22):** a sub that finds no free spot at full size is tried at 75% (`subclear.shrink`,
+  note «shrunk to 75% and moved»); still stuck = it stays, and `deliver` tells Fix «ℹ️ ซับทับสินค้า N ท่อน». No spot
+  below exists (832+ = Shopee UI).
 - **Numbers (12-22, surface 266 for 256):** `board --check` / stamp and `shots` refuse a VO number (digits or Thai words) one
   digit off a 3+ digit number of the title or Fix's order; `gen_vo_natural.py` refuses a `say` number its `sub` does not
   show. Write the listing's number; `NUMBER_OK=1` only when Fix confirmed the other one.

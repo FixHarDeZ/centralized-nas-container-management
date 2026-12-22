@@ -57,9 +57,9 @@ def union(boxes):
     return [min(b[0] for b in boxes), min(b[1] for b in boxes), max(b[2] for b in boxes), max(b[3] for b in boxes)]
 
 
-def size(line_widths):
-    """Text widths of the lines (px at the render size) -> (w, h) of the drawn subtitle."""
-    return max(line_widths) + 2 * OUTLINE, len(line_widths) * LINE_H + 2 * OUTLINE
+def size(line_widths, scale=1.0):
+    """Text widths of the lines (px at the render size) -> (w, h) of the drawn subtitle (at `scale` of the style size)."""
+    return max(line_widths) * scale + 2 * OUTLINE, len(line_widths) * LINE_H * scale + 2 * OUTLINE
 
 
 def rect(cx, yb, w, h):
@@ -136,6 +136,21 @@ def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
         return {"how": "moved", "cx": best[1], "yb": best[2], "cover": round(best[3], 2), "cover0": round(c0, 2),
                 "rect": best[4], "on_face": False}
     return {**res, "how": "stuck"}
+
+
+# review 12-22: subs left on the held product (surface 4/4, mali 3/3, dodo 2/4); a smaller sub fits beside it more often
+SMALL = 0.75
+SMALL_TAG = "{\\fscx75\\fscy75}"
+
+
+def shrink(line_widths, prods, face, stuck, **kw):
+    """A `stuck` choice -> the same sub at SMALL size placed off the product ({..., "scale": SMALL, "w": w}), else `stuck`.
+    kw = choose()'s keywords (mv, faces, faceless). The burner prefixes the Dialogue text with SMALL_TAG."""
+    w, h = size(line_widths, SMALL)
+    ch = choose(w, h, prods, face, **kw)
+    if ch["how"] == "moved" and ch["cover"] < stuck["cover0"]:
+        return {**ch, "scale": SMALL, "w": w}
+    return stuck
 
 
 def margins(choice, w):

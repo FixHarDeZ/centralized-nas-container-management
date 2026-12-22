@@ -137,3 +137,16 @@ def test_no_spot_off_every_face_is_stuck_and_says_so():
     wall = [[60, 270, 580, 520], [60, 560, 580, 832]]   # faces fill the whole safe box but a sliver
     ch = sc.choose(w, h, None, [300, 100, 400, 200], faces=wall)
     assert ch["how"] == "stuck" and ch["on_face"]
+
+
+def test_a_stuck_sub_is_tried_smaller_before_it_stays_on_the_product():
+    """Review 12-22: subs left on a product held at chest height (surface 4/4, mali 3/3, dodo 2/4)."""
+    face, prod, widths = [260, 300, 460, 540], [60, 520, 460, 760], [440, 440]
+    w, h = sc.size(widths)
+    stuck = sc.choose(w, h, [prod] * 3, face, mv=465)
+    assert stuck["how"] == "stuck" and stuck["cover0"] > 0.4
+    ch = sc.shrink(widths, [prod] * 3, face, stuck, mv=465)
+    assert ch["how"] == "moved" and ch["scale"] == sc.SMALL and ch["cover"] <= sc.COVER_MAX
+    assert ch["w"] == sc.size(widths, sc.SMALL)[0] < w
+    huge = [0, 270, 720, 1280]                                       # nothing to gain: stays stuck as it was
+    assert sc.shrink(widths, [huge] * 3, face, stuck, mv=465) is stuck
