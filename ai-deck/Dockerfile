@@ -12,9 +12,9 @@
 # NodeSource, same trick hermes-agent uses.
 # Base images pinned by digest (tag kept for reading): the NAS only ever
 # built from whatever it happened to have cached. `make desk-latest` bumps them.
-FROM node:22-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS node_source
+FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS node_source
 
-FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e AS desk_runtime
+FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS desk_runtime
 
 ARG CODEX_VERSION=0.179.0
 ARG CLAUDE_VERSION=2.1.272
@@ -27,8 +27,8 @@ ARG RTK_SHA256=7278231dfd7e6a730a4ab7f847b195bcf02289c2d57622b0dab75a6411100c8f
 # Antigravity CLI (`agy`): <version>-<build id> as it appears in the release
 # URL, plus the sha512 Google's own installer checks. `make desk-latest`
 # bumps both from the installer's manifest.
-ARG AGY_RELEASE=1.6.0-6289397793030144
-ARG AGY_SHA512=213ec4765c6d34a570a65755ab67ffb3f64888be7481e2359873aaaa828a99bda23e8b982375a560d05026b52fa12a4750e791b129b78659a35a4fc0669ca843
+ARG AGY_RELEASE=1.6.1-5833254750781440
+ARG AGY_SHA512=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
