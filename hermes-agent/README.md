@@ -104,4 +104,5 @@ call with 429 `RESOURCE_EXHAUSTED` (8 retries, ~130 s) while quota is left, and 
 A 429 with `agy usage` showing quota = reproduce with and without `--agent` before blaming quota.
 The volume clone also carries a local patch (`plugins/patches/`, 2026-12-21): no `--effort` when the id already ends
 in its level (`gemini-4-neon-low`). Passing both made agy fail a turn now and then with `--effort is not supported for
-model`, and Hermes then fell back to mimo. Re-apply it after any reinstall of the plugin.
+model`, and Hermes then fell back to mimo. Re-apply it after any reinstall of the plugin. It does not fix the
+fallback: the real cause is that Neon is sometimes missing from agy's model list (`not recognized as a known model`).

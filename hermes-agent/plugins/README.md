@@ -71,5 +71,8 @@ ssh nas "sudo -n /usr/local/bin/docker exec -i -u hermes -w /opt/data/plugins/an
   --effort is not supported for model …`. Hermes reads that as model-not-found (no retry) and the turn falls back to mimo.
   Measured on agy 1.6.1: a bare `-low` id thinks as much as `-low --effort low` (649 vs 676 thinking tokens; `-high` 1478),
   on a fresh call and on `--conversation` resume. Upstream deprecated the provider in 1.0.36 and has no fix.
+  **It does not stop the fallback:** on 12-21 22:36 the same event came back as `model gemini-4-neon-low is not recognized`
+  (the agy model list had no Neon at that moment). The effort message was that event seen through the effort check.
+  The patch only changes the text and stays because it is harmless.
   ⚠️ agy on the volume updates itself; the plugin notes that agy 1.2.x refused a suffixed id without `--effort`. After an agy
   update, run one provider call and check the agent.log line `API call #1: model=gemini-4-neon` (not mimo).

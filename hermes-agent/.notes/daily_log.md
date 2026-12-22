@@ -4747,3 +4747,19 @@ the error as model-not-found, so it does not retry and goes straight to mimo (ca
   `API call #1: model=gemini-4-neon` and the answer. The live agy worker argv ends `--model gemini-4-neon-low` with no `--effort`.
 - **Watch:** no `effort is not supported` in agent.log. agy updates itself on the volume (the plugin says 1.2.x refused a
   suffixed id without `--effort`): after any agy version change, run one provider call. A plugin reinstall drops the patch.
+
+## 2026-12-22 — session close ✅ (correction to (6): the patch did NOT fix the fallback)
+Close check 10:30. There were 0 `effort is not supported` errors after the patch. But the same turn-ending fallback came
+back at **12-21 22:36**, this time with the real cause showing: `invalid model selection (--model "gemini-4-neon-low"
+--effort ""): model gemini-4-neon-low is not recognized as a known model … Available models: Gemini Helium (…) Gemini
+Hydrogen (…)`. At that moment the account's model list from agy had **no Neon at all** (and no Carbon or Claude). So
+Neon drops out of agy's server-side model config now and then. The old `--effort` message was the same event, seen
+through the effort check, which runs first. The patch (no `--effort` on a suffixed id) is harmless and verified, but it
+only changed the error text. It stays live. Neither error is retried by Hermes (model-not-found → straight to mimo).
+- agy is still 1.6.1 (12-19). At 15:05 `agy models` listed Neon.
+- **Next (not built, ask Fix):** (a) put a second Antigravity entry on another family (`gemini-4-hydrogen` or
+  `gemini-helium`) before mimo in `fallback_providers`, so a missing Neon falls to Gemini, not mimo; or (b) treat "not
+  recognized as a known model" as retryable after a fresh `agy models`, which needs another plugin patch; or (c) accept
+  it (1 turn on mimo, about 3 times in 4 days). (a) is config only.
+- 1 open job at close: `baby-swaddle-85` (intake). Repo `d1ced19c` + this close commit; skills LIVE `742378a`; HERMES_REF
+  v1.0.8 (`11e5ff44`, separate session, deployed 12-21 15:11).
