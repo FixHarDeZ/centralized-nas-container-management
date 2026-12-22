@@ -417,6 +417,9 @@ def test_cli_new_status_cancel(tmp_path, monkeypatch, capsys):
     assert [s["state"] for s in saved["shots"]] == ["packed", "submitted"]
     kept = saved["shots"][1]["attempts"][-1]["file_in"]
     assert kept == str(wd / "shot2_a1.jpg") and (wd / "shot2_a1.jpg").exists()
+    assert cj.main(["cancel", "c-1", "--reason", "test"]) == 1           # a paid shot: only on Fix's words (review 12-22)
+    t = cj._epoch(saved["created"])
+    monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "s.db", [(t + 5, "user", "ยกเลิกอันนี้ไปก่อน", None)]))
     assert cj.main(["cancel", "c-1", "--reason", "test"]) == 0
     assert cj.main(["reserve", "c-1", "1"]) == 1
 
@@ -2661,6 +2664,26 @@ def test_plugin_shim_asks_the_time_box_only_while_a_job_is_open(tmp_path, monkey
     assert shim._pre_tool_call("read_file", {"path": "/x"}) is None and len(calls) == 1
 
 
+
+def test_plugin_shim_asks_the_cron_gate_with_no_job_open(tmp_path, monkeypatch):
+    """Review 12-22: the crons were removed while the cancel ran; any time, open job or not."""
+    path = os.path.join(HERE, "..", "..", "..", "plugins", "clip-vision-gate", "__init__.py")
+    if not os.path.exists(path):
+        pytest.skip("plugin source lives in the repo, not in the synced skills dir")
+    spec2 = importlib.util.spec_from_file_location("cvg3", path)
+    shim = importlib.util.module_from_spec(spec2); spec2.loader.exec_module(shim)
+    monkeypatch.setattr(shim, "JOBS", str(tmp_path))
+    calls = []
+
+    class R:
+        stdout = json.dumps({"block": "REFUSED: cron 'clip heartbeat' x"}) + "\n"
+        returncode, stderr = 0, ""
+    monkeypatch.setattr(shim.subprocess, "run", lambda cmd, **k: calls.append(cmd) or R())
+    for name in ("cronjob_manage", "cronjob"):                      # "cronjob" = Hermes' legacy alias
+        res = shim._pre_tool_call(name, {"action": "remove", "job_id": "963e6cff02cd"})
+        assert res == {"action": "block", "message": "REFUSED: cron 'clip heartbeat' x"}
+        assert calls[-1][-3:-1] == ["cron-gate", "--args"] and json.loads(calls[-1][-1])["job_id"] == "963e6cff02cd"
+
 # ---------------------------------------------------------------- Flow credits (one file, Fix 2026-12-05)
 def test_credits_line_says_a_passed_reset_is_unread(tmp_path, monkeypatch):
     monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "c.json"))
@@ -4817,6 +4840,10 @@ def test_the_new_q1_buttons_are_still_a_mode_question():
           "✋ มือ+สินค้า ลองใช้ให้ดู (ไม่เห็นหน้า)"]
     assert askgate.kind("Logitech G304 ทำคลิปโหมดไหนดีคะ", q1) == "mode"
     assert cj.TWIN_TAP_RE.search("clarify: " + q1[2]) and not any(cj.TWIN_TAP_RE.search(c) for c in q1[:2] + q1[3:])
+    for said in ("ทำทั้งคู่", "ทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย", "เอา footage อีกคลิปนึง"):    # review 12-22
+        assert cj.TWIN_TAP_RE.search(said), said
+    for said in ("ใช้รูปทั้งคู่ได้", "ฟุตเทจสั้นไป", "ทำอีกคลิปเป็น presenter"):
+        assert not cj.TWIN_TAP_RE.search(said), said
 
 
 def test_twins_share_a_title_so_the_slug_decides(twinned):
@@ -4840,3 +4867,71 @@ def test_the_twin_starts_on_its_own_command_and_a_cancel_names_it(twinned, capsy
     assert cj.main(["cancel", "game-1", "--reason", "Fix: ไม่เอา presenter"]) == 0
     res = json.loads(capsys.readouterr().out)
     assert res["twin"]["job"] == "game-1-ft" and "game-1-ft is still open" in res["next"] and "START the 🎬 twin" in res["next"]
+
+
+def _crons(tmp_path):
+    p = tmp_path / "cron-jobs.json"
+    p.write_text(json.dumps({"jobs": [
+        {"id": "963e6cff02cd", "name": "clip heartbeat", "script": "clip_heartbeat.py"},
+        {"id": "4f9949feac5e", "name": "flow credit daily", "script": "credit_daily.py"},
+        {"id": "aaaa11112222", "name": "my reminder", "script": None}]}))
+    return str(p)
+
+
+def test_cron_gate_keeps_the_clip_crons_when_a_job_is_cancelled(tmp_path, capsys):
+    """Review 12-22: Fix 'ยกเลิกงานเดิม' -> IU removed clip heartbeat + the delivery watchdog with cronjob_manage."""
+    jobs = _crons(tmp_path)
+    db = _taps_db(tmp_path, [("user", "ยกเลิกงานเดิม แล้วทำอันนี้", 1000.0)])
+    gate = lambda args, db=db: cj.cron_gate(args, t=1100.0, db=db, path=jobs)                  # noqa: E731
+    for action in ("remove", "pause", "update", "cancel"):
+        msg = gate({"action": action, "job_id": "963e6cff02cd"})
+        assert msg and "clip heartbeat" in msg and action in msg
+    assert gate({"action": "remove", "name": "Clip Delivery Watchdog"})                       # by name, gone from the file too
+    assert gate({"action": "remove", "job_id": "4f9949feac5e"})
+    for action in ("list", "run", "resume", "create", ""):                                    # nothing is lost
+        assert gate({"action": action, "job_id": "963e6cff02cd"}) is None
+    assert gate({"action": "remove", "job_id": "aaaa11112222"}) is None                       # not the clip system's
+    assert gate({"action": "remove", "job_id": "nope"}) is None and gate("junk") is None
+
+
+def test_cron_gate_lets_fix_change_a_cron_he_names(tmp_path):
+    jobs = _crons(tmp_path)
+    for said in ("ปิด clip heartbeat ก่อน", "ลบ cron ทิ้งเลย", "หยุดครอนไว้"):
+        db = _taps_db(tmp_path, [("user", said, 1000.0)])
+        assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1100.0, db=db, path=jobs) is None
+    db = _taps_db(tmp_path, [("user", "ลบ cron ทิ้งเลย", 1000.0)])                            # said too long ago
+    assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1000.0 + cj.CRON_SAID_S + 5,
+                        db=db, path=jobs)
+    db = _taps_db(tmp_path, [("assistant", "ลบ cron heartbeat แล้วค่ะ", 1000.0)])               # IU's own words: no
+    assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1100.0, db=db, path=jobs)
+
+
+def test_cron_gate_cli_never_errors(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "CRON_JOBS", _crons(tmp_path))
+    assert cj.main(["cron-gate", "--args", json.dumps({"action": "remove", "job_id": "963e6cff02cd"})]) == 0
+    assert "clip heartbeat" in json.loads(capsys.readouterr().out)["block"]
+    assert cj.main(["cron-gate", "--args", json.dumps({"action": "list"})]) == 0
+    assert json.loads(capsys.readouterr().out) == {"allow": True}
+    assert cj.main(["cron-gate", "--args", "{not json"]) == 0
+    assert json.loads(capsys.readouterr().out)["allow"] is True
+
+
+def test_a_second_order_in_another_mode_never_cancels_a_paid_shot(tmp_path):
+    """atelier-rorona-3in1 12-21: «ทำคลิป shopee gameplay + graphic» for the open 🧑 -> IU cancelled the ingested shot;
+    Fix: «จะทำทั้งคู่ไม่ได้ทำแค่ gameplay»."""
+    j = {"job": "ate-1", "created": "2026-12-21T07:53:33+07:00",
+         "shots": [{"k": 1, "attempts": [{"submitted_at": "x", "file_in": "/a.mp4"}]}]}
+    t = cj._epoch(j["created"])
+    db = hermes_db(tmp_path / "a.db", [(t + 400, "user", "ลองดู SWITCH ATELIER https://s.shopee.co.th/1Ct88RXYD "
+                                                         "ทำคลิป shopee gameplay + graphic", None)])
+    msg = cj.cancel_gate(j, db=db)
+    assert msg and "SECOND clip" in msg and "intake" in msg
+    for said in ("ยกเลิกงานเดิม", "ไม่เอาอันนี้แล้ว", "เปลี่ยนเป็น gameplay", "เปลี่ยนไปทำฟุตเทจ"):
+        db = hermes_db(tmp_path / f"{len(said)}-{said[:2]}.db", [(t + 400, "user", said, None)])
+        assert cj.cancel_gate(j, db=db) is None, said
+    db = hermes_db(tmp_path / "s.db", [(t + 400, "user", "เปลี่ยนสตอรี่บอร์ดเป็นสำหรับ 15 วินาที", None)])
+    assert cj.cancel_gate(j, db=db)                                       # a board change is not a cancel
+    db = hermes_db(tmp_path / "b.db", [(t - 60, "user", "ยกเลิกงานเดิมทั้งหมด", None)])    # said before this job began
+    assert cj.cancel_gate(j, db=db)
+    assert cj.cancel_gate({**j, "shots": [{"k": 1, "attempts": [{}]}]}, db=db) is None      # nothing paid: free to cancel
+    assert cj.cancel_gate({**j, "events": [{"ts": "x", "msg": "face refused by Flow: น้องเอิร์ธ (x)"}]}, db=db) is None

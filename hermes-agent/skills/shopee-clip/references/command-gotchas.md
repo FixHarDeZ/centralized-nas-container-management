@@ -29,7 +29,9 @@
   Both share the product title: every `clarify` names its slug. No duplicate check and no Q1 for the twin.
 - **`intake --mode` bypasses the mode question:** pass it only when Fix's own order names the mode or `intake` already settled it.
   Otherwise run `intake` bare, so the gateway prints `ask Q1` and the buttons come from there.
-- **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one.
+- **Same product, another mode, while its job is open = a second clip** (atelier 12-21: «จะทำทั้งคู่ไม่ได้ทำแค่ gameplay»):
+  `intake` it as its own job (it queues), or `twin` at intake. `cancel` refuses a job with a paid shot unless Fix wrote
+  ยกเลิก / เปลี่ยนเป็น … / ไม่เอา since it started; unclear = one clarify «ทำคลิปใหม่เพิ่ม หรือเลิกอันเดิมคะ».
 - **Two clips at once (Fix 2026-12-20, 📝 first):** an order behind ONE open job starts as soon as that job waits on Fix or on
   the AI upscale; a third one queues. `intake`, `pack`, `wait` and `ingest` say so in `next` (`START the next order now`).
   - The older clip goes first: when its file or answer comes, `ingest` + `ready` + its post, then back to the other.

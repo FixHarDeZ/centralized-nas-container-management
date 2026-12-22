@@ -1134,11 +1134,8 @@ def vision_gate(session, call=None, url="", t=None, db=None):
     return None
 
 
-def fix_said(words, since, db=None):
-    """True when `words` (whitespace ignored, ≥2 chars) is in a user message of state.db at/after `since`."""
-    key = re.sub(r"\s+", "", words or "")
-    if len(key) < 2:
-        return False
+def fix_texts(since, db=None):
+    """Fix's own messages in state.db at/after `since` (never a gateway row: the turn gate's text, process results)."""
     db = db or HERMES_DB
     try:
         c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
@@ -1147,9 +1144,37 @@ def fix_said(words, since, db=None):
         finally:
             c.close()
     except sqlite3.Error:
+        return []
+    return [t for t in (fix_text(r[0]) for r in rows) if not by_system(t)]
+
+
+def fix_said(words, since, db=None):
+    """True when `words` (whitespace ignored, ≥2 chars) is in a user message of state.db at/after `since`."""
+    key = re.sub(r"\s+", "", words or "")
+    if len(key) < 2:
         return False
-    said = (fix_text(r[0]) for r in rows)       # never a gateway row (the turn gate's own text, process results)
-    return any(key in re.sub(r"\s+", "", t) for t in said if not by_system(t))
+    return any(key in re.sub(r"\s+", "", t) for t in fix_texts(since, db))
+
+
+# Review 12-22 (atelier-rorona-3in1, 12-21 08:02): Fix sent the same product again with «ทำคลิป shopee gameplay + graphic»;
+# IU cancelled the 🧑 with its shot already ingested, then Fix: «จะทำทั้งคู่ไม่ได้ทำแค่ gameplay». A second order is a second
+# clip. A job with a paid shot is cancelled only on his own words.
+CANCEL_SAID_RE = re.compile(
+    r"ยกเลิก|cancel|ไม่เอา|ไม่ต้องทำ|ทิ้ง|พอแค่นี้|หยุดทำ|เปลี่ยน\s*(?:เป็น|ไป)?\s*(?:ทำ)?\s*(?:โหมด|แบบ|คลิป)?\s*"
+    r"(?:🎬|🧑|📦|✋|gameplay|presenter|footage|ฟุตเทจ|มือ|hands|product|โปรดักต์)", re.I)
+
+
+def cancel_gate(j, db=None):
+    """`cancel` on a job with a paid / ingested shot -> a refusal text unless Fix's words since it started call it off."""
+    spent = spent_shots(j)
+    if any(str(e.get("msg") or "").startswith("face refused by Flow") for e in j.get("events") or []):
+        return None                                   # face-refused: cancel + a new job is the order (no question to Fix)
+    if not spent or any(CANCEL_SAID_RE.search(t) for t in fix_texts(_epoch(j["created"]), db)):
+        return None
+    return (f"job {j['job']} has paid shot(s) {spent} and Fix never wrote ยกเลิก / เปลี่ยน / ไม่เอา for it. A new order for the "
+            "same product in another mode is a SECOND clip, not a change: `intake` it as its own job (it queues behind this "
+            f"one and starts when this one waits on Fix), or `clipjob.py twin {j['job']}` for 🎬 next to a 🧑 at intake. "
+            "Go on with this job. If his words are unclear, ask ONE clarify «ทำคลิปใหม่เพิ่ม หรือเลิกอันเดิมคะ».")
 
 
 # ---------------------------------------------------------------- 🎬 footage that cannot be had -> 🧑 without asking
@@ -2187,6 +2212,39 @@ TIMEBOX_AGAIN_MIN = 60
 TIMEBOX_TOOLS = ("terminal", "execute_code", "write_file", "patch")
 
 
+# ---------------------------------------------------------------- the clip system's own cron jobs
+# Review 12-22: Fix wrote «ยกเลิกงานเดิม» (cancel the open clip jobs) and IU also removed `clip heartbeat` and
+# `clip delivery watchdog` with cronjob_manage, 07:22. Cancelling or finishing a clip never touches cron: changing one of
+# these takes Fix's own words naming it (or "cron") in the last CRON_SAID_S.
+CRON_JOBS = os.environ.get("CLIPJOB_CRON_JOBS", "/opt/data/cron/jobs.json")
+CRON_SCRIPTS = ("clip_heartbeat.py", "credit_daily.py", "check_delivery.py")       # = sync.sh's cron scripts
+CRON_NAMES = ("clip heartbeat", "flow credit daily", "clip delivery watchdog")
+CRON_GUARDED = ("update", "pause", "remove", "cancel", "delete", "disable", "edit")   # cronjob_manage's actions that stop one
+CRON_SAID_S = 1800
+
+
+def cron_gate(args, t=None, db=None, path=None):
+    """The plugin, before a cronjob_manage call -> a refusal text, else None."""
+    args = args if isinstance(args, dict) else {}
+    action = str(args.get("action") or "").strip().lower()
+    if action not in CRON_GUARDED:              # create, list, resume, run: nothing is lost
+        return None
+    keys = {str(args.get(k) or "").strip() for k in ("job_id", "id", "name", "job")} - {""}
+    jobs = (read_dict(path or CRON_JOBS).get("jobs") or [])
+    hit = [jj for jj in jobs if ({str(jj.get("id") or ""), str(jj.get("name") or "")} & keys)
+           and (jj.get("script") in CRON_SCRIPTS or jj.get("name") in CRON_NAMES)]
+    named = [n for n in CRON_NAMES if any(n.lower() == k.lower() for k in keys)]
+    if not (hit or named):
+        return None
+    name = (hit[0].get("name") if hit else named[0]) or "?"
+    since = (t if t is not None else now()) - CRON_SAID_S
+    if fix_said(name, since, db) or fix_said("cron", since, db) or fix_said("ครอน", since, db):
+        return None
+    return (f"REFUSED: cron '{name}' belongs to the clip system (stall lines to Fix, account sweep, credits, delivery "
+            "check), not to any clip job. Cancelling, finishing or cleaning up a job never touches cron. Only Fix's own "
+            f"message naming it ('{name}' or 'cron') lets you {action} it. Leave it and go on.")
+
+
 def timebox_gate(tool, t=None):
     """-> a one-time block message for this tool call, or None."""
     if tool not in TIMEBOX_TOOLS:
@@ -2577,7 +2635,10 @@ def read_order(j, text=None):
 # first while he is at the phone; the 🎬 cut runs while he renders 📝 / the AI upscale (two clips at once, 12-20), else after.
 TWIN_SUFFIX = "-ft"
 # his Q1 tap «🎬+🧑 …» or typed words for both kinds (✏️ Other)
-TWIN_TAP_RE = re.compile(r"🎬\s*\+\s*🧑|ทั้ง\s*(?:สอง|2)\s*แบบ|footage\s*(?:\+|&|และ|กับ)\s*(?:presenter|พรีเซ[็]?นเตอร์)", re.I)
+# + review 12-22: «ทำทั้งคู่» and «ทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย» were missed (IU made the twin anyway)
+TWIN_TAP_RE = re.compile(r"🎬\s*\+\s*🧑|ทั้ง\s*(?:สอง|2)\s*แบบ|footage\s*(?:\+|&|และ|กับ)\s*(?:presenter|พรีเซ[็]?นเตอร์)"
+                         r"|ทำ\s*ทั้ง\s*คู่|(?:ฟุตเทจ|footage|🎬).{0,30}อีก\s*(?:คลิป|อัน)|อีก\s*(?:คลิป|อัน).{0,20}(?:ฟุตเทจ|footage|🎬)",
+                         re.I)
 
 
 def twin_slug(job):
@@ -6518,6 +6579,7 @@ def main(argv=None):
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
     s.add_argument("--session", default=""); s.add_argument("--call", default=""); s.add_argument("--url", default="")
     s = sub.add_parser("tool-gate", help=argparse.SUPPRESS); s.add_argument("--tool", default="")   # the plugin's
+    s = sub.add_parser("cron-gate", help=argparse.SUPPRESS); s.add_argument("--args", required=True)   # the plugin's
     s = sub.add_parser("turn-gate", help=argparse.SUPPRESS); s.add_argument("--session", default=""); s.add_argument("--no-retry", action="store_true")    # the plugin's
     s = sub.add_parser("ask-gate", help=argparse.SUPPRESS); s.add_argument("--session", default="")     # the plugin's
     s.add_argument("--args", required=True)
@@ -6559,6 +6621,14 @@ def main(argv=None):
             msg = timebox_gate(a.tool)
         except Exception as e:      # fail open
             print(json.dumps({"allow": True, "error": str(e)[:200]}))
+            return 0
+        print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
+        return 0
+    if a.cmd == "cron-gate":         # the plugin, before cronjob_manage: never an error
+        try:
+            msg = cron_gate(json.loads(a.args))
+        except Exception as e:      # fail open
+            print(json.dumps({"allow": True, "error": f"{type(e).__name__}: {e}"[:200]}))
             return 0
         print(json.dumps({"block": msg} if msg else {"allow": True}, ensure_ascii=False))
         return 0
@@ -7270,6 +7340,9 @@ def main(argv=None):
                                 "clarify = `approval_question` (it says why the footage fell through)"})
         if a.cmd == "cancel":
             need_open(j)
+            why = cancel_gate(j)
+            if why:
+                raise Refused(why)
             ai_stop(j, "job cancelled")
             j["status"] = "cancelled"; log(j, f"cancelled: {a.reason}"); save(j)
             notify(f"ยกเลิกงาน {a.job} แล้วค่ะ")

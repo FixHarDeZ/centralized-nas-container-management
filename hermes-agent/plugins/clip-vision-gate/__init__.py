@@ -170,6 +170,10 @@ def _pre_tool_call(tool_name=None, args=None, session_id="", tool_call_id="", **
                        TIMEOUT_S)
             log.info("ask gate: session=%s %s", session_id, "refused: " + res["message"][:300] if res else "asked")
             return res
+        if tool_name in ("cronjob_manage", "cronjob"):     # the clip system's crons outlive every job (review 12-22)
+            res = _ask(["cron-gate", "--args", json.dumps(args or {}, ensure_ascii=False)], TIMEOUT_S)
+            log.info("cron gate: session=%s %s", session_id, "refused: " + res["message"][:200] if res else "allowed")
+            return res
         if tool_name in WORK_TOOLS:
             t0 = time.monotonic()
             hit = _job_open()

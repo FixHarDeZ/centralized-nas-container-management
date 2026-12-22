@@ -53,7 +53,7 @@ def test_ius_move_continues_with_the_next_step(states, word):
 
 
 @pytest.mark.parametrize("j", [rec("in_review"), rec("approved", "in_review"), rec("packed"), rec("failed"),
-                               rec("failed", "pending"), rec(), rec("pending", mode="gameplay"),
+                               rec("failed", "pending"), rec(), rec(mode="gameplay", _held=True),
                                rec("pending", production=None), rec("approved", status="delivered")])
 def test_fixs_move_or_no_flow_job_ends_the_turn(j):
     assert ask(j)["allow"]
@@ -197,7 +197,8 @@ def test_a_stop_before_the_board_is_ius_move():
     assert "board amd --check" in res["continue"] and "photo amd" in res["continue"] and "บอร์ด" in res["tell"]
     assert "photo amd" not in ask(intake(photo={"verdict": "card"}))["continue"]
     assert "Q1" in ask(intake(mode=None))["continue"]
-    assert ask(intake(mode="gameplay"))["allow"] and ask(intake(status="cancelled"))["allow"]
+    assert "gameplay-clips" in ask(intake(mode="gameplay"))["continue"]      # 12-22: a 🎬 job is her move too
+    assert ask(intake(status="cancelled"))["allow"]
 
 
 def test_the_board_is_his_until_he_answers_it():
@@ -587,3 +588,39 @@ def test_the_older_clip_first_then_the_overlapping_one():
     assert "job al14" in tg.decide([a, {**b, "_held": True}], turn(calls="amd"), {}, float)["continue"]
     mine = intake(board={"sent": "150"}, _held=False, _said=[])
     assert tg.decide([mine], turn(said=[(160.0, "ผ่าน · al14")], calls="amd"), {}, float)["allow"]      # not B's board answer
+
+
+# ---------------------------------------------------------------- 🎬 jobs (review 12-22: hooray 6 h, atelier, nacon-ft)
+def gp(*events, **kw):
+    return rec(mode="gameplay", production=None, events=[{"ts": "2026-12-22T07:00:00+07:00", "msg": m} for m in events],
+               **{"job": "hooray", **kw})
+
+
+def test_open_gameplay_job_is_ius_move():
+    res = ask(gp("intake", "note: 🎬 opened; brand sources found, source_check not run yet"))
+    assert res["continue"] and "gameplay-clips" in res["continue"] and "source_check not run yet" in res["continue"]
+    assert "status hooray" in res["continue"] and res["job"] == "hooray"
+
+
+def test_twin_never_started_says_so():
+    res = ask(gp("intake (🎬 twin of nacon, queued behind it)", "twin line msg 1", "created (from intake)",
+                 job="nacon-ft", twin="nacon"))
+    assert "คู่ของ nacon ยังไม่ได้เริ่ม" in res["tell"] and "first step" in res["continue"]
+
+
+@pytest.mark.parametrize("kw", [{"_held": True}, {"status": "delivered"}, {"status": "cancelled"}])
+def test_held_or_closed_gameplay_job_ends_the_turn(kw):
+    assert ask(gp("intake", **kw))["allow"]
+
+
+def test_gameplay_wait_on_fix_ends_the_turn():
+    j = gp("intake", "wait: ฟุตเทจมีตัวหนังสือตลอด เลือก: เปลี่ยนเป็น 🧑 / ยกเลิก")
+    for e in j["events"]:
+        e["ts"] = "200"                     # after Fix's last message (fix_at 100); ask() reads ts with float()
+    assert ask(j)["allow"]
+
+
+def test_gameplay_progress_changes_the_signature():
+    a, b = gp("intake"), gp("intake", "windows: 3 windows")
+    assert tg.signature(a) != tg.signature(b)
+    assert tg.signature(gp("intake")) == tg.signature(gp("intake", "note: still thinking"))

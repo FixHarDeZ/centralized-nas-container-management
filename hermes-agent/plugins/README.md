@@ -53,6 +53,12 @@ COPYFILE_DISABLE=1 tar --exclude __pycache__ -C hermes-agent/plugins -cf - clip-
   0.7.1 (2026-12-20): a running `clipjob.py ai-wait` no longer switches the turn gate off, because a second clip may be IU's
   move during the upscale (`turn-gate` sees the waiter itself). Without it the overlap works, only unwatched in that time.
 
+  0.7.2 (2026-12-22) guards **the clip system's own crons**: a `cronjob_manage` (or legacy `cronjob`) call that would
+  update/pause/remove/cancel `clip heartbeat`, `flow credit daily` or `clip delivery watchdog` (by id from
+  `/opt/data/cron/jobs.json`, or by name) asks `clipjob.py cron-gate`, open job or not. Refused unless Fix's own message in the
+  last 30 min names the cron or says cron/ครอน. create/list/run/resume always pass. Cause: 12-22 07:22 Fix wrote «ยกเลิกงานเดิม»
+  and IU removed the heartbeat and the watchdog with the cancel. Log: `grep "cron gate" /opt/data/logs/agent.log`.
+
 ## Local patches on third-party plugins (`patches/`)
 
 Third-party plugins live as git clones in `/opt/data/plugins/` on the volume. Hermes rebuilds its runtime copy

@@ -119,6 +119,25 @@ def iu_step(j):
             f"`clipjob.py reserve {job} {k}`, Start once, `submitted`), then download, idcheck / scan, `ready`")
 
 
+def gameplay_step(j):
+    """(label, order) for an open 🎬 job that no job ahead of it holds (`_held`, clipjob.held), else None. Review 12-22: the
+    gate knew Flow jobs only, and three 🎬 jobs sat idle until Fix asked or cancelled — hooray-protein-shake 6 h (01:30 ->
+    07:22), atelier-gameplay-3in1 76 min after its 🧑 delivered («ยังทำอยู่ไหม»), nacon-revolution-x-ft never started after
+    IU wrote «ระหว่างนี้จะดำเนินการงาน 🎬 footage ต่อ» («แล้วงานฟุตเทจละ» 85 min after the 🧑 delivery)."""
+    if j.get("status") != "open" or j.get("mode") != "gameplay" or j.get("_held"):
+        return None
+    job = j["job"]
+    note = next((e["msg"][5:].strip() for e in reversed(j.get("events") or []) if e["msg"].startswith("note:")), "")
+    begun = note or any(not e["msg"].startswith(("intake", "twin", "created", "queued")) for e in j.get("events") or [])
+    where = f"from where the last note left off ({note[:120]!r})" if note else "from its first step (source search)"
+    label = (f"🎬 คู่ของ {j['twin']} ยังไม่ได้เริ่ม" if j.get("twin") and not begun
+             else "งาน 🎬 ยังไม่เสร็จ ไม่มีใครทำต่อ")
+    return (label,
+            f"🎬 job {job} is open and nothing is delivered: `clipjob.py status {job}`, then skill gameplay-clips {where} "
+            f"through to `clipjob.py deliver {job} …`, with `clipjob.py note {job} \"<done; next>\"` at each stage. No usable "
+            "footage = the gameplay-clips fallback (`to-presenter`, or `cancel` + one line), never an idle turn")
+
+
 def parked(j):
     """Nothing on this job is IU's to do until Fix or the AI upscale is done, so the next order may start (Fix 2026-12-20:
     two clips overlapping, 📝 first). Said positively: `iu_step` is also None for a 🎬 job or one before its board, which
@@ -150,6 +169,8 @@ def signature(j):
     """What must move for a stop to count as progress. Notes do not count: a model can write those forever."""
     return json.dumps([[s["state"], len(s.get("attempts") or [])] for s in j.get("shots") or []]
                       + [j.get("stage"), j.get("production"), j.get("revision")]
+                      + ([sum(not e["msg"].startswith("note:") for e in j.get("events") or [])]
+                         if j.get("mode") == "gameplay" else [])
                       + ([bool(j.get("photo")), (j.get("board") or {}).get("sent")] if not j.get("shots") else []),
                       ensure_ascii=False)
 
@@ -222,7 +243,8 @@ def decide(jobs, turn, told, epoch):
     why = "no open Flow job is IU's move"
     for j in jobs:
         said = j.get("_said", turn["said"])
-        step = iu_step(j) or intake_step(j, said, epoch, {x["job"] for x in jobs if x.get("status") == "open"})
+        step = (iu_step(j) or intake_step(j, said, epoch, {x["job"] for x in jobs if x.get("status") == "open"})
+                or gameplay_step(j))
         if j.get("status") == "open" and j.get("mode") in FLOW_MODES and fix_gens(j, said, epoch):
             step = hand_over(j)
         if not step:

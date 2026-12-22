@@ -195,10 +195,11 @@ def test_a_720p_file_needs_none(box, job, capsys):
     assert "ai_upscale" not in take(capsys, clip(box / "in.mp4", 4, "720x1280")) and job == [x for x in job if "ขยาย" not in x]
 
 
-def test_a_newer_file_and_a_cancel_stop_the_work(box, job, capsys):
+def test_a_newer_file_and_a_cancel_stop_the_work(box, job, capsys, monkeypatch):
     a = take(capsys, clip(box / "in.mp4", 4))["file"]
     b = take(capsys, clip(box / "in2.mp4", 4))["file"]
     assert a != b and ai.state(a)["state"] == "skipped" and ai.state(b)["state"] == "queued"
+    monkeypatch.setattr(cj, "cancel_gate", lambda j, db=None: None)     # Fix's ยกเลิก (a paid shot needs his words)
     assert run(capsys, "cancel", "a-1", "--reason", "x")[0] == 0 and ai.state(b)["state"] == "skipped"
 
 
