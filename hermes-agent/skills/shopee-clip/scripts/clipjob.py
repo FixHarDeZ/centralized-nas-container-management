@@ -1156,21 +1156,34 @@ def fix_said(words, since, db=None):
     return any(key in re.sub(r"\s+", "", t) for t in fix_texts(since, db))
 
 
+# A Shopee share carries the product title («ลองดู <title> ในราคา … ที่ Shopee <link>»): "Noise Cancelling", "ใช้แล้วทิ้ง",
+# "5 ไมครอน" are the seller's words, never Fix's. A word gate reads what is left.
+SHARE_RE = re.compile(r"ลองดู.*?ที่\s*Shopee", re.S | re.I)
+
+
+def own_words(t):
+    return re.sub(r"https?://\S+", " ", SHARE_RE.sub(" ", t or ""))
+
+
 # Review 12-22 (atelier-rorona-3in1, 12-21 08:02): Fix sent the same product again with «ทำคลิป shopee gameplay + graphic»;
 # IU cancelled the 🧑 with its shot already ingested, then Fix: «จะทำทั้งคู่ไม่ได้ทำแค่ gameplay». A second order is a second
 # clip. A job with a paid shot is cancelled only on his own words.
 CANCEL_SAID_RE = re.compile(
-    r"ยกเลิก|cancel|ไม่เอา|ไม่ต้องทำ|ทิ้ง|พอแค่นี้|หยุดทำ|เปลี่ยน\s*(?:เป็น|ไป)?\s*(?:ทำ)?\s*(?:โหมด|แบบ|คลิป)?\s*"
-    r"(?:🎬|🧑|📦|✋|gameplay|presenter|footage|ฟุตเทจ|มือ|hands|product|โปรดักต์)", re.I)
+    r"เลิก|ไม่เอา|ไม่ต้องทำ|พอแค่นี้|พอแล้ว|หยุดทำ|จบงาน(?!\s*·)|"     # «จบงานดีกว่า» (uneed 11-18); not the 🏁 จบงาน · <job> tap
+    r"เปลี่ยน\s*(?:เป็น|ไป)?\s*(?:ทำ)?\s*(?:โหมด|แบบ|คลิป)?\s*"
+    r"(?:🎬|🧑|📦|✋|gameplay|presenter|footage|ฟุตเทจ|มือ|hands|product|โปรดักต์|ตัวละคร|คน|หน้า|สินค้า|ลิง[ก์ค์])", re.I)
 
 
-def cancel_gate(j, db=None):
+def cancel_gate(j, db=None, t=None):
     """`cancel` on a job with a paid / ingested shot -> a refusal text unless Fix's words since it started call it off."""
     spent = spent_shots(j)
     if any(str(e.get("msg") or "").startswith("face refused by Flow") for e in j.get("events") or []):
         return None                                   # face-refused: cancel + a new job is the order (no question to Fix)
-    if not spent or any(CANCEL_SAID_RE.search(t) for t in fix_texts(_epoch(j["created"]), db)):
+    if not spent:
         return None
+    said = board_replies(_epoch(j["created"]) - 1, db=db, cut=4000)     # his messages + clarify taps (answer only)
+    if said is None or any(CANCEL_SAID_RE.search(own_words(x)) for ts, x in said if t is None or ts <= t):
+        return None                                   # unreadable db: fail open like every gate
     return (f"job {j['job']} has paid shot(s) {spent} and Fix never wrote ยกเลิก / เปลี่ยน / ไม่เอา for it. A new order for the "
             "same product in another mode is a SECOND clip, not a change: `intake` it as its own job (it queues behind this "
             f"one and starts when this one waits on Fix), or `clipjob.py twin {j['job']}` for 🎬 next to a 🧑 at intake. "
@@ -2221,6 +2234,7 @@ CRON_SCRIPTS = ("clip_heartbeat.py", "credit_daily.py", "check_delivery.py")    
 CRON_NAMES = ("clip heartbeat", "flow credit daily", "clip delivery watchdog")
 CRON_GUARDED = ("update", "pause", "remove", "cancel", "delete", "disable", "edit")   # cronjob_manage's actions that stop one
 CRON_SAID_S = 1800
+CRON_SAID_RE = re.compile(r"(?<![a-z])cron|(?<!ไม)ครอน|heartbeat|ฮาร์ทบีท|watchdog|credit\s*daily", re.I)
 
 
 def cron_gate(args, t=None, db=None, path=None):
@@ -2237,9 +2251,9 @@ def cron_gate(args, t=None, db=None, path=None):
     if not (hit or named):
         return None
     name = (hit[0].get("name") if hit else named[0]) or "?"
-    since = (t if t is not None else now()) - CRON_SAID_S
-    if fix_said(name, since, db) or fix_said("cron", since, db) or fix_said("ครอน", since, db):
-        return None
+    said = board_replies((t if t is not None else now()) - CRON_SAID_S, db=db, cut=4000)
+    if said is None or any(CRON_SAID_RE.search(own_words(x)) for _, x in said):
+        return None                                   # unreadable db: fail open like every gate
     return (f"REFUSED: cron '{name}' belongs to the clip system (stall lines to Fix, account sweep, credits, delivery "
             "check), not to any clip job. Cancelling, finishing or cleaning up a job never touches cron. Only Fix's own "
             f"message naming it ('{name}' or 'cron') lets you {action} it. Leave it and go on.")

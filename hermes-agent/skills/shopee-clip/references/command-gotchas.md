@@ -119,8 +119,8 @@
 - **Hook category with no candidates:** `perf.py pick-hook --category <section>` prints `no candidate hook ids` for a
   category without a hook section (a sport/gaming product under `gaming`). Use the nearest section that has one
   (`gadget` for controllers, electronics, accessories) and stamp its id.
-- **Twin from his words:** `twin` takes his Q1 tap or typed words naming both (`ทั้งสองแบบ`, footage + presenter). «ทำทั้งคู่» and
-  «ทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย» (nacon 12-22) do not match: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
+- **Twin from his words:** `twin` takes his Q1 tap or typed words naming both (`ทั้งสองแบบ`, footage + presenter, «ทำทั้งคู่»,
+  «ฟุตเทจ … อีกคลิป»). Other wording it refuses: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
 - **`note` does not set the mode:** the mode comes from `intake` or `new`; a note saying «mode=presenter» leaves it null.
   `intake` can also leave `mode: null` without printing `ask Q1`: read `status`, never assume a mode.
 - **Cover title lines carry no `%`** (the price-wording gate refuses `100%`): say it in words (`ผ้าฝ้ายแท้`).
@@ -130,7 +130,8 @@
 - **Negation warnings in `shots` (7 per spec):** the gate passes but the warning is real: write what IS in frame
   («the table holds only the laptop») in `product` / `set` lines, not «no cable, no stand». Fix the spec before `pack`.
 - **Cancel every named old job:** `status` lists only the open ones. Cancel each slug explicitly (`cancel <slug> --reason …`)
-  and read back the `spent_shots` of each; an approved shot is already paid for.
+  and read back the `spent_shots` of each; an approved shot is already paid for. A job with a paid shot cancels only after
+  his own ยกเลิก / เลิก / ไม่เอา / เปลี่ยนเป็น <mode> (typed or tapped) since it began.
 - **Length 10 s on a 🧑 job:** Omni takes 10 s in ONE shot (router step 6: Omni ≤10). The 6+4 splits of 12-22 came back as 10 s files
   (nacon: both shots, ≈20 credits; arcade-dirty: shot 1, shot 2 never rendered): his Flow length stayed at 10 s.
 - **`send_status.py --help` posts the text «--help» to Fix** (no argument = usage only; a code bug, 12-22 review): run it

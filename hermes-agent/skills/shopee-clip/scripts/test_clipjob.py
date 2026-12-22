@@ -417,8 +417,12 @@ def test_cli_new_status_cancel(tmp_path, monkeypatch, capsys):
     assert [s["state"] for s in saved["shots"]] == ["packed", "submitted"]
     kept = saved["shots"][1]["attempts"][-1]["file_in"]
     assert kept == str(wd / "shot2_a1.jpg") and (wd / "shot2_a1.jpg").exists()
-    assert cj.main(["cancel", "c-1", "--reason", "test"]) == 1           # a paid shot: only on Fix's words (review 12-22)
     t = cj._epoch(saved["created"])
+    monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "n.db", [(t + 5, "user", "ทำต่อเลย", None)]))
+    assert cj.main(["cancel", "c-1", "--reason", "test"]) == 1           # a paid shot: only on Fix's words (review 12-22)
+    wd2 = tmp_path / "wd2"; wd2.mkdir()                                 # the refusal's way: his 🎬 order is its own job
+    assert cj.main(["intake", "c-2", "--product", "P", "--mode", "gameplay", "--workdir", str(wd2)]) == 0
+    assert cj.load("c-2")["status"] == "open" and cj.load("c-1")["status"] == "open"
     monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "s.db", [(t + 5, "user", "ยกเลิกอันนี้ไปก่อน", None)]))
     assert cj.main(["cancel", "c-1", "--reason", "test"]) == 0
     assert cj.main(["reserve", "c-1", "1"]) == 1
@@ -4881,7 +4885,7 @@ def _crons(tmp_path):
 def test_cron_gate_keeps_the_clip_crons_when_a_job_is_cancelled(tmp_path, capsys):
     """Review 12-22: Fix 'ยกเลิกงานเดิม' -> IU removed clip heartbeat + the delivery watchdog with cronjob_manage."""
     jobs = _crons(tmp_path)
-    db = _taps_db(tmp_path, [("user", "ยกเลิกงานเดิม แล้วทำอันนี้", 1000.0)])
+    db = hermes_db(tmp_path / "c1.db", [(1000.0, "user", "ยกเลิกงานเดิม แล้วทำอันนี้", None)])
     gate = lambda args, db=db: cj.cron_gate(args, t=1100.0, db=db, path=jobs)                  # noqa: E731
     for action in ("remove", "pause", "update", "cancel"):
         msg = gate({"action": action, "job_id": "963e6cff02cd"})
@@ -4896,18 +4900,25 @@ def test_cron_gate_keeps_the_clip_crons_when_a_job_is_cancelled(tmp_path, capsys
 
 def test_cron_gate_lets_fix_change_a_cron_he_names(tmp_path):
     jobs = _crons(tmp_path)
-    for said in ("ปิด clip heartbeat ก่อน", "ลบ cron ทิ้งเลย", "หยุดครอนไว้"):
-        db = _taps_db(tmp_path, [("user", said, 1000.0)])
+    for i, said in enumerate(("ปิด clip heartbeat ก่อน", "ลบ cron ทิ้งเลย", "หยุดครอนไว้")):
+        db = hermes_db(tmp_path / f"c2-{i}.db", [(1000.0, "user", said, None)])
         assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1100.0, db=db, path=jobs) is None
-    db = _taps_db(tmp_path, [("user", "ลบ cron ทิ้งเลย", 1000.0)])                            # said too long ago
+    db = hermes_db(tmp_path / "c3.db", [(1000.0, "user", "ลบ cron ทิ้งเลย", None)])                            # said too long ago
     assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1000.0 + cj.CRON_SAID_S + 5,
                         db=db, path=jobs)
-    db = _taps_db(tmp_path, [("assistant", "ลบ cron heartbeat แล้วค่ะ", 1000.0)])               # IU's own words: no
+    db = hermes_db(tmp_path / "c4.db", [(1000.0, "assistant", "ลบ cron heartbeat แล้วค่ะ", None)])               # IU's own words: no
     assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1100.0, db=db, path=jobs)
+    for i, title in enumerate(("ไส้กรอง 5 ไมครอน", "Micron SSD 1TB")):                     # a product title: no
+        db = hermes_db(tmp_path / f"c5-{i}.db", [(1000.0, "user", f"ลองดู {title} ในราคา ฿99 ที่ Shopee https://s.shopee.co.th/x ทำคลิป", None)])
+        assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1100.0, db=db, path=jobs), title
+    for i, said in enumerate(("ปิด Cron ก่อน", "ลบ heartbeat ทิ้ง")):
+        db = hermes_db(tmp_path / f"c6-{i}.db", [(1000.0, "user", said, None)])
+        assert cj.cron_gate({"action": "remove", "job_id": "963e6cff02cd"}, t=1100.0, db=db, path=jobs) is None, said
 
 
 def test_cron_gate_cli_never_errors(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "CRON_JOBS", _crons(tmp_path))
+    monkeypatch.setattr(cj, "HERMES_DB", hermes_db(tmp_path / "e.db", []))
     assert cj.main(["cron-gate", "--args", json.dumps({"action": "remove", "job_id": "963e6cff02cd"})]) == 0
     assert "clip heartbeat" in json.loads(capsys.readouterr().out)["block"]
     assert cj.main(["cron-gate", "--args", json.dumps({"action": "list"})]) == 0
@@ -4926,12 +4937,28 @@ def test_a_second_order_in_another_mode_never_cancels_a_paid_shot(tmp_path):
                                                          "ทำคลิป shopee gameplay + graphic", None)])
     msg = cj.cancel_gate(j, db=db)
     assert msg and "SECOND clip" in msg and "intake" in msg
-    for said in ("ยกเลิกงานเดิม", "ไม่เอาอันนี้แล้ว", "เปลี่ยนเป็น gameplay", "เปลี่ยนไปทำฟุตเทจ"):
+    for said in ("ยกเลิกงานเดิม", "ไม่เอาอันนี้แล้ว", "เปลี่ยนเป็น gameplay", "เปลี่ยนไปทำฟุตเทจ", "Gen ยังไงก็หน้าไม่ตรง จบงานดีกว่า",
+                 "เปลี่ยนตัวละครเป็นคนอื่นแล้วลองใหม่"):                       # replay 12-22: uneed-pb-1, ergonoz-shaver
         db = hermes_db(tmp_path / f"{len(said)}-{said[:2]}.db", [(t + 400, "user", said, None)])
         assert cj.cancel_gate(j, db=db) is None, said
     db = hermes_db(tmp_path / "s.db", [(t + 400, "user", "เปลี่ยนสตอรี่บอร์ดเป็นสำหรับ 15 วินาที", None)])
     assert cj.cancel_gate(j, db=db)                                       # a board change is not a cancel
+    db = hermes_db(tmp_path / "fin.db", [(t + 400, "user", "🏁 จบงาน · other-1", None)])     # his tap closing ANOTHER clip
+    assert cj.cancel_gate(j, db=db)
     db = hermes_db(tmp_path / "b.db", [(t - 60, "user", "ยกเลิกงานเดิมทั้งหมด", None)])    # said before this job began
     assert cj.cancel_gate(j, db=db)
     assert cj.cancel_gate({**j, "shots": [{"k": 1, "attempts": [{}]}]}, db=db) is None      # nothing paid: free to cancel
     assert cj.cancel_gate({**j, "events": [{"ts": "x", "msg": "face refused by Flow: น้องเอิร์ธ (x)"}]}, db=db) is None
+    for title in ("หูฟัง Noise Cancelling ANC", "ผ้าอ้อมใช้แล้วทิ้ง", "เลิกบุหรี่ด้วยตัวช่วย"):    # the seller's words, not his
+        db = hermes_db(tmp_path / f"t{len(title)}.db", [(t + 400, "user", f"ลองดู {title} ในราคา ฿199 ที่ Shopee "
+                                                                         "https://s.shopee.co.th/abc ทำคลิป gameplay", None)])
+        assert cj.cancel_gate(j, db=db), title
+    tap = json.dumps({"responses": [{"status": "answered", "question": "ทำคลิปใหม่เพิ่ม หรือเลิกอันเดิมคะ",
+                                     "user_response": "เลิกอันเดิม"}]}, ensure_ascii=False)
+    db = hermes_db(tmp_path / "tap.db", [(t + 400, "tool", tap, "clarify")])
+    assert cj.cancel_gate(j, db=db) is None                                # his tap on the gate's own question
+    tap = json.dumps({"responses": [{"status": "answered", "question": "ทำคลิปใหม่เพิ่ม หรือเลิกอันเดิมคะ",
+                                     "user_response": "ทำใหม่เพิ่ม"}]}, ensure_ascii=False)
+    db = hermes_db(tmp_path / "tap2.db", [(t + 400, "tool", tap, "clarify")])
+    assert cj.cancel_gate(j, db=db)                                        # the question's words are not his
+    assert cj.cancel_gate(j, db=str(tmp_path / "none.db")) is None         # unreadable: fail open
