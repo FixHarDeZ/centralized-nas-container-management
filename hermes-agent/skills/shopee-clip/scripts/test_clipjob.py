@@ -4993,3 +4993,18 @@ def test_a_file_longer_than_its_board_shot_is_told_to_fix():
     assert cj.long_file_line(j, 1, s1, ("omni360", 4)) is None                       # shorter: no extra spend
     assert cj.long_file_line(j, 1, s1, ("lite", 8)) is None and cj.long_file_line(j, 1, s1, None) is None
     assert cj.long_file_line(j, 1, {**s1, "model": "lite"}, ("omni", 10)) is None    # planned Lite: length not set
+
+
+def test_a_board_number_one_digit_off_the_title_is_refused(tmp_path, monkeypatch):
+    """surface-pro-12 12-22: «ความจุสองร้อยหกสิบหก» (266) for a …/16/256 title, shipped in both clips."""
+    wd = tmp_path / "w"; wd.mkdir()
+    j = {"job": "sf-1", "mode": "presenter", "workdir": str(wd), "created": "2026-12-22T08:00:00+07:00",
+         "product": "MICROSOFT Notebook Surface Pro 12 X2 Plus/16/256 (EP2-76050) Platinum"}
+    (wd / "board.txt").write_text('1. [P 10 วิ] ถือแท็บเล็ต — พากย์: "เครื่องเดียวจบ แรมสิบหก ความจุสองร้อยหกสิบหก" — กล้อง: นิ่ง\n')
+    with pytest.raises(cj.Refused, match="266 where the title / Fix's order has 256"):
+        cj.board_numbers_check(j)
+    (wd / "board.txt").write_text('1. [P 10 วิ] ถือแท็บเล็ต — พากย์: "แรมสิบหก ความจุสองร้อยห้าสิบหก จอสิบสามนิ้ว" — กล้อง: นิ่ง\n')
+    assert cj.board_numbers_check(j) is None                     # 13 is not in the title, but not one digit off a number
+    assert "266" in cj.number_slips(j, ["ความจุ 266"]) and cj.number_slips(j, ["ความจุ 256 GB"]) is None
+    monkeypatch.setenv("NUMBER_OK", "1")
+    assert cj.number_slips(j, ["ความจุ 266"]) is None

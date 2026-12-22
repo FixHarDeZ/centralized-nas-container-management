@@ -41,6 +41,16 @@ ap.add_argument("--from-take", help="gemini: reuse a saved whole-script take (wa
 ap.add_argument("--take-out", default="gemini_take.wav", help="gemini: where the raw whole-script take is saved")
 args = ap.parse_args()
 P = json.load(open(args.plan, encoding="utf-8"))
+# surface-pro-12-gp 12-22: say «ความจุสองร้อยหกสิบหก» (266) under the sub «ความจุ 256». Checked before any TTS call.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "shopee-clip", "scripts"))
+import thainum  # noqa: E402
+_bad = [(i, m) for i, ph in enumerate(P.get("phrases") or [])
+        if (m := thainum.say_sub_mismatch(ph.get("say", ""), ph.get("sub", "")))]
+if _bad and not os.environ.get("NUMBER_OK"):
+    sys.exit("GATE FAIL: a phrase says other numbers than its sub shows: "
+             + "; ".join(f"[{i}] say {sorted(a)} / sub {sorted(b)}" for i, (a, b) in _bad)
+             + " — fix the wrong side to the listing's number (Thai words in `say`: 256 = สองร้อยห้าสิบหก); "
+               "NUMBER_OK=1 only when both are right on purpose")
 ENGINE = P.get("engine", "edge")
 SR = 48000
 TH = 600

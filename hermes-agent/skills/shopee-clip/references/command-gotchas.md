@@ -123,6 +123,9 @@
   «ฟุตเทจ … อีกคลิป»). Other wording it refuses: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
 - **`note` does not set the mode:** the mode comes from `intake` or `new`; a note saying «mode=presenter» leaves it null.
   `intake` can also leave `mode: null` without printing `ask Q1`: read `status`, never assume a mode.
+- **Numbers (12-22, surface 266 for 256):** `board --check` / stamp and `shots` refuse a VO number (digits or Thai words) one
+  digit off a 3+ digit number of the title or Fix's order; `gen_vo_natural.py` refuses a `say` number its `sub` does not
+  show. Write the listing's number; `NUMBER_OK=1` only when Fix confirmed the other one.
 - **Cover title lines carry no `%`** (the price-wording gate refuses `100%`): say it in words (`ผ้าฝ้ายแท้`).
 - **`intake_images.py` takes ONE anchor image:** extra paths are refused as unrecognized args. Use the first image as anchor and
   pass the other pictures later as `photo --use` / `--ref`.

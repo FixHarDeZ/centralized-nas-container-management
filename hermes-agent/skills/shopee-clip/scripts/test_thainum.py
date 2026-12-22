@@ -130,3 +130,21 @@ def test_a_spelled_day_before_a_month_shows_as_digits():
     assert tn.display_numbers("เริ่มสามสิบเอ็ดมีนาคม") == "เริ่ม 31 มีนาคม"
     for s in ["กุมภาพันธ์", "เดือนธันวาคม", "หนึ่งเดียว", "สี่สิบสองธันวาคม"]:
         assert tn.display_numbers(s) == s, s
+
+
+def test_values_read_digits_and_exact_thai_readings():
+    """Number gate, review 12-22 (surface-pro-12: 266 spoken for a …/16/256 title)."""
+    assert tn.values("แรมสิบหก ความจุสองร้อยหกสิบหก") == {16, 266}
+    assert tn.values("Surface Pro 12 X2 Plus/16/256 (EP2-76050)") == {12, 16, 256, 76050}
+    assert tn.values("ร้อยยี่สิบเฮิรตซ์ 4,585 บาท 175,225,275") == {120, 4585, 175, 225, 275}
+    assert tn.values("ร้อยสาย พันธุ์ดี สองสามวัน เก้าอี้ ยี่ห้อ หกล้ม 1.2.3") == set()
+
+
+def test_near_misses_and_say_sub():
+    assert tn.near_misses({16, 266}, {12, 16, 256, 76050}) == [(266, 256)]
+    assert tn.near_misses({20500, 65, 13}, {10000, 120, 12}) == []  # two digits off / two-digit: left alone
+    assert tn.near_misses({20000}, {10000}) == [(20000, 10000)]
+    assert tn.say_sub_mismatch("แรมสิบหก ความจุสองร้อยหกสิบหก", "แรม 16 ความจุ 256") == ({16, 266}, {16, 256})
+    assert tn.say_sub_mismatch("แรมสิบหก ความจุสองร้อยห้าสิบหก", "แรม 16 ความจุ 256") is None
+    assert tn.say_sub_mismatch("จอใหญ่ร้อยห้าสิบสองนิ้ว คมชัดหนึ่งพันสองร้อยพี", "จอใหญ่ 152 นิ้ว คมชัด 1200p 120Hz") is None
+    assert tn.say_sub_mismatch("รุ่นใหม่ล่าสุด", "แรม 16") is None and tn.say_sub_mismatch("ความจุ 256", "") is None

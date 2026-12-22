@@ -718,6 +718,34 @@ def particle_problems(j, spec):
             for k, x in enumerate(spec.get("shots") or [], 1) if (w := said_by_the_wrong_one(str(x.get("vo") or ""), name, cast))]
 
 
+def number_slips(j, said):
+    """Spoken numbers one digit off a number of the title or of Fix's words since the job began -> refusal text or None.
+    surface-pro-12 12-22: «ความจุสองร้อยหกสิบหก» (266) for a «…/16/256» title, in the 🧑 clip and the 🎬 twin."""
+    import thainum
+    known = thainum.values(j.get("product"))
+    for t in fix_texts(_epoch(j["created"]) - 60):
+        known |= thainum.values(t)
+    slips = thainum.near_misses(thainum.values(" ".join(said)), known)
+    if not slips or os.environ.get("NUMBER_OK"):
+        return None
+    return ("the VO says " + ", ".join(f"{v} where the title / Fix's order has {k}" for v, k in slips) + " (read as Thai "
+            "words too: สองร้อยหกสิบหก = 266). Write the listing's number (Thai words for Flow: 256 = สองร้อยห้าสิบหก). "
+            "NUMBER_OK=1 only when the other number is right and Fix confirmed it")
+
+
+def board_numbers_check(j):
+    """board --check / stamp: the พากย์ lines of board.txt (🧑 speaks them; ✋ / 📦 read them in post)."""
+    path = os.path.join(j["workdir"], "board.txt")
+    if j.get("mode") not in FLOW_MODES or not os.path.exists(path):
+        return
+    with open(path, encoding="utf-8") as f:
+        said = [" ".join(re.findall(r'["“]([^"“”]+)["”]', m.group(1)))
+                for ln in f.read().splitlines() if BOARD_SHOT_RE.match(ln) and (m := BOARD_VO_RE.search(ln))]
+    why = number_slips(j, said)
+    if why:
+        raise Refused(f"{path}: {why}")
+
+
 def vo_board_check(j):
     """Every พากย์ fills its shot, checked before Fix sees the board: after his tap the line is his script. 🧑 only:
     ✋ / 📦 speak in post, where product_build flags footage that runs past the VO."""
@@ -5520,6 +5548,9 @@ def cmd_shots(j, spec_path):
     written = dict(spec)                          # a `ring` in the read outline is not a part IU has to pose
     shape_probs, shape_note = spec_shape(j, spec)
     probs += shape_probs + particle_problems(j, spec)
+    slip = number_slips(j, [str(x.get("vo") or "") for x in spec.get("shots") or []])
+    if slip:
+        probs.append(slip)
     if (j.get("board") or {}).get("recipe") and j["mode"] in HANDS_MODES:
         probs += [f"shot {k}: no `camera` — copy the board's กล้อง: for this shot (recipe "
                   f"{j['board']['recipe']}, Fix 12-21: not just standing and talking)"
@@ -6810,6 +6841,7 @@ def main(argv=None):
                 showcase_board_check(j)
                 cast_board_check(j)
                 vo = vo_board_check(j)
+                board_numbers_check(j)
                 particle_board_check(j)
                 sh_next = shade_board_check(j)
                 if a.mode:
@@ -6850,6 +6882,7 @@ def main(argv=None):
             showcase_board_check(j)
             cast_board_check(j)
             vo_board_check(j)
+            board_numbers_check(j)
             particle_board_check(j)
             shade_board_check(j)
             adv = model_advice(j).get("recommend") if j["mode"] in FLOW_MODES else None

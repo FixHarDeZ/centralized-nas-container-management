@@ -106,3 +106,14 @@ def test_a_phrase_spoken_twice_is_found_and_a_clean_take_is_not():
     assert len(rep) == 1 and rep[0]["at"] == [0.0, 3.56] and rep[0]["text"].startswith("ดูชอดนีกอน")
     assert vs.repeats(hook + tail, says) == []
     assert vs.repeats(hook + again + tail, [says[0], says[0], says[1]]) == []        # the script says it twice too
+
+
+def test_gen_vo_refuses_a_say_whose_numbers_differ_from_its_sub(tmp_path):
+    """surface-pro-12-gp 12-22: say 266 under the sub 256. Refused before any TTS call."""
+    import json, subprocess, sys
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"engine": "edge", "phrases": [{"say": "แรมสิบหก ความจุสองร้อยหกสิบหก",
+                                                                "sub": "แรม 16 ความจุ 256"}]}, ensure_ascii=False))
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gen_vo_natural.py")
+    r = subprocess.run([sys.executable, script, str(plan), "--probe"], capture_output=True, text=True)
+    assert r.returncode == 1 and "GATE FAIL" in r.stderr and "[16, 266]" in r.stderr

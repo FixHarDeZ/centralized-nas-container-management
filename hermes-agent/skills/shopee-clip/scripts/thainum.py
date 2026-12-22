@@ -160,3 +160,54 @@ def is_number(text):
     """A phrase that is only a count: '20', '3,000', '97%', 'ยี่สิบ'."""
     t = text.strip().translate(THAI_DIGITS)
     return bool(t) and (bool(DIGITISH.match(t)) or word_to_int(t) is not None)
+
+
+# ---------------------------------------------------------------- number gate (review 12-22)
+# surface-pro-12 (12-22): title «…/16/256», IU's VO said «ความจุสองร้อยหกสิบหก» (266) in the 🧑 clip AND in the 🎬 twin,
+# where the sub beside it read «ความจุ 256». Nothing compared the numbers.
+NUM_RUN = re.compile("(?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|ยี่|สิบ|เอ็ด|ร้อย|พัน|หมื่น)+")
+_MAGNITUDE = ("สิบ", "ร้อย", "พัน", "หมื่น")
+
+
+def values(text, least=10):
+    """Whole numbers >= `least` a line holds: digit groups (16/256 -> 16, 256; 4,585 -> 4585; 175,225,275 -> three) and
+    exact Thai readings (สองร้อยหกสิบหก -> 266, ร้อยยี่สิบ -> 120). A bare ร้อย / พัน / หมื่น (ร้อยสาย, พันธุ์) and a
+    run that is no exact reading (สองสาม) give nothing. (The idiom ร้อยแปด reads 108: only near_misses / a sub use it.)"""
+    t = (text or "").translate(THAI_DIGITS)
+    out = set()
+    for m in re.finditer(r"\d+(?:,\d{3})*", t):
+        groups = m.group().split(",")
+        nums = [int(g) for g in groups] if len(groups) > 2 and len(groups[0]) == 3 else [int("".join(groups))]
+        out |= {n for n in nums if n >= least}
+    for m in NUM_RUN.finditer(t):
+        w = m.group()
+        if w in _MAGNITUDE[1:]:
+            continue
+        n = word_to_int("หนึ่ง" + w if w.startswith(_MAGNITUDE[1:]) else w)
+        if n is not None and n >= least:
+            out.add(n)
+    return out
+
+
+def near_misses(said, known):
+    """[(said, known)] for a number in `said` that is not in `known` but one digit off a known one of the same length
+    (266 vs 256): a slip, not another fact. A number far from every known one is left alone (a VO may quote the
+    listing's own figures that the title does not carry). Three digits and up: two-digit numbers sit one digit apart
+    all the time (a 13-inch screen on a "Pro 12")."""
+    out = []
+    for v in sorted(said - known):
+        s = str(v)
+        if len(s) < 3:
+            continue
+        hit = next((k for k in sorted(known) if len(str(k)) == len(s) and sum(a != b for a, b in zip(str(k), s)) == 1), None)
+        if hit is not None:
+            out.append((v, hit))
+    return out
+
+
+def say_sub_mismatch(say, sub):
+    """A VO phrase against its own subtitle -> (said, shown) number sets when the VO says a number the sub does not show,
+    else None. Only when both carry a number: a sub without one, or a say read digit by digit, is no disagreement; a sub
+    that shows MORE (viture-luma 1200p + 120Hz, only 1200 spoken) is fine."""
+    a, b = values(say), values(sub)
+    return (a, b) if a and b and a - b else None
