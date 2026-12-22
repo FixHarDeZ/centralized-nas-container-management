@@ -4887,6 +4887,12 @@ clip_heartbeat.py --deliver telegram:<chat> --failure-deliver local --timezone A
    (camera ดันเข้า, ช่องเสียบ/ที่เสียบ/หัวเสียบ pass); `send_status.py` refuses a flag-only arg; rc-2 board needs a shot where
    she walks; speech check that did not run → ℹ️ (via 6).
 
-Tests: Mac suite 1186 passed, 31 skipped.
+Tests: Mac suite 1187 passed, 31 skipped. Live-edit pull before push: 0 edits.
+**Deploy status:** pushed `ee08c975` to main. **NOT synced, plugin 0.7.2 NOT installed, gateway NOT restarted**: `faucet-304`
+(✋ 🤖, shot 1 submitted) was open at 11:45. Live = `.repo-synced` 03cc67d (none of today's gates). When no job is open:
+`clipjob.py status` (own step) → `make hermes-skills` → tar `plugins/clip-vision-gate` into `/opt/data/plugins` → restart
+`hermes-gateway` → in the container load `/opt/data/plugins/clip-vision-gate/__init__.py` and call
+`_pre_tool_call("cronjob_manage", {"action":"remove","job_id":"963e6cff02cd"})` (expect block; never test via a chat
+prompt, it would itself say "cron") → heartbeat `last_run_at` advances.
 **Watch:** cron-gate refusals in `agent.log` (`cron gate:`); cancel-gate refusals (`job … has paid shot(s)`); number-gate
 refusals (false hits?); a shrunk sub readable at 36 px on the phone?; `ingest` ℹ️ length line reaching Fix.
