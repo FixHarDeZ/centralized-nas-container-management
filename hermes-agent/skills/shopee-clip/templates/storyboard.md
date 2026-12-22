@@ -66,6 +66,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   ขันสกรู, ติดตั้ง, ประกอบ …) goes on the ⚠️ line as the Omni option: `ถ้าเลือก Omni: <ท่าใช้งาน>`.
   `board --check` refuses such a shot line (`--model omni` when the order named Omni; `LITE_ACTION_OK=1` = Fix
   asked for it on Lite) and `shots` / `pack` / `reserve` refuse the same verbs in a Lite shot's actions.
+  **The match is textual over the WHOLE shot line, so non-action words trip it too**: the camera move `ดันเข้า` (it is
+  on the allowed closed list yet still refuses on a Lite-default board — keep the camera on `มุมสูง` / `สไลด์ข้าง` /
+  `ถอยออก` there) and a noun built on a listed verb (`ช่องเสียบมีด` → write `ช่องวางมีด`). Rewrite the words; never
+  reach for `LITE_ACTION_OK` to get a board past it. (A camera word tripping it is a code bug, 12-22 review.)
   `board --check` also returns `model_advice`: `recommend: omni` (rigid product with a screen / fine parts, or a ref
   under 150k px like 156×650: Lite redrew both cuktech chargers as a phone slab) → the board question carries the drift
   risk on the 🤖 button's side. He taps 📝 (Omni 360p) or the order names Omni → the shot files take the ⚠️ use beat.
@@ -157,7 +161,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 ## Recipe (🧑 / ✋, Fix 2026-12-21 «ไม่ใช่แค่ถือสินค้าพูดเฉยๆ», IU picks, never a question)
 25 boards in a row (12-17..12-21) were one static shot of "holds it, looks unsure, turns it to the camera, smiles". The
 product rules above stay; the story, the camera and the acting change, one recipe per board (`scripts/recipe.py`):
-1. `clipjob.py pick-recipe <job>` → the least recently used recipe for the mode, never one of the last 3 boards, never rc-0 (the classic: only when Fix names it
+1. `clipjob.py pick-recipe <job>` (pass `--mode hands|presenter` while the job row is still mode-less — intake
+   records the mode only at `new`, and the bare call refuses) → the least recently used recipe for the mode, never one of the last 3 boards, never rc-0 (the classic: only when Fix names it
    with ✏️), never rc-6 on a family board. Its card
    gives `board_line` (paste as is), `beats` (the shape of the shot lines), `camera`, `cut`.
 2. Every shot line: `— กล้อง: <move> [→ <move>]` from the closed list (`นิ่ง` `ดันเข้า` `ถอยออก` `เดินตาม` `แพนตาม`

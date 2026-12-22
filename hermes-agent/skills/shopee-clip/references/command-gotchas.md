@@ -27,6 +27,8 @@
   after its delivery), with `new <job>-ft --mode gameplay` + gameplay-clips. 📦 is no button any more: he types it (✏️ Other).
   No usable footage on the twin = `cancel <job>-ft --reason …` + one line, never `to-presenter` (the 🧑 clip is on its way).
   Both share the product title: every `clarify` names its slug. No duplicate check and no Q1 for the twin.
+- **`intake --mode` bypasses the mode question:** pass it only when Fix's own order names the mode or `intake` already settled it.
+  Otherwise run `intake` bare, so the gateway prints `ask Q1` and the buttons come from there.
 - **Mode change on an open order:** `clipjob.py cancel <job> --reason …` first, then `intake` the new one.
 - **Two clips at once (Fix 2026-12-20, 📝 first):** an order behind ONE open job starts as soon as that job waits on Fix or on
   the AI upscale; a third one queues. `intake`, `pack`, `wait` and `ingest` say so in `next` (`START the next order now`).
@@ -95,6 +97,10 @@
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run
   `perf.py pick-hook` before writing the opener, not after.
+- **`size` words in body terms:** convert a rigid product's listing figure to a body reference of the right length (forearm,
+  torso width, the whole upper body) before writing shots.json's `size`. NOT for cloth sold folded: mali-diaper-24 (24x24 นิ้ว)
+  was held folded, which is right; its `scale` "2.9× too small" was the folded-vs-spread case (Fix 12-21: cloth = ℹ️), and
+  `toolshape.is_soft` does not know ผ้าอ้อม / สาลู yet.
 - **`size`:** a phrase with no unit ("fingertip-sized") is refused: `--unknown "<why>"` and put the phrase in
   shots.json's `size` words. Give the listing text as it is: a screen's lone `27 นิ้ว` is read as its diagonal (→ width,
   21:9 for an ultrawide), and a whole size table (`S 33x45 … XL 60x90 cm`, `60-90 cm`) keeps its range, so the gate
@@ -103,13 +109,37 @@
 - **A `s.shopee.co.th` short link is walled** (verify page, no listing text): one `web_extract` try, then `size --unknown` and
   say so on the board; no retry loop.
 
+## Order sequence and refusals (presenter / twin)
+- **Command order for a 🧑 job:** `intake` → `photo --use` → `pick-recipe --mode presenter` → `pick-character` (a job-less run) →
+  `vofit --seconds …` per line → write `board.txt` + `shots.json` → `board --check` → `board --hook-id` (same flags) → send
+  the board → `--check` again → ONE clarify with its `approval_question` → `new` → `size` → `shots` → `pack`. `new` refuses
+  with «no storyboard on record» until the board is stamped (`--hook-id`, before the send) and answered.
+- **Hook category with no candidates:** `perf.py pick-hook --category <section>` prints `no candidate hook ids` for a
+  category without a hook section (a sport/gaming product under `gaming`). Use the nearest section that has one
+  (`gadget` for controllers, electronics, accessories) and stamp its id.
+- **Twin from his words:** `twin` takes his Q1 tap or typed words naming both (`ทั้งสองแบบ`, footage + presenter). «ทำทั้งคู่» and
+  «ทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย» (nacon 12-22) do not match: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
+- **`note` does not set the mode:** the mode comes from `intake` or `new`; a note saying «mode=presenter» leaves it null.
+- **`intake_images.py` takes ONE anchor image:** extra paths are refused as unrecognized args. Use the first image as anchor and
+  pass the other pictures later as `photo --use` / `--ref`.
+- **No `clipjob.py show`:** use `status` (open jobs) or read the workdir files.
+- **Negation warnings in `shots` (7 per spec):** the gate passes but the warning is real: write what IS in frame
+  («the table holds only the laptop») in `product` / `set` lines, not «no cable, no stand». Fix the spec before `pack`.
+- **Cancel every named old job:** `status` lists only the open ones. Cancel each slug explicitly (`cancel <slug> --reason …`)
+  and read back the `spent_shots` of each; an approved shot is already paid for.
+- **Length 10 s on a 🧑 job:** Omni takes 10 s in ONE shot (router step 6: Omni ≤10). The two 6+4 splits of 12-22 (nacon,
+  arcade-dirty) came back from Fix as two 10 s files each: his Flow length stayed at 10 s, credits doubled.
+- **`send_status.py` with no argument or `--help` still posts a message** (an empty one; a code bug, 12-22 review): run it
+  only with the real text.
+
 ## shots.json and pack
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not
   another listing image, or Flow draws the other variant.
 - `vofit`: one line per shot, and `--seconds` has one length per line (one shot = `--seconds 8`); 8 s = 76–92 chars,
   10 s = 95–115 chars, 4 / 5 / 6 s = 38–46 / 48–57 / 57–69. 🧑 only: a 📦 / ✋ line is sized for post (product-mode.md → Voiceover), where `fits` overshoots `vo_end`.
 - **Hands ledger:** every `hands` entry carries the literal `products = <item>` (same string every beat) plus each holder;
-  without it = `missing product`. A hand holding the product in every beat is written as holding it (`holds the <item>
+  without it = `missing product`. Fields are split on `;` only: write `left = …; right = …; products = …` with semicolons. A `·`
+  or `/` between the fields swallows `products`, and `shots` reports `missing product` for a row that looks complete. A hand holding the product in every beat is written as holding it (`holds the <item>
   raised toward the camera`); a bare movement verb (pulling, lifting, raised, up, points, tucks, strokes) reads as a free hand = `floats`. Two
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
 - Edit `shots.json` with a small JSON rewrite in the terminal. A strap, lanyard, ring or hinge needs its own `product` line: where
@@ -123,6 +153,10 @@
 - `label` in an action line is refused as a style word: write `printed side`.
 
 ## Ingest, ready, deliver
+- **`ready` flags:** 📝 (his file, ingested) = `--raw` only, no `--frame`; 🤖 = `--frame pass|flag:<what>` too. A `ready` on a shot
+  still `packed` (his file not ingested yet) refuses with `shot K is packed, not submitted`: ingest first.
+- **`ingest` with a reply whose tag is paraphrased or cut:** pass `--shot K` and the same text as `--reply-text`; do not retry the bare form.
+- **Post-production output dir:** `mkdir -p <job>/post` before copying the scene into it. A missing dir makes the shell redirect fail before the script starts, and a `nohup … &` wrapper is refused by the terminal tool: run the post command with `terminal(background=true, notify_on_complete=true)` directly.
 - **`decide --text` takes the FULL button label** (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅` is refused, `ready --approve` does not exist.
 - **Bedding, cloth, anything sold rolled or folded** (ergolab-duvet 12-20): `parts` ("as sold = rolled") and `scale` ("6× smaller") fail a
   quilt that is simply spread on the bed. Say in the review that it is the packed form against the used form, not a wrong product.

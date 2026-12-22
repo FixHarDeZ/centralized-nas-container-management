@@ -3,8 +3,9 @@ For a job with ONE rendered scene. Several scenes: `presenter-post.md` → Two-s
 `S` = the scripts dir. Run every script under `uv run` as written: the base python has no numpy / cv2, and opencv 5 dropped the
 face cascade.
 
-1. **Layout.** `clipjob.py assemble-check <job>` prints the approved file (already 720x1280): copy it to
-   `W/scene1_raw.mp4`, the product picture to `W/ref1.jpg`, write `W/plan.json`:
+1. **Layout.** `clipjob.py assemble-check <job>` prints the approved files (already 720x1280). Use ABSOLUTE paths everywhere: scripts run from the `S` dir, so a relative `post/…` path fails (`No such file … 'post/plan.json'`).
+   **Multi-shot jobs: `ffprobe` each shot.** A file longer than its board shot = Fix's Flow length stayed at 10 s (nacon, arcade-dirty 12-22; doudou 6+6 came back right): say it to him in one line (credits). Cut only at a pause in the speech, never mid-word, and write the plan's `script` = the speech that survives (`vofit` it first): nacon shipped shot 1's line as the sub over 4 s of other speech, cut mid-word at the end.
+   Copy the trimmed result to `W/scene1_raw.mp4` and the product picture to `W/ref1.jpg`, write `W/plan.json`:
    `{"scenes":[{"video":"scene1_raw.mp4","script":"<VO line exactly as on the board>","pills":[{"text":"<EN ≤2 words>","start":0.4,"end":2.2}]}],"xfade":0,"seam_whoosh":false,"model":"auto","trim":"auto","product":"ref1.jpg"}`
    Pill tokens are whitespace-split: a spaced number counts as a word (`4 IN 1` = 3, refused). Write `4-IN-1` (one token) or drop a word.
    If `assemble-check` refuses while the AI upscale runs, start `clipjob.py ai-wait <job>` as a background job with notify and end the turn; `ai-skip` only when Fix says he is in a hurry. The file it prints is the one to copy (usually `shotK_a1.mp4`; no `_720` copy appears).
@@ -25,7 +26,7 @@ face cascade.
    A headline `gfx` lists under `skipped` can still be in `gfx.json` and ship (adjwrench, hammer 12-16/17, notes said skipped): before `deliver`, read `gfx.json` `headlines` and write the notes from that file; `deliver` refuses notes that call a drawn headline skipped.
 4. **Render:** `uv run -q --with numpy --with pillow python S/graphics_layer.py W/out.mp4 W/gfx.json W/final.mp4 --report W/report.json`,
    first with `--check` (writes no file), then without.
-5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <hero source> --times 2.0,4.0,6.5 --out <workdir>/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last),
+5. **Cover:** `uv run --with numpy --with pillow python S/hero_pick.py <hero source> --times 2.0,4.0,6.5 --out <workdir>/hero.jpg` (your 3 product moments, ONE comma list: a repeated `--times` keeps only the last; pick moments that pass the identity read in step 6 — a hero at a drifted moment ships a wrong-product cover),
    where `<hero source>` is the exact file `clipjob.py assemble-check` printed (the approved 720x1280 copy, e.g. `shotK_raw_720.mp4` or `shotK_a1.mp4` after upscale; if the `_720` name does not exist, use what assemble-check printed, not a guessed name, otherwise hero_pick answers `unreadable`), NEVER the `ready` raw `shotK_raw.mp4` and never `W/scene1_raw.mp4` (the post copy). `deliver` refuses a hero from any other path ("not a raw shot") and the cover then needs a second run; put `hero.jpg` in the workdir, not `W/`, so `cover_spec.json`'s `hero` matches. Run `hero_pick` once with the right source.
    Give `cover_spec.json` the same absolute hero path,
    `W/cover_spec.json`, `uv run --with pillow python S/make_poster_cover.py W/cover_spec.json --out W/cover.jpg` (`poster-cover.md`).
@@ -41,5 +42,5 @@ face cascade.
    Name EVERY drifting tile, not only the first one the read gives (a missing brand mark in most tiles and another body shape in one tile = two findings).
    **Check on-screen text and shape against files, not the sheet read alone:** a postsheet read has described burned sub lines that the subs file did not contain. Before reporting any on-screen text or a text mismatch, compare it with `W/subs.ass` (`grep Dialogue`) and one `ffmpeg -ss <t> -i final.mp4 -frames:v 1` extract viewed alone; vision reads of small text are unreliable.
    A drift is no question to Fix on a 📝 job: ship with `--identity "drift:<what>@<s>"`, the same in `--notes`, and say it in the one line to him; never a silent `match`.
-7. **Deliver** (router step 12). A `check_delivery` warning about an older job's cover is not this job's failure: read the file it names before blocking on it. `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
+7. **Deliver** (router step 12). Before the deliver call: one `clarify` for every open `FLAG` (the report's `scene1:` lines, plus any identity drift as a choice), then rerun with `--ack "<flag text>=<his choice>"`. The `--comment` is refused unless it ends with a question word or `?` (a statement with no ask fails the viewer-address rule; write it as a question first). `deliver` adds its own hashtags to the list, so the list you pass only needs the product tags. A `check_delivery` warning about an older job's cover is not this job's failure: read the file it names before blocking on it. `--comment` asks the viewer something (ไหม / ใคร / บ้าง / ?); the post hook and the comment do not
    repeat the spoken opener (a refusal names the earlier line it matched: write another angle, rerun with the same other flags); a render on another model than the board's goes in `--notes`.
