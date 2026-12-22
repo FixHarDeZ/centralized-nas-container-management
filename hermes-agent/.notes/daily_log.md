@@ -4894,5 +4894,9 @@ Tests: Mac suite 1187 passed, 31 skipped. Live-edit pull before push: 0 edits.
 `hermes-gateway` → in the container load `/opt/data/plugins/clip-vision-gate/__init__.py` and call
 `_pre_tool_call("cronjob_manage", {"action":"remove","job_id":"963e6cff02cd"})` (expect block; never test via a chat
 prompt, it would itself say "cron") → heartbeat `last_run_at` advances.
+**12:04 update:** faucet-304 closed; `status` = 0 open → `make hermes-skills` synced `dc5685b` (container tests 1251 passed).
+⚠️ `homora-bidet` (✋ intake, board sent 12:07) opened DURING the 3.5-min sync (his order came after the check): skills
+changed under an open job at intake, its board already checked. Plugin 0.7.2 still NOT installed / gateway NOT restarted
+(the cron guard is not live until then; the cancel / number / turngate gates are, via clipjob.py).
 **Watch:** cron-gate refusals in `agent.log` (`cron gate:`); cancel-gate refusals (`job … has paid shot(s)`); number-gate
 refusals (false hits?); a shrunk sub readable at 36 px on the phone?; `ingest` ℹ️ length line reaching Fix.
