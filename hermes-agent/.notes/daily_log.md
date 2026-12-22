@@ -4846,3 +4846,43 @@ Lite verb gate skips the `กล้อง:` part and nouns (ดันเข้�
 speech check without faster_whisper = ℹ️ on the review, not silent; rc-2 board check wants a walking beat; a flag question to
 Fix quotes the report's numbers (nacon).
 Scratch: Mac `<session scratch>/review1222` (sheets, live.diff); NAS `/opt/data/cache/scratch/review1222` deleted at close.
+
+## 2026-12-22 (3) 🛠 12-22 review proposals 1-7 built (Fix: «ทำตามที่แนะนำเลย สร้าง heartbeat cron คืนก่อน»)
+
+**Cron first:** `clip heartbeat` recreated 11:08 (`hermes cron create "every 5m" --name "clip heartbeat" --no-agent --script
+clip_heartbeat.py --deliver telegram:<chat> --failure-deliver local --timezone Asia/Bangkok --catch-up off`), id `963e6cff02cd`,
+`last_status: ok` from its first run. `clip delivery watchdog` NOT recreated (Fix did not answer that one; ask by name).
+
+**Built (commits a4f253eb, 5231b372, 054c42a8, c6142372, 38b2831c, 73cd59b9):**
+1. **Cron guard** (plugin `clip-vision-gate` 0.7.2 + `clipjob.py cron-gate`): `cronjob_manage` (or legacy `cronjob`)
+   update/pause/remove/cancel on `clip heartbeat` / `flow credit daily` / `clip delivery watchdog` (by id from
+   `/opt/data/cron/jobs.json` or by name) is refused unless Fix's own words in the last 30 min say cron / ครอน / heartbeat /
+   watchdog / credit daily. Reads his messages + clarify answers with the Shopee share title stripped (`own_words`: «5 ไมครอน»,
+   "Micron SSD" never unlock). create/list/run/resume pass. Unreadable state.db = allow. Not covered: `hermes cron remove`
+   typed through `terminal` (the 12-22 removal used `cronjob_manage`).
+2. **turngate covers 🎬:** an open gameplay job (not held) is IU's move; a twin never begun gets «🎬 คู่ของ … ยังไม่ได้เริ่ม».
+   Signature counts gameplay progress events. `TWIN_TAP_RE` takes «ทำทั้งคู่» and «ฟุตเทจ … อีกคลิป».
+3. **A second order never cancels a paid shot:** `cancel` refuses a job with a paid/ingested shot unless Fix's words since
+   it began say เลิก / ไม่เอา / ไม่ต้องทำ / พอแล้ว / หยุดทำ / จบงาน (not the 🏁 tap) / เปลี่ยนเป็น <mode|ตัวละคร|สินค้า…>
+   (typed or tapped; title stripped). face-refused jobs exempt. Gotchas rule «Mode change: cancel first» replaced by «a
+   second clip: intake it». Replay over the 11 real cancelled jobs with paid shots, bounded at each cancel time: only
+   atelier-rorona refused (= the bug), the other 10 allowed (first pass missed «เปลี่ยนตัวละคร…» / «จบงานดีกว่า»: added).
+4. **`ingest` tells Fix a long file:** Omni file longer than the board's current seconds → one ℹ️ line (seconds, credits,
+   set Flow length for the shots left). **Correction to the 🔎 entry:** post did NOT cut nacon mid-word (`trim_s` 0,
+   `dur_s` 10.0): Flow spoke its own words in the 4 s past the 6 s script and the file ended at 9.98 s. A flag clarify now
+   quotes the report's numbers (doc rule, `presenter-single-scene-post.md` step 7).
+5. **Number gate:** `thainum.values` (digits + exact Thai readings, ร้อยยี่สิบ = 120, bare ร้อย/พัน ignored),
+   `near_misses` (3+ digits, one digit off a title / Fix-order number), `say_sub_mismatch` (a spoken number the sub does
+   not show). `board --check`/stamp + `shots` refuse a near miss (`NUMBER_OK=1`); `gen_vo_natural.py` refuses a say/sub
+   mismatch before any TTS call. Replay: 113 boards, 113 shots.json, 83 VO phrases → only surface's 3 hits (board, shots,
+   🎬 vo_plan). Two-digit near misses dropped after the first test hit 13" vs "Pro 12".
+6. **Subs on the product:** `deliver` adds ℹ️ lines to Fix's delivery message from report notes (subs left on the product,
+   Flow speech not checked). `subclear.shrink`: a stuck sub is placed again at 75% (`{\fscx75\fscy75}`) before it stays
+   (both `product_build` and `post_presenter`); synthetic sweep: 257 stuck cases rescued. One-line re-wrap not built.
+7. **Small:** `is_soft` += ผ้าอ้อม/สาลู/มัสลิน/swaddle (not สำเร็จรูป/ผู้ใหญ่); Lite `BOARD_RE` reads the action part only
+   (camera ดันเข้า, ช่องเสียบ/ที่เสียบ/หัวเสียบ pass); `send_status.py` refuses a flag-only arg; rc-2 board needs a shot where
+   she walks; speech check that did not run → ℹ️ (via 6).
+
+Tests: Mac suite 1186 passed, 31 skipped.
+**Watch:** cron-gate refusals in `agent.log` (`cron gate:`); cancel-gate refusals (`job … has paid shot(s)`); number-gate
+refusals (false hits?); a shrunk sub readable at 36 px on the phone?; `ingest` ℹ️ length line reaching Fix.
