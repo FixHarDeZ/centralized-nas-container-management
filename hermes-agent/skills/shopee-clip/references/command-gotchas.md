@@ -120,6 +120,8 @@
 - **Twin from his words:** `twin` takes his Q1 tap or typed words naming both (`ทั้งสองแบบ`, footage + presenter). «ทำทั้งคู่» and
   «ทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย» (nacon 12-22) do not match: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
 - **`note` does not set the mode:** the mode comes from `intake` or `new`; a note saying «mode=presenter» leaves it null.
+  `intake` can also leave `mode: null` without printing `ask Q1`: read `status`, never assume a mode.
+- **Cover title lines carry no `%`** (the price-wording gate refuses `100%`): say it in words (`ผ้าฝ้ายแท้`).
 - **`intake_images.py` takes ONE anchor image:** extra paths are refused as unrecognized args. Use the first image as anchor and
   pass the other pictures later as `photo --use` / `--ref`.
 - **No `clipjob.py show`:** use `status` (open jobs) or read the workdir files.
@@ -127,9 +129,9 @@
   («the table holds only the laptop») in `product` / `set` lines, not «no cable, no stand». Fix the spec before `pack`.
 - **Cancel every named old job:** `status` lists only the open ones. Cancel each slug explicitly (`cancel <slug> --reason …`)
   and read back the `spent_shots` of each; an approved shot is already paid for.
-- **Length 10 s on a 🧑 job:** Omni takes 10 s in ONE shot (router step 6: Omni ≤10). The two 6+4 splits of 12-22 (nacon,
-  arcade-dirty) came back from Fix as two 10 s files each: his Flow length stayed at 10 s, credits doubled.
-- **`send_status.py` with no argument or `--help` still posts a message** (an empty one; a code bug, 12-22 review): run it
+- **Length 10 s on a 🧑 job:** Omni takes 10 s in ONE shot (router step 6: Omni ≤10). The 6+4 splits of 12-22 came back as 10 s files
+  (nacon: both shots, ≈20 credits; arcade-dirty: shot 1, shot 2 never rendered): his Flow length stayed at 10 s.
+- **`send_status.py --help` posts the text «--help» to Fix** (no argument = usage only; a code bug, 12-22 review): run it
   only with the real text.
 
 ## shots.json and pack

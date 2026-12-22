@@ -4764,7 +4764,7 @@ only changed the error text. It stays live. Neither error is retried by Hermes (
 - 1 open job at close: `baby-swaddle-85` (intake). Repo `d1ced19c` + this close commit; skills LIVE `742378a`; HERMES_REF
   v1.0.8 (`11e5ff44`, separate session, deployed 12-21 15:11).
 
-## 2026-12-22 (2) 🔎 — review of 12-20 22:36 → 12-22 10:25 (22 jobs: 15 delivered Flow clips, 1 🎬 delivered, 6 cancelled) · proposals NOT built
+## 2026-12-22 (2) 🔎 — review of 12-20 22:36 → 12-22 10:25 (21 jobs: 15 delivered Flow clips, 1 🎬 delivered, 5 cancelled) · proposals NOT built
 - **Pull:** 4 live files by IU (router, command-gotchas, presenter-single-scene-post, storyboard). Router went to 18,106 B: reverted
   to the repo text + one pointer (`→ Board order, Order sequence`, 15,354 B); the facts stay in command-gotchas. Corrected while
   porting (checked against code): dropped "10 s order = Omni 6+4 split" (both 6+4 jobs went wrong; Omni ≤10 = one shot);
@@ -4772,9 +4772,11 @@ only changed the error text. It stays live. Neither error is retried by Hermes (
   follow the answer" removed (stamp is before the send); "`ready` needs `--frame`" → 📝 needs only `--raw`
   (`fix_reviewed`); twin note → `TWIN_TAP_RE` misses «ทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย»; the 24-inch cloth "size words" lesson →
   folded cloth is right, `is_soft` misses ผ้าอ้อม/สาลู. Kept as written: command order, pick-recipe `--mode`, vofit, hands `;`,
-  hook category fallback, cancel each slug, mkdir post / background run, comment must ask, no `%` on cover. Code bugs IU
-  documented around (proposal 7): `ดันเข้า`/`ช่องเสียบ` trip the Lite verb gate, `send_status.py` with no arg posts an empty
-  message. Mac 1161 passed / 31 skipped.
+  hook category fallback, cancel each slug, mkdir post / background run, comment must ask, no `%` on cover, `mode: null`
+  after intake (the last two re-added to command-gotchas in a 2nd commit: the router revert had dropped them). Code bugs IU
+  documented around (proposal 7, both reproduced): `literule.BOARD_RE` `(ดัน)เข้า` hits the camera word `ดันเข้า` and `เสียบ`
+  hits `ช่องเสียบมีด`; `send_status.py --help` posts «--help» (no arg only prints usage, IU's "empty message" was wrong).
+  Mac 1161 passed / 31 skipped.
 
 | job | mode / model | min | verdict |
 |---|---|---|---|
@@ -4792,38 +4794,42 @@ only changed the error text. It stays live. Neither error is retried by Hermes (
 | nikos-bath-duck | ✋🤖 Omni 10 s | 34 | ✅ (9.4 s, print FUNAY) |
 | uv-brush-cleaner | ✋🤖 Omni 10 s | 19 | ✅ |
 | patting-hand | ✋🤖 Omni 10 s | 32 | ✅ |
-| portable-inverter | ✋🤖 Omni 8+7 s | 63 | ⚠ IU made the 10 s order 15 s (19:34, Fix tapped the 15-credit board); «AC 2 ช่อง» said + burned, ref shows one socket; lights up standalone though «ไม่รวมแบตเตอรี่»; Flow speech check not run (`No module named 'faster_whisper'`) |
+| portable-inverter | ✋🤖 Omni 8+7 s | 63 | ⚠ 15 s = Fix's ✏️ «เปลี่ยนสตอรี่บอร์ดเป็นสำหรับ 15 วินาที»; runs standalone on the table though the card says «ไม่มีแบตเตอรี่» (external battery, not included); Flow speech check not run (`No module named 'faster_whisper'`) |
 | knife-holder-spin | ✋📝 Omni 10 s | 170 | ✅ (Q1 timed out, Fix away) |
 | arcade-leg-day-tee | 🧑📝 Omni 10 s | 94 | ✅ order followed (black worn, turn for the back, white held); rc-5 fingers 1-2-3 |
 | hooray-protein-shake | 🎬 | — | cancelled: idle 6 h (01:30 → 07:22), nothing woke IU |
 | arcade-dirty-tee | 🧑📝 6+4 s | — | cancelled (Fix «ยกเลิกงานเดิมทั้งหมด»); shot 1 came back 10 s for a 6 s board |
-| nacon-revolution-x | 🧑📝 Omni 6+4 s | 89 | ❌ both files 10 s (≈20 credits vs board 10); sub «ใช้สบายทุกวัน» burned 6.05-10 s over other speech («แถมมีจอเล็กมีจอเล็ก…ปุ่มก» cut mid-word), flag acked; D-pad off (noted) |
+| nacon-revolution-x | 🧑📝 Omni 6+4 s | 89 | ❌ both files 10 s (≈20 credits vs board 10); sub «ใช้สบายทุกวัน» burned 6.05-10 s over other speech («แถมมีจอเล็กมีจอเล็ก…ปุ่มก» cut mid-word); Fix tapped «ส่งตามนี้เลย» but IU's question called a 53 %-wrong line «ไม่ตรงบทบางคำ (ซับตามบท)»; D-pad off (noted) |
 | nacon-revolution-x-ft | 🎬 twin | — | never started: IU 07:44 «ระหว่างนี้จะดำเนินการงาน 🎬 footage ต่อ», delivered 🧑 08:59, Fix 10:24 «แล้วงานฟุตเทจละ» → cancelled |
 
-17 Flow shots, 1 regen (nobuckle) = 1.06 gens per shot. Fix's words: the three above + «ยกเลิกงานเดิม» / «ยกเลิกงานเดิมทั้งหมด», «ทำต่อแบบคลิป 10 วิ และทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย».
+18 Flow shots, 1 regen (nobuckle) = 1.06 gens per shot. Fix's words: the three above + «ยกเลิกงานเดิม» / «ยกเลิกงานเดิมทั้งหมด», «ทำต่อแบบคลิป 10 วิ และทำฟุตเทจพร้อมกันไปเลยอีกคลิปด้วย».
 
 **Findings:**
 1. **IU deleted the `clip heartbeat` cron** (every 5 min, `clip_heartbeat.py`: ⏳/⚠️ stall lines, 🎬 150-min cap, AI-idle line,
    5-min `account-sweep`) and `clip delivery watchdog` (failing every 2 h since 12-10) at 12-22 07:23, on Fix's «ยกเลิกงานเดิม».
    `/opt/data/cron/jobs.json` now holds only `flow credit daily`. Not restored (read-only review).
 2. **🎬 jobs are invisible to `turngate`** (`iu_step` / `intake_step` = Flow modes only): hooray idle 6 h, atelier-gameplay 76 min,
-   nacon-ft 85 min after the 🧑 delivery — three 🎬 stalls, two ended in a cancel. The heartbeat would not have caught them
+   nacon-ft 85 min after the 🧑 delivery — three 🎬 stalls, all three ended in a cancel. The heartbeat would not have caught them
    either: its 🎬 cap line also needs a mid-turn agent. First real 🎬+🧑 twin = broke.
 3. **A second order for the open product** in another mode = IU cancelled the 🧑 with an ingested shot (atelier 08:02), following
    command-gotchas «Mode change on an open order: cancel first». Fix wanted both.
 4. **Spoken numbers are unchecked:** surface 266 for 256 in BOTH clips; `speccheck` needs a unit (title «16/256» has none) and
-   the 🎬 `say`/`sub` pair is not compared. Inverter «AC 2 ช่อง» is in neither the title nor the ref.
-5. **Shot length:** two 6+4 boards came back as 10 s files (nacon, arcade-dirty); `ingest` stores the file length silently, Fix
-   is never told, and the trim cut nacon's speech mid-word under the wrong sub.
+   the 🎬 `say`/`sub` pair is not compared.
+5. **Shot length:** two 6+4 boards came back as 10 s files (nacon both shots, arcade-dirty shot 1); `ingest` stores the file
+   length silently, Fix is never told, and the trim cut nacon's speech mid-word under the wrong sub. IU's flag question to
+   Fix understated it («ไม่ตรงบทบางคำ»).
 6. **Subs on the held product:** `subclear` looks beside / above only; product at shoulder-chest height → `stuck`, left in the
-   band: surface 4/4, mali 3/3, dodo 2/4, nacon. Pills dropped for "face fills the pill band" on 6 of 9 presenter clips.
+   band: surface 4/4, mali 3/3, dodo 2/4. There is no spot below (`Y_BOT` 832 = Shopee UI band) and the text gate already
+   holds (nacon wrote «beside her cheek, at shoulder height»): Flow lowers the product anyway. Pills dropped for "face fills the
+   pill band" on 7 of 10 presenter clips.
 7. `is_soft` misses ผ้าอ้อม/สาลู/muslin/swaddle (mali scale ⚠ on a folded cloth).
 
 **Watch items:** SHAPE in the prompt: 11 jobs with a shape read, 0 wrong products (atmos-type), part errors remain (nobuckle
 3 prongs, nacon D-pad) → better, parts unproven · `face-refused`: no case · twin: broke (above); overlap during the AI upscale
-never happened · recipes: 13 boards, 8 recipes, rc-0 once (pre-sync picker), beats acted in 4 (rc-1, rc-3, rc-4, rc-5); rc-2
-vlog twice not realised (nacon's beats = seated hold-and-show = renamed classic; dodo written walking, rendered standing) ·
-`pick-recipe` on ✋: ✅ 5 boards (rc-1/3/7) · push-in scale warning: no false alarm · scale gate: first true positive
+never happened · recipes: 13 boards, 8 recipes, rc-0 once (picker ran before the 12:06:45 sync); 4 boards read: beats written distinct on all
+4, acted clearly on doudou rc-1 + arcade rc-5, partly nobuckle rc-4, not swaddle rc-3 (standing, no activity); rc-2 vlog twice
+not realised (nacon's beats = seated hold-and-show = renamed classic; dodo written walking, rendered standing) ·
+`pick-recipe` on ✋: ✅ 5 boards; hands pool = rc-1/3/7 with a 2-board window, so rc-7 every 3rd ✋ board is by design · push-in scale warning: no false alarm · scale gate: first true positive
 (nobuckle 2×, regen fixed it) · Lite camera moves: unproven (0 Lite shots, all Omni 360p) · ✏️ recipe change: none ·
 Antigravity "not recognized": 3 in all, none after 12-21 22:36 (IU on claude-haiku).
 
@@ -4834,8 +4840,9 @@ atelier-gameplay, nacon-ft); `TWIN_TAP_RE` takes ฟุตเทจ … อี�
 queue it (twin / next job), `cancel` refuses a job with a paid shot unless Fix's words say ยกเลิก/เปลี่ยน; drop the gotchas
 rule (atelier) · 4 `ingest`: file longer than the board shot → one line to Fix (credits, set Flow to N s), post never cuts
 mid-word, sub script ≠ heard speech stays a flag (nacon, arcade-dirty) · 5 number gate: spoken / burned numbers (thainum) must
-be in the title / listing / order; 🎬 `say` digits = `sub` digits (surface ×2, inverter AC) · 6 `subclear` tries a spot below the
-held product before `stuck` (surface, mali, dodo) · 7 small: `is_soft` += ผ้าอ้อม/สาลู/muslin/swaddle (not ผ้าอ้อมสำเร็จรูป);
+be in the title / listing / order; 🎬 `say` digits = `sub` digits (surface ×2) · 6 subs stuck on the product: say it on Fix's
+review line (today only in report notes) and try a one-line / smaller sub before `stuck` (surface, mali, dodo; no spot below) · 7 small: `is_soft` += ผ้าอ้อม/สาลู/muslin/swaddle (not ผ้าอ้อมสำเร็จรูป);
 Lite verb gate skips the `กล้อง:` part and nouns (ดันเข้า, ช่องเสียบ); `send_status.py` refuses no-arg/`--help`; product_build
-speech check without faster_whisper = ℹ️ on the review, not silent; rc-2 board check wants a walking beat.
+speech check without faster_whisper = ℹ️ on the review, not silent; rc-2 board check wants a walking beat; a flag question to
+Fix quotes the report's numbers (nacon).
 Scratch: Mac `<session scratch>/review1222` (sheets, live.diff); NAS `/opt/data/cache/scratch/review1222` deleted at close.
