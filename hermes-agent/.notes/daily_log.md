@@ -4903,3 +4903,8 @@ plugin loaded). Hook called directly in the container: `cronjob_manage remove 96
 "clip heartbeat"` = block, `list` = allow. Heartbeat ran 12:30:42 `ok` after the restart.
 **Watch:** cron-gate refusals in `agent.log` (`cron gate:`); cancel-gate refusals (`job … has paid shot(s)`); number-gate
 refusals (false hits?); a shrunk sub readable at 36 px on the phone?; `ingest` ℹ️ length line reaching Fix.
+
+**Close (Fix: «งาน clip watchdog ยกเลิกไปเลยแล้วจบงาน»):** the `clip delivery watchdog` cron is RETIRED, never recreate it or
+ask again. Crons on the NAS = `clip heartbeat` + `flow credit daily`. `check_delivery.py` stays: `deliver` runs it after each
+send. Its name is still in `cron-gate`'s list and `sync.sh` still copies the script to `/opt/data/scripts/`; both harmless.
+Nothing pending from the review. Unproven, for the next review: the Watch list above. Open jobs at close: 0.
