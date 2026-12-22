@@ -3625,6 +3625,19 @@ def take_file(path, dst):
         return None, 0
 
 
+def long_file_line(j, k, s, got):
+    """Review 12-22: two 6+4 boards came back as 10 s files (nacon both shots, arcade-dirty shot 1): his Flow length stayed at
+    10 s, Flow filled the 4 s past the script with its own words, and nobody told him. -> one line for Fix, or None.
+    Omni only (Lite's length is not set); the board's current seconds (his ✏️ length change reshapes the shots first)."""
+    if not got or got[0] not in OMNI or shot_model(s) not in OMNI or got[1] <= shot_seconds(s):
+        return None
+    plan, m = shot_seconds(s), got[0]
+    left = [x["k"] for x in j["shots"] if x["k"] != k and x["state"] in ("pending", "packed", "regen_approved")]
+    return (f"ℹ️ ช็อต {k} · {j['job']}: ไฟล์ยาว {got[1]} วิ แต่บอร์ดตั้ง {plan} วิ ({MODELS[m]} {got[1]} วิ = "
+            f"{gen_credits(m, got[1])} เครดิต แทน {gen_credits(m, plan)}) · Flow พูดเกินบทในวินาทีที่เกินมา"
+            + (f"\nช็อต {', '.join(map(str, left))} ตั้งความยาวใน Flow ตามบอร์ดก่อนกด gen นะคะ" if left else ""))
+
+
 def ingest(j, k, path, credits=None, tries=None):
     """Record Fix's file for shot k. -> the durable copy's path inside the job workdir (inbound media
     caches are pruned by age; a 📝 job can wait a day for Fix). credits: the real figure when Fix says it.
@@ -3654,6 +3667,10 @@ def ingest(j, k, path, credits=None, tries=None):
     if copies:
         log(j, f"shot {k}: {copies} repeated frames dropped from Fix's file, back to 24 fps")
     got = rendered_model(dst, shot_model(s))
+    line = long_file_line(j, k, s, got)
+    if line:
+        notify(line)
+        log(j, f"shot {k}: told Fix the file is {got[1]} s, the board {shot_seconds(s)} s")
     if got and got != (shot_model(s), shot_seconds(s)):
         log(j, f"shot {k} rendered on {MODELS[got[0]]} ({got[1]} s); the plan said {MODELS[shot_model(s)]} "
                f"({shot_seconds(s)} s)")

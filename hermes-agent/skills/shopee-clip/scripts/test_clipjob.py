@@ -4977,3 +4977,19 @@ def test_report_info_puts_left_subs_and_an_unchecked_bed_in_front_of_fix():
     assert cj.report_info(rep) == ["ℹ️ ซับทับสินค้า 2 ท่อน (ข้างและเหนือสินค้าไม่มีที่ว่าง) ดูก่อนโพสต์",
                                    "ℹ️ ยังไม่ได้เช็กว่ามีเสียงพูดจาก Flow ปนในคลิปไหม ฟังก่อนโพสต์"]
     assert cj.report_info({"notes": ["sub moved off the product"]}) == [] and cj.report_info({}) == [] and cj.report_info(None) == []
+
+
+def test_a_file_longer_than_its_board_shot_is_told_to_fix():
+    """Review 12-22: 6+4 boards came back as 10 s files (nacon, arcade-dirty); Flow spoke past the script, nobody told Fix."""
+    j = {"job": "nacon-1", "shots": [{"k": 1, "model": "omni360", "seconds": 6, "state": "packed"},
+                                     {"k": 2, "model": "omni360", "seconds": 4, "state": "packed"}]}
+    s1 = j["shots"][0]
+    line = cj.long_file_line(j, 1, s1, ("omni360", 10))
+    assert line.startswith("ℹ️ ช็อต 1 · nacon-1: ไฟล์ยาว 10 วิ แต่บอร์ดตั้ง 6 วิ") and "10 เครดิต แทน 6" in line
+    assert "ช็อต 2 ตั้งความยาวใน Flow" in line
+    j["shots"][1]["state"] = "approved"
+    assert "ตั้งความยาว" not in cj.long_file_line(j, 1, s1, ("omni360", 10))         # nothing left to render
+    assert cj.long_file_line(j, 1, s1, ("omni360", 6)) is None                       # as planned
+    assert cj.long_file_line(j, 1, s1, ("omni360", 4)) is None                       # shorter: no extra spend
+    assert cj.long_file_line(j, 1, s1, ("lite", 8)) is None and cj.long_file_line(j, 1, s1, None) is None
+    assert cj.long_file_line(j, 1, {**s1, "model": "lite"}, ("omni", 10)) is None    # planned Lite: length not set
