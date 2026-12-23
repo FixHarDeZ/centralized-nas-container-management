@@ -4909,7 +4909,7 @@ ask again. Crons on the NAS = `clip heartbeat` + `flow credit daily`. `check_del
 send. Its name is still in `cron-gate`'s list and `sync.sh` still copies the script to `/opt/data/scripts/`; both harmless.
 Nothing pending from the review. Unproven, for the next review: the Watch list above. Open jobs at close: 0.
 
-## 2026-12-23 🔎 — review of 12-22 07:41 → 12-23 19:50 (28 jobs: 25 newly judged Flow/🎬 clips, 2 open) · proposals NOT built
+## 2026-12-23 🔎 — review of 12-22 07:41 → 12-23 19:50 (29 jobs: 26 newly judged clips = 16 ✅ 7 ⚠ 3 ❌, 2 open, nacon judged on 12-22) · proposals NOT built
 
 **Pull:** 2 files PULLED (router, `command-gotchas.md`) + 1 live-only file. Ported: router pointer, `idcheck` hstack tip, new
 `references/reference-clip-and-skill-change.md`. Corrected while porting: "`sub_rects` x0 < 0 = the sub is cut off" is wrong as
