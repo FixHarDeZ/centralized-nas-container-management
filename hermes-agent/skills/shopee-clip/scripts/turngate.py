@@ -76,6 +76,10 @@ def iu_step(j):
     if j.get("status") != "open" or j.get("mode") not in FLOW_MODES or not shots or not j.get("production"):
         return None
     job = j["job"]
+    if f := j.get("_file"):
+        return (f"ฟิกส่งไฟล์ช็อต {f['k']} มาแล้ว ยังไม่ได้รับเข้างาน",
+                f"Fix ALREADY sent his clip for shot {f['k']} and it was never taken in: `clipjob.py ingest {job} {f['path']} "
+                f"--shot {f['k']}`, then what its `next` says. Never tell him you are waiting for it, never ask him to send it again")
     if j["production"] == "prompt" and j.get("_repack"):
         k = j["_repack"][0]
         return (f"แก้ prompt ช็อต {k} แล้ว ยังไม่ได้ส่งให้ฟิก",
@@ -238,7 +242,7 @@ def decide(jobs, turn, told, epoch):
         return {"allow": True, "why": "Fix said stop"}
     last = turn["said"][0][1] if turn["said"] else ""
     if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last for j in jobs)
-            or ABOUT_RE.search(last)):
+            or ABOUT_RE.search(last) or any(j.get("_file") for j in jobs)):
         return {"allow": True, "why": "the turn was not about a clip job"}
     why = "no open Flow job is IU's move"
     for j in jobs:

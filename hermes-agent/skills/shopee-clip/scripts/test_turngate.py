@@ -624,3 +624,56 @@ def test_gameplay_progress_changes_the_signature():
     a, b = gp("intake"), gp("intake", "windows: 3 windows")
     assert tg.signature(a) != tg.signature(b)
     assert tg.signature(gp("intake")) == tg.signature(gp("intake", "note: still thinking"))
+
+
+# ---------------------------------------------------------------- a file Fix sent back and nobody took in
+def _reply(path, job="akam", k=1):
+    return (f'[Replying to: "[ช็อต {k} · {job}] ช็อต {k}/1 · 9:16 · Omni 1.2 Flash 360p · 10 วิ\nprompt …"]\n\n'
+            f"[Video attached at: {path} | 10.0s]\n[Video frames from {path} …]")
+
+
+def _inbox(path, rows):
+    c = sqlite3.connect(path)
+    c.execute("CREATE TABLE messages (id INTEGER PRIMARY KEY, session_id TEXT, role TEXT, content TEXT, tool_calls TEXT, "
+              "tool_name TEXT, timestamp REAL)")
+    c.executemany("INSERT INTO messages (session_id, role, content, timestamp) VALUES ('s', ?, ?, ?)", rows)
+    c.commit(); c.close()
+    return str(path)
+
+
+def test_a_returned_clip_nobody_ingested_is_found(tmp_path):
+    """akam-4g-solar-cam 12-23 17:12: his mp4 arrived, a background notice took the turn, the job stayed `packed`."""
+    mp4 = tmp_path / "video_d7.mp4"; mp4.write_bytes(b"v"); t = cj._epoch("2026-12-23T17:12:11+07:00")
+    db = _inbox(tmp_path / "s.db", [("user", _reply(mp4), t), ("user", "[IMPORTANT: Background process proc_1 completed", t + 4)])
+    j = {"job": "akam", "mode": "presenter", "production": "prompt", "status": "open",
+         "shots": [{"k": 1, "state": "packed", "attempts": []}],
+         "events": [{"ts": "2026-12-23T17:09:34+07:00", "msg": "packed shots [1]"}]}
+    assert cj.unread_file(j, db) == {"k": 1, "path": str(mp4), "at": t}
+    taken = {**j, "shots": [{"k": 1, "state": "regen_approved", "attempts": [{"source": str(mp4)}]}]}
+    assert cj.unread_file(taken, db) is None                                       # in, and he asked for a new one
+    assert cj.unread_file({**j, "job": "other"}, db) is None and cj.unread_file({**j, "production": "auto"}, db) is None
+    assert cj.unread_file({**j, "shots": [{"k": 1, "state": "in_review", "attempts": []}]}, db) is None
+    again = {**j, "events": [*j["events"], {"ts": "2026-12-23T18:00:00+07:00", "msg": "packed shots [1]"}]}
+    assert cj.unread_file(again, db) is None                                       # a newer prompt went out after that file
+    mp4.unlink(); assert cj.unread_file(j, db) is None
+    assert cj.unread_file(j, str(tmp_path / "none.db")) is None
+
+
+def test_a_returned_clip_is_ius_move_even_after_another_jobs_turn():
+    got = {**rec("packed", production="prompt"), "_file": {"k": 1, "path": "/in/v.mp4", "at": 1.0}}
+    res = ask(got, turn("ขอบคุณครับ", calls="wd-hdd"))
+    assert "ingest al14 /in/v.mp4 --shot 1" in res["continue"] and "never ask him to send it again" in res["continue"].lower().replace("never tell him you are waiting for it, ", "")
+    assert not tg.parked(got) and tg.parked({**got, "_file": None})
+    assert ask({**got, "_file": None}, turn("ขอบคุณครับ", calls="wd-hdd"))["allow"]
+
+
+def test_the_turn_gate_reads_the_inbox_and_takes_the_file_first(tmp_path, monkeypatch):
+    mp4 = tmp_path / "v.mp4"; mp4.write_bytes(b"v"); t = cj.now()
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); os.makedirs(tmp_path / "jobs")
+    monkeypatch.setattr(cj, "TURN_LOG", str(tmp_path / "turn.json"))
+    for name, state in (("akam", "packed"), ("wd-hdd", "pending")):
+        json.dump({"job": name, "mode": "presenter", "production": "prompt", "status": "open", "product": name, "updated": cj.iso(t),
+                   "created": cj.iso(t - 900), "workdir": str(tmp_path), "events": [], "shots": [{"k": 1, "state": state, "attempts": []}]},
+                  open(tmp_path / "jobs" / f"{name}.json", "w"))
+    db = _inbox(tmp_path / "s.db", [("user", _reply(mp4), t - 60), ("assistant", "wd-hdd เสร็จแล้วค่ะ รอคลิปจากฟิกได้เลย", t - 5)])
+    assert "ingest akam" in cj.turn_gate("s", db=db)["continue"]

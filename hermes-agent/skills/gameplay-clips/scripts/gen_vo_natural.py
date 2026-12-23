@@ -41,6 +41,11 @@ ap.add_argument("--from-take", help="gemini: reuse a saved whole-script take (wa
 ap.add_argument("--take-out", default="gemini_take.wav", help="gemini: where the raw whole-script take is saved")
 args = ap.parse_args()
 P = json.load(open(args.plan, encoding="utf-8"))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vo_gates  # noqa: E402
+if _keys := vo_gates.plan_problems(P):
+    sys.exit("GATE FAIL: " + "; ".join(_keys) + ". Phrase keys: say, sub (what the viewer reads: USB-C, 2-in-1, N52), mood, "
+             "rate, pitch, gap_after")
 # surface-pro-12-gp 12-22: say «ความจุสองร้อยหกสิบหก» (266) under the sub «ความจุ 256». Checked before any TTS call.
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "shopee-clip", "scripts"))
 import thainum  # noqa: E402
@@ -335,8 +340,6 @@ def main():
         cps = len(e["say"].replace(" ", "")) / d if d else 0
         print(f"  [{e['i']}] {e['start']:.2f}-{e['end']:.2f} ({d:.2f}s, {cps:.1f} ch/s)  {e['say'][:44]}")
     big = [g for g in gaps if g > 0.25]
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import vo_gates
     need = vo_gates.gap_need(tl[-1]["end"])
     print(f"gaps={gaps}  gaps>0.25={len(big)} (need {need} for {tl[-1]['end']:.1f}s)")
     if len(big) < need:

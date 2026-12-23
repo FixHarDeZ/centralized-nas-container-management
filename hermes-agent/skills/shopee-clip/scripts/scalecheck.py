@@ -52,7 +52,7 @@ def jump_of(rows):
     return min(sustained_jump(x) for x in (sides, short) if len(x) == len(sides))
 
 
-def verdict(rows, real_cm=None, min_cm=None, jump_rows=None):
+def verdict(rows, real_cm=None, min_cm=None, jump_rows=None, no_jump=False):
     """rows: [{"t", "side" (px, 720x1280 frame) or None, "face" (px) or None}] -> the summary dict (no cv2).
     min_cm: the smallest size of a range (S..XL): too small is judged against it, too big against real_cm.
     jump_rows: a second read of the same frames that decides the jump ([] = it could not be read: no jump is claimed)."""
@@ -81,7 +81,7 @@ def verdict(rows, real_cm=None, min_cm=None, jump_rows=None):
             res["ratio"] = round(res["est_cm"] / low, 2)
             notes.append(f"สินค้าเล็กกว่าของจริง ~{1 / res['ratio']:.1f} เท่า (วาดราว {res['est_cm']:.0f} ซม. ของจริง "
                          f"{real} ซม.)")
-    if res["jump"] and res["jump"] > JUMP:
+    if res["jump"] and res["jump"] > JUMP and not no_jump:
         notes.append(f"ขนาดสินค้าเปลี่ยนในช็อต ×{res['jump']:.2f}")
     res["ok"] = not notes
     res["note"] = "; ".join(notes)
@@ -136,6 +136,7 @@ def main(argv=None):
     ap.add_argument("--ref", required=True)
     ap.add_argument("--real-cm", type=float)
     ap.add_argument("--min-cm", type=float, help="smallest size of a range (S..XL); too small is judged against it")
+    ap.add_argument("--no-jump", action="store_true", help="the shot has a fast camera move: a size change is the camera's")
     a = ap.parse_args(argv)
     dur = duration(a.video)
     times = [round(dur * (i + 0.5) / N, 2) for i in range(N)] if dur else []
@@ -144,8 +145,8 @@ def main(argv=None):
     except Exception as e:                                   # never blocks: the caller treats it as not measured
         print(json.dumps({"ok": None, "note": f"not measured ({str(e)[:160]})"}))
         return 0
-    res = verdict(rows, a.real_cm, a.min_cm)
-    if (res["jump"] or 0) > JUMP and not by_vision:
+    res = verdict(rows, a.real_cm, a.min_cm, no_jump=a.no_jump)
+    if (res["jump"] or 0) > JUMP and not by_vision and not a.no_jump:
         res = verdict(rows, a.real_cm, a.min_cm, second_read(a.video, a.ref, times))
     if why and res["ok"] is None:
         res["note"] += f"; {why}"

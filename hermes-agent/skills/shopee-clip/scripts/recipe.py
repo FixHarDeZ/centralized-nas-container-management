@@ -145,6 +145,69 @@ def prompt_line(text, mode=None):
     return "Camera: " + moves + ". The product stays front-on to the camera the whole shot."
 
 
+# review 12-23: the first three rc-8 clips after Fix approved the recipe (wd-hdd, hiksemi-e100, huawei-pura-x-max) had no big
+# headline (their boards said `ข้อความไทยตัวใหญ่` and never which words), and one bare dark-wood desk between them
+HEADLINE_RE = re.compile(r"headline\s*[\"“«']([^\"”»'\n]*[\u0e01-\u0e59][^\"”»'\n]*)[\"”»']", re.I)
+SET_RE = re.compile(r"^\W*(?:Set|ฉาก)\s*:\s*(.+)$", re.M | re.I)
+HANDS_ONLY_RE = re.compile(r"\([^)]*\)|เห็น(?:เฉพาะ|แค่|แต่)?(?:ข้อ)?มือ.*$|ไม่มีหน้า.*$")      # said on every ✋ board
+BARE_TH_RE = re.compile(r"สะอาดตา|โล่ง|เรียบ\s*ๆ|เรียบง่าย|มินิมอล")
+BARE_EN_RE = re.compile(r"\b(?:clean|tidy|plain|empty|bare|minimal\w*|uncluttered)\b[^,.;:]{0,25}\b(?:desk|table|counter\w*|background|surface)\b", re.I)
+SAME_SET = 0.5              # 54 pairs of real ✋ boards: the copied ones 0.54-1.0, every other pair 0.44 or less
+PROPS = ("name 3+ things of the product's world on it (cx750-hands: a white PC case with pink / blue RGB, a white keyboard, a "
+         "grey work mat, a row of screwdrivers)")
+LIFT_RE = re.compile(r"\b(?:lift|pick|raise)s?\b|\bup from\b", re.I)
+
+
+def board_set(text):
+    m = SET_RE.search(text or "")
+    return HANDS_ONLY_RE.sub("", m.group(1)).strip() if m else ""
+
+
+def alike(a, b):
+    """Dice of the letter triples, 0..1."""
+    def tri(s):
+        s = re.sub(r"[\W_]+", "", s.lower())
+        return {s[i:i + 3] for i in range(len(s) - 2)}
+    a, b = tri(a), tri(b)
+    return 2 * len(a & b) / (len(a) + len(b)) if a and b else 0.0
+
+
+def standing_board_problems(text, sets=()):
+    """rc-8 board: the headline's own words, a dressed set, not the set of a recent ✋ clip. sets = [(job, board text)]."""
+    probs = []
+    if not HEADLINE_RE.search(text):
+        probs.append('rc-8 has one big Thai headline: write its words on a shot line, `กราฟิก: headline "<ไทยสั้นๆ>"` (post draws '
+                     "exactly that; `ข้อความไทยตัวใหญ่` alone was forgotten 3 times out of 3)")
+    mine = board_set(text)
+    if mine and (m := BARE_TH_RE.search(mine)):
+        probs.append(f"the set is bare ({m.group(0)!r}): {PROPS}")
+    for job, other in sets:
+        if mine and (d := alike(mine, board_set(other))) >= SAME_SET:
+            probs.append(f"the set is the one of {job} again ({d:.0%} the same words): another place, light and props")
+            break
+    return probs
+
+
+def standing_spec_problems(spec):
+    """rc-8 shots.json: a dressed set, and shot 2 opens with the product already in both hands (the hard cut's other half)."""
+    probs = []
+    if m := BARE_EN_RE.search(str(spec.get("set") or "")):
+        probs.append(f"`set` is bare ({m.group(0)!r}): {PROPS}")
+    acts = ((spec.get("shots") or [{}, {}])[1:2] or [{}])[0].get("actions") or [""]
+    if not re.search(r"\balready\b[^.]{0,40}\b(?:hold|held|in)", str(acts[0]), re.I) or LIFT_RE.search(str(acts[0])):
+        probs.append("shot 2 opens after the hard cut with `both hands already hold the <product> …`, no lift / pick up from the "
+                     "table (Flow then opens on the product lying there, and the cut is lost)")
+    return probs
+
+
+FAST = ("ถอยเร็ว", "ดันเร็ว")
+
+
+def fast_camera(camera):
+    """The camera itself changes the product's size on screen."""
+    return any(k in FAST for k in camera_moves(camera or "")[0])
+
+
 def board_problems(text, rid, mode, recent=()):
     """-> [reason] for a 🧑 / ✋ board.txt stamped with recipe `rid`."""
     probs = []

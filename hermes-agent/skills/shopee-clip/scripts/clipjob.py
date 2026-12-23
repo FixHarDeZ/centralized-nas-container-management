@@ -903,9 +903,47 @@ def job_records(skip=()):
                 yield jj
 
 
-def with_live_state(j):
-    """The record plus what turngate reads off the disk: shots edited after their pack, the AI upscale."""
-    return {**j, "_repack": [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)],
+FILE_RE = re.compile(r"attached at: (/\S+?\.(?:mp4|mov|m4v|webm))(?=\s|$)", re.I)
+SHOT_QUOTE_RE = re.compile(r'\[Replying to: "\s*\[ช็อต (\d+) · ([\w-]+)\]')
+FILE_ROWS = 8000            # newest rows read: about 4 days of chat
+
+
+def unread_file(j, db=None):
+    """{"k", "path", "at"} of the newest mp4 Fix sent back for a shot that still waits for one, never ingested; else None.
+    akam-4g-solar-cam 12-23: his reply landed while IU built wd-hdd, a background notice took the turn 4 s later, and she told
+    him she was still waiting for the clip. `packed` read as his move everywhere. Replayed on the 38 files he sent back
+    before that day's review: 37 have their `source` on record, akam is the one that does not."""
+    waits = {s["k"]: s for s in j.get("shots") or [] if s["state"] in ("packed", "pending", "regen_approved")}
+    db = db or HERMES_DB
+    if j.get("production") != "prompt" or j.get("mode") not in FLOW_MODES or not waits or not os.path.exists(db):
+        return None
+    taken = {a.get("source") for s in j["shots"] for a in s.get("attempts") or []}
+    packed = {k: max([_epoch(e["ts"]) for e in j.get("events") or [] if e["msg"].startswith("packed shots")
+                      and k in map(int, re.findall(r"\d+", e["msg"]))], default=0) for k in waits}
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT timestamp, content FROM messages WHERE id > (SELECT MAX(id) FROM messages) - ? AND role='user' "
+                             "AND content LIKE '%attached at: /%' ORDER BY id DESC", (FILE_ROWS,)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    for ts, txt in rows:
+        q = SHOT_QUOTE_RE.search(txt or "")
+        if not q or q.group(2) != j["job"] or int(q.group(1)) not in waits or ts < packed[int(q.group(1))]:
+            continue
+        paths = FILE_RE.findall(txt)
+        if not paths or taken & set(paths):
+            return None                              # the newest one is in
+        return {"k": int(q.group(1)), "path": paths[-1], "at": ts} if os.path.exists(paths[-1]) else None
+    return None
+
+
+def with_live_state(j, db=None):
+    """The record plus what turngate reads off the disk: a returned file not ingested, shots edited after their pack, the AI
+    upscale."""
+    return {**j, "_file": unread_file(j, db), "_repack": [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)],
             "_ai": {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None}
 
 
@@ -2411,7 +2449,8 @@ def turn_gate(session, t=None, db=None, retry=True):
     if retry and turn.get("blocked"):
         # screw-extractor 12-16: 3 nudges in 54 s into a refused-tool window, then "ต่อ" from Fix
         return {"allow": True, "why": "the turn ended on Hermes' plugin-timeout block", "retry": PLUGIN_BLOCK_S}
-    jobs = [with_live_state(j) for j in older_first(jobs)]
+    jobs = [with_live_state(j, db) for j in older_first(jobs)]
+    jobs.sort(key=lambda j: not j["_file"])             # his file first: taking it in is a minute, and he thinks it arrived
     for j in jobs:
         others = partners(j, jobs)
         j["_held"] = held(j)
@@ -2477,7 +2516,8 @@ def report_info(report):
     if stuck:
         out.append(f"ℹ️ ซับทับสินค้า {stuck} ท่อน (ข้างและเหนือสินค้าไม่มีที่ว่าง) ดูก่อนโพสต์")
     if any(n.startswith("Flow audio not checked for speech") for n in notes):
-        out.append("ℹ️ ยังไม่ได้เช็กว่ามีเสียงพูดจาก Flow ปนในคลิปไหม ฟังก่อนโพสต์")
+        out.append("ℹ️ เช็กเสียงพูดจาก Flow ไม่ได้ เลยปิดเสียงบรรยากาศไว้ เหลือแต่เสียงพากย์" if any("bed muted" in n for n in notes)
+                   else "ℹ️ ยังไม่ได้เช็กว่ามีเสียงพูดจาก Flow ปนในคลิปไหม ฟังก่อนโพสต์")
     return out
 
 
@@ -4391,6 +4431,22 @@ def recipe_uses(exclude=None):
     return out
 
 
+def recent_hand_boards(j, n=3):
+    """[(job, board text)] of the last n other ✋ jobs with a stamped board, newest first."""
+    rows = sorted((o for o in job_records({j["job"]}) if o.get("mode") == "hands" and (o.get("board") or {}).get("sent")
+                   and o["job"] != j.get("twin")), key=lambda o: o["board"]["sent"], reverse=True)
+    out = []
+    for o in rows:
+        try:
+            with open(os.path.join(o.get("workdir") or "", "board.txt"), encoding="utf-8") as f:
+                out.append((o["job"], f.read()))
+        except OSError:
+            continue
+        if len(out) == n:
+            break
+    return out
+
+
 def recipe_board_check(j, rid):
     """🧑 / ✋ board: a story recipe, a camera move on every shot line, a post-trick line (recipe.py, Fix 2026-12-21:
     «อยากให้ storyboard มีความสร้างสรรค์ขึ้น ไม่ใช่แค่ถือสินค้าพูดเฉยๆ», IU picks, no question)."""
@@ -4406,6 +4462,8 @@ def recipe_board_check(j, rid):
     probs = recipe.board_problems(text, rid, j["mode"], () if os.environ.get(recipe.OVERRIDE) else recent)
     if cp := recipe.cast_problem(rid, j.get("cast")):
         probs.append(cp)
+    if rid == "rc-8" and not os.environ.get(recipe.OVERRIDE):
+        probs += recipe.standing_board_problems(text, recent_hand_boards(j))
     if os.environ.get(recipe.OVERRIDE):
         probs = [p for p in probs if "every shot is" not in p]
     if probs:
@@ -5127,6 +5185,13 @@ def deliver_problems(j, report, gfx, tags, acks=()):
             probs.append("graphics plan is empty — graphics are mandatory on Flow-mode clips: rerun `autogfx.py gfx` "
                          "(it forces one sticker over the frame when no wall is free) — no free spot is NOT a "
                          "question for Fix: overlap is fine there (Fix 2026-12-15)")
+    if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
+        if not any(re.search(r"[\u0e01-\u0e59]", h.get("text") or "") for h in gfx.get("headlines") or []):
+            probs.append("recipe rc-8 without its big Thai headline (0 of the first 3 clips had it): `autogfx.py gfx … --headline "
+                         "\"<the board's words>@T0-T1\"` in a voice gap; no free spot there = another gap or a shorter text, else add "
+                         "it to gfx.json by hand and run graphics_layer --check. RECIPE_OK=1 only when Fix said to leave it out")
+        if (report.get("xfade") or 0) > 0.05:
+            probs.append(f"recipe rc-8 is a hard cut, the build dissolves over {report['xfade']} s: rebuild with xfade 0.04")
     if j.get("cast") == "family" and report.get("cast") != "family":
         probs.append("family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
                      "plan and rerun post (pills and subs must stay off the child's face too)")
@@ -5558,6 +5623,9 @@ def cmd_shots(j, spec_path):
         probs += [f"shot {k}: no `camera` — copy the board's กล้อง: for this shot (recipe "
                   f"{j['board']['recipe']}, Fix 12-21: not just standing and talking)"
                   for k, sh in enumerate(spec.get("shots") or [], 1) if not str(sh.get("camera") or "").strip()]
+    if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
+        import recipe
+        probs += recipe.standing_spec_problems(spec)
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     if "real_size" not in j:
@@ -6026,13 +6094,25 @@ SCALE_CMD = ["uv", "run", "-q", "--with", "opencv-python-headless<5", "--with", 
              os.path.join(HERE, "scalecheck.py")]
 
 
-def scale_gate(j, raw, fix_review=False):
+def shot_camera(j, k):
+    spec = read_dict(os.path.join(j.get("workdir") or "", "shots.json"))
+    try:
+        return str(spec["shots"][k - 1].get("camera") or "")
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return ""
+
+
+def scale_gate(j, raw, fix_review=False, k=None):
     """scalecheck.py: product size vs the face (and vs j["real_size"]) + the in-shot jump. 🤖: a wrong size fails the
     gate (Fix sees it in the review); 📝 (his file is his review): a warning in the 'รับแล้ว' note. None = fine or not
     measurable (never blocks). CLIPJOB_NO_SCALE=1 skips it (tests)."""
     if os.environ.get("CLIPJOB_NO_SCALE") or not j.get("refs"):
         return None
-    cmd = [*SCALE_CMD, raw, "--ref", j["refs"][0]]
+    import recipe
+    fast = k is not None and recipe.fast_camera(shot_camera(j, k))
+    if fast and j["mode"] != "presenter":      # no face = only the in-shot jump is measured, and the ordered camera makes it
+        return None                            # (4 of 4 rc-8 clips on 12-23 were warned, x1.50-2.65)
+    cmd = [*SCALE_CMD, raw, "--ref", j["refs"][0], *(["--no-jump"] if fast else [])]
     real = (j.get("real_size") or {}).get("max_cm")
     if real:
         cmd += ["--real-cm", str(real)]
@@ -6065,7 +6145,7 @@ def auto_gates(j, k, raw):
     gates = {"probe": probe_verdict(info, telegram=fix_reviewed(j, k))}   # 🤖 = IU's own download, never compressed
     if j["mode"] in FLOW_MODES and (tg_ := text_gate(raw, j["mode"] == "product")):
         gates["text"] = tg_
-    if j["mode"] in FLOW_MODES and (sg := scale_gate(j, raw, fix_reviewed(j, k))):
+    if j["mode"] in FLOW_MODES and (sg := scale_gate(j, raw, fix_reviewed(j, k), k)):
         gates["scale"] = sg
     if fg := face_gate(j, k, raw, fix_reviewed(j, k)):
         gates["face"] = fg
@@ -7081,6 +7161,9 @@ def main(argv=None):
                     jj = json.load(open(os.path.join(DIR, f), encoding="utf-8"))
                     if jj["status"] == "open":
                         rows.append({**summary(jj), "last": [e["msg"] for e in jj["events"][-3:]]})
+                        if uf := unread_file(jj):
+                            rows[-1]["unread_file"] = (f"Fix ALREADY sent shot {uf['k']} at {iso(uf['at'])[11:16]}: `clipjob.py ingest "
+                                                       f"{jj['job']} {uf['path']} --shot {uf['k']}` now, never ask him for it")
             return out({"open_jobs": rows})
         if a.cmd == "close" and a.after is not None:         # the sleeper spawned by deliver
             time.sleep(max(0.0, a.after))

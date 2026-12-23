@@ -17,7 +17,9 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
   table; another set and props than the last ✋ clip.
 - **Wide with hands is allowed in this pull-back only:** high angle, `both hands enter from the BOTTOM edge, only hands and
   forearms are visible`. `scan` still reads every tile for a person.
-- Post: `product_build` plan `"xfade": 0.04` = the hard cut. One big Thai headline in the voice gap (`autogfx gfx --headline`,
+- **In code since 12-23:** `board` wants the headline's words (`headline "<ไทย>"` on a shot line), a dressed set and one unlike the
+  last 3 ✋ boards; `shots` wants shot 2 to open with `both hands already hold …`; `deliver` wants the Thai headline in gfx.json.
+- Post: `product_build` cuts hard by itself (`xfade` 0.04). One big Thai headline in the voice gap (`autogfx gfx --headline`,
   then raise `size` in gfx.json as far as `--check` passes), pills one by one, stickers off the product.
 - VO: phrase 1 over the pull-back, phrase 2 so that it runs across the cut; `gap_after` ≤ ~1 s (1.6 s read as a hole).
   A sub over ~30 chars gets a `\N` at a phrase break, else it leaves the 60-580 safe zone.

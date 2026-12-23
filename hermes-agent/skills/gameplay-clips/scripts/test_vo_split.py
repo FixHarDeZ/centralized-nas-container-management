@@ -117,3 +117,19 @@ def test_gen_vo_refuses_a_say_whose_numbers_differ_from_its_sub(tmp_path):
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gen_vo_natural.py")
     r = subprocess.run([sys.executable, script, str(plan), "--probe"], capture_output=True, text=True)
     assert r.returncode == 1 and "GATE FAIL" in r.stderr and "[16, 266]" in r.stderr
+
+
+def test_gen_vo_refuses_keys_it_does_not_read(tmp_path):
+    """12-23: `show` for `sub` in 4 clips burned «ยูเอสบี» on screen, `gap` for `gap_after` left 12 plans on the default pause."""
+    import json, subprocess, sys
+    import vo_gates
+    p = vo_gates.plan_problems({"lead_silence": 0.2, "phrases": [{"say": "ยูเอสบีซี", "show": "USB-C", "gap": 0.3}]})
+    assert len(p) == 4 and "write `lead`" in p[0] and "write `sub`" in p[1] and "write `gap_after`" in p[2] and "no `sub`" in p[3]
+    ok = {"master": "m.sh", "segs": [], "lead": 0.1, "phrases": [{"say": "ก", "sub": "ก", "mood": "x", "rate": "+1%", "pitch": "+1Hz",
+                                                                  "gap_after": 0.3, "_note": "hook"}]}
+    assert vo_gates.plan_problems(ok) == []
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({"engine": "edge", "phrases": [{"say": "ก", "show": "ก"}]}, ensure_ascii=False))
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gen_vo_natural.py")
+    r = subprocess.run([sys.executable, script, str(plan), "--probe"], capture_output=True, text=True)
+    assert r.returncode == 1 and "write `sub`" in r.stderr

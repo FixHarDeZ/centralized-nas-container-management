@@ -4988,3 +4988,29 @@ Neon dropout: +1, still open.
 
 Review helper: `jobs.py` now lists every open job (akam was last touched before some windows and vanished from the list).
 **Deploy status:** docs/port only, NOT synced: 2 jobs open at the review. Scratch: Mac `$TMPDIR/rv1223`; NAS copy deleted.
+
+## 2026-12-23 (2) 🛠 12-23 review proposals 1-4 built (Fix: «ทำตามที่แนะนำเลย») · 5-8 not built
+
+1. **A returned mp4 nobody ingested** (`clipjob.unread_file`): newest reply quoting `[ช็อต K · job]` with a video, newer than the
+   last pack, whose path is no attempt's `source`, for a 📝 shot still waiting. turngate: IU's move, before everything else
+   and whatever the turn was about; the job no longer counts as parked; `status` shows `unread_file`; heartbeat tells Fix once
+   after 20 min. Replay on the chat: 38 replies with a file, 37 on record, akam the only hit. Limit: a file sent WITHOUT
+   replying to the prompt message is not seen.
+2. **VO plan keys** (`vo_gates.plan_problems`, called by `gen_vo_natural.py`): any phrase key but say / sub / mood / rate / pitch /
+   gap_after (`_x` = a note) is refused with the right name, a phrase without `sub` too, top-level `lead_silence` too. 17 of 37
+   plans on disk would have been refused.
+3. **Speech check fails closed** (`product_build.bed_verdict`): no faster-whisper in the interpreter = its own
+   `uv run --no-project`; still not checkable = bed muted + ℹ️ line. Run on the NAS from bare python3: n52 raw = speech found
+   (15 s), milk-frother raw = clean (67 s). The first version failed there (uv tried to build /opt/hermes), hence `--no-project`.
+4. **rc-8 in code:** board needs `headline "<ไทย>"`, a set that is not bare (สะอาดตา / โล่ง …) and under 0.5 alike with the last 3 ✋
+   boards; shots.json: set not `clean … desk`, shot 2 `already hold`; `product_build` xfade 0.04 by default, > 0.05 refused;
+   deliver needs a Thai headline in gfx.json. Scale gate: no size-jump warning on ถอยเร็ว / ดันเร็ว. Replay: cx750-hands (the clip
+   Fix liked) passes all, wd / hiksemi / pura are refused at board and shots. Similarity cut 0.5: 54 real pairs, copies
+   0.54-1.0, the rest ≤ 0.44. Override everywhere: `RECIPE_OK=1` (Fix's words only).
+
+Tests: NAS scratch copy, full suite 1259 passed, 2 failed (macOS `._` files in my tar, not the code; both pass in a clean copy);
+after the last two edits (`--no-project`, 0.5) only the affected files were re-run, 41 passed. `sync.sh` runs the full suite again.
+**Deploy status:** pushed, **NOT synced**: `akam-4g-solar-cam` is open. When it is done: `clipjob.py status` (own step) → `make
+hermes-skills`. No plugin change, no gateway restart needed (heartbeat's cron copy is updated by sync.sh).
+**Watch:** first `📥` line / `unread_file` nudge (false hit?); rc-8 deliver refused because no headline spot fits; sets refused
+that Fix would accept; bed muted on clean clips (whisper false speech or a failed check).

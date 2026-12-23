@@ -170,3 +170,33 @@ def test_with_margins_prefixes_a_smaller_sub():
 def subclear_tag():
     import subclear
     return subclear.SMALL_TAG
+
+
+def test_a_bed_that_cannot_be_checked_is_muted():
+    """ugreen-n52-mount 12-23: built without faster-whisper, shipped with Flow's voice under the VO."""
+    def broken(_):
+        raise RuntimeError("No module named 'faster_whisper'")
+    mute, note = pb.bed_verdict(["a.mp4"], broken)
+    assert mute and note.startswith("Flow audio not checked for speech") and note.endswith("bed muted")
+    assert pb.bed_verdict(["a.mp4"], lambda s: []) == (False, None)
+    mute, note = pb.bed_verdict(["a.mp4"], lambda s: [("a.mp4", "th", "ยูกรีน")])
+    assert mute and "had speech" in note
+
+
+def test_the_speech_check_gets_its_own_whisper(monkeypatch):
+    import subprocess, sys
+    seen = []
+    monkeypatch.setitem(sys.modules, "faster_whisper", None)              # import raises ImportError
+    monkeypatch.setattr(pb.subprocess, "run", lambda cmd, **k: seen.append(cmd) or subprocess.CompletedProcess(
+        cmd, 0, 'noise\n[["a.mp4", "th", "ยูกรีน"]]\n', ""))
+    assert pb.checked_speech(["a.mp4"]) == [("a.mp4", "th", "ยูกรีน")]
+    assert "faster-whisper" in seen[0] and seen[0][-2:] == ["--bed-speech", "a.mp4"]
+
+
+def test_a_standing_recipe_job_is_cut_hard(tmp_path, monkeypatch):
+    import json
+    monkeypatch.setenv("CLIPJOB_DIR", str(tmp_path)); monkeypatch.delenv("RECIPE_OK", raising=False)
+    (tmp_path / "pura.json").write_text(json.dumps({"job": "pura", "board": {"recipe": "rc-8"}}))
+    assert pb.job_recipe("/w/pura") == pb.job_recipe("/w/pura/post") == "rc-8" and pb.job_recipe("/w/zzz") is None
+    assert pb.seam({}, "rc-8") == (0.04, "") and pb.seam({"xfade": 0.25}, None) == (0.25, "") and pb.seam({}, None) == (0.25, "")
+    assert "hard cut" in pb.seam({"xfade": 0.25}, "rc-8")[1]

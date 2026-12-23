@@ -3,6 +3,8 @@ import json
 import os
 import sys
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import clipjob as cj  # noqa: E402
 import recipe  # noqa: E402
@@ -133,3 +135,69 @@ def test_a_family_board_never_gets_the_solo_pov_recipe():
     assert recipe.pick("presenter", uses)[0] == "rc-6"
     assert recipe.pick("presenter", uses, "family")[0] != "rc-6"
     assert recipe.cast_problem("rc-6", "family") and recipe.cast_problem("rc-6", None) is None
+
+
+WD = "Set: โต๊ะคอมพิวเตอร์ไม้สีเข้มแสงวอร์มไลท์สะอาดตา มีคีย์บอร์ดและจอคอมเบลออยู่ด้านหลัง เห็นเฉพาะมือและแขน ไม่มีหน้าคนในเฟรม\n"
+PURA = "Set: โต๊ะไม้สีเข้มแสงวอร์มไลท์สะอาดตา ฉากหลังเบลออบอุ่น เห็นเฉพาะมือและแขน ไม่มีหน้าคนในเฟรม\n"
+CX = ("Set: โต๊ะประกอบคอมของแต่งเต็มโต๊ะ เคสขาวไฟ RGB ชมพูฟ้า คีย์บอร์ดขาว แผ่นรองสีเทา ไขควงวางเรียง ฉากเดียวกันทั้งสองช็อต "
+      "เห็นแค่มือถึงแขนท่อนล่าง\n— กราฟิก: headline \"คอมขาวต้องตัวนี้\" — กล้อง: ถอยเร็ว → ดันเร็ว\n")
+
+
+def test_the_standing_hands_board_names_its_headline_and_dresses_a_new_set():
+    """The real boards of 12-23: the one Fix liked passes, the three after it do not."""
+    assert recipe.standing_board_problems(CX, [("wd-hdd", WD), ("pura", PURA)]) == []
+    p = recipe.standing_board_problems(WD + "— กราฟิก: ข้อความไทยตัวใหญ่ + pill \"WD\"", [("cx", CX)])
+    assert len(p) == 2 and "headline" in p[0] and "สะอาดตา" in p[1]
+    assert any("set is the one of wd-hdd again (100%" in x for x in recipe.standing_board_problems(WD, [("wd-hdd", WD)]))
+    assert any("headline" in x for x in recipe.standing_board_problems(CX.replace("คอมขาวต้องตัวนี้", "MUST HAVE")))
+    kitchen = "Set: เคาน์เตอร์ครัวหินอ่อนแสงเช้า หม้อทองแดง ผักสด ขวดเครื่องเทศเรียงแถว (เห็นเฉพาะข้อมือลงมา ไม่มีหน้า ลำตัว)\n"
+    bath = "Set: ขอบอ่างล้างหน้าแสงเย็น ผ้าขนหนูพับ แจกันยูคาลิปตัส ขวดสบู่แก้ว (เห็นเฉพาะข้อมือลงมา ไม่มีหน้า ลำตัว)\n"
+    assert recipe.alike(recipe.board_set(kitchen), recipe.board_set(bath)) < 0.3            # the shared hands-only words do not count
+
+
+def test_the_standing_hands_spec_opens_shot_two_in_both_hands():
+    good = {"set": "A richly dressed PC-building desk seen from above: a white PC case, a neat row of plain screwdrivers on the mat",
+            "shots": [{"actions": ["a"]}, {"actions": ["(0-2 s) A new close framing: both hands already hold the white power supply"]}]}
+    assert recipe.standing_spec_problems(good) == []
+    bad = {"set": "Clean dark-wood computer desk with warm soft key lighting",
+           "shots": [{"actions": ["a"]}, {"actions": ["Hard cut on the same desk: both hands lift the SSD up from the desk"]}]}
+    p = recipe.standing_spec_problems(bad)
+    assert len(p) == 2 and "Clean dark-wood computer desk" in p[0] and "already hold" in p[1]
+
+
+def test_the_standing_gates_run_in_the_board_command_and_at_delivery(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_NO_TG", "1")
+    monkeypatch.delenv(recipe.OVERRIDE, raising=False); os.makedirs(tmp_path / "jobs"); os.makedirs(tmp_path / "old")
+    (tmp_path / "old" / "board.txt").write_text(WD, encoding="utf-8")
+    json.dump({"job": "wd-hdd", "mode": "hands", "workdir": str(tmp_path / "old"), "board": {"sent": "2026-12-23T16:00:00+07:00"}},
+              open(tmp_path / "jobs" / "wd-hdd.json", "w"))
+    j = {"job": "ssd", "mode": "hands", "workdir": str(tmp_path / "w")}; os.makedirs(tmp_path / "w")
+    assert [n for n, _ in cj.recent_hand_boards(j)] == ["wd-hdd"]
+    shots = line(cam="ถอยเร็ว → ดันเร็ว") + line(cam="ดันเร็ว").replace("1. [", "2. [")
+    (tmp_path / "w" / "board.txt").write_text(HEAD.replace("เดินคุยแบบวล็อก (rc-2)", "จ่อ ถอย ดัน แล้วตัดฉับ (rc-8)") + WD + shots, encoding="utf-8")
+    with pytest.raises(cj.Refused) as e:
+        cj.recipe_board_check(j, "rc-8")
+    assert "headline" in str(e.value) and "one of wd-hdd again" in str(e.value)
+    job = {"job": "ssd", "mode": "hands", "status": "open", "shots": [], "board": {"recipe": "rc-8"}, "link": "https://x"}
+    rep = {"flags": [], "xfade": 0.25}
+    got = " ".join(cj.deliver_problems(job, rep, {"stickers": [1]}, ""))
+    assert "big Thai headline" in got and "hard cut" in got
+    ok = " ".join(cj.deliver_problems(job, {**rep, "xfade": 0.04}, {"headlines": [{"text": "คอมขาวต้องตัวนี้"}]}, ""))
+    assert "rc-8" not in ok
+    assert "rc-8" not in " ".join(cj.deliver_problems({**job, "board": {"recipe": "rc-7"}}, rep, {"stickers": [1]}, ""))
+
+
+def test_a_fast_camera_is_not_a_size_jump(tmp_path, monkeypatch):
+    """12-23: all four rc-8 clips were warned (x1.50, 1.73, 2.65, 1.55) for the pull-back the board ordered."""
+    monkeypatch.delenv("CLIPJOB_NO_SCALE", raising=False)
+    (tmp_path / "shots.json").write_text(json.dumps({"shots": [{"camera": "ถอยเร็ว → ดันเร็ว"}, {"camera": "ดันเข้า"}]}), encoding="utf-8")
+    seen = []
+    monkeypatch.setattr(cj.subprocess, "run", lambda cmd, **k: seen.append(cmd) or cj.subprocess.CompletedProcess(
+        cmd, 0, '{"ok": false, "note": "ขนาดสินค้าเปลี่ยนในช็อต ×1.50", "jump": 1.5}', ""))
+    j = {"job": "x", "mode": "hands", "refs": ["/r.jpg"], "workdir": str(tmp_path), "product": "SSD"}
+    assert cj.scale_gate(j, "/x.mp4", k=1) is None and seen == []
+    assert cj.scale_gate(j, "/x.mp4", k=2)["warn"] and "--no-jump" not in seen[-1]
+    cj.scale_gate({**j, "mode": "presenter"}, "/x.mp4", k=1); assert "--no-jump" in seen[-1]
+    import scalecheck as sc
+    rows = [{"t": t, "side": s, "face": None} for t, s in enumerate((300, 310, 320, 430, 440, 445, 450))]
+    assert sc.verdict(rows)["ok"] is False and sc.verdict(rows, no_jump=True)["ok"] is True

@@ -35,6 +35,7 @@ QUIET_MIN = 15                          # replayed on ps2-hdd-175: 10 min = 17 l
 STUCK_MIN = 20
 GAMEPLAY_CAP_MIN = 150                  # 🎬 normal 70-120 min; ittw 349, rs3 351, gta6 498 never said so (12-02)
 AI_IDLE_MIN = 10
+FILE_IDLE_MIN = 20                      # his mp4 sent back and not ingested: 38 files, the slowest taken in after 10 min
 NO_TILE_MIN = 22                        # 🤖 submit -> `edit-id` 1.3-10.9 min on 20 shots 12-09..12-17, but 5 shots that
 #                                         never got one were ready after 10.4-20.3 min; classy-denim 12-16 never got a
 #                                         tile and Fix heard nothing for ~30 min (16 credits logged)
@@ -213,6 +214,29 @@ def load_msgs(n=200):          # a busy turn writes ~80 rows in 35 min; 60 lost 
         c.close()
 
 
+def unread_line(files, stamp, now):
+    """files: [(job, clipjob.unread_file)] -> (line or None, new stamp). His clip came back and nobody took it in: the turn gate
+    orders IU to, this tells Fix when even that did not work. Once per file (akam-4g-solar-cam 12-23: 3 h unseen)."""
+    for job, f in files:
+        if now - f["at"] >= FILE_IDLE_MIN * 60 and f["path"] not in (stamp.get("unread") or []):
+            at = dt.datetime.fromtimestamp(f["at"]).strftime("%H:%M")
+            return (f"📥 {job} · ไฟล์ช็อต {f['k']} ที่ฟิกส่งมา {at} ยังไม่ได้รับเข้างาน ไฟล์ยังอยู่ ไม่ต้องส่งใหม่ — พิมพ์ว่า "
+                    f"\"รับไฟล์ {job}\" ได้เลยค่ะ",
+                    {**stamp, "sent": now, "unread": [*(stamp.get("unread") or [])[-20:], f["path"]], "job": job})
+    return None, stamp
+
+
+def unread_files(jobs):
+    """Fail quiet: a heartbeat never fails the cron run."""
+    try:
+        sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), SKILL_SCRIPTS]
+        import clipjob
+        return [(j["job"], f) for j in jobs if j.get("status") == "open" and (f := clipjob.unread_file(j, DB))]
+    except (Exception, SystemExit) as e:
+        print(f"clip_heartbeat unread: {e}", file=sys.stderr)
+        return []
+
+
 def sweep_taps():
     """His 💳 / 🆓 taps nothing stored (sent while a turn ran): clipjob answers them itself, this cron prints nothing."""
     try:
@@ -257,7 +281,9 @@ def main():
                 gate = clipjob.queue_gate(job, time.time())
             except Exception:                                   # no gate = count from intake, as before
                 gate = None
-        line, new = decide(time.time(), job, load_msgs(), stamp, sent, gate, ai_over(job, time.time()))
+        line, new = unread_line(unread_files(jobs), stamp, time.time())
+        if not line:
+            line, new = decide(time.time(), job, load_msgs(), stamp, sent, gate, ai_over(job, time.time()))
         if line:
             os.makedirs(os.path.dirname(STAMP), exist_ok=True)
             with open(STAMP + ".tmp", "w", encoding="utf-8") as f:

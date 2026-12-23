@@ -200,9 +200,9 @@
 - **`photo --use` runs BEFORE any question about what the picture shows.** The gateway refuses a `clarify` about the picture while the
   job has no `ref1.jpg`, and vision can read another product type than the listing (markura-blower 12-19: a blower read as a
   flashlight). A real mismatch = ONE question after it, both names as buttons, never a silent pick; his «ใช้รูปนี้» ends it.
-- **VO plan keys (`vo_plan.json` phrases): `say`, `sub`, `gap_after`; top level `lead`.** An unknown key is ignored without an
-  error: `gap` leaves every pause at the default (read `gaps=[…]` on stdout after a re-time), and `show` instead of `sub` burns
-  the spoken spelling on screen («ยูเอสบี», «ทูอินวัน») and skips the say/sub number check (4 clips on 12-23).
+- **VO plan keys (`vo_plan.json` phrases): `say`, `sub`, `gap_after`, `mood`, `rate`, `pitch`; top level `lead`.** `gen_vo_natural.py`
+  refuses any other phrase key (`show`, `gap`) and a phrase without `sub`.
+- **`status` shows `unread_file`** = Fix already sent that shot's clip: ingest the path it prints, never ask him for it.
 - **✋/📦 `sub_rects` in `report.json` are about 1.28x wider than the drawn sub** (measured with libass on 21 subs, 12-23): x0 < 0 is
   not proof of a cut-off sub. Look at a frame; put a `\N` at a phrase break when the drawn text leaves the 60-580 safe zone.
 - **`idcheck` parts / sheet say drift, or two reads disagree:** hstack the ref with two FULL-res frames and read that once before

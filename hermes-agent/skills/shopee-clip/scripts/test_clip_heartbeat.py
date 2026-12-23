@@ -214,3 +214,11 @@ def test_the_overlapping_order_is_the_running_one():
     b = {"job": "b", "status": "open", "queued_behind": [JOB["job"]], "updated": "2026-12-20T11:50:00+07:00"}
     assert hb.open_job([a, b], now)["job"] == JOB["job"]
     assert hb.open_job([a, {**b, "overlap_from": "2026-12-20T11:40:00+07:00"}], now)["job"] == "b"
+
+
+def test_a_returned_clip_left_unread_is_told_to_fix_once():
+    f = {"k": 1, "path": "/in/v.mp4", "at": 1000.0}
+    assert hb.unread_line([("akam", f)], {}, 1000 + 19 * 60) == (None, {})
+    line, stamp = hb.unread_line([("akam", f)], {"sent": 5}, 1000 + 21 * 60)
+    assert line.startswith("📥 akam · ไฟล์ช็อต 1") and "ไม่ต้องส่งใหม่" in line and '"รับไฟล์ akam"' in line
+    assert hb.unread_line([("akam", f)], stamp, 1000 + 90 * 60) == (None, stamp)

@@ -18,8 +18,8 @@ plan.json:
   # or prebuilt: "vo_mp3": "vo.mp3", "vo_ass": "subs.ass"   (timeline = subs.timeline.json beside the ass)
   "from_take": "gemini_take.wav", # optional: rebuild the VO from a saved take (0 Gemini requests)
   "pills": [{"text": "Soft Tip", "start": 0.4, "end": 2.2}],   # FINAL-timeline seconds, EN <=2 words
-  "xfade": 0.25, "bed_gain": 0.75, "tail": 1.6,
-  "bed_speech_ok": false          # true = keep Flow audio that has speech (default: speech found -> bed muted)
+  "xfade": 0.25 (left out on a rc-8 job = 0.04, its hard cut), "bed_gain": 0.75, "tail": 1.6,
+  "bed_speech_ok": false          # true = keep Flow audio that has speech (default: speech found or not checkable -> bed muted)
 }
 Outputs in workdir: vo.mp3, subs.ass, out.mp4 (mastered, faststart), report.json
   report.json: {flags, out, v_dur, a_dur, vo_end, engine, pills[(t0,t1,text)], subs[(t0,t1,text)]}
@@ -398,7 +398,62 @@ def bed_speech(shots):
     return found
 
 
+def checked_speech(shots):
+    """bed_speech, in its own `uv run` when this interpreter has no faster-whisper. Review 12-23: 5 builds were started
+    without it, the check was a note nobody read, and ugreen-n52-mount shipped Flow's voice under the VO («ทำไมมีเสียงพากซ้อนกัน»)."""
+    try:
+        import faster_whisper  # noqa: F401
+        import numpy  # noqa: F401
+    except ImportError:
+        # --no-project: started from /opt/hermes, uv tried to build Hermes itself and failed (seen on the NAS)
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")}
+        p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "faster-whisper", "--with", "numpy", "python",
+                            os.path.abspath(__file__), "--bed-speech", *shots], capture_output=True, text=True, timeout=600, env=env)
+        if p.returncode:
+            raise RuntimeError((p.stderr.strip().splitlines() or ["speech check failed"])[-1]) from None
+        return [tuple(x) for x in json.loads(p.stdout.strip().splitlines()[-1])]
+    return bed_speech(shots)
+
+
+def bed_verdict(shots, check=checked_speech):
+    """-> (mute the bed?, note or None). Speech, or a check that could not run = the bed is muted: a clip without room tone is
+    fine, a second voice is not."""
+    try:
+        spoken = check(shots)
+    except Exception as e:
+        return True, f"Flow audio not checked for speech ({str(e)[:120]}), bed muted"
+    if not spoken:
+        return False, None
+    return True, "Flow audio had speech, bed muted: " + "; ".join(f"{n} [{lang}] '{t}'" for n, lang, t in spoken)
+
+
+HARD_CUT = 0.05
+
+
+def job_recipe(wd):
+    """The board recipe of the job whose workdir (or a folder in it) this is, None when unknown."""
+    jobs = os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
+    for name in (os.path.basename(wd), os.path.basename(os.path.dirname(wd))):
+        try:
+            with open(os.path.join(jobs, f"{name}.json"), encoding="utf-8") as f:
+                return (json.load(f).get("board") or {}).get("recipe")
+        except (OSError, ValueError, AttributeError):
+            continue
+    return None
+
+
+def seam(plan, recipe_id):
+    """-> (xfade, refusal). rc-8 is a hard cut: huawei-pura-x-max 12-23 was built with the 0.25 dissolve of the other modes."""
+    if recipe_id != "rc-8" or os.environ.get("RECIPE_OK"):
+        return float(plan.get("xfade", 0.25)), ""
+    xf = float(plan.get("xfade", 0.04))
+    return xf, (f"plan xfade {xf}: recipe rc-8 is a hard cut, write \"xfade\": 0.04 (or leave it out)" if xf > HARD_CUT else "")
+
+
 def main():
+    if sys.argv[1:2] == ["--bed-speech"]:
+        print(json.dumps(bed_speech(sys.argv[2:]), ensure_ascii=False))
+        return
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
     ap.add_argument("--workdir")
@@ -414,6 +469,9 @@ def main():
     def P(p):
         return p if os.path.isabs(p) else os.path.join(base, p)
 
+    plan["xfade"], why = seam(plan, job_recipe(wd))
+    if why:
+        sys.exit(why)
     shots = [P(s) for s in plan["shots"]]
     if not shots or any(not os.path.exists(s) for s in shots):
         sys.exit(f"missing shot files: {[s for s in shots if not os.path.exists(s)]}")
@@ -521,14 +579,11 @@ def main():
 
     # ---- 2b. Flow speech in the bed -> mute the bed (plan "bed_speech_ok": true keeps it; NO_BED_SPEECH=1 skips)
     if not plan.get("bed_speech_ok") and not os.environ.get("NO_BED_SPEECH"):
-        try:
-            spoken = bed_speech(shots)
-        except Exception as e:                       # a checking error never blocks the build
-            spoken = []
-            notes.append(f"Flow audio not checked for speech ({str(e)[:120]})")
-        if spoken:
+        mute, note = bed_verdict(shots)
+        if mute:
             plan["bed_gain"] = 0.0
-            notes.append("Flow audio had speech, bed muted: " + "; ".join(f"{n} [{lang}] '{t}'" for n, lang, t in spoken))
+        if note:
+            notes.append(note)
 
     # ---- 3. graph
     ins, fv, fa = [], [], []
@@ -579,7 +634,7 @@ def main():
         "-movflags", "+faststart", out])
     os.remove(pre)
     report = {"flags": flags, "notes": notes, "out": out, "master": m, "engine": engine, "vo_end": vo_end,
-              "duration_target": total, "footage_s": round(footage, 3), "held_last_frame_s": hold,
+              "duration_target": total, "xfade": xf, "footage_s": round(footage, 3), "held_last_frame_s": hold,
               "v_dur": ffdur(out, "v:0"), "a_dur": ffdur(out, "a:0"),
               "pills": [(p["start"], p["end"], p["text"]) for p in pills],
               "subs": [(round(e["start"], 2), round(e["end"], 2), e.get("sub", e.get("say", ""))) for e in timeline]}
