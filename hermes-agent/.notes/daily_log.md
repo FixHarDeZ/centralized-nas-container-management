@@ -5014,3 +5014,7 @@ after the last two edits (`--no-project`, 0.5) only the affected files were re-r
 hermes-skills`. No plugin change, no gateway restart needed (heartbeat's cron copy is updated by sync.sh).
 **Watch:** first `📥` line / `unread_file` nudge (false hit?); rc-8 deliver refused because no headline spot fits; sets refused
 that Fix would accept; bed muted on clean clips (whisper false speech or a failed check).
+**20:52-20:57 SYNCED `aa2811a`:** Fix: «sync เลย akam ยกเลิกงานนี้ด้วย». `akam-4g-solar-cam` cancelled first (0 credits on record; his mp4 is
+still in native-inputs), `status` = 0 open, then `make hermes-skills`: container suite 1265 passed, 10 skipped; heartbeat's cron
+copy updated. The new functions were called from the live dir after the sync and answer as in the replay. Not yet seen on a real job.
+Mac: `python3` now = 3.14 (`~/.local/bin/python3` symlink), repo `.venv` refilled (`make check` works again).
