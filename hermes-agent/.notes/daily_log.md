@@ -4908,3 +4908,83 @@ refusals (false hits?); a shrunk sub readable at 36 px on the phone?; `ingest` �
 ask again. Crons on the NAS = `clip heartbeat` + `flow credit daily`. `check_delivery.py` stays: `deliver` runs it after each
 send. Its name is still in `cron-gate`'s list and `sync.sh` still copies the script to `/opt/data/scripts/`; both harmless.
 Nothing pending from the review. Unproven, for the next review: the Watch list above. Open jobs at close: 0.
+
+## 2026-12-23 🔎 — review of 12-22 07:41 → 12-23 19:50 (28 jobs: 25 newly judged Flow/🎬 clips, 2 open) · proposals NOT built
+
+**Pull:** 2 files PULLED (router, `command-gotchas.md`) + 1 live-only file. Ported: router pointer, `idcheck` hstack tip, new
+`references/reference-clip-and-skill-change.md`. Corrected while porting: "`sub_rects` x0 < 0 = the sub is cut off" is wrong as
+measured (finding 5; the same reason in `hands-mode.md` fixed), and the VO key note now also names `show`. IU itself pushed
+`fd54eb15` (rc-8, no Thai pitch in ✋/📦 prompts) and `ba365c52`.
+
+**OPEN, needs Fix's hand:** `akam-4g-solar-cam` (🧑📝). He replied with the mp4 at 17:12:11; never ingested (finding 1).
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| nacon-revolution-x | 🧑📝 | 89 | judged ❌ on 12-22 (not counted again); -ft twin cancelled |
+| faucet-304 | ✋🤖 | 31 | ✅ spout side flips at 4 s, 3/3 subs stuck on product |
+| homora-bidet | ✋🤖 | 20 | ✅ never sprays water |
+| ugreen-qi2-powerbank | ✋🤖 | 43 | ✅ after 1 regen («คลิปเพี้ยน … มือถือกลายเป็น powerbank»); try 2 «จังหวะเอียงโชว์ลายหายไปแป๊บนึง», he then tapped «เอาคลิปนี้เลย» |
+| ugreen-100w-6port | ✋🤖 | 29 | ✅ |
+| asus-rog-b860a-wifi | 🧑🤖 | 25 | ✅ subs partly on the board |
+| intel-i3-12100f | 🧑🤖 | 17 | ⚠ 2 fingers on "หนึ่ง", 3 on "สอง"; 3 pills dropped |
+| huawei-watch-d3-mocha | 🧑🤖 | 32 | ❌ his order «โชว์เรื่องใช้วัดความดันเลือดได้»: a generic black analogue face, no BP screen |
+| next-cpu-i3-12100 / i5-12400f | 🧑📝 | 97 / 119 | ✅ ✅ |
+| infinix-hot70-pro-5g | 🧑📝 | 53 | ✅ |
+| sony-dualsense-white | 🧑📝 | 67 | ✅ |
+| bibistori-w6 | ✋📝 | 66 | ✅ subs over the display |
+| huawei-watch-d3-gp | 🎬 | 220 | ✅ slow: Neon dropped out 12-22 21:38, mimo for hours |
+| sharpener-6in1 / mosquito-lamp-uv | ✋🤖 / 📦🤖 | 28 / 24 | ✅ ✅ |
+| milk-frother-3speed | ✋🤖 | 39 | ✅ speech check did not run |
+| ultrasonic-cleaner-47khz | ✋🤖 | 41 | ⚠ subs in spoken spelling |
+| kids-piano-2in1 | ✋🤖 | 28 | ⚠ subs «ทูอินวัน ระนาดแปดโน้ต» |
+| ugreen-n52-mount | ✋🤖 | 33 | ❌ → fixed: two voices, Fix «ทำไมมีเสียงพากซ้อนกัน»; rebuilt muted 11:50; sub «ยูกรีน เอ็นห้าสอง» remains |
+| corsair-cx750-white | 🧑🤖 | 30 | ❌ wrong PSU: no grille, no rocker switch on the front; shape gate said ok |
+| switch2-the-duskbloods | 🎬 | 36 | ⚠ subs in transliteration, one line touches both frame edges (libass box 0-720 at 5 s) |
+| corsair-cx750-hands | ✋🤖 | 26 | ✅ «ชอบครับ บันทึกได้เลย» = rc-8 |
+| wireless-mic-amp | 🧑📝 | 56 | ✅ |
+| wd-hdd | ✋📝 rc-8 | 68 | ⚠ no headline, subs on the label |
+| hiksemi-e100-ssd | ✋📝 rc-8 | 63 | ⚠ no headline, same set text as wd-hdd |
+| huawei-pura-x-max | ✋🤖 rc-8 | 58 | ⚠ 1 regen («ทรงโมดูลกล้องต้นคลิปเพี้ยน»); dark screen, no logo, bare desk, xfade 0.25, no headline |
+| huawei-pura-x-max-pft | 🎬 | open | footage stage, 19:48 |
+
+Gens: 29 for 27 known Omni 360p shots = 1.07 per shot (5 unknown).
+
+**Findings**
+1. **A returned mp4 was lost.** The akam reply came while IU built wd-hdd; 4 s later a background `ai-wait` notice took the turn,
+   and at 17:16 IU told him it was still waiting for the clip. Shot 1 stays `packed`, so turngate and heartbeat read it as his
+   move. File kept: `/opt/data/cache/documents/native-inputs/1d909aa9…/video_d750b2f0c19f.mp4` (10.0 s). Not ingested by this review.
+2. **Unknown VO keys are ignored silently.** `show` for `sub` in 4 clips (ultrasonic, piano, n52, duskbloods): spoken spelling
+   burned on screen and the new say/sub number gate skipped. `gap` for `gap_after` in 12 plans; `lead_silence` for `lead` in wd.
+3. **Speech check did not run in 5 builds** (frother, ultrasonic, piano, n52, hiksemi): started without faster-whisper; the
+   script only notes it and keeps the Flow audio at 0.75. Whisper on those raws now: only n52 has speech (the one Fix caught).
+4. **Pitch removal looks good:** 0 speech in the 6 rc-8 shots made after `fd54eb15`; before it Flow spoke in 5 ✋ clips.
+5. **Sub boxes are 1.27-1.29x too wide** (21 subs rendered with libass; wrapped long lines worse). The likely cause is font size
+   as cell height vs em plus the 1.06 factor in `text_w` (not confirmed). 24 jobs: 6 stuck, 11 shrunk to 75%, 26 moved, 11
+   pills dropped were all decided on those boxes; how many were needless is unknown (no replay).
+6. **Shape gate does not notice a missing part:** cx750-white `sold` lists grille + switch, `drawn` has neither, verdict ok
+   (`shaperead.check_shot` compares form and colour only). Its prompt did name both parts, so the gen dropped them.
+7. **Screen content / the ordered feature is lost on the way to the prompt.** Watch: board promised the BP screen, `shot1.txt`
+   says "sleek black screen" (shot 2 does ask for a BP graphic, not drawn). Pura: "wide dark screen" vs a lit wallpaper on the ref.
+8. **rc-8 lives half in prose.** First 3 uses: headline 0/3; plain dark-wood desk 3/3 (wd = hiksemi word for word); xfade 0.25 on
+   pura; and shot 2 says "lift … up from the desk", though the recipe (and the clip he liked) has both hands already holding it.
+9. **Scale gate false alarms** on rc-8's own pull-back / push-in (x1.50, 1.73, 2.65, 1.55).
+10. Pura subs sit on the product: the check was skipped (no plan `product`) and `report_info` has no line for that.
+
+**Watch items of 12-22 (3):** cron gate, cancel gate, ingest length ℹ️: no case seen, still unproven (heartbeat itself runs, ok
+19:47). Number gate: no false hit seen, but bypassed by `show`. Shrunk sub: 11 uses, readable on the sheets, small. Speech ℹ️: the
+line is produced for n52 (re-run of `report_info`; not seen in the chat DB, `notify` is not stored there) and did not prevent it.
+Neon dropout: +1, still open.
+
+**Proposals (not built):**
+1. turngate/heartbeat: a video reply newer than `packed` with no ingest = IU's move (akam).
+2. `gen_vo_natural.py` refuses unknown phrase/top-level keys and names the right one (4 clips' subs, 12 plans' pauses).
+3. `product_build.py` gets faster-whisper itself, else mutes the Flow bed (n52's double voice).
+4. True libass width in `text_w` / `sub_width`, then replay the stuck/shrunk subs; a skipped product check gets an ℹ️ line.
+5. rc-8 in code: headline present, set differs from the last ✋ clip and names props, xfade ≤ 0.05, shot 2 "already hold"; the
+   scale gate exempts ถอยเร็ว / ดันเร็ว.
+6. Shape gate: parts named in `sold` but absent from `drawn` = a second look, then a flag (cx750-white).
+7. Order feature + screen content must be in `shots.json`; a product with a screen says what is lit (watch, pura).
+8. A second Antigravity model (hydrogen/helium) before mimo (config; pending since 12-22).
+
+Review helper: `jobs.py` now lists every open job (akam was last touched before some windows and vanished from the list).
+**Deploy status:** docs/port only, NOT synced: 2 jobs open at the review. Scratch: Mac `$TMPDIR/rv1223`; NAS copy deleted.

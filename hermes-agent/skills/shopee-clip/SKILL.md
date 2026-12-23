@@ -14,8 +14,8 @@ metadata:
 `clipjob.py` holds the job state. Scripts: `/opt/data/skills/shopee-clip/scripts/` (S below).
 
 ## Ground rules for this skill
-- **Source of truth is the repo** (`hermes-agent/skills/`); how a change is kept: `references/house-rules.md`
-  → Skill sync. Runtime data: `/opt/data/clips/` (workdirs in `work/<job>`).
+- **Source of truth is the repo** (`hermes-agent/skills/`); a change, or a style clip Fix sends:
+  `references/reference-clip-and-skill-change.md`. Runtime data: `/opt/data/clips/` (workdirs in `work/<job>`).
 - **A missed gate is fixed in code (`clipjob.py` + a test), not a paragraph here** (15 KB budget).
 - File names are unique across the 3 clip skills (not here = flow-driver/gameplay-clips).
 
@@ -44,7 +44,7 @@ on a face.
    Duplicate check: `grep -i '"product": "[^"]*<most specific type noun>' /opt/data/clips/logs/clip-log.jsonl` (exit 1 =
    none, no `2>/dev/null`), then the BRAND the same way; a hit is confirmed with Fix before any spend
    (may ride on the ⚠️ line); not a duplicate: `references/run-mode-gates.md` → Duplicate order.
-   Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
+   Then: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
    `clipjob.py note <job> "<done; next>"` after the photo and the board (🎬: `new` only, no `intake`). `intake` reads his own
    order message and prints the mode and length it settles.
 1. **Intake** (before any question that costs time). After step 0's `clipjob.py intake` (it makes the workdir):
@@ -144,8 +144,8 @@ Fix's message → ask Fix one line, end the turn (house-rules).
 
 ## Talking to Fix
 - One status line when something blocks. Credit cost goes inside any question that spends it. "ok/ได้" to your own go/no-go question = yes.
-- **A long silent stretch needs a line** at each stage transition (post, 🤖 drive, frame review):
+- **A long silent stretch needs a line** at each stage (post, 🤖 drive, frame review):
   `references/house-rules.md` → Status lines.
-- Phone reader: buttons over typing, short text; never ask him to check a UI.
+- Phone reader: buttons, short text; never ask him to check a UI.
 - **An open `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).

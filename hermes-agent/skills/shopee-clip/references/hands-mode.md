@@ -20,7 +20,7 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 - Post: `product_build` plan `"xfade": 0.04` = the hard cut. One big Thai headline in the voice gap (`autogfx gfx --headline`,
   then raise `size` in gfx.json as far as `--check` passes), pills one by one, stickers off the product.
 - VO: phrase 1 over the pull-back, phrase 2 so that it runs across the cut; `gap_after` ≤ ~1 s (1.6 s read as a hole).
-  A sub over ~30 chars gets a `\N` at a phrase break, else it runs off the left edge.
+  A sub over ~30 chars gets a `\N` at a phrase break, else it leaves the 60-580 safe zone.
 - Open: ambient sound. Flow spoke the pitch on the first run; the pitch left the ✋/📦 prompts the same day, not yet
   seen on a render.
 

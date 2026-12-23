@@ -63,6 +63,11 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
   the ref full size next to `shot1_parts.jpg`: the pump head of cm-atmos2-pro-gold passed every gate.
 - A vision question on a sheet that holds the ref AND the shot answers "match" for a wrong product; read each side alone.
 - Haar face box ≈ 15 cm; `scale.py` repeating one box every second = a coarse vision box, trust the jump not the cm.
+- A `packed` job is not proof that Fix owes a file: a reply that lands while a background notice starts a new turn is lost
+  (akam 12-23). Compare his video messages in `messages` (native-inputs path) with the job's `ingest` events.
+- `sub_rects` in `report.json` are ≈1.28× wider than the drawn sub; judge a cut-off sub on the frame, not on x0 < 0.
+- Read every `vo_plan.json` for keys other than say / sub / gap_after (`show`, `gap` are ignored silently), and `report.json`
+  notes for "Flow audio not checked for speech": run whisper on those raws yourself.
 
 ## Gotchas
 - macOS has no `timeout`; `cut` dies on Thai bytes (`LC_ALL=C cut` or none); `rtk` may hide `git diff`

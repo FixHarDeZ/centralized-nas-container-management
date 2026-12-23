@@ -18,10 +18,12 @@ for f in sorted(glob.glob("/opt/data/clips/jobs/*.json"), key=os.path.getmtime):
         j = json.load(open(f))
     except Exception:
         continue
-    if not isinstance(j, dict) or "job" not in j or (j.get("updated") or "") < since:
+    if not isinstance(j, dict) or "job" not in j:
         continue
-    if j.get("status") not in ("delivered", "cancelled", "closed"):
+    if j.get("status") not in ("delivered", "cancelled", "closed"):  # every open job, also one last touched before `since`
         opened.append(j["job"])
+    if (j.get("updated") or "") < since:
+        continue
     print(f"== {j['job']} · {j.get('mode')} · {j.get('status')} · {j.get('production')} · model {j.get('model')} · "
           f"char {j.get('character')}")
     print(f"   product: {(j.get('product') or '')[:100]}")
