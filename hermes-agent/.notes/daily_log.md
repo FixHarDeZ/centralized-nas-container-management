@@ -5046,3 +5046,9 @@ Tests: Mac 1,343 passed; container suite at the sync 1294 passed, 10 skipped.
 **Deploy status:** 21:45 SYNCED `7a2b3d4` after `akam-4g-solar-cam` was delivered (21:40), 0 open jobs; config changed right after.
 **Watch:** ⚠ "หายไป" lines (true or false?); `shots` refusals for `screen` / `must_show` IU cannot satisfy; subs on 🧑 clips (the new size was
 replayed with rendering on ✋ clips only); headlines may now fit at a bigger size; first `Fallback activated: gemini-4-neon → gemini-4-hydrogen`.
+
+## 2026-12-23 close (Fix: «จบงาน»)
+
+Review of 12-23 closed: all 8 proposals built and live (skills `7a2b3d4`). Checked at close: 0 open jobs, live `fallback_providers` =
+neon → hydrogen → mimo → Haiku, main = origin/main before this entry. Nothing left to build.
+**Next review:** the Watch lists of (2) and (3) above; none of 5-8 has been seen on a new job yet.
