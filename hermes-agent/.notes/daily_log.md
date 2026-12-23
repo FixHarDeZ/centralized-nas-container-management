@@ -5038,3 +5038,11 @@ Mac: `python3` now = 3.14 (`~/.local/bin/python3` symlink), repo `.venv` refille
    itself (`subclear.fold`), uses the style's own margins (50/50), and re-folds a moved sub to the safe box. Line splitting of 🧑 subs
    (`text_w`, 480) is deliberately unchanged. Replay with rendering, 9 ✋ clips: every burned sub inside its box, 12-17 px spare; stuck 1 → 0.
    `report_info`: ℹ️ line when the subs were not checked against the product (pura).
+8. **Second Gemini before mimo** (live `/opt/data/config.yaml`, not in the repo; backup `config.yaml.bak-20261223`): `fallback_providers` = neon →
+   hydrogen → mimo → Haiku (was mimo → neon → Haiku). A Neon session skips its own entry and takes Hydrogen; a mimo session still goes to
+   Neon first. Hydrogen answered a one-off chat on the NAS (6.4 s). The gateway re-reads the list per message, no restart.
+
+Tests: Mac 1,343 passed; container suite at the sync 1294 passed, 10 skipped.
+**Deploy status:** 21:45 SYNCED `7a2b3d4` after `akam-4g-solar-cam` was delivered (21:40), 0 open jobs; config changed right after.
+**Watch:** ⚠ "หายไป" lines (true or false?); `shots` refusals for `screen` / `must_show` IU cannot satisfy; subs on 🧑 clips (the new size was
+replayed with rendering on ✋ clips only); headlines may now fit at a bigger size; first `Fallback activated: gemini-4-neon → gemini-4-hydrogen`.
