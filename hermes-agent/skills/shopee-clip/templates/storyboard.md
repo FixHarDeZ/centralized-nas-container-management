@@ -162,10 +162,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 product rules above stay; the story, the camera and the acting change, one recipe per board (`scripts/recipe.py`):
 1. `clipjob.py pick-recipe <job>` (pass `--mode hands|presenter` while the job row is still mode-less — intake
    records the mode only at `new`, and the bare call refuses) → the least recently used recipe for the mode, never one of the last 3 boards, never rc-0 (the classic: only when Fix names it
-   with ✏️), never rc-6 on a family board. Its card
+   with ✏️), never rc-6 on a family board; ✋ = always rc-8 (Fix 2026-12-23, `hands-mode.md` → Standing recipe). Its card
    gives `board_line` (paste as is), `beats` (the shape of the shot lines), `camera`, `cut`.
 2. Every shot line: `— กล้อง: <move> [→ <move>]` from the closed list (`นิ่ง` `ดันเข้า` `ถอยออก` `เดินตาม` `แพนตาม`
-   `สไลด์ข้าง` `มุมต่ำ` `มุมสูง` `มือถือ`); at least one shot moves; never an orbit (it shows the back: the flip rule);
+   `สไลด์ข้าง` `มุมต่ำ` `มุมสูง` `มือถือ` `ถอยเร็ว` `ดันเร็ว`); at least one shot moves; never an orbit (it shows the back: the flip rule);
    walking stays inside the SET. ✋ = no `เดินตาม` / `มุมต่ำ` (no face).
 3. One `✂️ ตัดต่อ: <trick> @<วินาที>` line: the post trick (punch zoom, feature sticker, number pills) and when it lands.
 4. `board --check --recipe rc-N` and the stamp with the same flag; `shots.json` copies each shot's กล้อง: into `"camera"`

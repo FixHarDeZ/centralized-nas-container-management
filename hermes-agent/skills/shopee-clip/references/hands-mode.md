@@ -6,10 +6,28 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 **It is the 📦 pipeline with hands in frame.** Follow `product-mode.md` for the voiceover, the build
 (`product_build.py`) and the graphics. Only the differences are listed here.
 
+## Standing recipe: rc-8 จ่อ ถอย ดัน แล้วตัดฉับ (Fix 2026-12-23 «ชอบครับ บันทึกได้เลย»)
+`pick-recipe` returns it for every ✋ job; another recipe only when Fix names one (`RECIPE_OK=1`). Model on
+`work/corsair-cx750-hands` (board, shots.json) while it exists. 10 s = Omni 6+4 (`new --model omni --seconds 6,4`).
+- **Shot 1:** (0-1.5 s) the product fills the frame from frame 1, both hands on its sides → (1.5-4 s) snappy pull-back,
+  high angle, the hands set it down in a richly dressed set → (4-6 s) snappy push-in to the selling point, one finger
+  beside it.
+- **Shot 2:** hard cut, same set, both hands already hold it, a small tilt. No turn to the back.
+- **The set is dressed for the product** (RGB desk + tools for PC parts, a full counter for kitchen things), never a bare
+  table; another set and props than the last ✋ clip.
+- **Wide with hands is allowed in this pull-back only:** high angle, `both hands enter from the BOTTOM edge, only hands and
+  forearms are visible`. `scan` still reads every tile for a person.
+- Post: `product_build` plan `"xfade": 0.04` = the hard cut. One big Thai headline in the voice gap (`autogfx gfx --headline`,
+  then raise `size` in gfx.json as far as `--check` passes), pills one by one, stickers off the product.
+- VO: phrase 1 over the pull-back, phrase 2 so that it runs across the cut; `gap_after` ≤ ~1 s (1.6 s read as a hole).
+  A sub over ~30 chars gets a `\N` at a phrase break, else it runs off the left edge.
+- Open: ambient sound. Flow spoke the pitch on the first run; the pitch left the ✋/📦 prompts the same day, not yet
+  seen on a render.
+
 ## Shots (Flow)
 - Framing: wrists down only. POV (the user's own eye line) or top-down over a table. One pair of hands,
   the same skin tone, sleeves and nails in every shot (write them into the continuity block).
-- **The camera is too close for a body to fit.** Every beat with a hand is a close-up or top-down within
+- **The camera is too close for a body to fit** (one exception: the rc-8 pull-back above). Every beat with a hand is a close-up or top-down within
   arm's length: the frame holds the hand, the part of the product it touches and nothing wider. Write the
   camera into each beat ("extreme close-up, camera 30 cm from the tray", "top-down, only the table top in
   frame") and add "both hands enter from the BOTTOM edge of the frame, nothing enters from the left or right
@@ -44,6 +62,10 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 - **One simple action per beat, slow, with the product kept whole in frame.** Flow redraws a rigid product
   when it is rotated, opened or partly covered. Prefer the hand touching or pointing beside the product
   over gripping across it; never cover the logo or the part the beat is about.
+- **Avoid attach-and-flip between two similar-shaped devices (e.g. magnetic power bank + phone).** Flow
+  reverses the mating face (leaving the magnetic ring facing outward) and morphs the two devices into
+  each other when flipped. Keep the devices visually separated side-by-side or already mounted from
+  frame 1, and avoid steep mid-shot tilts that cause Flow to drop surface patterns or rings.
 - The size cue is shots.json `size` (enforced; the product against the hand: "fits in one palm", "taller than
   the hand"). Scale drift is the common fault of this style (zentor 12-11: the box grew ~20 % when lifted).
 - A rigid product (rack, shelf, device) has the same redraw risk as 🧑 (2 of 2 jobs, 2026-11-10/11): say it in

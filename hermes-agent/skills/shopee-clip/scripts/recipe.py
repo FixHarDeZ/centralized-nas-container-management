@@ -30,8 +30,14 @@ CAMERA = {
     "มุมต่ำ": "a low-angle shot looking up at her",
     "มุมสูง": "a high-angle shot looking down at her and the product",
     "มือถือ": "a casual, slightly handheld phone-camera feel at her eye level",
+    "ถอยเร็ว": "one snappy pull-back, finished in about two seconds, that reveals the whole set",
+    "ดันเร็ว": "one snappy push-in to a close-up of the product",
 }
-NO_FACE_OK = {"นิ่ง", "ดันเข้า", "ถอยออก", "แพนตาม", "สไลด์ข้าง", "มุมสูง", "มือถือ"}       # ✋: no face, no walking toward
+# ✋ has nobody in frame: "toward her" / "her eye level" in the Camera line invites a person into it
+NO_FACE_WORDS = (("toward her and the product", "toward the product"), ("down at her and the product", "down at the product"),
+                 ("at her eye level", "at table height"), ("to follow her", "to follow the hands"),
+                 ("sideways past her", "sideways past the product"))
+NO_FACE_OK = {"นิ่ง", "ดันเข้า", "ถอยออก", "แพนตาม", "สไลด์ข้าง", "มุมสูง", "มือถือ", "ถอยเร็ว", "ดันเร็ว"}       # ✋: no face, no walking toward
 ORBIT_RE = re.compile(r"โคจร|หมุนรอบ|วนรอบ|360|orbit|circl|around (?:her|the product)", re.I)
 CAMERA_RE = re.compile(r"กล้อง\s*:\s*([^—·\n]+)")
 RECIPE_LINE_RE = re.compile(r"🎨\s*สูตร\s*:[^\n]*?\((rc-\d+)\)")
@@ -65,6 +71,12 @@ RECIPES = {
     "rc-7": {"th": "POV มือ ใช้งานจริง", "modes": ("hands",),
              "beats": "มุมมองคนใช้ เห็นแค่มือ ใช้สินค้ากับงานของมันในฉากจริง ทีละขั้น",
              "camera": "มุมสูง → ดันเข้า", "cut": "สติกเกอร์ฟีเจอร์ทีละขั้น"},
+    # Fix 2026-12-23, on corsair-cx750-hands (built after a clip he sent): «ชอบครับ บันทึกได้เลย» = the standing ✋ recipe
+    "rc-8": {"th": "จ่อ ถอย ดัน แล้วตัดฉับ", "modes": ("hands",), "default": True,
+             "beats": "2 ช็อต (10 วิ = 6+4): ช็อต 1 สินค้าจ่อเต็มจอตั้งแต่เฟรมแรก → ถอยเร็วเห็นฉากแต่งเต็มตามธีมสินค้า วางลง → "
+                      "ดันเร็วเข้าจุดขาย · ช็อต 2 ตัดฉับ ฉากเดิม สองมือถือเอียงโชว์เล็กน้อย",
+             "camera": "ช็อต 1: ถอยเร็ว → ดันเร็ว · ช็อต 2: ดันเร็ว",
+             "cut": "ตัดฉับเข้าช็อต 2 · ข้อความไทยตัวใหญ่ · pill จุดขายทีละอัน"},
 }
 
 
@@ -93,7 +105,11 @@ def cast_problem(rid, cast):
 
 def pick(mode, uses, cast=None):
     """uses = [(iso time, recipe id)] of every stamped board. -> the least recently used recipe for `mode` outside the last
-    RECENT distinct ones (all used recently = the oldest). rc-0 is never picked (pickable)."""
+    RECENT distinct ones (all used recently = the oldest). rc-0 is never picked (pickable). A mode with a `default`
+    recipe (✋ rc-8, Fix 2026-12-23) always gets it, and it never counts as recent."""
+    std = next((r for r in RECIPES if RECIPES[r].get("default") and pickable(r, mode, cast)), None)
+    if std:
+        return std, []
     pool = [r for r in RECIPES if pickable(r, mode, cast)]
     seq = [rid for _, rid in sorted(uses) if rid in pool]
     recent = []
@@ -118,11 +134,15 @@ def camera_moves(text):
     return labels, bad
 
 
-def prompt_line(text):
+def prompt_line(text, mode=None):
     labels, bad = camera_moves(text or "")
     if bad or not labels:
         return None
-    return "Camera: " + ", then ".join(CAMERA[k] for k in labels) + ". The product stays front-on to the camera the whole shot."
+    moves = ", then ".join(CAMERA[k] for k in labels)
+    if mode == "hands":
+        for a, b in NO_FACE_WORDS:
+            moves = moves.replace(a, b)
+    return "Camera: " + moves + ". The product stays front-on to the camera the whole shot."
 
 
 def board_problems(text, rid, mode, recent=()):
@@ -170,6 +190,12 @@ def board_problems(text, rid, mode, recent=()):
     if rid == "rc-2" and shots and not any(re.search(r"เดิน", re.split(r"—", ln, 1)[0]) for ln in shots):
         probs.append(f"{rid} ({RECIPES[rid]['th']}) has no shot where she walks: write the walk in a shot's action "
                      f"(before the first —), e.g. {RECIPES[rid]['beats']}")
+    if rid == "rc-8":
+        cams = [m.group(1) if (m := CAMERA_RE.search(ln)) else "" for ln in shots]
+        if len(shots) < 2:
+            probs.append(f"{rid} ({RECIPES[rid]['th']}) needs 2 shots, the hard cut is half of it (10 s = Omni 6+4)")
+        elif "ถอยเร็ว" not in cams[0] or "ดันเร็ว" not in cams[0]:
+            probs.append(f"{rid} ({RECIPES[rid]['th']}): shot 1 is `กล้อง: ถอยเร็ว → ดันเร็ว`")
     if rid != "rc-0":
         hit = next((n for n, ln in enumerate(shots, 1) if CLICHE_RE.search(ln)), None)
         if hit:

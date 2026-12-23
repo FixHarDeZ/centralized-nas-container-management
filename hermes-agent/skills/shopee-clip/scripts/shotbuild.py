@@ -10,7 +10,7 @@ always carries today's wording; the spec carries only what is new for this produ
 
 shots.json:
 {
-  "pitch": "Thai pitch line: the pain, then the product as the fix",
+  "pitch": "Thai pitch line: the pain, then the product as the fix",   # printed in 🧑 prompts only: 📦/✋ would speak it
   "presenter": "The presenter is the attached character chip — <recorded look>, wearing … (🧑, a man too; omit for 📦/✋)",
   "set": "the shared set, one line (no location named in an action)",
   "shape": "front to rear: a thin steel pin, a long straight teal barrel, then a curved grip at an angle below the rear end, about a third as long as the barrel",
@@ -244,7 +244,10 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     b = blocks or fixed_blocks()
     s = spec["shots"][k - 1]
     later = k > 1
-    head = [("ต่อจากฉากก่อนหน้า — " if later else "") + spec["pitch"].strip() + " 9:16 vertical, short product review video."]
+    if mode == "presenter":
+        head = [("ต่อจากฉากก่อนหน้า — " if later else "") + spec["pitch"].strip() + " 9:16 vertical, short product review video."]
+    else:       # corsair-cx750-hands 12-23: Flow SPOKE the Thai pitch in both shots under NO_SPEECH, the ambient bed was lost
+        head = [("Continues from the previous shot. " if later else "") + "9:16 vertical, short product demo video."]
     if spec.get("presenter"):
         head.append(spec["presenter"].strip())
     if cast == "family":
@@ -270,7 +273,9 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     # 📦: its own card; the 🧑 one asks for soft light, a smile and the product held up (baseus, remax 12-19)
     style, close = ((b["show"], [STAGE, b["tail"][1]]) if mode == "product" else
                     (b["card"], [b["tail"][0], LOCATION, b["tail"][1]]))
-    cam = recipe.prompt_line(s.get("camera")) if s.get("camera") and mode != "product" else None
+    if mode == "hands":     # nobody to smile or narrate: both lines invite a person / a voice
+        style = "\n".join(x.replace(" + ยิ้ม", "") for x in style.splitlines() if not x.startswith("- ผู้บรรยาย"))
+    cam = recipe.prompt_line(s.get("camera"), mode) if s.get("camera") and mode != "product" else None
     sections = [head,
                 [f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}"],
                 seq, [cam] if cam else [], hands, product, [str(x).strip() for x in s.get("extra") or []], [style],

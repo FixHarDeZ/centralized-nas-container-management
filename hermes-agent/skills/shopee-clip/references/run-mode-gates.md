@@ -117,7 +117,8 @@ brand/model of the same type (note it).
    confirmation ride on the ⚠️ line. A message that spells out new creative (mode, scene, hook direction) can
    only be ใหม่; re-send phrasing (`ขอคลิป … ปักตะกร้า`, `สรุปอีกรอบ`) is 12c, never ใหม่. For those, write the
    duplicate onto the board's ⚠️ line (`ซ้ำสินค้า: เคยส่ง <product> เมื่อ <date> — ออเดอร์นี้คือคลิปใหม่
-   กดผ่าน = ยืนยัน`) and let the approval tap confirm it before any spend. Keep the three buttons for a
+   กดผ่าน = ยืนยัน`) and let the approval tap confirm it before any spend (🎬 has no board: put the same line in
+   `deliver --notes` instead — at 0 credits there is no tap to wait for). Keep the three buttons for a
    genuinely ambiguous message (bare product link, photos with no verb): asking them when the order already
    says ทำคลิป spends a round-trip on a question he answered.
 3. **On ใหม่:** `intake <job>-2 …` — a fresh job, never reopen the delivered one — then copy the old workdir's

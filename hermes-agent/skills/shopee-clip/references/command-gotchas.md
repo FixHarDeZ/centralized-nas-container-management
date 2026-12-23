@@ -200,3 +200,5 @@
 - **`photo --use` runs BEFORE any question about what the picture shows.** The gateway refuses a `clarify` about the picture while the
   job has no `ref1.jpg`, and vision can read another product type than the listing (markura-blower 12-19: a blower read as a
   flashlight). A real mismatch = ONE question after it, both names as buttons, never a silent pick; his «ใช้รูปนี้» ends it.
+- **🎬 `new` creates the job itself:** `intake` after it refuses `job exists`. The order's mode / length readout then comes
+  from `orderread.read(text)` with `S/` on sys.path; the script's CLI ignores argv and prints `{}`.

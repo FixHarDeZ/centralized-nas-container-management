@@ -45,7 +45,7 @@ on a face.
    none, no `2>/dev/null`), then the BRAND the same way; a hit is confirmed with Fix before any spend
    (may ride on the ⚠️ line); not a duplicate: `references/run-mode-gates.md` → Duplicate order.
    Then at once: `clipjob.py intake <job> --product "…" --link <url> [--mode …]`, and
-   `clipjob.py note <job> "<done; next>"` after the photo and the board (🎬: `new` here instead). `intake` reads his own
+   `clipjob.py note <job> "<done; next>"` after the photo and the board (🎬: `new` only, no `intake`). `intake` reads his own
    order message and prints the mode and length it settles.
 1. **Intake** (before any question that costs time). After step 0's `clipjob.py intake` (it makes the workdir):
    `uv run --with pillow python S/intake_images.py <first image> /opt/data/clips/work/<job>` (never the shared

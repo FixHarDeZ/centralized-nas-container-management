@@ -57,7 +57,28 @@ def test_the_picker_rotates_least_recently_used_and_skips_the_last_three():
     assert recent == ["rc-3", "rc-2", "rc-1"] and got == "rc-4"
     every = [(f"2026-12-2{i}T00:00", r) for i, r in enumerate(pres)]
     assert recipe.pick("presenter", every)[0] == pres[0]                    # all used: the oldest
-    assert recipe.pick("hands", [])[0] == "rc-1"
+
+
+def test_hands_always_gets_the_standing_recipe():
+    uses = [(f"2026-12-23T0{i}:00", "rc-8") for i in range(4)]
+    assert recipe.pick("hands", uses) == ("rc-8", []) and recipe.pick("presenter", uses)[0] == "rc-1"
+    h = HEAD.replace("เดินคุยแบบวล็อก (rc-2)", "จ่อ ถอย ดัน แล้วตัดฉับ (rc-8)")
+    one = line(cam="ถอยเร็ว → ดันเร็ว")
+    assert recipe.board_problems(h + one + line(cam="ดันเร็ว").replace("1. [", "2. ["), "rc-8", "hands") == []
+    assert any("needs 2 shots" in p for p in recipe.board_problems(h + one, "rc-8", "hands"))
+    slow = line(cam="ดันเข้า") + line(cam="ดันเร็ว").replace("1. [", "2. [")
+    assert any("shot 1 is" in p for p in recipe.board_problems(h + slow, "rc-8", "hands"))
+
+
+def test_a_hands_prompt_has_no_person_and_no_spoken_pitch():
+    for k in recipe.NO_FACE_OK:
+        assert " her" not in recipe.prompt_line(k, "hands"), k
+    spec = {"pitch": "คอมขาวที่พาวเวอร์ยังดำ", "set": "s", "size": "palm-sized", "product": ["p"],
+            "shots": [{"actions": ["a"], "hands": ["left = x; right = y; products = z in left hand"], "camera": "ดันเข้า"}] * 2}
+    for k in (1, 2):
+        txt = shotbuild.build(spec, k, 2, "hands")
+        assert spec["pitch"] not in txt and "ยิ้ม" not in txt and "ผู้บรรยาย" not in txt and "no speech" in txt
+    assert spec["pitch"] not in shotbuild.build({**spec, "shots": [{"actions": ["a"]}]}, 1, 1, "product")
 
 
 def test_camera_words_go_into_the_prompt():

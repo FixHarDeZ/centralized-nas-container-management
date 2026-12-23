@@ -84,7 +84,8 @@ def test_the_prompt_carries_the_show_card_and_no_presenter_words():
     for mode in ("presenter", "hands"):
         s = {**SHOW, "shots": [{**SHOW["shots"][0], "hands": ["left = none; right = none"] * 4, "vo": "x"}]}
         other = shotbuild.build(s, 1, 1, mode, blocks=b)
-        assert b["card"] in other and b["show"] not in other and shotbuild.LOCATION in other
+        card = b["card"] if mode == "presenter" else b["card"].splitlines()[1]     # ✋: no smile / narrator lines (12-23)
+        assert card in other and b["show"] not in other and shotbuild.LOCATION in other
 
 
 def test_the_recipe_in_the_doc_is_one_the_gate_takes():
