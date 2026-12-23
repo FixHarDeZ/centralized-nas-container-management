@@ -6010,7 +6010,7 @@ def shape_gate(j, k):
     if not sc.get("flags"):
         return None
     return {"ok": True, "warn": True, "note": "ทรงอาจไม่ตรงรูปจริง — " + "; ".join(sc["flags"]).replace("the picture = ", "รูปจริง = ")
-            .replace("the shot = ", "ในคลิป = ")}
+            .replace("the shot = ", "ในคลิป = ").replace("= has it", "= มี").replace("= not there", "= หายไป")}
 
 
 def fix_reviewed(j, k):

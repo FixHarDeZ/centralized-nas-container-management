@@ -5024,7 +5024,7 @@ Mac: `python3` now = 3.14 (`~/.local/bin/python3` symlink), repo `.venv` refille
 5. **Missing parts** (`shaperead.gone`, inside `idcheck`'s shape check): parts BOTH blind outlines of the picture name and the shot's
    outlines never do → asked of the reference and of the shot tiles, 3 rounds, all must say "reference has it, the face is turned to
    the camera, the part is not there". Loose pieces, material, small parts are left out. Replay on all 26 shots on disk that have an
-   outline: cx750-white (rocker switch) flagged 4 of 4 runs, the other 25 no flag. The wording was tuned on these same shots
+   outline: cx750-white (rocker switch) flagged 3 of 3 runs of the final version, the other 25 no flag. The wording was tuned on these same shots
    (a first version had 4 false flags), so the false-alarm rate on new products is not known. ⚠ line only, never a stop. Adds model
    calls: the whole shape check takes 8-50 s (limit 150).
 6. **Ordered feature + screen** (`showrule.py`, refused at `shots`): โชว์ … / ให้เห็น … in his order (`order.show`) needs `must_show` = words copied

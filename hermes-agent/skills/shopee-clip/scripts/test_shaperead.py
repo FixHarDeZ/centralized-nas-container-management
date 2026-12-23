@@ -342,3 +342,8 @@ def test_a_failed_missing_part_question_keeps_the_older_check():
 
 def test_a_lit_screen_is_no_other_product():
     assert not sr.contradicts(row("front screen", "colour", "black screen", "blue screen"))
+
+
+def test_fix_reads_a_missing_part_in_thai():
+    j = {"shots": [{"k": 1, "idcheck": {"shape": {"flags": ["black rocker switch: the picture = has it (front face); the shot = not there"]}}}]}
+    assert "รูปจริง = มี (front face); ในคลิป = หายไป" in cj.shape_gate(j, 1)["note"]
