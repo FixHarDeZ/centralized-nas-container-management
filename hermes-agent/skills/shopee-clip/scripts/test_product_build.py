@@ -200,3 +200,24 @@ def test_a_standing_recipe_job_is_cut_hard(tmp_path, monkeypatch):
     assert pb.job_recipe("/w/pura") == pb.job_recipe("/w/pura/post") == "rc-8" and pb.job_recipe("/w/zzz") is None
     assert pb.seam({}, "rc-8") == (0.04, "") and pb.seam({"xfade": 0.25}, None) == (0.25, "") and pb.seam({}, None) == (0.25, "")
     assert "hard cut" in pb.seam({"xfade": 0.25}, "rc-8")[1]
+
+
+LONG_ASS = """[V4+ Styles]
+Style: Sub,Itim,48,&H0066D1FF,&H0066D1FF,&H00203050,&H60203050,1,0,0,0,100,100,0,0,1,5,2.5,2,50,50,465,1
+[Events]
+Dialogue: 0,0:00:00.50,0:00:04.04,Sub,,0,0,0,,ขับรถแล้วมือถือหล่นบ่อย อาจเพราะที่วางเดิมไม่แน่น
+Dialogue: 0,0:00:07.85,0:00:09.36,Sub,,0,0,0,,แปะมือเดียวจบเลยค่ะ
+"""
+
+
+def test_a_sentence_sub_is_boxed_as_the_rows_it_is_drawn_in(monkeypatch):
+    import post_presenter as pp
+    monkeypatch.setattr(pp, "product_boxes", lambda video, ref, times: ([None] * len(times), None))
+    out, rects = pb.clear_subs(LONG_ASS, ["s1.mp4"], [10.0], 0.25, "ref1.jpg", [])
+    rows = pb.dialogues(out)
+    assert rows[0][3] == ["ขับรถแล้วมือถือหล่นบ่อย", "อาจเพราะที่วางเดิมไม่แน่น"] and len(rows[1][3]) == 1
+    assert ",Sub,,0,0,0,,ขับรถ" in out                                            # stays in the band, the style's own margins
+    assert rects[0][0] >= 50 and rects[0][2] <= 670 and sum(rects[0][::2]) == 720 and rects[0][3] - rects[0][1] == 108
+    monkeypatch.setattr(pp, "product_boxes", lambda video, ref, times: ([[100, 650, 620, 900]] * len(times), None))
+    out, rects = pb.clear_subs(LONG_ASS, ["s1.mp4"], [10.0], 0.25, "ref1.jpg", [])
+    assert all(r[0] >= 60 and r[2] <= 580 and r[3] <= 660 for r in rects)          # moved: inside the safe box, off the product

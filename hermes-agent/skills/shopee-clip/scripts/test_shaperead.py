@@ -295,3 +295,50 @@ def test_a_refused_woman_leaves_the_pool_and_the_last_one_never_does(roster, mon
     assert cj.character_pool(roster, male=True)["pool"] == ["น้องคิม"]
     with pytest.raises(cj.Refused, match="no character"):
         cj.face_refused({"job": "x", "events": []}, "card")
+
+
+# ---------------------------------------------------------------- a part the shot leaves out (corsair-cx750-white 12-23)
+PSU = ["A white block with a black grille on top. The front face has a matching black grille, a black rocker switch and a socket."] * 2
+SWITCH = {"part": "black rocker switch", "where": "front face, beside the socket"}
+
+
+def eyes(missing, has="yes", tile=("full", "no")):
+    """The three questions of `gone`; `tile` = one answer, or a list with one per round."""
+    rounds = iter(tile if isinstance(tile, list) else [tile] * 9)
+
+    def ask(img, text):
+        if text.startswith("Two people"):
+            return json.dumps({"missing": missing, "differs": []})
+        if text.startswith("The picture shows ONE product. For every line: is"):
+            return json.dumps({str(n): has for n in (1, 2)})
+        if text.startswith("The tiles S1"):
+            face, there = next(rounds)
+            return json.dumps({str(n): {"tile": "S1", "face": face, "there": there} for n in (1, 2)})
+        return "a white block with a socket"
+    return ask
+
+
+@pytest.mark.parametrize("ask,hit", [
+    (eyes([SWITCH]), True), (eyes([]), False), (eyes([SWITCH], has="no"), False),
+    (eyes([SWITCH], tile=("sliver", "no")), False),                                        # cx750-hands shot 2: the face is turned away
+    (eyes([SWITCH], tile=[("full", "no"), ("full", "yes"), ("full", "no")]), False),       # one "there" of three settles it
+    (eyes([{"part": "black USB cable", "where": "beside it"}]), False),                    # a loose piece may be off camera
+    (eyes([{"part": "short nozzle", "where": "tube end"}]), False)])
+def test_a_missing_part_is_flagged_only_when_its_face_is_seen(ask, hit):
+    rows = sr.check_shot("ref", "sheet", PSU, ask)["rows"]
+    assert [(r["part"], r["kind"]) for r in rows] == ([("black rocker switch", "missing")] if hit else [])
+
+
+def test_a_failed_missing_part_question_keeps_the_older_check():
+    base = eyes([SWITCH])
+
+    def ask(img, text):
+        if text.startswith("The tiles S1"):
+            raise RuntimeError("429")
+        return base(img, text)
+    r = sr.check_shot("ref", "sheet", PSU, ask)
+    assert r["rows"] == [] and "429" in r["gone_error"]
+
+
+def test_a_lit_screen_is_no_other_product():
+    assert not sr.contradicts(row("front screen", "colour", "black screen", "blue screen"))

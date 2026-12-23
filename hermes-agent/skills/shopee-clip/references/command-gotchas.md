@@ -95,6 +95,15 @@
   - The picture shows several pieces (a twin pack, a stack of rolls): nothing goes into the prompt by itself; `photo` asks you for the outline
     of ONE piece with the same `--shape`.
   - No 🔎 line otherwise = cloth, or the read failed: go on, it never stops a job.
+  - `idcheck` also asks for parts the shot left out (`<part>: the picture = has it …; the shot = not there`): corsair-cx750-white 12-23 lost
+    its rocker switch and every older check said ok. Look at that spot yourself; really gone = `--identity drift:<part>`.
+- **What he ordered to see, and a lit screen (2026-12-23, `scripts/showrule.py`):** `shots` refuses shots.json without them.
+  - His order says โชว์ … / ให้เห็น …: `must_show`: `[{"shot": 2, "words": "<copied from that shot's actions>"}]`. The words are what the camera
+    sees, not a feature name. `idcheck` then asks vision whether it is there. `SHOW_OK=1` only when Fix dropped it.
+  - A product with a screen (watch, phone, tablet, notebook, monitor): `screen`: `"lit: <what is on it, shapes and colours, no digits>"`, from the
+    product picture or the function he wants seen; `"off: <why>"` when it should be dark. With `lit`, `black screen` / `dark screen` anywhere is
+    refused: Flow draws the words (watch-d3-mocha: no reading in the clip; pura-x-max: a phone switched off). `SCREEN_OK=1` = the title fooled
+    the rule, there is no screen.
 - **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run

@@ -291,25 +291,34 @@ def moments(events, durs, xf):
 
 
 def with_margins(ass_text, rows):
-    """rows = {row index: (MarginL, MarginR, MarginV)} -> the ass text with those Dialogue rows' margins set."""
+    """rows = {row index: (MarginL, MarginR, MarginV[, tag[, text]])} -> the ass text with those Dialogue rows set."""
     lines = ass_text.splitlines()
-    for n, (ml, mr, mv, *tag) in rows.items():
+    for n, (ml, mr, mv, *more) in rows.items():
+        tag, text = (*more, "", "")[:2]
         f = lines[n].split(",", 9)
         f[5], f[6], f[7] = str(ml), str(mr), str(mv)
-        if tag and tag[0]:
-            f[9] = tag[0] + f[9]                       # a smaller sub (subclear.shrink)
+        f[9] = tag + (text or f[9])                    # tag: a smaller sub (subclear.shrink)
         lines[n] = ",".join(f)
     return "\n".join(lines) + "\n"
 
 
 def sub_width(line):
-    """Drawn width (px) of one sub line: Itim 48 bold as post_presenter measures it; ~28 px a Thai base char
-    when Pillow is missing (nextool lines measured 25-30)."""
+    """Drawn width (px) of one sub line; ~22 px a Thai base char when Pillow is missing."""
     try:
         import post_presenter as pp
-        return pp.text_w(line) * 48 / pp.SUB_SIZE
+        return pp.drawn_w(line)
     except ImportError:
-        return 28 * sum(not unicodedata.combining(c) for c in line)
+        return 22 * sum(not unicodedata.combining(c) for c in line)
+
+
+def side_margins(ass_text):
+    """MarginL, MarginR of the Sub style (gen_vo_*: 50 / 50, not the presenter chain's 60 / 140)."""
+    m = re.search(r"^Style: Sub,(.*)$", ass_text, re.M)
+    f = m.group(1).split(",") if m else []
+    try:
+        return int(f[18]), int(f[19])
+    except (IndexError, ValueError):
+        return 50, 50
 
 
 def clear_subs(ass_text, shots, durs, xf, ref, notes):
@@ -331,22 +340,36 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes):
         for (i, _), b in zip(pts, got):
             boxes[i][seen.setdefault(i, 0)] = b
             seen[i] += 1
-    rows, rects = {}, []
+    rows, rects, (ml, mr) = {}, [], side_margins(ass_text)
     for (n, t0, t1, lines), bx in zip(events, boxes):
-        widths = [sub_width(ln) for ln in lines]
-        w, h = subclear.size(widths)
-        ch = subclear.choose(w, h, bx, None, mv=SUB_MARGINV, faceless=True)
-        if ch["how"] == "stuck":
-            ch = subclear.shrink(widths, bx, None, ch, mv=SUB_MARGINV, faceless=True)
+        drawn, kw = [r for ln in lines for r in subclear.fold(ln, subclear.W - ml - mr, sub_width)], dict(mv=SUB_MARGINV, faceless=True)
+        w, h = subclear.size([sub_width(ln) for ln in drawn])
+        ch = subclear.choose(w, h, bx, None, ml=ml, mr=mr, **kw)
+        if ch["how"] != "kept":                        # off its band: rows that fit the safe box
+            narrow = [r for ln in lines for r in subclear.fold(ln, subclear.ROOM, sub_width)]
+            widths = [sub_width(ln) for ln in narrow]
+            nw, nh = subclear.size(widths)
+            mvd = subclear.choose(nw, nh, bx, None, **kw)
+            if mvd["how"] == "stuck":
+                mvd = subclear.shrink(widths, bx, None, mvd, **kw)
+            if mvd["how"] == "moved":
+                ch, w, drawn = {**mvd, "cover0": ch["cover0"]}, nw, narrow
+            elif mvd["how"] == "kept":                 # the narrower rows clear it inside the band
+                ch, w, drawn = {**mvd, "how": "moved", "cover0": ch["cover0"]}, nw, narrow
+            else:
+                ch = {**ch, "how": "stuck"}
         rects.append([round(v) for v in ch["rect"]])
         label = f"sub {t0:.2f}-{t1:.2f} '{' / '.join(lines)[:24]}'"
         if ch["how"] == "moved":
-            rows[n] = (*subclear.margins(ch, ch.get("w", w)), subclear.SMALL_TAG if ch.get("scale") else "")
+            rows[n] = (*subclear.margins(ch, ch.get("w", w)), subclear.SMALL_TAG if ch.get("scale") else "",
+                       "\\N".join(drawn))
             notes.append(f"{label} {'shrunk to 75% and ' if ch.get('scale') else ''}moved off the product "
                          f"(covered {ch['cover0']:.0%} -> {ch['cover']:.0%}): centre x {ch['cx']:.0f}, bottom y {ch['yb']:.0f}")
         elif ch["how"] == "stuck":
             notes.append(f"{label} overlaps the product ({ch['cover0']:.0%}) and no spot is clear of it - left in "
                          "the band (a close-up the product fills)")
+        if n not in rows and drawn != lines:
+            rows[n] = (0, 0, 0, "", "\\N".join(drawn))
     return (with_margins(ass_text, rows) if rows else ass_text), rects
 
 

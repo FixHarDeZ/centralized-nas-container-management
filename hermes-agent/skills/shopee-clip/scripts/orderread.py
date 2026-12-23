@@ -11,8 +11,12 @@ link are his; the title sells "gameplay mouse" and "มีดมือ" too.
 clips, not a conflict: mode = presenter (its board goes first), twin = gameplay (clipjob.py makes the second job).
 """
 import json
+import os
 import re
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import showrule  # noqa: E402
 
 LINK_RE = re.compile(r"https?://\S*?shopee\S*?(?=ทำคลิป|\s|$)", re.I)
 IMG_RE = re.compile(r"@image:\S+|\[The user sent an image[^\]]*\]?|\[If you need a closer look[^\]]*\]?")
@@ -65,6 +69,8 @@ def read(text):
         if rx.search(t):
             out["model"] = name
             break
+    if show := showrule.asked(t):
+        out["show"] = show
     return out
 
 

@@ -24,10 +24,12 @@ and no candidate may touch one. saker-stroller 2026-12-08: the toddler's face sa
 right in the sub band, and 4 subs covered it (FLAG only, Fix shipped it).
 Pure geometry, no I/O: unit-tested in test_subclear.py.
 """
+import itertools
+
 W, H = 720, 1280
 X_LO, X_HI = 60, 580          # sub text area (safe-zones.md; the style's MarginL 60 / MarginR 140)
 Y_TOP, Y_BOT = 270, 832       # under the pill band (196-262) / the bottom-UI band starts at 832
-LINE_H = 58                   # Itim at 48 px: ascent 46 + descent 12
+LINE_H = 48                   # libass sets lines one Fontsize apart (asssize.py)
 OUTLINE = 6                   # Outline 5 + shadow
 COVER_MAX = 0.2               # overlap (see covered) a sub may have with the product and stay put
 GAIN = 0.25                   # an overlap cut by this much is worth the move
@@ -60,6 +62,24 @@ def union(boxes):
 def size(line_widths, scale=1.0):
     """Text widths of the lines (px at the render size) -> (w, h) of the drawn subtitle (at `scale` of the style size)."""
     return max(line_widths) * scale + 2 * OUTLINE, len(line_widths) * LINE_H * scale + 2 * OUTLINE
+
+
+def fold(line, room, width):
+    """One line -> the rows it is drawn in: broken at spaces only, as few rows as fit `room` px, evenly filled. gen_vo writes a whole
+    sentence as one line and libass wraps it (ugreen-n52-mount 12-23: 805 px in 620), so a box of the unbroken line is not where
+    the sub is; the burner writes these rows with \\N."""
+    words, best = line.split(" "), None
+    if width(line) <= room or len(words) > 14:
+        return [line]
+    for n in range(2, len(words) + 1):
+        for cuts in itertools.combinations(range(1, len(words)), n - 1):
+            rows = [" ".join(words[a:b]) for a, b in zip((0, *cuts), (*cuts, len(words)))]
+            wide = max(width(r) for r in rows)
+            if best is None or wide < best[0]:
+                best = (wide, rows)
+        if best[0] <= room:
+            break
+    return best[1] if best else [line]
 
 
 def rect(cx, yb, w, h):
@@ -140,6 +160,7 @@ def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
 
 # review 12-22: subs left on the held product (surface 4/4, mali 3/3, dodo 2/4); a smaller sub fits beside it more often
 SMALL = 0.75
+ROOM = X_HI - X_LO - 2 * OUTLINE     # a row that can be moved around inside the safe box
 SMALL_TAG = "{\\fscx75\\fscy75}"
 
 

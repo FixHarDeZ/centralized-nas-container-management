@@ -390,7 +390,7 @@ Text-bearing elements are the headline, callout labels and badges.
   headline text contained in the concurrent sub (or the sub in it, spaces/`\N` ignored) is refused by
   `--check` and by `autogfx.py --headline`. A headline adds a point the voice does not say, or one keyword
   the sub does not show.
-- **Compute a headline's rect before running `--check`.** `text_rect()` takes `y` as the box TOP and returns `h = lines*size*1.3 + 12`, width = longest line + 12, centred at x360 — so a face-avoid hit is nearly always the second line or those 12 px of padding, not a bad placement: drop to one line, shrink `size`, or lift `y` until `bottom < face_top`. A headline may sit inside the pill band (y186–262) **only while no pill shows at that time**, so timing it to end before the first pill is the cheapest way to buy the space above her head.
+- **Compute a headline's rect before running `--check`.** `text_rect()` takes `y` as the box TOP and returns `h = lines*size + 12`, width = longest line as libass draws it (`asssize.py`: Fontsize is the cell height, Itim draws at 0.83 em) + 12, centred at x360 — so a face-avoid hit is nearly always the second line or those 12 px of padding, not a bad placement: drop to one line, shrink `size`, or lift `y` until `bottom < face_top`. A headline may sit inside the pill band (y186–262) **only while no pill shows at that time**, so timing it to end before the first pill is the cheapest way to buy the space above her head.
 - A callout's leader LINE may not cross the sub band while a sub shows. Product parts below y≈700 (label art at the bottle base) cannot take a callout, so point at the pump or cap instead.
 
 Practical slots:

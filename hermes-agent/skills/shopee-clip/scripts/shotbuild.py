@@ -44,6 +44,7 @@ import liftrule  # noqa: E402
 import recipe  # noqa: E402
 import literule  # noqa: E402
 import showcase  # noqa: E402
+import showrule  # noqa: E402
 import toolshape  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -258,6 +259,8 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
         product.insert(0, toolshape.SHAPE_HEAD + str(spec["shape"]).strip().rstrip(".") + ".")
     if str(spec.get("size") or "").strip():
         product.append(SIZE_HEAD + str(spec["size"]).strip().rstrip(".") + ".")
+    if showrule.screen_line(spec):
+        product.append(showrule.screen_line(spec))
     if card:
         product.append(REF_GRAPHICS)
     if not ATTACHED_RE.search(" ".join(head + product)):     # presenter lines say "image … matches it": one is enough

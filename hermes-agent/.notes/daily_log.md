@@ -5018,3 +5018,23 @@ that Fix would accept; bed muted on clean clips (whisper false speech or a faile
 still in native-inputs), `status` = 0 open, then `make hermes-skills`: container suite 1265 passed, 10 skipped; heartbeat's cron
 copy updated. The new functions were called from the live dir after the sync and answer as in the replay. Not yet seen on a real job.
 Mac: `python3` now = 3.14 (`~/.local/bin/python3` symlink), repo `.venv` refilled (`make check` works again).
+
+## 2026-12-23 (3) 🛠 12-23 review proposals 5-8 (Fix: «ทำที่เหลือต่อเลย»)
+
+5. **Missing parts** (`shaperead.gone`, inside `idcheck`'s shape check): parts BOTH blind outlines of the picture name and the shot's
+   outlines never do → asked of the reference and of the shot tiles, 3 rounds, all must say "reference has it, the face is turned to
+   the camera, the part is not there". Loose pieces, material, small parts are left out. Replay on all 26 shots on disk that have an
+   outline: cx750-white (rocker switch) flagged 4 of 4 runs, the other 25 no flag. The wording was tuned on these same shots
+   (a first version had 4 false flags), so the false-alarm rate on new products is not known. ⚠ line only, never a stop. Adds model
+   calls: the whole shape check takes 8-50 s (limit 150).
+6. **Ordered feature + screen** (`showrule.py`, refused at `shots`): โชว์ … / ให้เห็น … in his order (`order.show`) needs `must_show` = words copied
+   from an action of that shot; a product with a screen needs `screen` = `lit: …` / `off: …`; with `lit`, `black/dark screen` is refused anywhere
+   and dropped from the read outline, and the prompt gets a SCREEN line. `idcheck` asks vision for the ordered thing. On the jobs since
+   12-08 (214): 17 have a screen by the rule; dark-screen words found in watch-d3-mocha (4), pura-x-max (3), surface-pro-12 (1).
+   Limit: it makes the prompt say it, Flow can still not draw it (watch shot 2 did ask for a BP graphic).
+7. **Subtitle boxes = what libass draws** (`asssize.py`): cause confirmed from the font: Fontsize is the cell height (Itim 1.2 em → 0.833), lines
+   are 48 px apart, not 58; bold adds no width. Within 4 px on rendered Itim 36/48/58 and FredokaSB 36. Headline / label boxes
+   (`graphics_layer.text_rect`) use it too. ✋/📦 subs are one long line that libass wraps: `product_build.clear_subs` now writes the rows
+   itself (`subclear.fold`), uses the style's own margins (50/50), and re-folds a moved sub to the safe box. Line splitting of 🧑 subs
+   (`text_w`, 480) is deliberately unchanged. Replay with rendering, 9 ✋ clips: every burned sub inside its box, 12-17 px spare; stuck 1 → 0.
+   `report_info`: ℹ️ line when the subs were not checked against the product (pura).

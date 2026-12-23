@@ -296,11 +296,19 @@ _FONT = None
 
 
 def text_w(s):
+    """Line-splitting measure against SUB_MAXW: it reads ~1.27x the drawn width, so lines stay short enough to read on a phone.
+    Where a subtitle really is = drawn_w."""
     global _FONT
     from PIL import ImageFont
     if _FONT is None:
         _FONT = ImageFont.truetype(os.path.join(FONTS, "Itim-Regular.ttf"), SUB_SIZE)
-    return _FONT.getlength(s) * 1.06   # Bold=1 in the style -> libass faux-bold widens ~5%
+    return _FONT.getlength(s) * 1.06
+
+
+def drawn_w(s):
+    """px the burned line takes (style = Itim 48)."""
+    import asssize
+    return asssize.width(s, os.path.join(FONTS, "Itim-Regular.ttf"), 48)
 
 
 KEEP = []                 # plan "keep_words": brand / product names a subtitle line never breaks inside
@@ -787,7 +795,7 @@ def main():
         else:
             heads[k] = pillclear.measure_faces(P(sc["video"]), sc["_T"], sc["_D"])
     starts = [s["global_start"] for s in report["scenes"]]
-    sizes = [subclear.size([text_w(ln) * 48 / SUB_SIZE for ln in e["lines"]]) for e in events]   # style = Itim 48
+    sizes = [subclear.size([drawn_w(ln) for ln in e["lines"]]) for e in events]   # style = Itim 48
     places = [subclear.choose(w, h, None, None, mv=a.sub_marginv) for w, h in sizes]
     ref = plan.get("product") or ("ref1.jpg" if os.path.exists(os.path.join(pdir, "ref1.jpg")) else None)
     pboxes = {}                    # event -> its 3 product boxes (the family face step re-places with them)
@@ -815,7 +823,7 @@ def main():
                 pboxes[i] = boxes[3 * n:3 * n + 3]
                 ch = subclear.choose(*sizes[i], pboxes[i], face, mv=a.sub_marginv)
                 if ch["how"] == "stuck":
-                    ch = subclear.shrink([text_w(ln) * 48 / SUB_SIZE for ln in events[i]["lines"]], pboxes[i], face, ch,
+                    ch = subclear.shrink([drawn_w(ln) for ln in events[i]["lines"]], pboxes[i], face, ch,
                                          mv=a.sub_marginv)
                 places[i] = ch
                 e = events[i]

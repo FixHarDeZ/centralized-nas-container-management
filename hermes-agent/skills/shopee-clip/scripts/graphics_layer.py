@@ -108,11 +108,10 @@ def ass_time(t):
 
 def text_rect(text, size, cx, top, font="Itim-Regular.ttf", fonts=FONTS):
     """Approximate pixel rect of a centred (an8) multi-line ASS text."""
-    from PIL import ImageFont
-    f = ImageFont.truetype(os.path.join(fonts, font), size)
+    import asssize
     lines = text.replace("\\N", "\n").split("\n")
-    w = max(f.getlength(l) for l in lines) + 2 * 6
-    h = len(lines) * size * 1.3 + 2 * 6
+    w = max(asssize.width(l, os.path.join(fonts, font), size) for l in lines) + 2 * 6
+    h = len(lines) * size + 2 * 6
     return (cx - w / 2, top, cx + w / 2, top + h)
 
 

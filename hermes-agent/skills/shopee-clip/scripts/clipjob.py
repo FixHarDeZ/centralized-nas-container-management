@@ -106,6 +106,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_upscale  # noqa: E402
 import hashtags  # noqa: E402
+import showrule  # noqa: E402
 import toolshape  # noqa: E402
 import turngate  # noqa: E402
 
@@ -2515,6 +2516,9 @@ def report_info(report):
     stuck = sum(1 for n in notes if "overlaps the product" in n and "left in" in n)
     if stuck:
         out.append(f"ℹ️ ซับทับสินค้า {stuck} ท่อน (ข้างและเหนือสินค้าไม่มีที่ว่าง) ดูก่อนโพสต์")
+    blind = sum(1 for n in notes if "subtitles not checked against the product" in n)
+    if blind:
+        out.append("ℹ️ หาตำแหน่งสินค้าในคลิปไม่เจอ เลยไม่ได้เช็กว่าซับทับสินค้าไหม ดูก่อนโพสต์")
     if any(n.startswith("Flow audio not checked for speech") for n in notes):
         out.append("ℹ️ เช็กเสียงพูดจาก Flow ไม่ได้ เลยปิดเสียงบรรยากาศไว้ เหลือแต่เสียงพากย์" if any("bed muted" in n for n in notes)
                    else "ℹ️ ยังไม่ได้เช็กว่ามีเสียงพูดจาก Flow ปนในคลิปไหม ฟังก่อนโพสต์")
@@ -5555,9 +5559,13 @@ def cmd_idcheck(j, k, raw):
     log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else "")
         + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}")
         + (f" shape: {'; '.join(shape['flags']) or shape['verdict']}" if shape else ""))
-    q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES)
+    q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES) + (seen := showrule.look_for({**j, "must_show": [
+        r for r in j.get("must_show") or [] if r.get("shot") == k]}))
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
            "--frame pass|flag:<…> --identity match|drift:<…>|count:<…>|presenter:<…>")
+    if seen:
+        nxt += (f" — Fix ordered to see «{j['order']['show']}»: vision does not find it = --frame flag:<what is missing>, and say so to him "
+                "with the shot")
     if px["verdict"] == "change":
         q += (" PIXEL CHECK (measured): " + "; ".join(px["flags"]) + ". Look at that part of the product in every "
               "shot tile against the reference and say whether its colour really changed.")
@@ -5616,6 +5624,14 @@ def cmd_shots(j, spec_path):
     written = dict(spec)                          # a `ring` in the read outline is not a part IU has to pose
     shape_probs, shape_note = spec_shape(j, spec)
     probs += shape_probs + particle_problems(j, spec)
+    if not os.environ.get(showrule.SHOW_OVERRIDE):
+        probs += showrule.show_problems(spec, (j.get("order") or {}).get("show"))
+    if not os.environ.get(showrule.SCREEN_OVERRIDE):
+        outline = (j.get("photo") or {}).get("shape") or {}
+        probs += showrule.screen_problems(spec, j.get("product"), outline.get("en") or ())
+        if spec.get("shape") and showrule.screen_state(spec)[0] == "lit":
+            read, spec["shape"] = spec["shape"], showrule.lit_words(spec["shape"])
+            shape_note = shape_note.replace(str(read), spec["shape"])
     slip = number_slips(j, [str(x.get("vo") or "") for x in spec.get("shots") or []])
     if slip:
         probs.append(slip)
@@ -5640,6 +5656,7 @@ def cmd_shots(j, spec_path):
     if not ks:
         raise Refused("no shot takes a new prompt: each one is submitted, in review or approved, and its shot<K>.txt "
                       "is the prompt Flow rendered (a regen Fix approves reopens that shot)")
+    j["must_show"] = [r for r in spec.get("must_show") or [] if isinstance(r, dict)]
     hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks, card=card)
     gates = {}
     for k in ks:

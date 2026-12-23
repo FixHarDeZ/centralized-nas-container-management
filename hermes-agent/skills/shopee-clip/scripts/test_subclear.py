@@ -5,13 +5,13 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import subclear as sc
 
-W2, H2 = sc.size([288, 200])                     # a 2-line sub: 300 x 128
+W2, H2 = sc.size([288, 200])                     # a 2-line sub: 300 x 108
 
 
 def test_no_product_or_a_product_clear_of_the_band_keeps_the_sub():
     assert sc.choose(W2, H2, None, None)["how"] == "kept"
     assert sc.choose(W2, H2, [60, 300, 300, 600], [250, 100, 470, 450])["how"] == "kept"      # held at the cheek
-    assert sc.size([288, 200]) == (300, 128)
+    assert sc.size([288, 200]) == (300, 108)
 
 
 def test_a_drill_at_chest_height_pushes_the_sub_aside():
@@ -141,7 +141,7 @@ def test_no_spot_off_every_face_is_stuck_and_says_so():
 
 def test_a_stuck_sub_is_tried_smaller_before_it_stays_on_the_product():
     """Review 12-22: subs left on a product held at chest height (surface 4/4, mali 3/3, dodo 2/4)."""
-    face, prod, widths = [260, 300, 460, 540], [60, 520, 460, 760], [440, 440]
+    face, prod, widths = [260, 300, 460, 540], [60, 520, 460, 770], [440, 440]
     w, h = sc.size(widths)
     stuck = sc.choose(w, h, [prod] * 3, face, mv=465)
     assert stuck["how"] == "stuck" and stuck["cover0"] > 0.4
@@ -158,3 +158,23 @@ def test_a_small_sub_that_fits_the_band_is_taken():
     stuck = {"how": "stuck", "cover0": 0.5, "cover": 0.5, "rect": (0, 0, 1, 1), "cx": 330, "yb": 815}
     ch = sc.shrink([300], [None, None, None], None, stuck, mv=465, faceless=True)
     assert ch["how"] == "moved" and ch["scale"] == sc.SMALL and ch["cover"] == 0.0
+
+
+def test_a_long_line_is_folded_at_spaces_into_even_rows():
+    """ugreen-n52-mount 12-23: one line of 805 px in a 620 px band, boxed as one row reaching x -193..833."""
+    wide = lambda s: 10 * len(s)
+    assert sc.fold("aaaa bbbb", 100, wide) == ["aaaa bbbb"]
+    assert sc.fold("aaaa bbbb cccc dddd", 100, wide) == ["aaaa bbbb", "cccc dddd"]
+    assert sc.fold("aaaa bb cc dddddddd", 120, wide) == ["aaaa bb cc", "dddddddd"]
+    assert sc.fold("a" * 30, 100, wide) == ["a" * 30]                         # Thai with no space: libass cannot break it either
+
+
+def test_libass_size_is_the_font_cell_not_the_em():
+    """Measured on rendered frames 12-23: Itim 48 = 412 px ink 413; the em-based box said 524."""
+    import os
+    import asssize
+    import post_presenter as pp
+    path = os.path.join(pp.FONTS, "Itim-Regular.ttf")
+    assert round(asssize.em_scale(path), 4) == 0.8333
+    assert abs(pp.drawn_w("ใครที่ต้องคอยเช็กความดัน") - 412) < 4 and sc.size([1, 1], 1)[1] == 2 * 48 + 12
+    assert pp.text_w("ใครที่ต้องคอยเช็กความดัน") > 480                             # the splitting measure did not move
