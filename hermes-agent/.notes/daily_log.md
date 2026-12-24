@@ -5318,3 +5318,5 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
 - **Deploy:** LIVE 2026-12-24 17:28 at `2f1d057` with (7), (8), (9): 1514 passed, 11 skipped on the NAS (4 min), 18 files updated. Live check: `offer` gives the 🧊 line for kioxia (ssd), lg-27g41wb-b (monitor), ugreen (charger) and
   the 🧊❓ line for baseus-qpow3. saker-eucalyptus-spray speaks with the Flow character's own voice: no Gemini take, no burst, nothing to re-cut.
 - **Watch:** first Gemini take after the sync (no burst, voice end where the last word ends); first real 🧊 / 🧊❓ board; first press ring.
+- **Session closed** (Fix: «ได้รับแล้ว จบงาน»): the 3D clip is received. Skills live = `2f1d057`, only notes were committed after it. NAS scratch of this session removed. Nothing waits for a sync or an answer.
+  Open offer: clips delivered 12-17 … 12-24 with a Gemini voice can be re-cut without the burst for 0 credits, when Fix names one.
