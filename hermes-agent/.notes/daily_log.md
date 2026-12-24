@@ -5294,3 +5294,13 @@ Fix: «ทำฉากจอคอมกับหัวชาร์จ GaN ไ�
 - Mac test builds: `uv run` puts Homebrew's ffmpeg (no libass, no drawtext) first in PATH; put the static one in front again inside Python.
 
 **Watch:** first real monitor / charger 🧊 board, whether photos print the port counts, edge-tts back (it is the fallback when Gemini is out of quota).
+
+## 2026-12-24 (10) 🧊 lexar-nq780 with the SSD insert (built on the Mac, not redelivered by the job); 🔎 noise burst at the end of Gemini takes
+
+Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแทรก 3d มาให้ผมด้วย».
+- **Clip:** `~/Downloads/hermes-demo/lexar-nq780-3d.mp4`, 10.07 s, insert 2.88-7.45 s, ring from the drive, −14.1 LUFS, 0 credits, 0 Gemini. The delivered clip and the job are untouched (saker-eucalyptus-spray is open,
+  so nothing was built on the NAS). The old take says the speed before the capacity and the scene shows them the other way round: the take was cut at its own pause and the two halves swapped.
+  `bed_gain` 0.3 for a whoosh in shot 2. 6000 MB/s is on no listing photo: it comes from Lexar's NQ780 product sheet (1TB row, read by IU at 16:00) and is in the clip Fix closed, so `INSERT_FACTS_OK=1`.
+- **Found, not fixed:** Gemini TTS answers with a WAV file (RIFF header + a C2PA chunk after the audio), `gen_vo_natural.py` `synth_gemini` reads it as raw s16le. The C2PA bytes become a 0.17 s noise burst at about −8 dB
+  after the last word. Same burst in 33 of the 40 newest takes on the NAS (12-17 … 12-24); at the end of the voice in the delivered lexar-nq780, and a like-sounding spot in 5 of 6 other finals sampled.
+  Proposal: when the bytes start with `RIFF`, let ffmpeg read the container (no `-f s16le`) + a test; 0 requests. Old takes: cut the last 0.17 s before `--from-take`.
