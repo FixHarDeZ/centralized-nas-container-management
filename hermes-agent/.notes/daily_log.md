@@ -5139,5 +5139,6 @@ subtitle track; one single story line still passes. 11 knows the usual garment w
 **Watch:** chip gate on the next 🤖 shot 1 (does IU get through in one try?); `SUBTITLED` on a trailer whose UI text sits at one height (false drop); the count
 seconds on the next rc-5; an ad-card ref in post; the picture question when two jobs are queued.
 
-**Deploy status:** committed and pushed, NOT synced yet (`hanze-uv35` open, both shots approved, in post). Before the sync: `git checkout -- hermes-agent/skills`
-in the NAS clone (its edits are ported; no live file changed after 10:29). Then `make hermes-skills`.
+**Deploy status:** LIVE, synced `05dd728` on 2026-12-24 ~11:41 after `hanze-uv35` was delivered (11:29), 0 open jobs before and after, no restart. Sync gate: 1333 passed,
+11 skipped. Live files = HEAD. Ported first: IU's 11:35 edit in `frame-check.md` (a corrupt frame breaks the identity sheet). Checked live: the chip gate refuses yoole
+without a chip file and prints its command; hanze's real shot 1 chip output (10:17) passes. `hanze-uv35` itself was not judged: next review.
