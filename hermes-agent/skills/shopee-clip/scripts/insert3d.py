@@ -98,11 +98,12 @@ NOT_SSD = re.compile(r"enclosure|กล่อง|ถาด|caddy|bracket|adapt[e
                      r"duplicat|cloner|เครื่องโคลน|เครื่องอ่าน|reader|steam\s*deck|handheld|เครื่องเกม|tablet|แท็บเล็ต|(?<![A-Za-z])sata(?![A-Za-z])|\brams?\b|(?<!ดี)แรม", re.I)
 HEATSINK = re.compile(r"heat\s*sink|ซิง[คก]์", re.I)
 PCIE_RE = re.compile(r"(?:pci[\s-]*e?(?:xpress)?\s*(?:gen\s*)?|gen\s*)([345])(?:\.0)?(?![\d.])", re.I)
-# USB chargers: หัวชาร์จ, or a charger / adapter whose title says GaN, wall or desktop. The noun that comes first is the product, and
+# USB chargers: หัวชาร์จ, anything with GaN and watts, or a wall / desktop charger with watts ("WiFi Adapter for Desktop" is none). The noun that comes first is the product, and
 # "แถมหัวชาร์จ" / "ไม่รวมหัวชาร์จ" is something else's box
 GAN_RE = re.compile(r"(?<![A-Za-z])gan(?![A-Za-z])", re.I)
 CHG_RE = re.compile(r"หัวชาร์จ|(?:ที่|ตัว|แท่น)ชาร์จ|(?<![A-Za-z])chargers?(?![A-Za-z])|(?<![A-Za-z])adapt[eo]r|อะแด๊?ปเตอร์", re.I)
-CHG_KIND = re.compile(r"หัวชาร์จ|(?<![A-Za-z])gan(?![A-Za-z])|(?<![A-Za-z])(?:wall|desktop)(?![A-Za-z])|ตั้งโต๊ะ", re.I)
+CHG_WORD = re.compile(r"(?:ที่|ตัว|แท่น)ชาร์จ|(?<![A-Za-z])chargers?(?![A-Za-z])", re.I)
+CHG_KIND = re.compile(r"(?<![A-Za-z])(?:wall|desktop)(?![A-Za-z])|ตั้งโต๊ะ", re.I)
 CHG_EXTRA = re.compile(r"(?:แถม|พร้อม|ฟรี|ไม่รวม|ไม่มี|ไม่แถม|ใช้กับ|รองรับ|สำหรับ|กับ|\+|&)\s*หัวชาร์จ", re.I)
 NOT_CHG = re.compile(r"wireless|ไร้สาย|(?<![A-Za-z])qi2?(?![A-Za-z])|magsafe|magnetic|แม่เหล็ก|(?<![A-Za-z])car(?![A-Za-z])|ในรถ|รถยนต์|หัวชาร์จรถ|จุดบุหรี่|(?<![A-Za-z])ev(?![A-Za-z])|"
                      r"battery\s*charger|(?:ชาร์จ|ใส่)\s*(?:แบต|ถ่าน)|สว่าน|ไขควง|makita|dewalt|ปลั๊กพ่วง|ปลั๊กราง|รางปลั๊ก|ปลั๊กไฟ|power\s*strip|(?<!\d)19(?:\.\d+)?\s*v(?![A-Za-z])", re.I)
@@ -147,8 +148,8 @@ def scene_of(title):
     if (m := SSD_RE.search(t)) and NVME_RE.search(t) and not (NOT_SSD.search(t) or CPU_WORD.search(t) or PC_RE.search(t[:m.start()])
                                                               or HEATSINK.search(t) and not sizes_gb(t)):
         return "ssd"
-    if (m := CHG_RE.search(t) or sizes_out(t) and GAN_RE.search(t)) and CHG_KIND.search(t):       # "Nexode GaN 65W" has no noun at all
-        ok = not (PSU_RE.search(t) or NOT_CHG.search(t) or CHG_EXTRA.search(t) or CHG_BEFORE.search(t[:m.start()]) or PC_RE.search(t[:m.start()]))
+    if (m := CHG_RE.search(t) or GAN_RE.search(t)) and ("หัวชาร์จ" in t or sizes_out(t) and (GAN_RE.search(t) or CHG_WORD.search(t) and CHG_KIND.search(t))):
+        ok = not (PSU_RE.search(t) or MON_RE.search(t[:m.start()]) or NOT_CHG.search(t) or CHG_EXTRA.search(t) or CHG_BEFORE.search(t[:m.start()]) or PC_RE.search(t[:m.start()]))
         if ok or "หัวชาร์จ" in t[:m.end()]:
             return "charger" if ok else None
     if (m := MON_RE.search(t)) and (MON_CUE.search(t) or inches(t) or sizes_hz(t)):
@@ -215,12 +216,13 @@ def inches(text):
 
 def port_counts(text, kind):
     """How many USB-C / USB-A ports a text names: "4 USB -C 2 USB-A", "2C1A", "USB-C x2", "USB-C 2 ช่อง", or the numbered sockets of a photo
-    ("USB-C1 … USB-C4"). A bare number behind the name is the next port's: "USB-C 2 USB-A" has two USB-A."""
+    ("USB-C1 … USB-C4"). A bare number behind the name is the next port's: "USB-C 2 USB-A" has two USB-A. "3 พอร์ต USB-C USB-A" = all of them."""
     t = re.sub(r"(?<![A-Za-z])(?:usb|pd|qc|ufcs|iphone|gen)\s*\d+(?:\.\d+)?", " ", text or "", flags=re.I)
     name, unit = rf"(?:usb|type)[\s-]*{kind}", r"(?:ports?|พอร์ต|ช่อง)"
     after = rf"(?:usb|type)[\s-]*([ca])\s*(?:[x×*]\s*([1-6])(?!\d)|\s([1-6])\s*{unit})"
     hits = [a or b for x, a, b in re.findall(after, t, re.I) if x.lower() == kind]
-    hits += re.findall(rf"(?<![A-Za-z0-9.])([1-6])\s*(?:x|×|\*|-|{unit})?\s*{name}(?![A-Za-z0-9])", re.sub(after, " ", t, flags=re.I), re.I)
+    link = r"(?:x|×|\*|-)" if re.search(rf"(?:usb|type)[\s-]*{'a' if kind == 'c' else 'c'}(?![A-Za-z])", t, re.I) else rf"(?:x|×|\*|-|{unit})"
+    hits += re.findall(rf"(?<![A-Za-z0-9.])([1-6])\s*{link}?\s*{name}(?![A-Za-z0-9])", re.sub(after, " ", t, flags=re.I), re.I)
     got = {int(n) for n in hits}
     if m := re.search(r"(?<![A-Za-z0-9.])([1-6])\s*C\s*\+?\s*([1-6])\s*A(?![A-Za-z0-9])", t):
         got.add(int(m.group("ca".index(kind) + 1)))

@@ -33,7 +33,8 @@ you give `insert.json`.
    `facts` only for what the title does not say: psu `watts, eff, modular ("full"|"semi"), fan_mm, colour`; powerbank
    `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; ssd `gb (1 TB = 1000), pcie ("4.0"), read_mbs`; monitor `hz, inch,
    panel ("IPS"|"VA")`; charger `out_w, gan (true), usb_c, usb_a (how many of each), desk (true = a desktop block), colour`; chip `model`.
-   A charger title often says only "4 พอร์ต": count the sockets on a photo, else its front is drawn blank.
+   `usb_c` / `usb_a` only when the title or a photo prints them ("4 USB-C", "2C1A", sockets marked C1 … C4), never counted by eye; without
+   them no sockets are drawn and there is no `ports` step.
    The insert opens as a **ring from the middle of the product** (`make` finds it, the clip keeps its length). `"ring_at": [x, y]` (720x1280
    frame) starts it at the finger or the port instead, `false` = a plain cut, only when Fix asks.
 4. **Render, timed to the real voice.**

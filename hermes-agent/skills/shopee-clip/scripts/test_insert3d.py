@@ -59,7 +59,9 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("CUKTECH AD653U GaN AVS 65W (สูงสุด100W) หัวชาร์จเร็ว มีจอแสดงผล for iPhone 18 PD 3.2 , QC 3.0, MiPP -24M", "charger"),
     ("CUKTECH AD1204U หัวชาร์จ 120W 4 พอร์ต เชื่อมต่อแอป Xiaomi Home รองรับ PD3.0 , PPS (รับประกัน 2 ปี)", "charger"),
     ("CUKTECH AD653 AVS 90W GaN หัวชาร์จเร็ว ชาร์จ 3 อุปกรณ์ PD 3.2 , PPS , UFCS , SCP สำหรับ iPhone 18 -24M", "charger"), ("CUKTECH TA1208 AVS Desktop Charger 120W Max PD3.2", "charger"),
-    (UGREEN, "charger"), ("หัวชาร์จ GaN 65W สำหรับ Notebook MacBook", "charger"), ("Baseus Adapter GaN5 Pro 65W", "charger"), ("CUKTECH AD653U GaN AVS 65W", "charger"), ("GAN 356 Rubik Cube", None), ("GaN Power Supply 240W", "psu"), ("Anker 65W GaN Wall Charger", "charger"),
+    (UGREEN, "charger"), ("หัวชาร์จ GaN 65W สำหรับ Notebook MacBook", "charger"), ("Baseus Adapter GaN5 Pro 65W", "charger"), ("CUKTECH AD653U GaN AVS 65W", "charger"), ("GAN 356 Rubik Cube", None), ("GaN Power Supply 240W", "psu"),
+    ("TP-Link USB WiFi Adapter for Desktop PC", None), ("DELL Desktop Monitor 24 นิ้ว IPS 100Hz with Adapter", "monitor"), ("ที่ชาร์จ USB ตั้งโต๊ะ 65W", "charger"),
+    ("LG Monitor 27 นิ้ว IPS 144Hz + GaN Adapter 65W", "monitor"), ("USB Wall Adapter", None), ("Anker 65W GaN Wall Charger", "charger"),
     ("2026 3‑In‑1 TEC Cooling Magnetic Wireless Charger Stand for iPhone, Apple Watch SE 2‑8, Airpods", None), ("หัวชาร์จในรถ GaN 65W", None), ("Car Charger GaN 100W", None),
     ("สายชาร์จ Type-C 100W ใช้กับหัวชาร์จ GaN", None), ("พัดลมตั้งโต๊ะ ชาร์จ USB แถมหัวชาร์จ", None), ("สว่านไร้สาย 21V พร้อมหัวชาร์จ", None), ("ปลั๊กพ่วง GaN 65W หัวชาร์จในตัว", None),
     ("โคมไฟ (ไม่รวมหัวชาร์จ)", None), ("แท่นชาร์จไร้สาย GaN 15W", None), ("แท่นชาร์จแบตสว่าน Makita", None), ("ที่ชาร์จถ่าน AA ตั้งโต๊ะ", None),
@@ -143,7 +145,8 @@ def test_a_monitor_is_read_off_its_title():
 
 @pytest.mark.parametrize("text,c,a", [
     (UGREEN, 4, 2), ("GaN 2C1A 65W", 2, 1), ("USB-C 2 USB-A", None, 2), ("USB-C x2 + USB-A x1", 2, 1), ("USB-C 2 ช่อง USB-A 1 ช่อง", 2, 1), ("4 USB C+2 USB A", 4, 2),
-    ("USB-C1 USB-C2 USB-C3 USB-C4 USB-A1 USB-A2", 4, 2), ("USB-C1 USB-C4", None, None), ("PD 3 USB-C", None, None), ("PD3.0 2 USB-C", 2, None), ("หัวชาร์จ 120W 4 พอร์ต", None, None)])
+    ("USB-C1 USB-C2 USB-C3 USB-C4 USB-A1 USB-A2", 4, 2), ("USB-C1 USB-C4", None, None), ("PD 3 USB-C", None, None), ("PD3.0 2 USB-C", 2, None), ("หัวชาร์จ 120W 4 พอร์ต", None, None),
+    ("หัวชาร์จ GaN 65W 3 พอร์ต USB-C USB-A", None, None), ("หัวชาร์จ 45W 2 พอร์ต USB-C", 2, None), ("2 พอร์ต USB-C + 1 พอร์ต USB-A", None, None), ("2 USB-C + 1 USB-A", 2, 1)])
 def test_ports_a_charger_names(text, c, a):
     assert (i3.port_count(text, "c"), i3.port_count(text, "a")) == (c, a)
 
