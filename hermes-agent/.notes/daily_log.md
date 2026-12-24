@@ -5202,3 +5202,18 @@ an LED driver get no scene. `offer` over 387 jobs + 463 listing titles: 14 jobs 
 
 **Watch:** first real 🧊 board (does IU paste the line, keep the two phrases short, drop it when Fix says no); render time next to other jobs; `INSERT_OK` used
 without a word to Fix.
+
+**Deploy:** pushed `93dfaed5` + `e6feb728`, synced 14:29 (`synced at e6feb72`, 0 open jobs). Live check from `/opt/data/skills`: `offer next-cpu-i5-12400f` = chip 6 cores /
+12 threads / L3 18 MB, ready; a fresh power bank `make` = `done`, 95 frames, under 3 min, sheet looked at. NAS scratch `o56demo` deleted.
+
+## 2026-12-24 (5) 🔎 Can the `cinetic` skill help the Shopee clips? (question from Fix, nothing built)
+
+github.com/Leonxlnx/cinetic (MIT, v3): two skills that make an agent write software launch films in code (1920×1080 60 fps by default, free code per film).
+- **Do not install it as a skill:** it wants IU to write free code per film (our rule: never), ~280 KB of docs against full doc budgets, a brand-logo kit against our
+  no-logo rule. No Flow, Thai, voiceover or Shopee part.
+- **`tempo.py` (dull seconds) tried on the 12 newest finals:** 0 quiet stretches in all 12, least motion in the first 2 s = bibistori-b8 8 %. Nothing to gain.
+- **`lettering.py`** shapes Thai without an error, but we already have titles; it adds skia + uharfbuzz to the image. Skip.
+- **`fx.py` transitions tried on ryzen-5500x3d-hands** (`~/Downloads/hermes-demo/transition-test-4-ways.mp4`, 0.5 s, 1-4 ms a frame): the ring (`Front`) that opens
+  from the point the finger touches into the 3D insert is clearly better than today's hard cut; pixel is fine; split looks like a slide show.
+- **Proposed, NOT built, waiting for Fix:** (1) ring transition into the 3D insert, ported to numpy (no OpenCV in the container), MIT notice kept, start point = the
+  fingertip or the middle of the product; (2) the same ring for the "one press → result" seam in other product clips, only after (1) looks right in real clips.
