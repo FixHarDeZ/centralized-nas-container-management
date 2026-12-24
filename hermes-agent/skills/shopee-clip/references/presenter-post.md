@@ -11,7 +11,7 @@ Demo (Giffarine raw scenes, which still carry Flow's own text because it was a t
 uv run --with faster-whisper --with numpy --with pillow --with pythainlp \
     python <skill>/scripts/post_presenter.py plan.json [--workdir DIR] [--sheet]
 ```
-🧊 CPU / power supply / power bank: run it once, then `insert3d.py make`, then again on `plan_3d.json` (`insert3d.md`).
+🧊 CPU / power supply / power bank / M.2 SSD: run it once, then `insert3d.py make`, then again on `plan_3d.json` (`insert3d.md`).
 The plan schema is in the docstring: scenes[{video, prompt|script, pills}], xfade, seam_whoosh,
 model, trim. The script text comes from the prompt's `Audio (Thai voiceover): "..."` line.
 Outputs: `subs.ass`, `pills.txt`, `out.mp4` (mastered, FB-safe High/yuv420p, faststart),

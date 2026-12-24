@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A 5-6 s 3D look inside the product, cut into the finished review clip (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»).
 
-Three fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`. 0 credits: headless Chrome in this
+Four fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe). 0 credits: headless Chrome in this
 container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
 
   python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line (🧊❓ = a number is
@@ -90,6 +90,14 @@ NOT_PSU = re.compile(r"เคสคอม|\bcase\b|tester|เครื่อง�
                      r"switching|สวิตชิ่ง|\b(?:12|24|5)\s*v\b", re.I)
 PSU_RE = re.compile(r"power\s*supply|พาวเวอร์\s*ซัพ?พลาย|เพาเวอร์\s*ซัพ?พลาย|\bpsu\b", re.I)
 PB_RE = re.compile(r"power\s*bank|(?:พา|เพา)วเวอร์\s*แบงค?์?ก?์?|แบต(?:เตอรี่)?\s*สำรอง", re.I)
+# M.2 NVMe drives only: a 2.5" SATA drive is another object. The noun that comes first is the product: "Notebook … SSD 512GB" is a notebook,
+# "SSD 1TB สำหรับ Notebook / with Heatsink" is a drive. No \b: Thai glued to the word counts as a letter in Python
+SSD_RE = re.compile(r"(?<![A-Za-z0-9])SSD(?![A-Za-z])|เอสเอสดี|solid\s*state", re.I)
+NVME_RE = re.compile(r"nvme|pci[\s-]*e|gen\s*[345](?!\d)", re.I)
+NOT_SSD = re.compile(r"enclosure|กล่อง|ถาด|caddy|bracket|adapt[eo]r|อะแด๊?ปเตอร์|ตัวแปลง|การ์ดแปลง|convert|\bdock|ด็อก|\bhub\b|ฮับ|external|ภายนอก|พกพา|portable|"
+                     r"duplicat|cloner|เครื่องโคลน|เครื่องอ่าน|reader|steam\s*deck|handheld|เครื่องเกม|tablet|แท็บเล็ต|(?<![A-Za-z])sata(?![A-Za-z])|\brams?\b|(?<!ดี)แรม", re.I)
+HEATSINK = re.compile(r"heat\s*sink|ซิง[คก]์", re.I)
+PCIE_RE = re.compile(r"(?:pci[\s-]*e?(?:xpress)?\s*(?:gen\s*)?|gen\s*)([345])(?:\.0)?(?![\d.])", re.I)
 EFF_RE = re.compile(r"80\s*(?:\+|plus)\s*(titanium|platinum|gold|silver|bronze|white)?|(cybenetics)\s+(titanium|platinum|gold|silver|bronze)", re.I)
 MODULAR = ((re.compile(r"(?:fully?|100\s*%)[\s-]*modular|ถอดสายได้(?:ทุกเส้น|ทั้งหมด)|\bFM\b", re.I), "full"),
            (re.compile(r"semi[\s-]*modular|กึ่งโมดูลาร์|ถอดสายได้บางเส้น", re.I), "semi"))
@@ -101,8 +109,10 @@ COLOURS = ((r"\bwhite\b|ขาว", "white"), (r"\bblack\b|ดำ", "black"), (r
 # step order of each scene; "need" = facts without which there is no insert
 SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
           "psu": {"need": ("watts",), "steps": ("power", "badge")},
-          "powerbank": {"need": ("mah",), "steps": ("power", "ports")}}
-THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue"}
+          "powerbank": {"need": ("mah",), "steps": ("power", "ports")},
+          "ssd": {"need": ("gb",), "steps": ("fill", "read")}}
+THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue"}
+FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD"
 
 
 class Stop(Exception):
@@ -113,6 +123,9 @@ def scene_of(title):
     t = title or ""
     if PB_RE.search(t):
         return None if NOT_BANK.search(t) else "powerbank"
+    if (m := SSD_RE.search(t)) and NVME_RE.search(t) and not (NOT_SSD.search(t) or CPU_WORD.search(t) or PC_RE.search(t[:m.start()])
+                                                              or HEATSINK.search(t) and not sizes_gb(t)):
+        return "ssd"
     if PC_RE.search(t):
         return None
     if PSU_RE.search(t):
@@ -141,6 +154,16 @@ def sizes(text, unit):
     return out
 
 
+def sizes_gb(text):
+    """Drive sizes in GB, 1 TB = 1000: "512GB/1TB" is two. "6Gb/s" is a speed."""
+    end = r"(?!\s*(?:/\s*s|ps)(?![A-Za-z]))"
+    return sizes(text, "gb" + end) | {1000 * n for n in sizes(text, "tb(?!w)" + end)}
+
+
+def size_text(gb):
+    return f"{gb // 1000} TB" if gb >= 1000 and gb % 1000 == 0 else f"{gb} GB"
+
+
 def facts_from(scene, text):
     """What the title says outright. A listing with two sizes (10000 / 20000 mAh) names none: IU writes the one that is sold."""
     colour = next((c for pat, c in COLOURS if re.search(pat, text, re.I)), "")
@@ -152,6 +175,9 @@ def facts_from(scene, text):
                "modular": next((v for pat, v in MODULAR if pat.search(text)), "")}
         fan = set(FAN_RE.findall(text))
         return {**out, "fan_mm": int(fan.pop()) if len(fan) == 1 else None}
+    if scene == "ssd":
+        gb, gen = sizes_gb(text), set(PCIE_RE.findall(text))
+        return {"gb": int(min(gb)) if len(gb) == 1 else None, "pcie": f"{gen.pop()}.0" if len(gen) == 1 else "", "read_mbs": None}
     mah = sizes(text, "mah")
     return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
 
@@ -167,6 +193,8 @@ def board_line(scene, facts, mode):
         what += f" → แคชซ้อนเพิ่มอีกชั้น รวม {c['l3']} MB" if c["base_l3"] else f" → แคช L3 {c['l3']} MB"
     elif scene == "psu":
         what = f"เปิดฝาพาวเวอร์ซัพพลายดูข้างใน → จ่ายไฟ {facts['watts']}W" + (f" → {facts['eff']}" if facts.get("eff") else "")
+    elif scene == "ssd":
+        what = f"ลอกสติกเกอร์ SSD ดูข้างใน → ชิปเก็บข้อมูลติดไฟจนเต็ม {size_text(facts['gb'])}" + (f" → ส่งข้อมูลผ่าน PCIe {facts['pcie']}" if facts.get("pcie") else "")
     else:
         what = f"เปิดฝาพาวเวอร์แบงค์ดูข้างใน → ไฟเติมจนเต็ม {facts['mah']:,} mAh" + (" → ช่องจ่ายไฟ" if facts.get("ports") else "")
     how = "ทับภาพช่วงที่พูดเรื่องข้างใน ความยาวคลิปเท่าเดิม" if mode == "presenter" else "คลิปยาวขึ้นจากช็อตรวม ~6 วิ"
@@ -175,15 +203,16 @@ def board_line(scene, facts, mode):
 
 BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip gets an insert: a promise deliver holds it to
 ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could get one, a number is missing: Fix decides, nothing is promised
-ASKS = {"mah": ("mah", "ความจุ", "mAh", 1000), "watts": ("w(?:atts?)?", "กำลังไฟ", "วัตต์", 200)}
+ASKS = {"gb": (None, "ความจุ", "GB / TB", 100), "mah": ("mah", "ความจุ", "mAh", 1000), "watts": ("w(?:atts?)?", "กำลังไฟ", "วัตต์", 200)}
 
 
 def ask_line(lack, text):
     """What Fix reads when the scene fits and its number is not on the listing (Fix 2026-12-24 «ทำ 1,2»: he hears of it every time)."""
     unit, what, name, least = ASKS[lack]
-    seen = sorted(sizes(text, unit))
+    seen = sorted(sizes(text, unit) if unit else sizes_gb(text))
     if len(seen) > 1 and seen[0] >= least:
-        why = f"ลิสติ้งมีหลายขนาด ({' / '.join(f'{n:,.0f}' for n in seen)} {name}) คลิปนี้ขายรุ่นไหน"
+        many = " / ".join(f"{n:,.0f}" for n in seen) + f" {name}" if unit else " / ".join(size_text(int(n)) for n in seen)
+        why = f"ลิสติ้งมีหลายขนาด ({many}) คลิปนี้ขายรุ่นไหน"
     else:
         why = f"ลิสติ้งบอก{what} ({name}) ไม่ชัด รุ่นที่ขายเท่าไหร่"
     return f"🧊❓ ใส่ท่อน 3D ดูข้างในได้ (ภาพจำลอง 0 เครดิต) แต่{why}: ส่งเลขมา = ใส่ให้ · ไม่ส่ง = ทำคลิปแบบไม่มี 3D"
@@ -216,6 +245,12 @@ def claims(scene, facts):
             out.append((f"{facts['modular']} modular", lambda t: any(v == facts["modular"] and p.search(t) for p, v in MODULAR)))
         if facts.get("fan_mm"):
             out.append((f"พัดลม {facts['fan_mm']} มม.", lambda t: str(facts["fan_mm"]) in FAN_RE.findall(t)))
+    if scene == "ssd":
+        out.append((size_text(facts["gb"]), lambda t: facts["gb"] in sizes_gb(t)))
+        if facts.get("pcie"):
+            out.append((f"PCIe {facts['pcie']}", lambda t: facts["pcie"][0] in PCIE_RE.findall(t)))
+        if facts.get("read_mbs"):
+            out.append((f"{facts['read_mbs']} MB/s", lambda t: facts["read_mbs"] in sizes(t, r"mb\s*(?:/|p)\s*s")))
     if scene == "powerbank":
         out.append((f"{facts['mah']} mAh", spec("MAH", facts["mah"])))
         for name, w in facts.get("ports") or []:
@@ -229,7 +264,8 @@ def claims(scene, facts):
 
 
 def shape_problem(scene, facts):
-    known = {"chip": {"model"}, "psu": {"watts", "eff", "modular", "fan_mm", "colour"}, "powerbank": {"mah", "ports", "wireless_w", "colour"}}[scene]
+    known = {"chip": {"model"}, "psu": {"watts", "eff", "modular", "fan_mm", "colour"}, "powerbank": {"mah", "ports", "wireless_w", "colour"},
+             "ssd": {"gb", "pcie", "read_mbs"}}[scene]
     if odd := set(facts) - known:
         return f"facts {', '.join(sorted(odd))} are not read by the {scene} scene (it knows {', '.join(sorted(known))})"
     if lack := missing(scene, facts):
@@ -238,6 +274,9 @@ def shape_problem(scene, facts):
         return f"{facts['model']} is not in insert3d.py CPUS: no insert for it (its layout and cache are not known here)"
     if scene == "psu" and facts.get("modular") not in (None, "", "full", "semi"):
         return "facts.modular is \"full\", \"semi\" or \"\""
+    if scene == "ssd" and (not isinstance(facts["gb"], int) or not 100 <= facts["gb"] <= 16000 or facts.get("pcie") not in (None, "", "3.0", "4.0", "5.0")
+                           or facts.get("read_mbs") and not (isinstance(facts["read_mbs"], int) and 500 <= facts["read_mbs"] <= 16000)):
+        return "facts: gb = a whole number (1 TB = 1000), pcie = \"3.0\" | \"4.0\" | \"5.0\", read_mbs = the read speed the listing prints (MB/s)"
     if scene == "powerbank":
         ports = facts.get("ports") or []
         if len(ports) > 3 or any(len(p) != 2 or p[0] not in ("USB-C", "USB-A", "Lightning") for p in ports):
@@ -277,7 +316,8 @@ def step_times(steps, phrases):
 def scene_steps(scene, facts):
     """The steps this product's scene has: only an X3D part has a slab to stack, a badge needs a rating, ports need ports."""
     c = CPUS.get(facts.get("model") or "", {})
-    have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w")}
+    have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w"),
+            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs")}
     return [s for s in SCENES[scene]["steps"] if have[s]]
 
 
@@ -285,7 +325,7 @@ def window(scene, facts, steps, phrases):
     """-> (t0, t1, beats) on the clock of `phrases` [(start, end)]; the insert opens before its first step and ends after its last
     phrase, so a cut never lands in a word."""
     want = scene_steps(scene, facts)
-    optional = {"badge", "ports"}
+    optional = {"badge", "ports", "read"}
     got = [s for s in want if s in steps]
     if lack := [s for s in want if s not in steps and s not in optional]:
         raise Stop(f"steps.{lack[0]} is missing: the {scene} scene of this product has {', '.join(want)}")
@@ -371,6 +411,9 @@ def texts_of(scene, facts):
         return [f"จ่ายไฟรวม {facts['watts']}W"] + ([facts["eff"]] if facts.get("eff") else []) + \
             ([f"พัดลม {facts['fan_mm']} มม."] if facts.get("fan_mm") else []) + \
             ({"full": ["ถอดสายได้ทุกเส้น"], "semi": ["ถอดสายได้บางเส้น"]}.get(facts.get("modular"), []))
+    if scene == "ssd":
+        return [f"ความจุ {size_text(facts['gb'])}"] + ([f"PCIe {facts['pcie']}"] if facts.get("pcie") else []) + \
+            ([f"อ่านข้อมูลสูงสุด {facts['read_mbs']:,} MB/s"] if facts.get("read_mbs") else [])
     return [f"ความจุ {facts['mah']:,} mAh"] + [f"{n} {w}W" if w else n for n, w in facts.get("ports") or []] + \
         ([f"ไร้สาย {facts['wireless_w']}W"] if facts.get("wireless_w") else [])
 
@@ -471,7 +514,7 @@ def mux(d, spec):
         "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,"
         "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp])
     beats, dur = spec["beats"], spec["dur"]
-    hit = beats["stack"] + 0.5 if "stack" in beats else beats.get("cache", beats.get("power", 1.0))
+    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill") if b in beats), 1.0)
     fx = os.path.join(GP, "assets", "sfx")
     sh(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(fx, "whoosh.wav"), "-i", os.path.join(fx, "impact.wav"), "-filter_complex",
         f"[0:a]aformat=channel_layouts=stereo,volume=0.5,adelay=150:all=1[a];[1:a]aformat=channel_layouts=stereo,volume=0.55,adelay={int(hit * 1000)}:all=1[b];"
@@ -627,7 +670,7 @@ def make(plan_path, ins_path, wait_s=150):
     texts, photos = sources(j, base)
     kind = ins.get("scene_name") or next((s for t in texts if (s := scene_of(t))), None)
     if kind not in SCENES:
-        raise Stop("no 3D scene fits this product (a CPU of the table, a power supply, a power bank)")
+        raise Stop(f"no 3D scene fits this product ({FITS})")
     facts = {k: v for k, v in {**facts_from(kind, " ".join(texts[:2])), **(ins.get("facts") or {})}.items() if v not in (None, "", [])}
     if not os.environ.get("INSERT_FACTS_OK"):
         check_facts(kind, facts, texts, photos, ocr_cached(base))

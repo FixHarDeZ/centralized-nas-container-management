@@ -5255,3 +5255,23 @@ Fix: «ใส่วงแหวนกับคลิปอื่นช่วง�
 - **Not done:** 🧑 clips. Her face would stand still outside the ring for half a second while she talks.
 
 **Watch:** first real ring note, a wrong moment (IU must look at `ring.jpg`), build time when the vision service is slow (cap ~80 s).
+
+## 2026-12-24 (8) 🛠 The board asks for a missing number; an SSD scene; which 3D scenes are worth preparing
+
+Fix: «ทำ 1,2 แสดงว่า 3d ต้องทำเตรียมไว้ใช่ไหม … ดูจางานทั้งหมดผมแล้วเช็คให้หน่อยว่าต้องทำ 3d อะไรเตรียมไว้บ้าง». Yes: scenes are templates made once, each clip renders its own numbers.
+
+- **Question line `🧊❓`:** scene fits, number not in the title (or two sizes) = `board` refuses until IU read it off a photo (`insert3d.py offer JOB --fact mah=20000`
+  → 🧊 line) or pasted `ask_line`, which tells Fix what is missing. The job never waits; no answer = no insert. deliver does not count 🧊❓ as a promise. A bare number from Fix: `INSERT_FACTS_OK=1`.
+- **Found by running the matcher over all jobs:** cm-mwe-gold-v4-1000 got no insert (shop wrote "Cooler moster"), ugreen-qi2-powerbank neither ("ไร้สายชาร์จ" read as a cable),
+  yoobao-pd12 "1/20000mah" would have promised 20,000. All three fixed; `sizes()` reads "N/N unit" and ranges.
+- **`ssd` scene** (`ssd.js`): sticker peels off, memory fills up to the capacity, data runs to the gold contacts (PCIe generation from the title). M.2 NVMe only, not 2.5" SATA,
+  not HDD, enclosures, heat sinks, notebooks. One memory block, no chip count, no DRAM drawn (not on listings). Read speed only when a listing photo prints it (`read_mbs`).
+- **Checked:** matcher old vs new over 5,384 lines of Fix's messages + job names: only the wanted ones changed. 🧑 KIOXIA built whole on the NAS from a copy (sample
+  `~/Downloads/hermes-demo/3d-insert-ssd-kioxia.mp4`), ✋ mechanics on faucet footage on the Mac; frames looked at, no flags. 0 Gemini.
+- **My mistake:** the 🧑 test build closed Flow's Chrome at 16:19 while IU was attaching pictures for lexar-nq780 shot 2 (nothing submitted, 0 credits). IU restarted it and
+  attached them again, 2-4 min lost. Now a gotcha in the review skill.
+- **Survey, 388 jobs, 297 not gameplay** (all / since 12-14): cordless screwdrivers, wrenches, drills 8 / 1 · monitors 8 / 8 · PC sets 8 / 8 · power bank 8 / 6 (have) · notebooks 5 / 5 ·
+  GaN chargers 5 / 1 · CPU 4 / 4 (have) · HDD 4 / 2 · PSU 3 / 3 (have) · SSD 3 / 3 (M.2 2: have now, SATA 1) · shaver 3 / 3 · earbuds 3 / 0.
+  Recommended next: monitor (Hz and panel in every title), then charger (reuses the power bank ports), then cordless tool. Not built, Fix picks.
+
+**Watch:** first real 🧊❓ and whether Fix answers it, first SSD insert, false 🧊❓ on odd titles.

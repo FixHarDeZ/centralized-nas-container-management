@@ -31,6 +31,14 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("พาวเวอร์ซัพพลาย (Power Supply) รุ่น Cooler moster POWER SUPPLY MWE Gold V4 1000 FM BL W/EU cord", "psu"),       # the shop's spelling
     ("UGREEN Qi2 15W +PD20W 10000mAh แม่เหล็กไร้สายชาร์จเร็ว 2-in-1 15W ไร้สายชาร์จ 20w ชาร์จ Power Bank สําหรับ iPhone 17", "powerbank"),   # ไร้สาย + ชาร์จ is no cable
     ("สายชาร์จ Type-C สำหรับ Power Bank", None),
+    ("LEXAR 1 TB SSD M.2 PCIe 4.0 NQ780 NVMe M.2 2280 - A0171452", "ssd"), ("KIOXIA 1 TB SSD M.2 PCIe 4.0 (LSF10Z001TG8) NVMe M.2 2280 - A0178222", "ssd"),
+    ("SSDแท้ NVMe 500GB Gen4 สำหรับ Notebook และ PC", "ssd"), ("WD_BLACK SN850X 2TB NVMe SSD with Heatsink for PS5", "ssd"),
+    ("SSD M.2 NVMe Gen4 ความเร็วสูง ประกัน 5 ปี", "ssd"),                                          # no size: the board asks
+    ("HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", None), ("SSD M.2 SATA 512GB", None),               # another object
+    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", None), ("Samsung T7 External SSD 1TB NVMe", None),
+    ("กล่องใส่ SSD M.2 NVMe USB 3.2 Gen 2 10Gbps", None), ("M.2 SSD Heatsink ฮีทซิงค์ NVMe 2280", None), ("ฮีทซิงค์ SSD M.2 NVMe", None),
+    ("ACER Notebook Aspire Lite 14 SSD 512GB PCIe NVMe", None), ("ASUS Vivobook 15 Core i5-13420H SSD 512GB NVMe", None),
+    ("Lenovo IdeaPad RAM 16GB SSD 512GB NVMe", None), ("Adapter PCIe to M.2 NVMe SSD", None),
     ("[CCC] AUKEY PB-Y92 Swivel Mini พาวเวอร์แบงค์ 20000mAh 35W Powerbank ชาร์จเร็ว สาย USB-C ในตัว 2 เส้น Digital Display", "powerbank"),
     ("ประกัน1ปี (CCC)Yoobao PD12 PD22.5W 1/20000mah มีสายในตัว2สายC-L 3.0 Powerbank พาวเวอร์แบงค์ แบตสำรอง", "powerbank"),
     ("NEXT CPU AMD AM4 RYZEN 5 5500X3D (NEXT) - A0182468", "chip"),
@@ -66,6 +74,40 @@ def test_two_sizes_name_none(title, fact):
     o = i3.offer(title, "product")
     assert (o["facts"].get("mah") or o["facts"].get("watts")) == fact and o["ready"] == bool(fact)
     assert fact or "ส่งเลขมา" in o["ask_line"]
+
+
+def test_an_ssd_is_read_off_its_title():
+    o = i3.offer("LEXAR 1 TB SSD M.2 PCIe 4.0 NQ780 NVMe M.2 2280 - A0171452", "hands", "LEXAR 1TB SSD NQ780")
+    assert o["facts"] == {"gb": 1000, "pcie": "4.0", "read_mbs": None} and "1 TB" in o["board_line"] and "PCIe 4.0" in o["board_line"]
+    f = lambda t: i3.facts_from("ssd", t)
+    assert f("SSD NVMe 512GB Gen4x4 6Gb/s 600TBW")["gb"] == 512 and f("SSD NVMe Gen4x4")["pcie"] == "4.0"
+    assert f("SSD NVMe PCIe 4.0 (PCIe 3.0)")["pcie"] == "" and f("SSD NVMe 1TB 5000MB/s")["gb"] == 1000
+    two = i3.offer("SSD M.2 NVMe 512GB/1TB", "hands")
+    assert two["missing"] == ["gb"] and "512 GB / 1 TB" in two["ask_line"]
+    assert "ไม่ชัด" in i3.offer("SSD M.2 NVMe Gen4", "hands")["ask_line"]
+
+
+def test_an_ssd_speed_is_on_screen_only_when_the_listing_prints_it():
+    title, facts = "LEXAR 1 TB SSD M.2 PCIe 4.0 NQ780 NVMe", {"gb": 1000, "pcie": "4.0", "read_mbs": 6000}
+    with pytest.raises(i3.Stop, match="6000 MB/s"):
+        i3.check_facts("ssd", facts, [title], ["img1.jpg"], lambda p: "NQ780 up to 5000MB/s 6000")
+    i3.check_facts("ssd", facts, [title], ["img1.jpg"], lambda p: "up to 6,000 MB/s read")
+    assert "อ่านข้อมูลสูงสุด 6,000 MB/s" in i3.texts_of("ssd", facts) and i3.texts_of("ssd", {"gb": 512}) == ["ความจุ 512 GB"]
+    for bad in ({"gb": 1.5}, {"gb": 1000, "pcie": "4"}, {"gb": 1000, "read_mbs": 60000}, {"gb": 1000, "dram": 1}):
+        assert i3.shape_problem("ssd", bad)
+    assert i3.scene_steps("ssd", {"gb": 1000}) == ["fill"] and i3.scene_steps("ssd", facts) == ["fill", "read"]
+    t0, t1, beats = i3.window("ssd", facts, {"fill": 2}, TALK)                    # the run to the contacts may be left out
+    assert list(beats) == ["fill"] and i3.scene_spec("ssd", facts, beats, t0, t1 - t0, 30)["template"] == "ssd"
+
+
+def test_every_scene_is_wired():
+    facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}}
+    assert set(facts) == set(i3.SCENES)
+    for scene, f in facts.items():
+        assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
+        assert i3.scene_spec(scene, f, {}, 0, 5, 30)["theme"] in ("red", "blue", "green")
+        for need in i3.SCENES[scene]["need"]:
+            assert scene == "chip" or i3.ask_line(need, "")
 
 
 def test_offer_takes_the_number_iu_found_or_fix_gave(tmp_path, monkeypatch, capsys):
@@ -134,7 +176,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

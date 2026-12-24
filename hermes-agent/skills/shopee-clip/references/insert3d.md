@@ -1,8 +1,8 @@
 # 🧊 3D insert: 5-6 s inside the product, in the middle of a review clip
 
 Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย». For products whose selling point is inside, where no camera can go: a **CPU**
-(the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**. 0 credits, 0 Gemini requests beyond the clip's own voice,
-drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the three scenes are fixed,
+(the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**, an **M.2 NVMe SSD** (not a 2.5" SATA one). 0 credits, 0 Gemini requests beyond the clip's own voice,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the four scenes are fixed,
 you give `insert.json`.
 
 | scene | what it shows | steps |
@@ -10,6 +10,7 @@ you give `insert.json`.
 | `chip` | lid off, cores light up, the extra cache drops on (X3D only), cache total counts up | `core`, `stack` (X3D only), `cache` |
 | `psu` | cover off, fan and power path, watts count up, 80 PLUS badge | `power`, `badge` (when `eff` is known) |
 | `powerbank` | shell off, cells fill up, mAh counts up, ports light up | `power`, `ports` (when `ports` is given) |
+| `ssd` | sticker peels off, memory fills up, capacity counts up, data runs to the gold contacts | `fill`, `read` (when `pcie` or `read_mbs` is known) |
 
 ## Order of work
 1. **Board.** `clipjob.py board JOB --check` returns `insert3d` when the product fits, and refuses a board without its line. Paste
@@ -26,7 +27,7 @@ you give `insert.json`.
    `{"after_shot": 1, "steps": {"core": 2, "stack": 3, "cache": [3, 1.1]}}`. A step = the 0-based phrase it starts with, or
    `[phrase, seconds into it]` when two steps share a phrase: put `cache` where the total is said. 🧑: `"scene": 1` for `after_shot`.
    `facts` only for what the title does not say: psu `watts, eff, modular ("full"|"semi"), fan_mm, colour`; powerbank
-   `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; chip `model`.
+   `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; ssd `gb (1 TB = 1000), pcie ("4.0"), read_mbs`; chip `model`.
    The insert opens as a **ring from the middle of the product** (`make` finds it, the clip keeps its length). `"ring_at": [x, y]` (720x1280
    frame) starts it at the finger or the port instead, `false` = a plain cut, only when Fix asks.
 4. **Render, timed to the real voice.**
@@ -46,7 +47,8 @@ over her own voice, the clip keeps its length.
   take it out of `facts`. A CPU comes from the table; a model that is not there gets no insert (add it with a source, never from
   memory; 9800X3D is left out on purpose, its cache lies under the cores). A fan, torch, pouch or PC case that only names a power bank /
   supply gets none.
-- The label `ภาพจำลองภายใน` is always on. No brand logo, no FPS or speed claim, no "real cutaway" in caption or voice.
+- The label `ภาพจำลองภายใน` is always on. No brand logo, no FPS or speed claim (one exception: an
+  SSD's `read_mbs`, the exact number a listing photo prints, never one from the web), no "real cutaway" in caption or voice.
 - **Another voice take, another cut of the shots or other `gap_after` values = `make` again**, `product_build.py` refuses the old one.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).

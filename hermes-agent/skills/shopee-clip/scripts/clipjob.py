@@ -4427,7 +4427,7 @@ def insert_offer(j):
 
 
 def insert_board_check(j):
-    """A CPU / power supply / power bank clip carries the 5-6 s 3D insert (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»), and
+    """A CPU / power supply / power bank / M.2 SSD clip carries the 5-6 s 3D insert (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»), and
     the board says so (🧊 line) before he approves the length. -> the offer for the check's output, or None."""
     import insert3d
     path = os.path.join(j["workdir"], "board.txt")
@@ -4440,8 +4440,7 @@ def insert_board_check(j):
     if os.environ.get("INSERT_OK"):
         return o
     if (said or asks) and not o:
-        raise Refused(f"{path} speaks of a 3D insert (🧊), and no scene fits this product (a CPU of insert3d.py's table, a power supply, a power "
-                      "bank): take the line out")
+        raise Refused(f"{path} speaks of a 3D insert (🧊), and no scene fits this product ({insert3d.FITS}): take the line out")
     if o and o["ready"] and not said:
         raise Refused(f"{path}: this product gets the 5-6 s 3D insert, add this line under ✂️ ตัดต่อ and plan 2 พากย์ phrases about the inside "
                       f"(references/insert3d.md): {o['board_line']}  (INSERT_OK=1 only when Fix wants this clip without it)")

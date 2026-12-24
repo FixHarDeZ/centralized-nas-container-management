@@ -76,6 +76,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - macOS has no `timeout`; `cut` dies on Thai bytes (`LC_ALL=C cut` or none); `rtk` may hide `git diff`
   output → `rtk proxy git diff`.
 - Commit messages: no Co-Authored-By trailer (nas-rails hook refuses the commit).
+- A test build on the NAS (`post_presenter.py` / `product_build.py` / `build_v5.py`) closes Flow's Chrome, scratch copy or not. A shot IU is still
+  preparing (before `reserve`) does not hold it open: 12-24 a test closed it under lexar-nq780. While a job is open, build on the Mac
+  (an ffmpeg with libass: `uv run --with imageio-ffmpeg`), only `insert3d.py make` on the NAS.
 - Size claims: the cm figure is an estimate (Haar face ≈15 cm, depth); call a product N× too big only when its
   real size is known (listing title/infographic), else say "visibly oversized".
 - Never `make hermes-skills` (sync) or restart while a job is open; `--pull` is always safe.
