@@ -5156,7 +5156,7 @@ found 1 of 3 subtitled frames, Opus found all.
 | 1 | `clipjob.opus_look` in `idcheck` (4th check, side by side) + `look_gate`: ⚠️ two differences / ℹ️ one on Fix's review, never a stop | 77 saved id sheets: 18 same, 39 minor, 20 wrong. All 20 looked at: about 18 true (nailgun-1 another tool, nobuckle-belt-h 3 prongs for 2, advice PCs in another case, iphone-duo cases drawn as a normal phone), 2 arguable (butterfly-hinge, dodo-bottle) |
 | 2 | `windows.look_text`: a frame every 0.5 s of the clean windows (≤96), subtitles and titles cut out, windows computed again | old RE table: all three Japanese lines found, 20.8 -> 15.0 s. Fixed RE table, spyro, pokopia, instax, rayban: nothing cut. forza's constant IN-GAME FOOTAGE mark stays an overlay. Whole run with the OCR blinded: subs still cut |
 | 3 | review skill step 5: `scripts/look.py <job>…`, blind to the verdict | found the two below |
-| 4 | **not in the pipeline.** Sample for ryzen-5500x3d (11 s, three.js + VO + sfx): `~/Downloads/hermes-demo/`. Source in the session scratch | 327 frames in 7-15 s on the Mac (GPU). NAS: no Chromium in `hermes-gateway`, software GL ~1.7 s a frame on the Mac = 10 min or more |
+| 4 | **not in the pipeline.** Sample for ryzen-5500x3d (11 s, three.js + VO + sfx): `~/Downloads/hermes-demo/`, its source in `src/` there | 327 frames in 7-15 s on the Mac (GPU). NAS: no Chromium in `hermes-gateway`, software GL ~1.7 s a frame on the Mac = 10 min or more |
 
 **Corrections to earlier reviews:** `cm-riser-pcie4-200` ✅ -> ⚠️ (the cable turns grey in one frame), `milk-frother-3speed` ✅ -> ⚠️ (while frothing the whisk
 sits at the other end of the handle).
@@ -5168,3 +5168,6 @@ used up both checks go quiet: look for `look:` in the job log and `read by the O
 
 **Watch:** does Fix use the `look` line (🔁 after ⚠️) or skip it; does IU regen on it by itself (it must not); quota use on a day with many jobs.
 
+**Deploy status:** LIVE, synced `2abb3ea` on 2026-12-24, 0 open jobs right before, no restart. Tests: Mac 377 + 779 (21 skipped) + 129, root 82; sync gate 1346 passed, 11 skipped.
+Run live after the sync: `look.py ryzen-5500x3d-hands hanze-uv35` = 4 shots in 21 s, 1 same, 3 minor (small print on the box / panel garbled). No real job has gone through
+`idcheck` or `windows.py` with it yet.
