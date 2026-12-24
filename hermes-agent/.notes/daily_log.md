@@ -5313,7 +5313,8 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
 - **Fixed** (Fix: «แก้เสียงซ่าเลย รอ Saker ปิดแล้วค่อย sync»): `vo_gates.gemini_input` lets ffmpeg read a `RIFF` answer as a file; `vo_gates.unwrap_take` cuts the header and the chunk out of a take saved before the fix, so a
   `--from-take` re-cut is clean too. `test_vo_take.py` (new). On the 40 newest real takes: 33 cleaned (peak of the last 5 ms ≤ 313, was about 13,000), 7 good ones byte-identical. lexar take re-cut: voice ends at 7.99 s, no burst.
   Suites: 938 passed, 21 skipped; vo 23; hermes_skills 8. Not proven on a fresh Gemini answer (0 requests spent): check the first take after the sync.
-- **Sent:** the 3D version went to Fix's Telegram with `send_clip.py` (message 26843, size verified).
+- **Sent:** the 3D version went to Fix's Telegram with `send_clip.py` (message 26843, size verified). Fix did not see it: it went only to the IU chat, under the Saker messages. Sent again
+  to the Secretary chat (1163, where finished clips land) and the IU chat (26859). A clip sent by hand goes to both.
 - **Deploy:** LIVE 2026-12-24 17:28 at `2f1d057` with (7), (8), (9): 1514 passed, 11 skipped on the NAS (4 min), 18 files updated. Live check: `offer` gives the 🧊 line for kioxia (ssd), lg-27g41wb-b (monitor), ugreen (charger) and
   the 🧊❓ line for baseus-qpow3. saker-eucalyptus-spray speaks with the Flow character's own voice: no Gemini take, no burst, nothing to re-cut.
 - **Watch:** first Gemini take after the sync (no burst, voice end where the last word ends); first real 🧊 / 🧊❓ board; first press ring.
