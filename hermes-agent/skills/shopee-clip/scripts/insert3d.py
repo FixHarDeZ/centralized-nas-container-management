@@ -145,19 +145,30 @@ def eff_of(text):
     return f"Cybenetics {m.group(3).title()}" if m.group(2) else f"80 PLUS {(m.group(1) or '').title()}".strip()
 
 
-def sizes(text, unit):
-    """Every size the text offers in `unit` (mah / w). "1/20000mah" and "650/750W" are two sizes: speccheck reads the last one only, and the
-    clip would promise the big one (yoobao-pd12)."""
+NOT_SIZE = re.compile(r"(?:(?:pci[\s-]*e(?:xpress)?|gen)\s*(?:gen\s*)?[345]|(?:usb|pd|qc|iphone|m\.)\s*\d+)(?:\.\d+)?(?=\s*[/|–-])|(?<!\d)22(?:30|42|60|80|110)(?=\s*[/|–-])", re.I)
+
+
+def sizes(text, unit, lead=lambda n: True):
+    """Every size the text offers in `unit`. "1/20000mah" and "650/750W" are two sizes: speccheck reads the last one only, and the clip would
+    promise the big one (yoobao-pd12). A number before the slash counts when `lead` says it can be a size: "PCIe 4.0 / 1TB" is one."""
     out = set()
-    for m in re.finditer(rf"(?<![A-Za-z0-9_.,])((?:\d[\d,]*(?:\.\d+)?\s*(?:/|-|–|\|)\s*)*)(\d[\d,]*(?:\.\d+)?)\s*{unit}(?![A-Za-z0-9])", text or "", re.I):
-        out |= {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", m.group(1)) + [m.group(2)]}
+    for m in re.finditer(rf"(?<![A-Za-z0-9_.,])((?:\d[\d,]*\s*(?:/|-|–|\|)\s*)*)(\d[\d,]*(?:\.\d+)?)\s*{unit}(?![A-Za-z0-9])", NOT_SIZE.sub(" ", text or ""), re.I):
+        out |= {n for n in (float(x.replace(",", "")) for x in re.findall(r"\d[\d,]*", m.group(1))) if lead(n)} | {float(m.group(2).replace(",", ""))}
     return out
+
+
+def sizes_mah(text):
+    return sizes(text, "mah", lambda n: n >= 1000 or n in (1, 2, 3, 5, 10, 20, 30))        # 1/20000 and 10/20000 = ten thousand
+
+
+def sizes_w(text):
+    return sizes(text, "w(?:atts?)?", lambda n: n >= 200)
 
 
 def sizes_gb(text):
     """Drive sizes in GB, 1 TB = 1000: "512GB/1TB" is two. "6Gb/s" is a speed."""
     end = r"(?!\s*(?:/\s*s|ps)(?![A-Za-z]))"
-    return sizes(text, "gb" + end) | {1000 * n for n in sizes(text, "tb(?!w)" + end)}
+    return sizes(text, "gb" + end, lambda n: n >= 100) | {1000 * n for n in sizes(text, "tb(?!w)" + end, lambda n: n <= 16)}
 
 
 def size_text(gb):
@@ -170,7 +181,7 @@ def facts_from(scene, text):
     if scene == "chip":
         return {"model": cpu_of(text)}
     if scene == "psu":
-        w = sizes(text, "w(?:atts?)?") or {n for n in re.findall(r"(?<![\w.])(\d{3,4})(?![\w.])", text) if 300 <= int(n) <= 2000 and int(n) % 50 == 0}
+        w = sizes_w(text) or {n for n in re.findall(r"(?<![\w.])(\d{3,4})(?![\w.])", text) if 300 <= int(n) <= 2000 and int(n) % 50 == 0}
         out = {"watts": int(float(min(w))) if len(w) == 1 else None, "eff": eff_of(text), "fan_mm": None, "colour": colour,
                "modular": next((v for pat, v in MODULAR if pat.search(text)), "")}
         fan = set(FAN_RE.findall(text))
@@ -178,7 +189,7 @@ def facts_from(scene, text):
     if scene == "ssd":
         gb, gen = sizes_gb(text), set(PCIE_RE.findall(text))
         return {"gb": int(min(gb)) if len(gb) == 1 else None, "pcie": f"{gen.pop()}.0" if len(gen) == 1 else "", "read_mbs": None}
-    mah = sizes(text, "mah")
+    mah = sizes_mah(text)
     return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
 
 
@@ -203,15 +214,15 @@ def board_line(scene, facts, mode):
 
 BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip gets an insert: a promise deliver holds it to
 ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could get one, a number is missing: Fix decides, nothing is promised
-ASKS = {"gb": (None, "ความจุ", "GB / TB", 100), "mah": ("mah", "ความจุ", "mAh", 1000), "watts": ("w(?:atts?)?", "กำลังไฟ", "วัตต์", 200)}
+ASKS = {"gb": (sizes_gb, "ความจุ", "GB / TB", 100), "mah": (sizes_mah, "ความจุ", "mAh", 1000), "watts": (sizes_w, "กำลังไฟ", "วัตต์", 200)}
 
 
 def ask_line(lack, text):
     """What Fix reads when the scene fits and its number is not on the listing (Fix 2026-12-24 «ทำ 1,2»: he hears of it every time)."""
-    unit, what, name, least = ASKS[lack]
-    seen = sorted(sizes(text, unit) if unit else sizes_gb(text))
+    find, what, name, least = ASKS[lack]
+    seen = sorted(find(text))
     if len(seen) > 1 and seen[0] >= least:
-        many = " / ".join(f"{n:,.0f}" for n in seen) + f" {name}" if unit else " / ".join(size_text(int(n)) for n in seen)
+        many = " / ".join(f"{n:,.0f}" for n in seen) + f" {name}" if lack != "gb" else " / ".join(size_text(int(n)) for n in seen)
         why = f"ลิสติ้งมีหลายขนาด ({many}) คลิปนี้ขายรุ่นไหน"
     else:
         why = f"ลิสติ้งบอก{what} ({name}) ไม่ชัด รุ่นที่ขายเท่าไหร่"

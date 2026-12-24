@@ -69,7 +69,9 @@ def test_offer_reads_the_facts_and_writes_the_board_line():
     ("Yoobao PD12 PD22.5W 1/20000mah Powerbank", None), ("Power Bank 10000/20000mAh", None), ("Power Bank 10,000-30,000 mAh", None),
     ("Power Bank PD 22.5W/20000mAh", 20000), ("ORSEN E29-30000mAh Power Bank", 30000), ("Power Bank QC3.0/20000mAh", 20000),
     ("Power Bank 20000mAh แบตสำรอง 20,000 mAh", 20000), ("Power Supply 650/750/850W", None), ("Power Supply 650W-750W", None),
-    ("Power Supply CX750-750W", 750)])
+    ("Power Supply CX750-750W", 750), ("Power Bank QC 3.0 / 20000mAh", 20000), ("Power Bank PD 3 / QC 3 / 20000mAh", 20000),
+    ("Power Bank iPhone 17 / 20000mAh", 20000), ("Power Bank 10/20000mAh", None), ("Power Supply ATX 3.1 / 750W", 750),
+    ("Power Supply 120-240V 750W", 750)])
 def test_two_sizes_name_none(title, fact):
     o = i3.offer(title, "product")
     assert (o["facts"].get("mah") or o["facts"].get("watts")) == fact and o["ready"] == bool(fact)
@@ -82,6 +84,10 @@ def test_an_ssd_is_read_off_its_title():
     f = lambda t: i3.facts_from("ssd", t)
     assert f("SSD NVMe 512GB Gen4x4 6Gb/s 600TBW")["gb"] == 512 and f("SSD NVMe Gen4x4")["pcie"] == "4.0"
     assert f("SSD NVMe PCIe 4.0 (PCIe 3.0)")["pcie"] == "" and f("SSD NVMe 1TB 5000MB/s")["gb"] == 1000
+    for one in ("SSD NVMe PCIe 4.0 / 1TB", "SSD M.2 2280 | 1TB NVMe", "SSD NVMe Gen 4 - 1TB", "SSD M.2 / 1TB PCIe", "SSD NVMe PCIe 1TB", "SSD PCIe Gen4x4 2280/1TB"):
+        assert f(one)["gb"] == 1000, one
+    for many in ("SSD NVMe 1/2TB", "SSD NVMe 512GB/1TB/2TB", "SSD NVMe 1TB-4TB", "SSD NVMe 256/512GB PCIe 4.0"):
+        assert f(many)["gb"] is None, many
     two = i3.offer("SSD M.2 NVMe 512GB/1TB", "hands")
     assert two["missing"] == ["gb"] and "512 GB / 1 TB" in two["ask_line"]
     assert "ไม่ชัด" in i3.offer("SSD M.2 NVMe Gen4", "hands")["ask_line"]
