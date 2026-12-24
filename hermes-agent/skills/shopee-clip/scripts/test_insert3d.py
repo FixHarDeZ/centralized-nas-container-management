@@ -104,11 +104,14 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 
 # ---------------------------------------------------------------- make, without a renderer
+RING = i3.ring_point, i3.ring_in
+
+
 def fake(tmp_path, monkeypatch, plan, ins, title=X3D):
     (tmp_path / "plan.json").write_text(json.dumps(plan)); (tmp_path / "insert.json").write_text(json.dumps(ins))
     (tmp_path / "subs.timeline.json").write_text(json.dumps([{"start": a, "end": b} for a, b in TALK]))
@@ -119,6 +122,10 @@ def fake(tmp_path, monkeypatch, plan, ins, title=X3D):
     monkeypatch.setattr(i3, "cut_file", lambda *a: cuts.append(a))
     monkeypatch.setattr(i3, "render", lambda d, spec, w: {"state": "done", "file": os.path.join(d, "insert3d.mp4")})
     monkeypatch.setattr(product_build, "job_recipe", lambda wd: None)
+    if i3.ring_point is RING[0]:
+        monkeypatch.setattr(i3, "ring_point", lambda *a: ((360, 600), ""))
+    if i3.ring_in is RING[1]:
+        monkeypatch.setattr(i3, "ring_in", lambda d, *a: os.path.join(d, "insert3d_ring.mp4"))
     return i3.make(str(tmp_path / "plan.json"), str(tmp_path / "insert.json")), cuts
 
 
@@ -130,7 +137,7 @@ def test_make_writes_a_plan_product_build_takes(tmp_path, monkeypatch):
     got, cuts = fake(tmp_path, monkeypatch, plan, {"after_shot": 1, "steps": STEPS})
     out = json.load(open(got["plan"]))
     ins3 = out["insert3d"]
-    assert [os.path.basename(s) for s in out["shots"]] == ["shot1_a.mp4", "insert3d.mp4", "b.mp4"] and ins3["index"] == 1 and len(cuts) == 1
+    assert [os.path.basename(s) for s in out["shots"]] == ["shot1_a.mp4", "insert3d_ring.mp4", "b.mp4"] and ins3["index"] == 1 and len(cuts) == 1
     durs = [cuts[0][3], ins3["dur"], 8.0]
     tl = json.load(open(tmp_path / "subs.timeline.json"))
     assert product_build.insert_problem(ins3, out["shots"], durs, 0.04, tl, []) == ""
@@ -142,7 +149,7 @@ def test_make_writes_a_plan_product_build_takes(tmp_path, monkeypatch):
 
 def test_make_splits_a_one_shot_clip_and_needs_the_voice_first(tmp_path, monkeypatch):
     got, cuts = fake(tmp_path, monkeypatch, {"shots": ["a.mp4"], "from_take": "t.wav", "xfade": 0.04}, {"after_shot": 1, "steps": STEPS})
-    assert [os.path.basename(s) for s in json.load(open(got["plan"]))["shots"]] == ["shot1_a.mp4", "insert3d.mp4", "shot1_b.mp4"]
+    assert [os.path.basename(s) for s in json.load(open(got["plan"]))["shots"]] == ["shot1_a.mp4", "insert3d_ring.mp4", "shot1_b.mp4"]
     assert cuts[0][3] == cuts[1][2]                                           # no footage lost or shown twice
     for plan, ins, why in (({"shots": ["a.mp4"]}, {"after_shot": 1, "steps": STEPS}, "voice comes first"),
                            ({"shots": ["a.mp4"], "from_take": "t"}, {"after": 1}, "not read"),
@@ -156,10 +163,10 @@ def test_make_splits_a_one_shot_clip_and_needs_the_voice_first(tmp_path, monkeyp
 def test_make_for_a_presenter_lies_over_her_voice(tmp_path, monkeypatch):
     rep = {"scenes": [{"dur_s": 12.0, "phrases": [{"t0": a, "t1": b} for a, b in TALK]}]}
     (tmp_path / "report.json").write_text(json.dumps(rep))
-    plan = {"scenes": [{"file": "s1.mp4"}]}
+    plan = {"scenes": [{"video": "s1.mp4"}]}
     got, cuts = fake(tmp_path, monkeypatch, plan, {"scene": 1, "steps": STEPS})
     out = json.load(open(got["plan"]))
-    assert out["scenes"] == plan["scenes"] and out["insert3d"]["scene"] == 1 and out["insert3d"]["start"] == pytest.approx(4.7) and cuts == []
+    assert out["scenes"] == plan["scenes"] and out["insert3d"]["scene"] == 1 and out["insert3d"]["start"] == pytest.approx(113 / 24, abs=1e-3) and cuts == []
     rep["scenes"][0]["dur_s"] = 10.2                                          # it would run into her last second
     (tmp_path / "report.json").write_text(json.dumps(rep))
     with pytest.raises(i3.Stop, match="opens and closes"):
@@ -236,3 +243,84 @@ def test_no_graphics_inside_the_insert():
             "stickers": [{"kind": "spark", "start": 5, "end": 6}], "endcard": {"start": 9.5}}
     assert len(list(graphics_layer.insert_problems(plan, {"insert3d": WIN}))) == 3
     assert list(graphics_layer.insert_problems(plan, {})) == [] and list(graphics_layer.insert_problems(plan, None)) == []
+
+
+# ---------------------------------------------------------------- the ring that opens it
+def test_ring_masks_go_from_footage_to_insert():
+    m = i3.ring_masks((360, 600), 16)
+    assert m[0] == (bytes(3600), bytes(3600)) and m[-1] == (b"\xff" * 3600, bytes(3600)) and all(len(x) == 3600 for f in m for x in f)
+    share = [sum(c) / 255 / 3600 for c, _ in m]
+    assert share == sorted(share) and 0.05 < share[5] < 0.6 < share[13]
+    cover, rim = m[3]
+    here, corner = 600 // 16 * 45 + 360 // 16, 0
+    assert cover[here] == 255 and cover[corner] == 0 and any(rim) and i3.ring_masks((360, 600), 16) == m
+
+
+def clip(path, colour, secs, fps, size="720x1280"):
+    i3.sh(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"color=c={colour}:s={size}:r={fps}:d={secs}", "-c:v", "libx264", "-pix_fmt", "yuv420p", str(path)])
+
+
+def pixel(path, frame, x, y):
+    import subprocess
+    r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-vf", f"select=eq(n\\,{frame}),crop=2:2:{x}:{y}", "-frames:v", "1", "-f", "rawvideo", "-pix_fmt",
+                        "rgb24", "-"], capture_output=True, stdin=subprocess.DEVNULL)
+    return tuple(r.stdout[:3])
+
+
+@pytest.mark.parametrize("lead,fps,secs,at", [(0.04, 30, 4, 2.0), (0.25, 30, 4, 2.0), (0.0, 24, 4, 2.0), (0.04, 30, 2, 1.96)])     # the last: no footage left
+def test_ring_keeps_the_length_and_opens_on_the_footage(tmp_path, lead, fps, secs, at):
+    clip(tmp_path / "shot.mp4", "red", secs, 24, "360x640"); clip(tmp_path / "insert3d.mp4", "blue", 2, fps)
+    spec = {"fps": fps, "dur": 2.0}
+    out = i3.ring_in(str(tmp_path), spec, str(tmp_path / "shot.mp4"), at, (360, 600), lead)
+    first, hold = pixel(out, 0, 360, 600), int(lead * fps)
+    assert first[0] > 200 and first[2] < 60 and pixel(out, hold, 360, 600)[0] > 200                # the dissolve sees footage only
+    mid = hold + 6
+    assert pixel(out, mid, 360, 600)[2] > 200 and pixel(out, mid, 4, 4)[0] > 200                    # inside / outside the ring
+    assert pixel(out, hold + round(i3.RING_S * fps) - 1, 4, 4)[2] > 200 and os.path.getsize(tmp_path / "ring.jpg") > 1000
+    assert pixel(tmp_path / "insert3d.mp4", 0, 4, 4)[2] > 200                                       # the render itself is not touched
+
+
+def test_make_opens_with_the_ring_or_says_why_not(tmp_path, monkeypatch):
+    plan = {"shots": ["a.mp4", "b.mp4"], "from_take": "t.wav", "xfade": 0.25}
+    asked = []
+    monkeypatch.setattr(i3, "ring_point", lambda *a: asked.append(a) or ((300, 500), ""))
+    monkeypatch.setattr(i3, "ring_in", lambda d, spec, *a: asked.append(a) or os.path.join(d, "insert3d_ring.mp4"))
+    ins = {"after_shot": 1, "steps": STEPS}
+    got, cuts = fake(tmp_path, monkeypatch, plan, ins)
+    out = json.load(open(got["plan"]))
+    assert out["shots"][1].endswith("insert3d_ring.mp4") and out["insert3d"]["ring"] and got["ring_at"] == [300, 500]
+    assert out["insert3d"]["sub_wait"] == 0.45                               # dissolve + the ring reaching the subtitle band
+    video, t, at, lead = asked[1]
+    assert video.endswith("a.mp4") and t == pytest.approx(cuts[0][3] - 0.25) and lead == 0.25                # goes on where the dissolve starts
+    asked.clear()
+    got, _ = fake(tmp_path, monkeypatch, plan, {**ins, "ring_at": [100, 200]})
+    assert len(asked) == 1 and asked[0][2] == [100, 200]
+    got, _ = fake(tmp_path, monkeypatch, plan, {**ins, "ring_at": False})
+    assert json.load(open(got["plan"]))["insert3d"]["ring"] is False and "ring" not in got
+    assert json.load(open(got["plan"]))["insert3d"]["sub_wait"] == 0
+    for bad in ([1], [900, 10], "mid", True):
+        with pytest.raises(i3.Stop, match="ring_at"):
+            fake(tmp_path, monkeypatch, plan, {**ins, "ring_at": bad})
+
+    def broken(*a):
+        raise i3.Stop("ffmpeg failed")
+    monkeypatch.setattr(i3, "ring_in", broken)
+    got, _ = fake(tmp_path, monkeypatch, plan, ins)
+    assert json.load(open(got["plan"]))["shots"][1].endswith("insert3d.mp4") and "plain cut" in got["ring_note"]
+
+
+def test_ring_point_is_the_middle_of_the_product_and_cached(tmp_path, monkeypatch):
+    import post_presenter
+    v, ref = tmp_path / "v.mp4", tmp_path / "ref1.jpg"
+    v.write_bytes(b"x"); ref.write_bytes(b"x")
+    calls, box = [], [[[200, 400, 500, 900]]]
+    monkeypatch.setattr(post_presenter, "product_boxes", lambda *a: calls.append(a) or (box[0], None if box[0] else "no hue"))
+    assert i3.ring_point(str(v), 2.0, str(ref), str(tmp_path)) == ((350, 650), "") == i3.ring_point(str(v), 2.0, str(ref), str(tmp_path))
+    assert len(calls) == 1
+    box[0] = None
+    at, note = i3.ring_point(str(v), 3.0, str(ref), str(tmp_path))
+    assert at == i3.RING_MID and "no hue" in note
+    box[0] = [None]
+    assert i3.ring_point(str(v), 3.0, str(ref), str(tmp_path)) == (i3.RING_MID, "product not located")
+    box[0] = [[0, 0, 60, 60]]
+    assert i3.ring_point(str(v), 4.0, str(ref), str(tmp_path))[0] == (120, 200)                      # never in a corner

@@ -622,7 +622,7 @@ def main():
             notes.append(f"subtitles not checked against the product ({str(e)[:120]})")
         if ins3:
             import insert3d
-            moved = insert3d.band_subs(moved, ins3["start"], ins3["start"] + ins3["dur"])
+            moved = insert3d.band_subs(moved, ins3["start"] + ins3.get("sub_wait", 0), ins3["start"] + ins3["dur"])
         if moved != ass_text:
             with open(vo_ass, "w", encoding="utf-8") as f:
                 f.write(moved)

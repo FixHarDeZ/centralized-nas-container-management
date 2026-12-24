@@ -5217,3 +5217,20 @@ github.com/Leonxlnx/cinetic (MIT, v3): two skills that make an agent write softw
   from the point the finger touches into the 3D insert is clearly better than today's hard cut; pixel is fine; split looks like a slide show.
 - **Proposed, NOT built, waiting for Fix:** (1) ring transition into the 3D insert, ported to numpy (no OpenCV in the container), MIT notice kept, start point = the
   fingertip or the middle of the product; (2) the same ring for the "one press → result" seam in other product clips, only after (1) looks right in real clips.
+
+## 2026-12-24 (6) 🛠 Ring opening for the 3D insert
+
+Fix: «ใส่วงแหวนตอนเข้าท่อน 3D ได้เลย» (proposal 1 of (5); proposal 2, the ring in other clips, not asked for yet).
+
+- **`insert3d.py` `ring_in`:** after the render the first 0.53 s of the insert become a ring of squares that opens from the product over the footage it interrupts
+  (`insert3d/insert3d_ring.mp4`, `ring.jpg` to look at). Same length and frame count, so voice, subs, window and gates do not move; 2-3 s of work, 0 credits.
+  Correction to (5): not numpy (the container's python3 has none); the mask is 45×80 cells in plain Python, ffmpeg does the rest. MIT notice: `LICENSE-cinetic.txt`.
+- **Start point:** the middle of the product box (`post_presenter.product_boxes`, cached in `ring_at.json`; one vision call when the ref has no hue), no box = the
+  middle of the safe box. Not the fingertip. `insert.json` `"ring_at": [x, y]` moves it, `false` = a plain cut. Any failure = the plain insert + `ring_note`.
+- ✋ / 📦: the footage under the ring starts `xfade` before the cut, so a 0.25 s dissolve shows no jump. 🧑: her footage and voice go on under it, no fade-in.
+- A subtitle moved off the product goes back to its band 0.2 s into the ring (`sub_wait`), not at the cut: it landed on the box for 6 frames in the first test.
+- **Tested on the NAS (scratch):** ryzen-5500x3d-hands ✋ whole chain to `final.mp4`, the same at xfade 0.25, corsair-cx750-white 🧑; every frame of each seam
+  looked at; product found in both (367,629 / 156,554). 1 Gemini request. Samples: `~/Downloads/hermes-demo/ring-*.mp4`.
+- **Known, left alone:** a one-shot clip goes on after the insert from the cut, so up to 0.5 s of what showed around the ring is seen again.
+
+**Watch:** ring start on a real order (`ring_note` in the make output), Fix's word on the look.

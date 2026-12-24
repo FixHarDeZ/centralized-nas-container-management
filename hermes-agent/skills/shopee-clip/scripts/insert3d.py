@@ -14,7 +14,9 @@ insert.json:
                                       her own voice in that scene
   "steps": {"open": 2, "core": 3, "cache": 4},   which phrase starts each step (0-based: vo_plan.json phrases, 🧑: the phrases of
                                       that scene in report.json). [3, 0.9] = 0.9 s into phrase 3. "open" may be left out
-  "facts": {...} }                    only what `offer` could not read from the title
+  "facts": {...},                     only what `offer` could not read from the title
+  "ring_at": [360, 600] }             leave it out: the ring that opens the insert starts at the middle of the product. [x, y] on the
+                                      720x1280 frame moves it (the finger, the port), false = a plain cut
 
 ✋ / 📦: voice take first (subs.timeline.json in the workdir, "from_take" in plan.json), then make, then product_build.py on the
 plan_3d.json it writes. 🧑: post_presenter.py once without it (report.json has the phrase times), then make, then post_presenter.py
@@ -26,7 +28,9 @@ import fcntl
 import glob
 import hashlib
 import json
+import math
 import os
+import random
 import re
 import shutil
 import subprocess
@@ -481,6 +485,92 @@ def render(d, spec, wait_s):
     return {"state": "rendering", "frames": f"{done}/{n}", "left_s": round((n - done) * 1.4 + 20)}
 
 
+# ---------------------------------------------------------------- the ring that opens the insert
+# Fix 2026-12-24 «ใส่วงแหวนตอนเข้าท่อน 3D ได้เลย»: the inside opens as a ring of squares from the product in his footage. The idea and the
+# numbers are `Front` in cinetic's fx.py (MIT, assets/insert3d/LICENSE-cinetic.txt). The mask is 45x80 cells, so plain Python makes it.
+RING_S, CELL, RING_INK = 0.53, 16, "0x5BD6FF"
+RING_SOFT, RING_WIDTH, RING_JITTER = 0.02, 0.03, 0.06
+SUB_WAIT = 0.2                       # by then the ring is over the subtitle band: a moved subtitle goes back to it now, not on the product
+W, H = 720, 1280
+RING_MID = (360, 600)                # no product found: the middle of the safe box
+
+
+def ring_masks(at, n):
+    """n frames of (cover, rim), each 45x80 bytes: cover = where the insert already shows, rim = the coloured edge.
+    Frame 0 is all footage, frame n-1 all insert."""
+    cols, rows, rnd = W // CELL, H // CELL, random.Random(7)
+    order = [math.hypot((x + .5) * CELL - at[0], (y + .5) * CELL - at[1]) for y in range(rows) for x in range(cols)]
+    lo, span = min(order), max(order) - min(order)
+    order = [((v - lo) / span + rnd.uniform(0, 2 * RING_JITTER)) / (1 + 2 * RING_JITTER) for v in order]
+
+    def smooth(x):
+        x = min(1.0, max(0.0, x))
+        return round(255 * x * x * (3 - 2 * x))
+    out = []
+    for i in range(n):
+        t = i / (n - 1)
+        if t in (0, 1):
+            out.append((bytes([255 * int(t)]) * len(order), bytes(len(order))))
+            continue
+        edge = (1 + 2 * RING_WIDTH) * t - RING_WIDTH
+        out.append((bytes(smooth(.5 + (edge - v) / RING_SOFT) for v in order), bytes(smooth(1 - abs(edge - v) / RING_WIDTH) for v in order)))
+    return out
+
+
+def ring_point(video, t, ref, d):
+    """-> ((x, y), note): the middle of the product at second t of `video`, cached: the locator may be a vision call."""
+    path, key = os.path.join(d, "ring_at.json"), f"{os.path.basename(video)}:{os.path.getsize(video)}:{t:.2f}"
+    seen = {}
+    if os.path.exists(path):
+        with open(path, encoding="utf-8") as f:
+            seen = json.load(f)
+    if key not in seen:
+        import post_presenter
+        box, why = post_presenter.product_boxes(video, ref, [t]) if ref and os.path.exists(ref) else (None, "no ref photo")
+        seen = {key: box and box[0]}
+        if box is None:
+            return RING_MID, f"product not located ({why})"      # not cached: the next make tries again
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(seen, f)
+    if not (b := seen[key]):
+        return RING_MID, "product not located"
+    return (round(min(W - 120, max(120, (b[0] + b[2]) / 2))), round(min(1000, max(200, (b[1] + b[3]) / 2)))), ""
+
+
+def ring_in(d, spec, video, t, at, lead):
+    """insert3d_ring.mp4 = the insert, its first frames opened as a ring over the footage it interrupts (`video` from second t on).
+    Same length, same frame count: nothing in the builders' timing moves. `lead` = seconds of plain footage first (the dissolve)."""
+    fps, src, out = spec["fps"], os.path.join(d, "insert3d.mp4"), os.path.join(d, "insert3d_ring.mp4")
+    hold, n = int(lead * fps), round(RING_S * fps)
+    masks = ring_masks(at, n)
+    masks = [masks[0]] * hold + masks
+    m = len(masks)
+    for k, name in enumerate(("cover", "rim")):
+        with open(os.path.join(d, name + ".gray"), "wb") as f:
+            f.write(b"".join(x[k] for x in masks))
+    raw = ["-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W // CELL}x{H // CELL}", "-r", str(fps), "-i"]
+    big = f"scale={W}:{H}:flags=neighbor,format=gray"
+    tmp = os.path.join(d, "tmp_ring.mp4")
+    sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, min(t, ffdur(video) - 0.1)):.3f}", "-i", video, "-i", src,
+        *raw, os.path.join(d, "cover.gray"), *raw, os.path.join(d, "rim.gray"), "-filter_complex",
+        f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={fps},format=yuv420p,"
+        f"tpad=stop_mode=clone:stop_duration=2,trim=end_frame={m},setpts=N/{fps}/TB[foot];"
+        f"[1:v]setsar=1,split[i0][i1];[i0]trim=end_frame={m},setpts=N/{fps}/TB[head];[i1]trim=start_frame={m},setpts=N/{fps}/TB[rest];"
+        f"[2:v]{big}[cover];[3:v]{big}[rim];[head][cover]alphamerge[in];[foot][in]overlay=format=yuv420[a];"
+        f"color=c={RING_INK}:s={W}x{H}:r={fps},trim=end_frame={m},format=yuv420p[c];[c][rim]alphamerge[ink];[a][ink]overlay=format=yuv420,"
+        f"setsar=1,format=yuv420p,setpts=N/{fps}/TB[b];[b][rest]concat=n=2:v=1:a=0,"
+        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[v]",
+        "-map", "[v]", "-r", str(fps), "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp], timeout=60)
+    got = int(sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", tmp]))
+    if got != frames_of(spec):
+        raise Stop(f"the ring came out {got} frames, the insert has {frames_of(spec)}")
+    pick = "+".join(f"eq(n,{hold + round(n * x)})" for x in (0.15, 0.35, 0.6, 0.85))
+    sh(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-vf", f"select='{pick}',scale=360:-2,tile=4x1", "-frames:v", "1", "-fps_mode", "vfr",
+        os.path.join(d, "ring.jpg")])
+    os.replace(tmp, out)
+    return out
+
+
 # ---------------------------------------------------------------- make
 def cut_file(src, dst, a, b):
     sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-i", src, *(["-t", f"{b - a:.3f}"] if b else []), "-c:v", "libx264", "-preset", "fast",
@@ -532,13 +622,18 @@ def ocr_cached(wd):
 
 
 def make(plan_path, ins_path, wait_s=150):
+    began = time.time()
     base = os.path.dirname(os.path.abspath(plan_path))
     with open(plan_path, encoding="utf-8") as f:
         plan = json.load(f)
     with open(ins_path, encoding="utf-8") as f:
         ins = json.load(f)
-    if odd := set(ins) - {"scene_name", "after_shot", "scene", "steps", "facts"}:
-        raise Stop(f"insert.json: {', '.join(sorted(odd))} is not read (after_shot | scene, steps, facts)")
+    if odd := set(ins) - {"scene_name", "after_shot", "scene", "steps", "facts", "ring_at"}:
+        raise Stop(f"insert.json: {', '.join(sorted(odd))} is not read (after_shot | scene, steps, facts, ring_at)")
+    at = ins.get("ring_at")
+    if at not in (None, False) and not (isinstance(at, list) and len(at) == 2 and all(isinstance(v, (int, float)) for v in at)
+                                        and 0 <= at[0] <= W and 0 <= at[1] <= H):
+        raise Stop("insert.json ring_at = [x, y] on the 720x1280 frame, false (a plain cut), or leave it out (the middle of the product)")
     if "insert3d" in plan:
         raise Stop(f"{plan_path} is the plan make wrote: give it the plan.json without the insert")
     j = job_of(base)
@@ -573,12 +668,12 @@ def make(plan_path, ins_path, wait_s=150):
             raise Stop(f"scene {k} has no voice: the insert goes over the scene where she talks about the inside")
         t0, t1, beats = window(kind, facts, steps, [(p["t0"], p["t1"]) for p in sc["phrases"]])
         lo, hi = (EDGE_S if k == 1 else 0.3), sc["dur_s"] - (EDGE_S if k == len(plan["scenes"]) else 0.3)
-        t0, fps = max(t0, lo), 24
+        t0, fps = math.ceil(max(t0, lo) * 24) / 24, 24            # on her frame grid: the footage under the ring does not stutter
         first = min(beats.values())
         if first - t0 < 0.6 or t1 > hi:
             raise Stop(f"scene {k}: her face opens and closes the clip, so the insert fits {lo:.1f}-{hi:.1f} s of it and this one wants "
                        f"{first - OPEN_S:.1f}-{t1:.1f} s: move the steps to phrases nearer the middle")
-        lay = {"scene": k, "at": round(t0, 3)}
+        under, lead = (P(sc.get("video") or plan["scenes"][k - 1]["video"]), (sc.get("trim_s") or 0) + t0 - 0.01), 0.0
     else:
         tl_path = os.path.join(base, "subs.timeline.json")
         if not (plan.get("from_take") or plan.get("vo_mp3")) or not os.path.exists(tl_path):
@@ -595,14 +690,25 @@ def make(plan_path, ins_path, wait_s=150):
         lay = lay_shots([ffdur(s) for s in shots], xf, int(ins.get("after_shot") or 0), t0, t1)
         t0 = lay["start"]
         t1 += xf
+        under, lead = (shots[int(ins["after_shot"]) - 1], lay["cut"] - xf), xf      # the insert starts xf before the shot's cut
     check_secs(t1 - t0)
     dur = round((t1 - t0) * fps) / fps
     spec = scene_spec(kind, facts, beats, t0, dur, fps)
-    got = render(d, spec, wait_s)
+    note = ""
+    if at is None:                                   # before the render: the terminal kills a call at 180 s
+        at, note = ring_point(*under, P(plan.get("product") or "ref1.jpg"), d)
+    got = render(d, spec, max(5, wait_s - (time.time() - began)))
     if got["state"] != "done":
         return {**got, "next": ("rerun the same make command (the render goes on by itself; other heavy jobs wait for it)" if got["state"] == "rendering" else
                                 "read `why`; the second failure = build plan.json without the insert's phrases, tell Fix the insert was left out")}
-    out = {**plan, "insert3d": {"file": got["file"], "sfx": os.path.join(d, "insert3d.wav"), "start": round(t0, 3), "dur": dur, "scene_name": kind,
+    ring = False
+    if at:
+        try:
+            got["file"], ring = ring_in(d, spec, *under, at, lead), True
+        except (Stop, OSError, ValueError, subprocess.SubprocessError) as e:      # the insert is the point, never lose it to its opening
+            note = f"no ring, a plain cut: {str(e)[-200:]}"
+    out = {**plan, "insert3d": {"file": got["file"], "ring": ring,
+                                "sub_wait": round(lead + SUB_WAIT, 3) if ring else 0, "sfx": os.path.join(d, "insert3d.wav"), "start": round(t0, 3), "dur": dur, "scene_name": kind,
                                 "texts": texts_of(kind, facts)}}
     if presenter:
         out["insert3d"].update(scene=k)
@@ -621,7 +727,8 @@ def make(plan_path, ins_path, wait_s=150):
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     return {**got, "plan": dst, "window": [round(t0, 2), round(t0 + dur, 2)], "texts": texts_of(kind, facts), "sheet": os.path.join(d, "sheet.jpg"),
-            "next": f"look at {d}/sheet.jpg once, then {'post_presenter.py' if presenter else 'product_build.py'} plan_3d.json (pills outside the window), "
+            **({"ring": os.path.join(d, "ring.jpg"), "ring_at": list(at)} if ring else {}), **({"ring_note": note} if note else {}),
+            "next": f"look at {d}/sheet.jpg {'and ring.jpg ' if ring else ''}once, then {'post_presenter.py' if presenter else 'product_build.py'} plan_3d.json (pills outside the window), "
                     "then autogfx / graphics_layer as always"}
 
 

@@ -907,7 +907,7 @@ def main():
     if ins3:
         import insert3d
         with open(os.path.join(wd, "subs.ass"), "r+", encoding="utf-8") as f:
-            text = insert3d.band_subs(f.read(), a3, b3)
+            text = insert3d.band_subs(f.read(), a3 + ins3.get("sub_wait", 0), b3)
             f.seek(0); f.truncate(); f.write(text)
 
     # ---- 3. pills: validate
@@ -1026,7 +1026,8 @@ def main():
     fx = ""
     if ins3:
         ins += ["-i", P(ins3["file"]), "-i", P(ins3["sfx"])]
-        fv.append(f"[{n}:v]fps=24,format=yuva420p,fade=t=in:st=0:d=0.12:alpha=1,fade=t=out:st={ins3['dur'] - 0.12:.3f}:d=0.12:alpha=1,"
+        fade_in = "" if ins3.get("ring") else "fade=t=in:st=0:d=0.12:alpha=1,"       # the ring opens on her own footage
+        fv.append(f"[{n}:v]fps=24,format=yuva420p,{fade_in}fade=t=out:st={ins3['dur'] - 0.12:.3f}:d=0.12:alpha=1,"
                   f"setpts=PTS-STARTPTS+{a3:.3f}/TB[i3]")
         fv.append(f"[{vl}][i3]overlay=eof_action=pass:format=yuv420:enable='between(t,{a3:.3f},{b3:.3f})'[vi3]")
         fa.append(f"[{n + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(a3 * 1000)}:all=1[fx3]")

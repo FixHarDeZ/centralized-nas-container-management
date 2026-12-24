@@ -23,11 +23,14 @@ you give `insert.json`.
    `[phrase, seconds into it]` when two steps share a phrase: put `cache` where the total is said. 🧑: `"scene": 1` for `after_shot`.
    `facts` only for what the title does not say: psu `watts, eff, modular ("full"|"semi"), fan_mm, colour`; powerbank
    `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; chip `model`.
+   The insert opens as a **ring from the middle of the product** (`make` finds it, the clip keeps its length). `"ring_at": [x, y]` (720x1280
+   frame) starts it at the finger or the port instead, `false` = a plain cut, only when Fix asks.
 4. **Render, timed to the real voice.**
    - ✋ / 📦: `gen_vo_natural.py vo_plan.json --take-out vo_take.wav --out-ass subs.ass`, `"from_take": "vo_take.wav"` in plan.json, then
      `insert3d.py make plan.json insert.json`. It returns `rendering` with `left_s`: run the same command again until `done`.
    - 🧑: `post_presenter.py plan.json` once (its report has the time of every phrase), then `make`.
-5. **Look at `insert3d/sheet.jpg` once**, then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑). Then
+5. **Look at `insert3d/sheet.jpg` and `insert3d/ring.jpg` once** (the ring starts on the product: if not, `ring_at` and `make` again, seconds),
+   then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑). Then
    `autogfx.py` and `graphics_layer.py` as always. Pills, headlines and stickers stay out of the window (`report.json` `insert3d`); the
    scripts refuse one inside it.
 
