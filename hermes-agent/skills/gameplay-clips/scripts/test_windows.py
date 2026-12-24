@@ -2,6 +2,7 @@
 import importlib.util
 import os
 
+os.environ["OPUSREAD_OFF"] = "1"      # no test may call Claude on Fix's subscription: `claude` is on PATH on both machines
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("windows", os.path.join(HERE, "windows.py"))
 w = importlib.util.module_from_spec(spec)
@@ -323,3 +324,41 @@ def test_the_map_keeps_only_what_the_ocr_default_kept(monkeypatch, tmp_path):
 
 def test_seed_times_take_the_longest_speech_first():
     assert w.seed_times([(0, 1), (10, 14), (20, 22)], 2) == [12.0, 21.0]
+
+
+# ---- Opus reads the clean windows for burned text (2026-12-24: Japanese subs in 4 of 7 windows of the re-requiem trailer)
+def test_look_times_cover_every_window_and_stay_under_the_cap():
+    ts, step = w.look_times([{"start": 10.0, "end": 12.0}, {"start": 20.0, "end": 20.4}])
+    assert ts == [10.25, 10.75, 11.25, 11.75, 20.2] and step == w.LOOK_STEP
+    wins = [{"start": i * 20.0, "end": i * 20.0 + 15} for i in range(20)]
+    ts, step = w.look_times(wins)
+    assert len(ts) <= w.LOOK_MAX and step > w.LOOK_STEP and all(any(x["start"] < t < x["end"] for t in ts) for x in wins)
+
+
+def test_only_subs_and_titles_cut_a_window():
+    tiles = [{"n": n, "text": t, "kind": k} for n, t, k in ((1, "マジかよ", "sub"), (3, "x", "logo"), (3, "HP", "hud"), (4, "IN-GAME FOOTAGE", "title"),
+                                                           (99, "x", "sub"))]
+    assert w.look_spans([0.5, 1.0, 1.5, 2.0, 2.5], 0.5, tiles, {"INGAMEFOOTAGE"}) == [(0.5, 1.5)]
+
+
+def test_look_text_reads_sheets_and_reports(monkeypatch, tmp_path):
+    monkeypatch.delenv("OPUSREAD_OFF", raising=False)
+    from PIL import Image
+
+    def fake(src, t, out, dur=None):
+        Image.new("RGB", (640, 360), "gray").save(out)
+        return True
+    monkeypatch.setattr(w, "look_sheets", lambda src, times, stem, dur, f=w.look_sheets: f(src, times, stem, dur, grab=fake))
+    seen = []
+
+    def read(files):
+        seen.extend(Image.open(f).size for f in files)
+        return {"tiles": [{"n": 13, "text": "くそ…", "kind": "sub"}], "failed": ["x"]}
+    r = w.look_text("s.mp4", [{"start": 0.0, "end": 8.0}], str(tmp_path / "s"), read=read)
+    assert seen == [(1536, 4 * 316), (1536, 2 * 316)] and not list(tmp_path.iterdir())
+    assert r["spans"] == [(6.25, 7.25)] and r["hits"][0]["t"] == 6.75 and "1 of 2" in r["error"]
+
+
+def test_look_text_off_or_without_windows_changes_nothing():
+    assert w.look_text("s", [{"start": 0, "end": 2}], "s") == {"error": "off"}
+    assert w.look_text("s", [], "s") == {"spans": [], "hits": []}

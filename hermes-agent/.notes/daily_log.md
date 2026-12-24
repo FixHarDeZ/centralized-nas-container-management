@@ -5142,3 +5142,29 @@ seconds on the next rc-5; an ad-card ref in post; the picture question when two 
 **Deploy status:** LIVE, synced `05dd728` on 2026-12-24 ~11:41 after `hanze-uv35` was delivered (11:29), 0 open jobs before and after, no restart. Sync gate: 1333 passed,
 11 skipped. Live files = HEAD. Ported first: IU's 11:35 edit in `frame-check.md` (a corrupt frame breaks the identity sheet). Checked live: the chip gate refuses yoole
 without a chip file and prints its command; hanze's real shot 1 chip output (10:17) passes. `hanze-uv35` itself was not judged: next review.
+
+## 2026-12-24 (3) 🛠 Opus 5.6 as a second pair of eyes (3 of 4 proposals built), 3D explainer = sample only
+
+Fix asked what Opus 5.6 could do for the clips, then «ทำข้อเสนอทั้งหมดได้เลย สนใจข้อ 4 สุด ลองให้ดูหน่อย».
+
+New `gameplay-clips/scripts/opusread.py`: the `claude` CLI on Fix's subscription (env token), no tools, no project files, 75 s, any failure = `{"error"}`,
+`OPUSREAD_OFF=1` = no call (set in the tests). Before building: same 10 pictures and question to mimo and Opus, twice. mimo passed yoole and riser and
+found 1 of 3 subtitled frames, Opus found all.
+
+| # | built | replay |
+|---|---|---|
+| 1 | `clipjob.opus_look` in `idcheck` (4th check, side by side) + `look_gate`: ⚠️ two differences / ℹ️ one on Fix's review, never a stop | 77 saved id sheets: 18 same, 39 minor, 20 wrong. All 20 looked at: about 18 true (nailgun-1 another tool, nobuckle-belt-h 3 prongs for 2, advice PCs in another case, iphone-duo cases drawn as a normal phone), 2 arguable (butterfly-hinge, dodo-bottle) |
+| 2 | `windows.look_text`: a frame every 0.5 s of the clean windows (≤96), subtitles and titles cut out, windows computed again | old RE table: all three Japanese lines found, 20.8 -> 15.0 s. Fixed RE table, spyro, pokopia, instax, rayban: nothing cut. forza's constant IN-GAME FOOTAGE mark stays an overlay. Whole run with the OCR blinded: subs still cut |
+| 3 | review skill step 5: `scripts/look.py <job>…`, blind to the verdict | found the two below |
+| 4 | **not in the pipeline.** Sample for ryzen-5500x3d (11 s, three.js + VO + sfx): `~/Downloads/hermes-demo/`. Source in the session scratch | 327 frames in 7-15 s on the Mac (GPU). NAS: no Chromium in `hermes-gateway`, software GL ~1.7 s a frame on the Mac = 10 min or more |
+
+**Corrections to earlier reviews:** `cm-riser-pcie4-200` ✅ -> ⚠️ (the cable turns grey in one frame), `milk-frother-3speed` ✅ -> ⚠️ (while frothing the whisk
+sits at the other end of the handle).
+
+Also ported: IU's live edits in `flow-browser-env.md` (mark your own tab before pruning) and `storyboard.md` (`— กล้อง:` with the em dash).
+
+**Limits:** most differences are ones Fix accepted before, so the ⚠️ may be frequent. A scan of a source in parts makes up to 8 calls per part. When the quota is
+used up both checks go quiet: look for `look:` in the job log and `read by the OCR alone` in the scan output.
+
+**Watch:** does Fix use the `look` line (🔁 after ⚠️) or skip it; does IU regen on it by itself (it must not); quota use on a day with many jobs.
+

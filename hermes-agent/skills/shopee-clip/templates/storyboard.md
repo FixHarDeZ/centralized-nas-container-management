@@ -66,8 +66,7 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   ขันสกรู, ติดตั้ง, ประกอบ …) goes on the ⚠️ line as the Omni option: `ถ้าเลือก Omni: <ท่าใช้งาน>`.
   `board --check` refuses such a shot line (`--model omni` when the order named Omni; `LITE_ACTION_OK=1` = Fix
   asked for it on Lite) and `shots` / `pack` / `reserve` refuse the same verbs in a Lite shot's actions.
-  The match reads only the action part of a shot line (before `— พากย์` / `กราฟิก` / `กล้อง`), so the camera move
-  `ดันเข้า` and nouns (`ช่องเสียบ`, `ที่เสียบ`, `หัวเสียบ`) pass since 12-22. A real refusal = rewrite the action;
+  The match reads only the action part of a shot line (before `— พากย์` / `กราฟิก` / `กล้อง`), so the camera move `ดันเข้า` and nouns (`ช่องเสียบ`, `ที่เสียบ`, `หัวเสียบ`) pass since 12-22 — **but only when the camera segment carries its `— กล้อง:` em-dash**: the split cuts at the first `— พากย์` / `— กราฟิก` / `— กล้อง` marker, so a `กล้อง:` glued bare at the line's start is never split off, the camera word stays inside the matched part and `ดันเข้า` is refused there — write it in the template's form, `… — กล้อง: <move>` after the other segments. A real refusal = rewrite the action;
   never reach for `LITE_ACTION_OK` to get a board past it.
   `board --check` also returns `model_advice`: `recommend: omni` (rigid product with a screen / fine parts, or a ref
   under 150k px like 156×650: Lite redrew both cuktech chargers as a phone slab) → the board question carries the drift

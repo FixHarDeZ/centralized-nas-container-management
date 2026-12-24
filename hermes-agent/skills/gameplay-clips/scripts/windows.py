@@ -109,6 +109,11 @@ CHUNK_S = 300.0     # s per part
 ENOUGH_S = 60.0     # moving clean s that end the part scan (a clip uses 15-50 s; the rest is choice)
 
 
+LOOK_STEP = 0.5     # s between the frames Opus reads for burned text
+LOOK_MAX = 96       # ... at most, = 8 sheets, 4 at a time
+LOOK_TILES, LOOK_COLS, LOOK_W = 12, 3, 512
+
+
 # ---------------------------------------------------------------- span arithmetic (pure)
 def merge(spans, join=0.0):
     out = []
@@ -608,6 +613,80 @@ def sheet(src, wins, out, scratch, cols=6, tile_w=300, dur=None):
     return out
 
 
+# ---------------------------------------------------------------- second reader for burned text
+def look_times(wins, most=LOOK_MAX):
+    """Tile times over the windows, every LOOK_STEP s (wider when that is more than `most` tiles). -> ([t], step)"""
+    total = sum(w["end"] - w["start"] for w in wins)
+    step = max(LOOK_STEP, total / max(1, most - len(wins)))
+    out = []
+    for w in wins:
+        n = max(1, int((w["end"] - w["start"]) / step))
+        out += [round(w["start"] + (w["end"] - w["start"]) * (i + 0.5) / n, 2) for i in range(n)]
+    return out[:most], step
+
+
+def look_sheets(src, times, stem, dur=None, grab=grab):
+    """LOOK_TILES frames per sheet, each labelled `#<n>` (n = its place in `times`), wide enough to read a subtitle."""
+    from PIL import Image, ImageDraw, ImageFont
+    try:
+        font = ImageFont.truetype("DejaVuSans-Bold.ttf", 22)
+    except OSError:
+        font = ImageFont.load_default(size=22)
+    files = []
+    for i in range(0, len(times), LOOK_TILES):
+        ims = []
+        for n, t in enumerate(times[i:i + LOOK_TILES], i):
+            f = f"{stem}_look_{n}.png"
+            if grab(src, t, f, dur):
+                with Image.open(f) as im:
+                    ims.append((n, im.convert("RGB").resize((LOOK_W, max(1, round(LOOK_W * im.height / im.width))))))
+                os.remove(f)
+        if not ims:
+            continue
+        th = max(im.height for _, im in ims) + 28
+        canvas = Image.new("RGB", (LOOK_COLS * LOOK_W, -(-len(ims) // LOOK_COLS) * th), "black")
+        d = ImageDraw.Draw(canvas)
+        for k, (n, im) in enumerate(ims):
+            x, y = k % LOOK_COLS * LOOK_W, k // LOOK_COLS * th
+            canvas.paste(im, (x, y + 28))
+            d.text((x + 6, y + 1), f"#{n}", fill="yellow", font=font)
+        files.append(f"{stem}_look{len(files) + 1}.jpg")
+        canvas.save(files[-1], "JPEG", quality=88)
+    return files
+
+
+def look_spans(times, step, tiles, skip=()):
+    """Tiles Opus read a subtitle or a title in -> [(t - step, t + step)]: the line may start right after the clean tile before it."""
+    out = []
+    for h in tiles:
+        if h["kind"] in ("sub", "title") and 0 <= h["n"] < len(times) and norm(h["text"]) not in skip:
+            t = times[h["n"]]
+            out.append((max(0.0, t - step), t + step))
+    return merge(out)
+
+
+def look_text(src, wins, stem, skip=(), dur=None, read=None):
+    """Opus 5.6 reads the candidate windows for burned text the OCR has no letters for -> {"spans", "hits"} | {"error"}.
+    re-requiem-anniv-sw2 2026-12-24: Japanese subtitles in 4 of 7 windows called clean, two reached Fix's clip."""
+    if not wins or os.environ.get("OPUSREAD_OFF"):
+        return {"error": "off"} if wins else {"spans": [], "hits": []}
+    if read is None:
+        from opusread import subs as read
+    times, step = look_times(wins)
+    files = look_sheets(src, times, stem, dur)
+    try:
+        got = read(files)
+    finally:
+        for f in files:
+            os.remove(f)
+    res = {"spans": look_spans(times, step, got["tiles"], skip), "tiles": len(times), "step": round(step, 2),
+           "hits": [{"t": times[h["n"]], "kind": h["kind"], "text": h["text"][:60]} for h in got["tiles"]
+                    if 0 <= h["n"] < len(times) and norm(h["text"]) not in skip]}       # a persistent overlay is reported as one already
+    if got.get("failed"):
+        res["error"] = f"{len(got['failed'])} of {len(files)} sheets not read: {got['failed'][0]}"
+    return res
+
+
 # ---------------------------------------------------------------- main
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -749,6 +828,10 @@ def scan(a):
               for x, y in leads]
 
     clean = [s for s in subtract(cand, text) if s[1] - s[0] >= a.min]
+    look = look_text(a.src, [{"start": x, "end": y} for x, y in clean], os.path.splitext(os.path.abspath(out))[0], skip, dur)
+    if look.get("spans"):
+        text = merge(text + look["spans"])
+        clean = [s for s in subtract(cand, text) if s[1] - s[0] >= a.min]
     wins = [describe(x, y, times, luma, diff, cuts, ocr_map, skip, a.hud_ok) for x, y in clean]
     st, sr = seam_stats(a.src)
     for i, w in enumerate(wins, 1):
@@ -771,7 +854,7 @@ def scan(a):
 
     res = {"src": os.path.abspath(a.src), "dur": round(dur, 2), "vtt": a.vtt, "rebase": a.rebase, "hud_ok": a.hud_ok,
            "speech": speech, "speech_vtt": vtt_out, "asr_segments": asr_n, "dark": dark, "wash": wash, "text": text,
-           "date_reveal": reveal, "overlays": sorted(skip), "sub_bands": bands, "cuts": cuts,
+           "date_reveal": reveal, "overlays": sorted(skip), "sub_bands": bands, "look": look, "cuts": cuts,
            "motion_median": round(med, 2), "ocr_frames": len(ocr_map), "windows": wins,
            "usable_s": usable, "moving_s": moving, "sheet": sheet_path,
            "sheet_windows": [w["n"] for w in picked]}
@@ -783,6 +866,14 @@ def scan(a):
     if bands:
         print(f"SUBTITLED source (lines at y {', '.join(f'{cy:.0%}' for cy, _ in bands)} of the frame): every box in that band counts as "
               "text, also a line the OCR cannot read. An unsubbed cut of the trailer has more clean seconds")
+    burned = [h for h in look.get("hits", []) if h["kind"] in ("sub", "title")]
+    if burned:
+        print(f"TEXT the OCR missed (Opus read {look['tiles']} frames, cut out of the windows): "
+              + "; ".join(f"{h['t']:.1f} {h['kind']} {h['text'][:24]!r}" for h in burned[:8]) + (" …" if len(burned) > 8 else ""))
+    if marks := [h for h in look.get("hits", []) if h["kind"] == "logo"]:
+        print("logo seen, not cut: " + "; ".join(f"{h['t']:.1f} {h['text'][:24]!r}" for h in marks[:6]) + " — look at those tiles")
+    if look.get("error"):
+        print(f"note: burned text was read by the OCR alone ({look['error']}): look at the sheet for subtitles in a script it cannot read")
     for r in reveal:
         print(f"date reveal {r['span'][0]:.2f}-{r['span'][1]:.2f} = text (before {r['before']!r}): footage there is not clean")
     print(" W    start    end   dur  luma  motion  cuts  flags" + ("   master" if a.rebase else ""))

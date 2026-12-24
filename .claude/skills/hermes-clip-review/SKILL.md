@@ -30,6 +30,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
    `ssh nas "sudo -n /usr/local/bin/docker exec -u hermes hermes-gateway tar cf - -C /opt/data/cache/scratch review<MMDD>" | tar xf - -C $SCRATCH`,
    then Read each sheet + `_ref.jpg`. Check: product identity/shape vs ref, **size/proportion**, subs/pills on faces
    or product, action vs board, audio (foreign speech, silent tail).
+   Then `$S/rv.sh look.py <job>…` for every 🧑/📦/✋ job: Opus 5.6 compares each shot with the listing picture and knows nothing of your
+   verdict. Go back to the frames for every `wrong` before you write ✅ (12-24: riser's cable that turns grey and milk-frother's whisk at the
+   wrong end both stood in the log as ✅). It is stricter than Fix: a difference he saw and accepted stays ✅ with a word about it.
 6. **Measure, don't eyeball** what you will claim: size drift `$S/rv.sh scale.py <job>[:<file>]…` (product ÷ face,
    ≈cm), gens per shot `docker exec … python3 /opt/data/skills/shopee-clip/scripts/clipjob.py genrate --since <date>`,
    and re-run a gate's own function on the job (`sys.path` = live scripts dir) when a gate "should have" fired.

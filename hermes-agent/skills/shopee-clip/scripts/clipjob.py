@@ -5646,6 +5646,20 @@ def shape_check(j, raw):
             "sold": sh["en"][0], "drawn": r.get("seen") or ""}
 
 
+OPUSREAD = os.path.join(HERE, "..", "..", "gameplay-clips", "scripts", "opusread.py")
+
+
+def opus_look(sheet, refs):
+    """Opus 5.6 on the identity sheet: what a buyer would notice -> {"verdict", "differences"} | {"error"} (never blocks).
+    Replay 2026-12-24 over 77 sheets: 20 `wrong`, about 18 of them true by eye (nailgun-1 another tool, nobuckle-belt-h three prongs for
+    two), and most had gone to Fix with every gate green. He had taken many of them as they were: a note, never a stop."""
+    try:
+        p = subprocess.run([sys.executable, OPUSREAD, "product", sheet, "--refs", str(refs)], capture_output=True, text=True, timeout=90)
+        return json.loads(p.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+        return {"error": type(e).__name__}
+
+
 def pixel_summary(px):
     return {"verdict": (px or {}).get("verdict"), "flags": pixel_flags(px), **({"sheet": px["sheet"]} if
                                                                                 (px or {}).get("sheet") else {})}
@@ -5663,21 +5677,23 @@ def cmd_idcheck(j, k, raw):
     sheet, times = id_sheet(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_id.jpg"), info["dur"])
     if not sheet:
         raise Refused(f"ffmpeg made no identity sheet from {raw}")
-    with ThreadPoolExecutor(3) as ex:             # side by side: Hermes' terminal kills a command at 180 s
+    with ThreadPoolExecutor(4) as ex:             # side by side: Hermes' terminal kills a command at 180 s
         px = ex.submit(prod_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg"))
         parts = ex.submit(parts_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_parts.jpg"))
         shape = ex.submit(shape_check, j, raw)
-        px, parts, shape = pixel_summary(px.result()), parts.result(), shape.result()
+        look = ex.submit(opus_look, sheet, min(len(j["refs"]), 2))
+        px, parts, shape, look = pixel_summary(px.result()), parts.result(), shape.result(), look.result()
     soft = toolshape.is_soft(j.get("product"))
     if soft and parts["verdict"] == "change":     # a fold reads as another part (ergolab-duvet 12-20): kept as a reading, asks nothing
         parts = {**parts, "verdict": "soft"}
     sig = file_sig(raw)
     if parts["verdict"] == "change" and sig not in j.setdefault("parts_flagged", []):
         j["parts_flagged"].append(sig)
-    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {})}
+    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts, "look": look, **({"shape": shape} if shape else {})}
     log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else "")
         + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}")
-        + (f" shape: {'; '.join(shape['flags']) or shape['verdict']}" if shape else ""))
+        + (f" shape: {'; '.join(shape['flags']) or shape['verdict']}" if shape else "")
+        + f" look: {look.get('error') or '; '.join([look['verdict'], *look['differences']])}")
     q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES) + (seen := showrule.look_for({**j, "must_show": [
         r for r in j.get("must_show") or [] if r.get("shot") == k]}))
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
@@ -5701,7 +5717,11 @@ def cmd_idcheck(j, k, raw):
                 f"\"{shape['sold']}\". Drawn: \"{shape['drawn']}\". A sheet with the reference in it makes vision answer MATCH "
                 "(cm-atmos2-pro-gold 12-20), so its MATCH does not settle this: the same big part differs in these two texts = "
                 "--identity drift:<part>. Fix sees the ⚠️ line either way")
-    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {}), "ask_vision": q, "next": nxt}
+    if look.get("verdict") == "wrong":
+        nxt += (f" — LOOK CHECK (Opus): {'; '.join(look['differences'])}. A note for Fix, `ready` puts it under the shot. By itself it is no "
+                "reason for drift or another gen")
+    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {}), "look": look, "ask_vision": q,
+            "next": nxt}
 
 
 def parse_identity(arg):
@@ -6115,6 +6135,8 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
         gates["parts"] = parts
     if shape := shape_gate(j, k):
         gates["shape"] = shape
+    if look := look_gate(j, k):
+        gates["look"] = look
     mark_ready(j, k, file, gates)
     res = {"shot": k, "pass": gates_passed(gates), "file": os.path.abspath(file), "gates": gates}
     if not no_send:
@@ -6171,6 +6193,18 @@ def shape_gate(j, k):
         return None
     return {"ok": True, "warn": True, "note": "ทรงอาจไม่ตรงรูปจริง — " + "; ".join(sc["flags"]).replace("the picture = ", "รูปจริง = ")
             .replace("the shot = ", "ในคลิป = ").replace("= has it", "= มี").replace("= not there", "= หายไป")}
+
+
+def look_gate(j, k):
+    """opus_look for Fix, before his ✅: ⚠️ with the two biggest differences of a `wrong`, ℹ️ with the biggest one of a `minor` (39 of the
+    77 replayed sheets had one: more words there would teach him to skip the line)."""
+    lk = (shot(j, k).get("idcheck") or {}).get("look") or {}
+    d = lk.get("differences") or []
+    if not d or lk.get("verdict") not in ("wrong", "minor"):
+        return None
+    if lk["verdict"] == "minor":
+        return {"ok": True, "info": True, "note": f"ต่างเล็กน้อย: {d[0]}"}
+    return {"ok": True, "warn": True, "note": "เทียบรูปร้านแล้วสินค้าอาจไม่ตรง: " + " / ".join(d[:2])}
 
 
 def fix_reviewed(j, k):

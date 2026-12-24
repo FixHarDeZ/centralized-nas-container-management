@@ -138,6 +138,9 @@ Measured on a 2:50 PS5 gameplay trailer: vision tiles gave roughly 5–8 s of ga
   and pass a header-only file instead (`printf 'WEBVTT\n\n' > nospeech.vtt`); that same header-only file is the
   `vtt` key for build_v5 (§3). Do not conclude "unusable source" from that STOP.
 
+- **`TEXT the OCR missed` (2026-12-24):** `windows.py` shows the clean windows to Claude Opus 5.6, a frame every 0.5 s, and cuts every subtitle
+  and title it reads out of the windows (+20-45 s per source, any script). `logo seen, not cut` = look at those tiles yourself. `note: burned
+  text was read by the OCR alone` = Opus did not answer: read the sheet for Japanese / Thai / Korean lines before you pick a window.
 - **`SUBTITLED source` (2026-12-24, re-requiem-anniv-sw2):** the trailer burns a story line at one height. Every box there now counts as text,
   also one the OCR cannot read (the Japanese lines were invisible to it and shipped in the clip), so the clean seconds drop. Too few left =
   look for an unsubbed cut of the same trailer (another region's channel, Steam) before building a short clip.

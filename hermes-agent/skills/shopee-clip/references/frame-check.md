@@ -29,6 +29,10 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   CHECK` in `next` quotes both texts. The id sheet holds reference and shot in one picture, and there vision answers MATCH for another
   product (atmos, 2 of 2), so decide from the two texts: the same big part differs = `--identity drift:<part>`. `ready` puts the
   difference on Fix's review as ⚠️ either way. Silence is not a proof: it misses a product that is only thinner or flatter (yoobao 12-20).
+- **Look check (2026-12-24): `idcheck` also shows the id sheet to Claude Opus 5.6** (`gameplay-clips/scripts/opusread.py`, Fix's Claude
+  subscription, ~5 s) and asks what a buyer would notice after opening the parcel. `ready` puts it under the shot as `look`: ⚠️ with two
+  differences (`wrong`), ℹ️ with one (`minor`). It is a note for Fix's ✅ / 🔁. By itself it is no reason for `drift`, for another gen or
+  for a question to him: he took many such shots as they were. `look: {"error"}` (quota, timeout) = go on without it, never retry by hand.
 - **ℹ️ on the review = not measured:** `parts` could not read the shot, or the product is cloth (folds read as parts, a folded duvet as a
   wrong size). Look at that point yourself before `ready`.
 - **Parts check (2026-12-13; `idcheck` takes ~1 min, run it with `timeout 180`): `idcheck` also runs `scripts/partcheck.py`.** Flow drew
