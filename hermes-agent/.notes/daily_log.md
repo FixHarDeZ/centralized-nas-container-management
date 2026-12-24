@@ -5256,6 +5256,8 @@ Fix: «ใส่วงแหวนกับคลิปอื่นช่วง�
 
 **Watch:** first real ring note, a wrong moment (IU must look at `ring.jpg`), build time when the vision service is slow (cap ~80 s).
 
+- **Deploy:** LIVE 2026-12-24 17:28, synced at `2f1d057` (saker-eucalyptus-spray closed 17:23, no open job, no live edits to port).
+
 ## 2026-12-24 (8) 🛠 The board asks for a missing number; an SSD scene; which 3D scenes are worth preparing
 
 Fix: «ทำ 1,2 แสดงว่า 3d ต้องทำเตรียมไว้ใช่ไหม … ดูจางานทั้งหมดผมแล้วเช็คให้หน่อยว่าต้องทำ 3d อะไรเตรียมไว้บ้าง». Yes: scenes are templates made once, each clip renders its own numbers.
@@ -5277,6 +5279,8 @@ Fix: «ทำ 1,2 แสดงว่า 3d ต้องทำเตรียม�
 
 **Watch:** first real 🧊❓ and whether Fix answers it, first SSD insert, false 🧊❓ on odd titles.
 
+- **Deploy:** LIVE 2026-12-24 17:28, synced at `2f1d057` (saker-eucalyptus-spray closed 17:23, no open job, no live edits to port).
+
 ## 2026-12-24 (9) 🛠 Two more 3D insert scenes: LCD monitor and USB charger
 
 Fix: «ทำฉากจอคอมกับหัวชาร์จ GaN ได้เลย».
@@ -5295,6 +5299,8 @@ Fix: «ทำฉากจอคอมกับหัวชาร์จ GaN ไ�
 
 **Watch:** first real monitor / charger 🧊 board, whether photos print the port counts, edge-tts back (it is the fallback when Gemini is out of quota).
 
+- **Deploy:** LIVE 2026-12-24 17:28, synced at `2f1d057` (saker-eucalyptus-spray closed 17:23, no open job, no live edits to port).
+
 ## 2026-12-24 (10) 🧊 lexar-nq780 with the SSD insert (built on the Mac, not redelivered by the job); 🔎 noise burst at the end of Gemini takes, fixed
 
 Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแทรก 3d มาให้ผมด้วย».
@@ -5308,4 +5314,6 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
   `--from-take` re-cut is clean too. `test_vo_take.py` (new). On the 40 newest real takes: 33 cleaned (peak of the last 5 ms ≤ 313, was about 13,000), 7 good ones byte-identical. lexar take re-cut: voice ends at 7.99 s, no burst.
   Suites: 938 passed, 21 skipped; vo 23; hermes_skills 8. Not proven on a fresh Gemini answer (0 requests spent): check the first take after the sync.
 - **Sent:** the 3D version went to Fix's Telegram with `send_clip.py` (message 26843, size verified).
-- **Deploy:** waits with (7), (8), (9) for saker-eucalyptus-spray to close. Its own clip is made with the old script and will carry the burst: offer a free re-cut (`--from-take`) after the sync.
+- **Deploy:** LIVE 2026-12-24 17:28 at `2f1d057` with (7), (8), (9): 1514 passed, 11 skipped on the NAS (4 min), 18 files updated. Live check: `offer` gives the 🧊 line for kioxia (ssd), lg-27g41wb-b (monitor), ugreen (charger) and
+  the 🧊❓ line for baseus-qpow3. saker-eucalyptus-spray speaks with the Flow character's own voice: no Gemini take, no burst, nothing to re-cut.
+- **Watch:** first Gemini take after the sync (no burst, voice end where the last word ends); first real 🧊 / 🧊❓ board; first press ring.
