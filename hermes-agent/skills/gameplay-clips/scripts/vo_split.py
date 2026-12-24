@@ -122,6 +122,7 @@ def estimate_bounds(words, says):
 
 FIT_N = (3, 5, 8)   # letters compared on each side of a pause; short ones first, so a match one word away does not count
 FIT_W = 0.6         # s of pause length a perfect text match on both sides is worth
+FIT_MIN = 0.15      # less is noise (Whisper wrote both sides in English: cm-mwe-gold-v4-1000, 0.06 beat 0.02 and split เกรด|โกลด์)
 
 
 def text_fit(runs, words, says):
@@ -144,7 +145,8 @@ def text_fit(runs, words, says):
             mid = (a + b) / 2
             before = "".join(c for t, c in heard if t <= mid)[::-1]
             after = "".join(c for t, c in heard if t > mid)
-            row.append(FIT_W * (like(before, prev[::-1]) + like(after, nxt)) / 2)
+            got = FIT_W * (like(before, prev[::-1]) + like(after, nxt)) / 2
+            row.append(got if got >= FIT_MIN else 0.0)
         out.append(row)
     return out
 

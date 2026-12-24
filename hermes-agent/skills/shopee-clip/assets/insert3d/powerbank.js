@@ -27,7 +27,8 @@ export function build(k, spec) {
     pb.updateMatrixWorld(true);
     if (t < B.power) k.title('เปิดดูข้างใน', 'พาวเวอร์แบงค์', fade(t, 0, B.power, .15));
     else if (t < last) k.title('ความจุ', `${(Math.round(lerp(0, f.mah, seg(t, B.power, B.power + .7, out)) / 100) * 100).toLocaleString('en-US')} mAh`, fade(t, B.power, last === END ? 99 : last, .15));
-    else { const w = Math.max(...f.ports.map(p => p[1] || 0), f.wireless_w || 0); k.title(w ? 'จ่ายไฟสูงสุด' : 'เสียบชาร์จได้', w ? `${w}W` : `${n} ช่อง`, fade(t, B.ports, 99, .15)); }
+    else if (n) k.title('ช่องจ่ายไฟ', n === 1 && f.ports[0][1] ? `${f.ports[0][0]} ${f.ports[0][1]}W` : [...new Set(f.ports.map(p => p[0]))].slice(0, 2).join(' + '), fade(t, B.ports, 99, .15));   // no "สูงสุด": the list may be partial
+    else k.title('ชาร์จไร้สาย', `${f.wireless_w}W`, fade(t, B.ports, 99, .15));
     const V = (x, y, z) => new T.Vector3(x, y, z);
     f.ports.forEach(([name, w], i) => k.label(`${name}${w ? `<small>${w}W</small>` : ''}`, pb, V(xs[i], 1.5, .2), n === 1 ? 480 : [150, n === 2 ? 520 : 336, 520][i], n === 3 && i === 1 ? 520 : 450, B.ports ? fade(t, B.ports + .15 + i * .1, 99) : 0));
     if (f.wireless_w) k.label(`ไร้สาย<small>${f.wireless_w}W</small>`, pb, V(.5, -.3, .35), 520, 590, B.ports ? fade(t, B.ports + .45, 99) : 0);

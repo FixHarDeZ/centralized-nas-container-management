@@ -5188,12 +5188,17 @@ Fix picked แบบ ก of the 3D sample: «ทำเป็นท่อนแ�
 - Doc: `references/insert3d.md`, pointers in `product-mode.md`, `presenter-post.md`.
 
 **Found while testing, fixed:** `vo_split.pick` cut a take in the wrong place when the script is full of English and numbers (the test take: 2 of 4 cuts inside a
-phrase = 0.35 s holes there and wrong phrase times). `text_fit` now compares what the ASR heard on each side of a pause with the script. Old vs new on 17
-real takes: 14 the same, 2 fixed (the test take; **`re-requiem-anniv-sw2`, already posted: «สำหรับสวิตช์ทู» was cut into the next phrase**), 1 neutral (kids-piano: no
-pause at that place, both wrong, the GATE WARN prints either way).
+phrase = 0.35 s holes there and wrong phrase times). `text_fit` now compares what the ASR heard on each side of a pause with the script, and only a
+clear match counts (`FIT_MIN`). Old vs new on 32 real takes: 30 the same, 2 better (the test take; **`re-requiem-anniv-sw2`, already posted: «สำหรับสวิตช์ทู» was
+cut into the next phrase**), 0 worse. The first version made cm-mwe-gold-v4-1000 worse; takes it had not been tuned on showed it.
+
+**Also fixed on the way:** the fact check read every message since the job began, so another order's "USB-C" passed (now only messages with this job's link or
+name); the power bank scene said «จ่ายไฟสูงสุด» of a list that may be partial (now the port names); `UGREEN` read as green; a fan «พร้อมแบตสำรอง», a pouch, a PC case or
+an LED driver get no scene. `offer` over 387 jobs + 463 listing titles: 14 jobs fit, all right.
 
 **Tested on the NAS (scratch copies, real footage):** ryzen-5500x3d-hands ✋ whole chain to `final.mp4` (14.2 s, insert 4.9-10.7), corsair-cx750-white 🧑
-(9.1 s, insert 3.4-7.8), orsen-e29 power bank render only. 2 of the 10 Gemini requests of the day used.
+(9.1 s, insert 3.4-7.8), orsen-e29 power bank render only. Deliver's checks run on both
+(nothing sent): only sample gaps left (no hashtags, no Thai headline). 2 of the 10 Gemini requests of the day used.
 
 **Watch:** first real 🧊 board (does IU paste the line, keep the two phrases short, drop it when Fix says no); render time next to other jobs; `INSERT_OK` used
 without a word to Fix.

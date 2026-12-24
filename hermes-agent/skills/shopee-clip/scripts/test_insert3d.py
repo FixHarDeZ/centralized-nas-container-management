@@ -25,7 +25,16 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("CPU COOLER ซิงค์ลม รองรับ Ryzen 5 5600", None),                       # a cooler names the CPUs it fits
     ("โน้ตบุ๊ค Ryzen 7 7700 แรม 16GB", None),
     ("AMD Ryzen 7 9800X3D", None), ("CPU Ryzen 5 5600 / 5600X", None),    # not in the table, two models
-    ("เครื่องปั่น 5600 วัตต์", None), ("", None)])
+    ("เครื่องปั่น 5600 วัตต์", None), ("", None),
+    ("CORSAIR POWER SUPPLY (CYBENETICS GOLD) 750W CX750 WHITE (CP-9020329-NA) - A0188032", "psu"),          # Fix's own listings
+    ("Cooler Master MWE Gold V4 1000 FM BL W/EU cord (Power Supply)", "psu"),
+    ("[CCC] AUKEY PB-Y92 Swivel Mini พาวเวอร์แบงค์ 20000mAh 35W Powerbank ชาร์จเร็ว สาย USB-C ในตัว 2 เส้น Digital Display", "powerbank"),
+    ("ประกัน1ปี (CCC)Yoobao PD12 PD22.5W 1/20000mah มีสายในตัว2สายC-L 3.0 Powerbank พาวเวอร์แบงค์ แบตสำรอง", "powerbank"),
+    ("NEXT CPU AMD AM4 RYZEN 5 5500X3D (NEXT) - A0182468", "chip"),
+    ("CUKTECH BP01 + BF02 พัดลม Jet Fan พัดลมพกพา พร้อมแบตสำรองแบบ Power-Pin 5000mAh ลมแรง 11 m/s", None),
+    ("ไฟฉายแรงสูง 4000mAh ใช้เป็น Power Bank ได้", None), ("กระเป๋าใส่พาวเวอร์แบงค์ กันกระแทก", None),
+    ("เคสคอมพิวเตอร์ ATX พร้อม Power Supply 550W", None), ("สายต่อ Power Supply 24PIN Extension Cable", None),
+    ("Switching Power Supply 12V 10A 120W", None)])
 def test_scene_of_a_title(title, scene):
     assert i3.scene_of(title) == scene
 
@@ -37,6 +46,7 @@ def test_offer_reads_the_facts_and_writes_the_board_line():
     assert i3.offer(X3D, "gameplay") is None
     p = i3.offer(PSU, "product")["facts"]
     assert (p["watts"], p["eff"], p["colour"]) == (750, "80 PLUS Bronze", "black")
+    assert i3.offer("UGREEN 10000mAh Power Bank", "hands")["facts"]["colour"] == ""                          # a brand is no colour
     two = i3.offer("Power Bank 10000mAh / 20000mAh", "product")
     assert not two["ready"] and two["missing"] == ["mah"] and "board_line" not in two
 

@@ -167,3 +167,12 @@ def test_a_match_one_word_away_does_not_win():
     runs = [(5.15, 5.21), (5.96, 6.09), (6.37, 6.74), (6.85, 7.03), (7.33, 7.53), (7.8, 7.86), (8.24, 8.52)]
     assert vs.pick(runs, [6.96])[0][0] == pytest.approx(6.555)
     assert vs.pick(runs, [6.96], vs.text_fit(runs, words, says))[0][0] == pytest.approx(7.43)
+
+
+def test_a_weak_text_match_changes_nothing():
+    """cm-mwe-gold-v4-1000: "เลย | เกรดโกลด์" heard as "1000W Grade Go". 0.06 against 0.02 moved the cut into เกรด|โกลด์."""
+    says = ["พาวเวอร์ซัพพลายหนึ่งพันวัตต์เลย", "เกรดโกลด์สุดๆ"]
+    words = [("Power", 0.2, 0.5), (" Supply", 0.5, 1.0), (" 1000", 1.06, 1.42), ("W", 1.42, 1.68), (" Grade", 1.68, 2.56), (" Go", 2.56, 2.92),
+             (" สุดสุด", 2.94, 3.72)]
+    runs = [(0.75, 0.83), (1.7, 1.77), (2.13, 2.42), (2.61, 2.77), (3.38, 3.5)]
+    assert vs.pick(runs, [2.92], vs.text_fit(runs, words, says))[0][0] == pytest.approx(2.275)

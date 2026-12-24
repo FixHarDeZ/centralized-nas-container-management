@@ -37,7 +37,8 @@ over her own voice, the clip keeps its length.
 ## Rules
 - **Every number on screen is in the title, Fix's order or a listing photo.** `make` reads them itself and names what it cannot find:
   take it out of `facts`. A CPU comes from the table; a model that is not there gets no insert (add it with a source, never from
-  memory; 9800X3D is left out on purpose, its cache lies under the cores).
+  memory; 9800X3D is left out on purpose, its cache lies under the cores). A fan, torch, pouch or PC case that only names a power bank /
+  supply gets none.
 - The label `ภาพจำลองภายใน` is always on. No brand logo, no FPS or speed claim, no "real cutaway" in caption or voice.
 - **Another voice take, another cut of the shots or other `gap_after` values = `make` again**, `product_build.py` refuses the old one.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests

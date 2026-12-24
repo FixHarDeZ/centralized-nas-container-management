@@ -78,15 +78,20 @@ PC_RE = re.compile(r"computer\s*set|คอมประกอบ|คอมเซ�
                    r"cooler\b(?!\s*master)|ซิงค์|heat\s*sink|liquid|graphic|การ์ดจอ|\bRTX\b|\bGTX\b|\bddr[345]\b|\bram\b|แรม", re.I)
 CPU_RE = re.compile(r"(?<![A-Za-z0-9])(?:i[3579][\s-]*)?(\d{4,5}(?:X3D|KF|XT|GT|[XGFK])?)(?![A-Za-z0-9])", re.I)
 CPU_WORD = re.compile(r"\bcpu\b|ซีพียู|processor|ryzen|core\s*i[3579]|\bi[3579]-\d", re.I)
+# the bank / supply is a feature or the accessory: a fan "พร้อมแบตสำรอง" (cuktech-bp01), a pouch, a cable, a PC case sold with its PSU
+NOT_BANK = re.compile(r"พัดลม|\bfan\b|ไฟฉาย|โคม|หลอดไฟ|flash\s*light|torch|\blamp\b|lantern|ลำโพง|speaker|กระเป๋า|ซองใส่|ซองกันน้ำ|pouch|\bbag\b|เคสใส่|\bcase\b|"
+                      r"สายชาร์จ(?!.*ในตัว)|jump\s*start|จั๊?มป?์?\s*สตาร์ท|power\s*station|หัวชาร์จ|adapter|อะแดปเตอร์", re.I)
+NOT_PSU = re.compile(r"เคสคอม|\bcase\b|tester|เครื่องทดสอบ|สายต่อ|extension|\bcables?\b|sleeve|สายถัก|สายไฟ|พัดลมเคส|\bcctv\b|กล้องวงจร|\bled\s*strip|ไฟเส้น|"
+                     r"switching|สวิตชิ่ง|\b(?:12|24|5)\s*v\b", re.I)
 PSU_RE = re.compile(r"power\s*supply|พาวเวอร์\s*ซัพ?พลาย|เพาเวอร์\s*ซัพ?พลาย|\bpsu\b", re.I)
 PB_RE = re.compile(r"power\s*bank|(?:พา|เพา)วเวอร์\s*แบงค?์?ก?์?|แบต(?:เตอรี่)?\s*สำรอง", re.I)
 EFF_RE = re.compile(r"80\s*(?:\+|plus)\s*(titanium|platinum|gold|silver|bronze|white)?|(cybenetics)\s+(titanium|platinum|gold|silver|bronze)", re.I)
 MODULAR = ((re.compile(r"(?:fully?|100\s*%)[\s-]*modular|ถอดสายได้(?:ทุกเส้น|ทั้งหมด)|\bFM\b", re.I), "full"),
            (re.compile(r"semi[\s-]*modular|กึ่งโมดูลาร์|ถอดสายได้บางเส้น", re.I), "semi"))
 FAN_RE = re.compile(r"(?<!\d)(80|92|120|135|140)\s*(?:mm|มม|มิล)", re.I)
-COLOURS = ((r"white|ขาว", "white"), (r"black|ดำ", "black"), (r"blue|น้ำเงิน|ฟ้า", "blue"), (r"pink|ชมพู", "pink"), (r"green|เขียว", "green"),
-           (r"purple|ม่วง", "purple"), (r"gr[ae]y|เทา", "gray"), (r"beige|เบจ|ครีม", "beige"), (r"orange|ส้ม", "orange"), (r"\bred\b|แดง", "red"),
-           (r"yellow|เหลือง", "yellow"))
+COLOURS = ((r"\bwhite\b|ขาว", "white"), (r"\bblack\b|ดำ", "black"), (r"\bblue\b|น้ำเงิน|ฟ้า", "blue"), (r"\bpink\b|ชมพู", "pink"),
+           (r"\bgreen\b|เขียว", "green"), (r"\bpurple\b|ม่วง", "purple"), (r"\bgr[ae]y\b|เทา", "gray"), (r"\bbeige\b|เบจ|ครีม", "beige"), (r"\borange\b|ส้ม", "orange"), (r"\bred\b|แดง", "red"),
+           (r"\byellow\b|เหลือง", "yellow"))
 
 # step order of each scene; "need" = facts without which there is no insert
 SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
@@ -102,11 +107,11 @@ class Stop(Exception):
 def scene_of(title):
     t = title or ""
     if PB_RE.search(t):
-        return "powerbank"
+        return None if NOT_BANK.search(t) else "powerbank"
     if PC_RE.search(t):
         return None
     if PSU_RE.search(t):
-        return "psu"
+        return None if NOT_PSU.search(t) else "psu"
     return "chip" if CPU_WORD.search(t) and cpu_of(t) else None
 
 
