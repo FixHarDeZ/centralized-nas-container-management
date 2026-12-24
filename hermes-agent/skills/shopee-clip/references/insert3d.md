@@ -14,7 +14,11 @@ you give `insert.json`.
 ## Order of work
 1. **Board.** `clipjob.py board JOB --check` returns `insert3d` when the product fits, and refuses a board without its line. Paste
    `board_line` as it is under ✂️ ตัดต่อ and write the voice lines about the inside. Fix can say no: then drop the line, `INSERT_OK=1`.
-   `ready: false` = a needed number (`missing`) is not in the title: read it off a listing photo, or leave the insert out.
+   `ready: false` = a needed number (`missing`) is not in the title, or the title has two sizes. **Read the listing photos first**: found =
+   `insert3d.py offer JOB --fact mah=20000` gives the 🧊 line. Not there = paste `ask_line` (🧊❓ …) under ✂️ ตัดต่อ and go on: Fix
+   always hears that a 3D insert is possible, the job never waits for it. No answer = no insert, nothing to say. He sends the number =
+   `INSERT_FACTS_OK=1 insert3d.py offer JOB --fact …` (his bare «20000» is in no source `make` reads, so `make` needs it too), the 🧊 line
+   in place of the question, the two voice phrases, and the board goes to him once more before any gen.
 2. **Voice budget: two phrases over the insert, about 40-45 Thai characters together** (5-6 s with the pauses), one fact each:
    `ข้างในหกคอร์ สิบสองเธรด` / `ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก`. A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.

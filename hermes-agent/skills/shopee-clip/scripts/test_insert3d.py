@@ -28,6 +28,9 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("เครื่องปั่น 5600 วัตต์", None), ("", None),
     ("CORSAIR POWER SUPPLY (CYBENETICS GOLD) 750W CX750 WHITE (CP-9020329-NA) - A0188032", "psu"),          # Fix's own listings
     ("Cooler Master MWE Gold V4 1000 FM BL W/EU cord (Power Supply)", "psu"),
+    ("พาวเวอร์ซัพพลาย (Power Supply) รุ่น Cooler moster POWER SUPPLY MWE Gold V4 1000 FM BL W/EU cord", "psu"),       # the shop's spelling
+    ("UGREEN Qi2 15W +PD20W 10000mAh แม่เหล็กไร้สายชาร์จเร็ว 2-in-1 15W ไร้สายชาร์จ 20w ชาร์จ Power Bank สําหรับ iPhone 17", "powerbank"),   # ไร้สาย + ชาร์จ is no cable
+    ("สายชาร์จ Type-C สำหรับ Power Bank", None),
     ("[CCC] AUKEY PB-Y92 Swivel Mini พาวเวอร์แบงค์ 20000mAh 35W Powerbank ชาร์จเร็ว สาย USB-C ในตัว 2 เส้น Digital Display", "powerbank"),
     ("ประกัน1ปี (CCC)Yoobao PD12 PD22.5W 1/20000mah มีสายในตัว2สายC-L 3.0 Powerbank พาวเวอร์แบงค์ แบตสำรอง", "powerbank"),
     ("NEXT CPU AMD AM4 RYZEN 5 5500X3D (NEXT) - A0182468", "chip"),
@@ -49,6 +52,33 @@ def test_offer_reads_the_facts_and_writes_the_board_line():
     assert i3.offer("UGREEN 10000mAh Power Bank", "hands")["facts"]["colour"] == ""                          # a brand is no colour
     two = i3.offer("Power Bank 10000mAh / 20000mAh", "product")
     assert not two["ready"] and two["missing"] == ["mah"] and "board_line" not in two
+    assert "10,000 / 20,000 mAh" in two["ask_line"] and i3.ASK_RE.search(two["ask_line"]) and not i3.BOARD_RE.search(two["ask_line"])
+    got = i3.offer("Power Bank 10000mAh / 20000mAh", "product", given={"mah": 20000})
+    assert got["ready"] and "20,000 mAh" in got["board_line"]
+
+
+@pytest.mark.parametrize("title,fact", [
+    ("Yoobao PD12 PD22.5W 1/20000mah Powerbank", None), ("Power Bank 10000/20000mAh", None), ("Power Bank 10,000-30,000 mAh", None),
+    ("Power Bank PD 22.5W/20000mAh", 20000), ("ORSEN E29-30000mAh Power Bank", 30000), ("Power Bank QC3.0/20000mAh", 20000),
+    ("Power Bank 20000mAh แบตสำรอง 20,000 mAh", 20000), ("Power Supply 650/750/850W", None), ("Power Supply 650W-750W", None),
+    ("Power Supply CX750-750W", 750)])
+def test_two_sizes_name_none(title, fact):
+    o = i3.offer(title, "product")
+    assert (o["facts"].get("mah") or o["facts"].get("watts")) == fact and o["ready"] == bool(fact)
+    assert fact or "ส่งเลขมา" in o["ask_line"]
+
+
+def test_offer_takes_the_number_iu_found_or_fix_gave(tmp_path, monkeypatch, capsys):
+    j = {"job": "bank", "mode": "product", "workdir": str(tmp_path), "product": "Power Bank 10000mAh / 20000mAh"}
+    monkeypatch.setattr(clipjob, "load", lambda n: j)
+    monkeypatch.setattr(clipjob, "order_title", lambda j: j["product"])
+    monkeypatch.setattr(i3, "sources", lambda j, wd: ([j["product"]], []))
+    assert i3.main(["offer", "bank", "--fact", "mah=20,000", "--write"]) == 0
+    assert json.loads((tmp_path / "insert.json").read_text())["facts"]["mah"] == 20000 and "20,000 mAh" in capsys.readouterr().out
+    assert i3.main(["offer", "bank", "--fact", "mah=30000"]) == 2 and "30000 mAh" in capsys.readouterr().err                # printed nowhere
+    assert i3.main(["offer", "bank", "--fact", "ports=2"]) == 2 and i3.main(["offer", "bank", "--fact", "mah=เยอะ"]) == 2
+    monkeypatch.setenv("INSERT_FACTS_OK", "1")                                       # Fix's bare «30000»: no link in it, sources() cannot see it
+    assert i3.main(["offer", "bank", "--fact", "mah=30000"]) == 0
 
 
 def test_a_typed_fact_must_be_printed_somewhere():
@@ -216,6 +246,25 @@ def test_the_board_promises_it_and_deliver_wants_it(tmp_path, monkeypatch):
     with pytest.raises(clipjob.Refused, match="no scene fits"):
         clipjob.insert_board_check({**j, "product": "พัดลมตั้งโต๊ะ"})
     assert clipjob.insert_problems(j, {}) and clipjob.insert_problems(j, {"insert3d": {"start": 5}}) == []
+
+    # a number is missing: he hears of it on the board, and nothing is promised
+    two = {**j, "product": "Power Bank 10000mAh / 20000mAh"}
+    ask = i3.offer(two["product"], "hands")["ask_line"]
+    board.write_text("🎬 Storyboard: X\n", encoding="utf-8")
+    with pytest.raises(clipjob.Refused, match="🧊❓"):
+        clipjob.insert_board_check(two)
+    board.write_text("🎬 Storyboard: X\n" + ask + "\n", encoding="utf-8")
+    assert clipjob.insert_board_check(two)["ready"] is False and clipjob.insert_problems(two, {}) == []
+    with pytest.raises(clipjob.Refused, match="add this line"):                    # the title has the number: no question
+        clipjob.insert_board_check(j)
+    with pytest.raises(clipjob.Refused, match="no scene fits"):
+        clipjob.insert_board_check({**j, "product": "พัดลมตั้งโต๊ะ"})
+    promise = i3.offer(two["product"], "hands", given={"mah": 20000})["board_line"]
+    board.write_text("🎬 Storyboard: X\n" + promise + "\n", encoding="utf-8")                  # read off a photo
+    assert clipjob.insert_board_check(two) and clipjob.insert_problems(two, {})
+    board.write_text("🎬 Storyboard: X\n" + promise + "\n" + ask + "\n", encoding="utf-8")
+    with pytest.raises(clipjob.Refused, match="both"):
+        clipjob.insert_board_check(two)
     monkeypatch.setenv("INSERT_OK", "1")
     assert clipjob.insert_problems(j, {}) == []
 

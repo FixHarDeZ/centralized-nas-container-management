@@ -4434,16 +4434,24 @@ def insert_board_check(j):
     if j.get("mode") not in FLOW_MODES or not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
-        said = insert3d.BOARD_RE.findall(f.read())
+        text = f.read()
+    said, asks = insert3d.BOARD_RE.findall(text), insert3d.ASK_RE.search(text)
     o = insert_offer(j)
     if os.environ.get("INSERT_OK"):
         return o
-    if said and not o:
-        raise Refused(f"{path} promises a 3D insert (🧊), and no scene fits this product (a CPU of insert3d.py's table, a power supply, a power "
+    if (said or asks) and not o:
+        raise Refused(f"{path} speaks of a 3D insert (🧊), and no scene fits this product (a CPU of insert3d.py's table, a power supply, a power "
                       "bank): take the line out")
     if o and o["ready"] and not said:
         raise Refused(f"{path}: this product gets the 5-6 s 3D insert, add this line under ✂️ ตัดต่อ and plan 2 พากย์ phrases about the inside "
                       f"(references/insert3d.md): {o['board_line']}  (INSERT_OK=1 only when Fix wants this clip without it)")
+    if said and asks:
+        raise Refused(f"{path} has both the 🧊 line and the 🧊❓ question: keep the one that is true")
+    if o and not o["ready"] and not said and not asks:
+        n = o["missing"][0]
+        raise Refused(f"{path}: this product can have the 3D insert and its {n} is not in the title. Look for it on the listing photos: found = "
+                      f"`insert3d.py offer {j.get('job')} --fact {n}=<number>` gives the 🧊 line (references/insert3d.md). Not there = Fix decides, "
+                      f"add this line under ✂️ ตัดต่อ and go on, the board does not wait for it: {o['ask_line']}")
     return o
 
 

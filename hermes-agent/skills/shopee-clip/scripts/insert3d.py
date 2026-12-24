@@ -4,8 +4,9 @@
 Three fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`. 0 credits: headless Chrome in this
 container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
 
-  python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line
-                                                 (--write = also <workdir>/insert.json, steps left to fill in)
+  python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line (🧊❓ = a number is
+                                                 missing). --fact mah=20000 = that number, off a listing photo or from Fix;
+                                                 --write = also <workdir>/insert.json, steps left to fill in
   python3 insert3d.py make plan.json insert.json check the facts, time the scene to the voice, render; rerun until "done"
 
 insert.json:
@@ -79,12 +80,12 @@ _cpu("13500 14500 13600K 13600KF 14600K 14600KF", "Core i5", 14, 20, 24, "LGA170
 _cpu("14700K 14700KF", "Core i7", 20, 28, 33, "LGA1700", "mono", p=8, e=12)
 
 PC_RE = re.compile(r"computer\s*set|คอมประกอบ|คอมเซ็ต|เซ็ตคอม|โน้?ตบุ๊?ค|notebook|laptop|mini\s*pc|all[- ]in[- ]one|main\s?board|motherboard|เมนบอร์ด|"
-                   r"cooler\b(?!\s*master)|ซิงค์|heat\s*sink|liquid|graphic|การ์ดจอ|\bRTX\b|\bGTX\b|\bddr[345]\b|\bram\b|แรม", re.I)
+                   r"cooler\b(?!\s*m[ao]ster)|ซิงค์|heat\s*sink|liquid|graphic|การ์ดจอ|\bRTX\b|\bGTX\b|\bddr[345]\b|\bram\b|แรม", re.I)
 CPU_RE = re.compile(r"(?<![A-Za-z0-9])(?:i[3579][\s-]*)?(\d{4,5}(?:X3D|KF|XT|GT|[XGFK])?)(?![A-Za-z0-9])", re.I)
 CPU_WORD = re.compile(r"\bcpu\b|ซีพียู|processor|ryzen|core\s*i[3579]|\bi[3579]-\d", re.I)
 # the bank / supply is a feature or the accessory: a fan "พร้อมแบตสำรอง" (cuktech-bp01), a pouch, a cable, a PC case sold with its PSU
 NOT_BANK = re.compile(r"พัดลม|\bfan\b|ไฟฉาย|โคม|หลอดไฟ|flash\s*light|torch|\blamp\b|lantern|ลำโพง|speaker|กระเป๋า|ซองใส่|ซองกันน้ำ|pouch|\bbag\b|เคสใส่|\bcase\b|"
-                      r"สายชาร์จ(?!.*ในตัว)|jump\s*start|จั๊?มป?์?\s*สตาร์ท|power\s*station|หัวชาร์จ|adapter|อะแดปเตอร์", re.I)
+                      r"(?<!ไร้)สายชาร์จ(?!.*ในตัว)|jump\s*start|จั๊?มป?์?\s*สตาร์ท|power\s*station|หัวชาร์จ|adapter|อะแดปเตอร์", re.I)
 NOT_PSU = re.compile(r"เคสคอม|\bcase\b|tester|เครื่องทดสอบ|สายต่อ|extension|\bcables?\b|sleeve|สายถัก|สายไฟ|พัดลมเคส|\bcctv\b|กล้องวงจร|\bled\s*strip|ไฟเส้น|"
                      r"switching|สวิตชิ่ง|\b(?:12|24|5)\s*v\b", re.I)
 PSU_RE = re.compile(r"power\s*supply|พาวเวอร์\s*ซัพ?พลาย|เพาเวอร์\s*ซัพ?พลาย|\bpsu\b", re.I)
@@ -131,19 +132,27 @@ def eff_of(text):
     return f"Cybenetics {m.group(3).title()}" if m.group(2) else f"80 PLUS {(m.group(1) or '').title()}".strip()
 
 
+def sizes(text, unit):
+    """Every size the text offers in `unit` (mah / w). "1/20000mah" and "650/750W" are two sizes: speccheck reads the last one only, and the
+    clip would promise the big one (yoobao-pd12)."""
+    out = set()
+    for m in re.finditer(rf"(?<![A-Za-z0-9_.,])((?:\d[\d,]*(?:\.\d+)?\s*(?:/|-|–|\|)\s*)*)(\d[\d,]*(?:\.\d+)?)\s*{unit}(?![A-Za-z0-9])", text or "", re.I):
+        out |= {float(n.replace(",", "")) for n in re.findall(r"\d[\d,]*(?:\.\d+)?", m.group(1)) + [m.group(2)]}
+    return out
+
+
 def facts_from(scene, text):
     """What the title says outright. A listing with two sizes (10000 / 20000 mAh) names none: IU writes the one that is sold."""
     colour = next((c for pat, c in COLOURS if re.search(pat, text, re.I)), "")
-    spec = speccheck.spec_tokens(text)
     if scene == "chip":
         return {"model": cpu_of(text)}
     if scene == "psu":
-        w = spec.get("W") or {n for n in re.findall(r"(?<![\w.])(\d{3,4})(?![\w.])", text) if 300 <= int(n) <= 2000 and int(n) % 50 == 0}
+        w = sizes(text, "w(?:atts?)?") or {n for n in re.findall(r"(?<![\w.])(\d{3,4})(?![\w.])", text) if 300 <= int(n) <= 2000 and int(n) % 50 == 0}
         out = {"watts": int(float(min(w))) if len(w) == 1 else None, "eff": eff_of(text), "fan_mm": None, "colour": colour,
                "modular": next((v for pat, v in MODULAR if pat.search(text)), "")}
         fan = set(FAN_RE.findall(text))
         return {**out, "fan_mm": int(fan.pop()) if len(fan) == 1 else None}
-    mah = spec.get("MAH") or set()
+    mah = sizes(text, "mah")
     return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
 
 
@@ -164,18 +173,32 @@ def board_line(scene, facts, mode):
     return f"🧊 แทรก 3D 5-6 วิ: {what} (ภาพจำลอง 0 เครดิต, {how})"
 
 
-BOARD_RE = re.compile(r"^\s*🧊\s*(.+)$", re.M)
+BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip gets an insert: a promise deliver holds it to
+ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could get one, a number is missing: Fix decides, nothing is promised
+ASKS = {"mah": ("mah", "ความจุ", "mAh", 1000), "watts": ("w(?:atts?)?", "กำลังไฟ", "วัตต์", 200)}
 
 
-def offer(title, mode, text=""):
-    """The insert this product can carry, or None. `ready` = every needed fact stands in the title (or Fix's order text)."""
+def ask_line(lack, text):
+    """What Fix reads when the scene fits and its number is not on the listing (Fix 2026-12-24 «ทำ 1,2»: he hears of it every time)."""
+    unit, what, name, least = ASKS[lack]
+    seen = sorted(sizes(text, unit))
+    if len(seen) > 1 and seen[0] >= least:
+        why = f"ลิสติ้งมีหลายขนาด ({' / '.join(f'{n:,.0f}' for n in seen)} {name}) คลิปนี้ขายรุ่นไหน"
+    else:
+        why = f"ลิสติ้งบอก{what} ({name}) ไม่ชัด รุ่นที่ขายเท่าไหร่"
+    return f"🧊❓ ใส่ท่อน 3D ดูข้างในได้ (ภาพจำลอง 0 เครดิต) แต่{why}: ส่งเลขมา = ใส่ให้ · ไม่ส่ง = ทำคลิปแบบไม่มี 3D"
+
+
+def offer(title, mode, text="", given=None):
+    """The insert this product can carry, or None. `ready` = every needed fact stands in the title, Fix's order text or `given`
+    (offer --fact: read off a listing photo, or his answer)."""
     scene = scene_of(title)
     if not scene or mode not in ("presenter", "product", "hands"):
         return None
-    facts = facts_from(scene, f"{title} {text}")
+    facts = {**facts_from(scene, f"{title} {text}"), **(given or {})}
     lack = missing(scene, facts)
     return {"scene": scene, "facts": facts, "ready": not lack, "missing": lack,
-            **({} if lack else {"board_line": board_line(scene, facts, mode)})}
+            **({"ask_line": ask_line(lack[0], f"{title} {text}")} if lack else {"board_line": board_line(scene, facts, mode)})}
 
 
 # ---------------------------------------------------------------- facts: on the listing, or not on screen
@@ -696,10 +719,21 @@ def make(plan_path, ins_path, wait_s=150):
                     "then autogfx / graphics_layer as always"}
 
 
+def given_facts(pairs):
+    out = {}
+    for p in pairs:
+        k, _, v = p.partition("=")
+        if not re.fullmatch(r"\d[\d,]*", v.strip()):
+            raise Stop(f"--fact {p}: KEY=NUMBER, e.g. mah=20000")
+        out[k.strip()] = int(v.replace(",", ""))
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("offer"); s.add_argument("job"); s.add_argument("--write", action="store_true")
+    s.add_argument("--fact", action="append", default=[], metavar="KEY=VALUE", help="a number the title does not say, e.g. mah=20000")
     s = sub.add_parser("make"); s.add_argument("plan"); s.add_argument("insert"); s.add_argument("--wait", type=float, default=150)
     s = sub.add_parser("_worker"); s.add_argument("dir")
     a = ap.parse_args(argv)
@@ -712,7 +746,14 @@ def main(argv=None):
         else:
             import clipjob
             j = clipjob.load(a.job)
-            res = offer(clipjob.order_title(j), j.get("mode"), j.get("product") or "") or {"scene": None, "why": "no 3D scene fits this product"}
+            title, given = clipjob.order_title(j), given_facts(a.fact)
+            if given and (kind := scene_of(title)):
+                if odd := set(given) - set(SCENES[kind]["need"]):
+                    raise Stop(f"--fact {', '.join(sorted(odd))}: only {', '.join(SCENES[kind]['need'])} is asked for here, the rest goes in insert.json facts")
+                if not os.environ.get("INSERT_FACTS_OK"):
+                    texts, photos = sources(j, j["workdir"])
+                    check_facts(kind, given, texts, photos, ocr_cached(j["workdir"]))
+            res = offer(title, j.get("mode"), j.get("product") or "", given) or {"scene": None, "why": "no 3D scene fits this product"}
             if a.write and res["scene"]:
                 where = {"scene": 1} if j.get("mode") == "presenter" else {"after_shot": 1}
                 dst = os.path.join(j["workdir"], "insert.json")

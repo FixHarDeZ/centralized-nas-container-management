@@ -105,14 +105,15 @@ def test_pick_recipe_command_and_the_stamp(tmp_path, monkeypatch, capsys):
     assert cj.main(["pick-recipe", "pb-1"]) == 0
     got = json.loads(capsys.readouterr().out)
     assert got["id"] == "rc-1" and got["board_line"] == "🎨 สูตร: ก่อน/หลัง ในช็อตเดียว (rc-1)" and "Never ask Fix" in got["next"]
-    (wd / "board.txt").write_text(HEAD + line(), encoding="utf-8")
+    import insert3d                                          # a power bank with no mAh in its title: the board asks Fix for it
+    (wd / "board.txt").write_text(HEAD + line() + "\n" + insert3d.offer("Powerbank", "presenter")["ask_line"] + "\n", encoding="utf-8")
     assert cj.main(["board", "pb-1", "--hook-id", "gadget-3", "--recipe", "rc-2"]) == 0
     b = cj.load("pb-1")["board"]
     assert b["recipe"] == "rc-2" and [r["id"] for r in b["recipes"]] == ["rc-2"]
     assert ("2" in cj.recipe_uses()[0][1]) and cj.recipe_uses(exclude="pb-1") == []
     assert cj.main(["intake", "pb-2", "--product", "Powerbank 2", "--mode", "presenter", "--workdir", str(tmp_path / "w2")]) == 0
     os.makedirs(tmp_path / "w2", exist_ok=True)
-    (tmp_path / "w2" / "board.txt").write_text(HEAD + line(), encoding="utf-8")
+    (tmp_path / "w2" / "board.txt").write_text(HEAD + line() + "\n" + insert3d.offer("Powerbank", "presenter")["ask_line"] + "\n", encoding="utf-8")
     capsys.readouterr()
     assert cj.main(["board", "pb-2", "--check", "--recipe", "rc-2"]) == 1 and "last 3 boards" in capsys.readouterr().err
     monkeypatch.setenv(recipe.OVERRIDE, "1")
