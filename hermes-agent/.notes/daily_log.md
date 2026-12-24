@@ -5119,7 +5119,7 @@ Every new refusal was replayed on the real jobs before it went in (140 jobs with
 |---|---|---|
 | 1 | `shaperead.is_outline`: an answer with no form + colour words is asked once more, then `unread` with an ℹ️ line to Fix, never `ok` | 28 of 28 real outlines pass, only yoole's refusal fails; yoole read again = a real outline and the flag "beige slotted cylinder vs ribbed pink base" |
 | 2 | `autogfx`: ad-card refs (`photo.verdict`) go straight to the vision boxes; `hue_leaked` also when the boxes touch the left AND right edge; vision fails = "subs not checked" ℹ️ | yoole: 10 of 10 boxes on the dryer (was 9 of 10 full width), 1 call, 17 s |
-| 3 | `clipjob.board_replies`: a job queued behind another keeps that job as a partner after it is closed, a tapped row that names two jobs is about the first one. `photo --none` ends older picture words | 33 queued jobs: 0 board approvals lost, 23 lists lose only rows about the other job (yoole: all four pomelo rows) |
+| 3 | `clipjob.board_replies`: a job queued behind another keeps that job as a partner after it is closed, a tapped row that names two jobs is about the first one. `photo --none` ends older picture words | 33 queued jobs + 44 cases rebuilt with the other job open at that moment: 0 board approvals lost, 23 lists lose only rows about the other job (yoole: all four pomelo rows) |
 | 4 | `verify-clip.py --log [--again]`: a copy made after the final counts only when the clip is in the delivery log; a rerun after a failed send knows its own row | tests on real files (both 12-24 refusals were this case) |
 | 5 | hand-written `shape` is checked like the others; Thai text in it is refused | knife-holder-spin: no flag |
 | 6 | `chips_gate` in `reserve`: shot 1, and shot ≥2 with no start frame, needs `--chips` with the product and (🧑) the character; the refusal prints the full command. `chipcheck --chip <row>` says "ONE chip". `CHIPS_OK="<what you saw>"` | not replayable (no chip files kept for shot 1); a used plate is exempt |
@@ -5129,7 +5129,8 @@ Every new refusal was replayed on the real jobs before it went in (140 jobs with
 | 10 | `windows.py` / `ocr_scan.py`: two different lines at one height = `SUBTITLED source`, every box in that band is text, also an unreadable one | RE trailer 20.8 s in 7 windows -> 13.8 s in 4, no subtitle left in 12 frames looked at (it is now `SHORT`, so a next one asks for a second source or a shorter clip); 6 other sources change by ≤1 s |
 | 11 | `outfit_problems` in `shots`: the board's Set / Presenter line names clothes and no prompt field does. `OUTFIT_OK=1` | 4 jobs: akam, cx750-white, sony-dualsense, wireless-mic-amp, all really lost |
 
-Tests: Mac 1,312 passed (21 need Raqm, they ran in the container), container 783 on the changed files, doc budgets ok. New: `countcue.py`, `test_countcue.py`,
+Tests: Mac 1,312 passed, 21 skipped (no Raqm) + 82 in root `tests/`. Container scratch with the sync gate's environment: 927 passed, 28 skipped without
+`test_clipjob.py` (the Raqm ones ran; the skips are cv2 / pythainlp / plugin source and ran on the Mac), `test_clipjob.py` with the two gate files 420 passed. New: `countcue.py`, `test_countcue.py`,
 `test_delivery_gates.py`, `conftest.py` (sets `CHIPS_OK` for the tests that are not about chips).
 
 **Limits:** 7 reads only the title line of his order, a pre-order said in a picture is not seen. 9 estimates from the VO text, ±0.4 s. 10 needs two sure lines of a
