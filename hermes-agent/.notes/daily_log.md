@@ -5237,3 +5237,21 @@ Fix: «ใส่วงแหวนตอนเข้าท่อน 3D ได้
 
 **Deploy:** pushed + synced `e0cbd24`, 0 open jobs. Live check with `/opt/data/skills`: `make` + `product_build.py` at xfade 0.25 = ring at 366,629, subtitle switch at 5.46 s, no
 flags. NAS scratch `ring1` deleted.
+
+## 2026-12-24 (7) 🛠 Ring at a press with a visible result (✋ / 📦)
+
+Fix: «ใส่วงแหวนกับคลิปอื่นช่วงกดปุ่มเห็นผลด้วยเลย».
+
+- **What the clips showed:** the press and its result sit in ONE Flow take (hanze-uv35 4.5 s, portable-inverter 2.0, uv-brush-cleaner 2.2, faucet-304 1.9), not at a cut.
+  So nothing is cut: for 0.53 s the picture outside the ring stays as it was before the result, the live take shows inside it. Same frames, length, sound; rc-8's hard cut untouched.
+- **`ring.py`** (new; `insert3d.py` uses the same masks): `find` = two free vision calls (12 frames over the shot, then 12 close ones: last frame before the result + the
+  fingertip), cached as `shotN_raw.press.json`; only light / screen / water count. `press` draws it. `plan_ring` is what `product_build.py` runs, in a thread beside the
+  voice, for shots whose prompt has a press word; first hit wins, one ring a clip, none next to a 3D insert. Any failure = built without it + a note.
+- plan.json `"ring"`: `false` = none, `{"shot", "t", "at"}` = by hand. `report.json` `ring` + a note; a soft whoosh at the start. Doc: `product-mode.md` § Build.
+- **Tried first, dropped:** brightness / colour statistics per frame: camera push and pull drown the light (missed the brush washer, 5 false hits).
+- **Tested on the NAS (scratch copies, saved voices, 0 Gemini):** those 4 clips built whole, 47-65 s each, no flags, ring on the fingertip in all 4, frames looked at.
+  12 shots that must get none (a press with no result, already on, a frother that only spins, a tap on a phone's camera): none, 2 runs each. Samples:
+  `~/Downloads/hermes-demo/ring-press-*.mp4` (no graphics layer).
+- **Not done:** 🧑 clips. Her face would stand still outside the ring for half a second while she talks.
+
+**Watch:** first real ring note, a wrong moment (IU must look at `ring.jpg`), build time when the vision service is slow (cap ~80 s).

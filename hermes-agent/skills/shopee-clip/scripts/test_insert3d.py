@@ -247,13 +247,13 @@ def test_no_graphics_inside_the_insert():
 
 # ---------------------------------------------------------------- the ring that opens it
 def test_ring_masks_go_from_footage_to_insert():
-    m = i3.ring_masks((360, 600), 16)
+    m = i3.ring.masks((360, 600), 16)
     assert m[0] == (bytes(3600), bytes(3600)) and m[-1] == (b"\xff" * 3600, bytes(3600)) and all(len(x) == 3600 for f in m for x in f)
     share = [sum(c) / 255 / 3600 for c, _ in m]
     assert share == sorted(share) and 0.05 < share[5] < 0.6 < share[13]
     cover, rim = m[3]
     here, corner = 600 // 16 * 45 + 360 // 16, 0
-    assert cover[here] == 255 and cover[corner] == 0 and any(rim) and i3.ring_masks((360, 600), 16) == m
+    assert cover[here] == 255 and cover[corner] == 0 and any(rim) and i3.ring.masks((360, 600), 16) == m
 
 
 def clip(path, colour, secs, fps, size="720x1280"):
@@ -276,7 +276,7 @@ def test_ring_keeps_the_length_and_opens_on_the_footage(tmp_path, lead, fps, sec
     assert first[0] > 200 and first[2] < 60 and pixel(out, hold, 360, 600)[0] > 200                # the dissolve sees footage only
     mid = hold + 6
     assert pixel(out, mid, 360, 600)[2] > 200 and pixel(out, mid, 4, 4)[0] > 200                    # inside / outside the ring
-    assert pixel(out, hold + round(i3.RING_S * fps) - 1, 4, 4)[2] > 200 and os.path.getsize(tmp_path / "ring.jpg") > 1000
+    assert pixel(out, hold + round(i3.ring.SECS * fps) - 1, 4, 4)[2] > 200 and os.path.getsize(tmp_path / "ring.jpg") > 1000
     assert pixel(tmp_path / "insert3d.mp4", 0, 4, 4)[2] > 200                                       # the render itself is not touched
 
 

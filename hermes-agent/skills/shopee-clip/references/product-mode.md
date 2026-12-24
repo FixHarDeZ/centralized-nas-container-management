@@ -124,6 +124,10 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   `"product"` or `ref1.jpg` sits beside it: `NOTE: sub … moved off the product` (nextool-w20-pro 2026-12-08: subs
   across the wrench and the hands). `NO_SUB_CLEAR=1` = the fixed band.
 - An edge fallback applies the warm EQ automatically and adds a `notes` line. Tell Fix that voice A was used.
+- **Ring at a press** (Fix 2026-12-24): a shot where a finger presses something and a light, a screen or water comes on gets a ring that opens
+  from the finger, by itself; length and sound stay. The `ring at …` note names the moment: look at `ring.jpg` once. Wrong moment or point:
+  `"ring": {"shot": 1, "t": <last second before it comes on>, "at": [x, y]}` in plan.json (720x1280 frame), `"ring": false` = none. One a clip;
+  a clip with the 3D insert has that ring instead. `built without it` = send the clip as it is.
 - `report.json` has `flags`, and `deliver` refuses while any flag stands.
 - The VO pause gate scales with length (`vo_gates.gap_need`: one gap >0.25 s per 5 s of VO, so 2 on a 10 s
   clip, 4 on 20 s). `VO GATE WARN: N gaps > 0.25s, need M …` is therefore real: widen a `gap_after` to ≥0.30

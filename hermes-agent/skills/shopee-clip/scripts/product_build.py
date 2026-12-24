@@ -19,6 +19,8 @@ plan.json:
   "from_take": "gemini_take.wav", # optional: rebuild the VO from a saved take (0 Gemini requests)
   "pills": [{"text": "Soft Tip", "start": 0.4, "end": 2.2}],   # FINAL-timeline seconds, EN <=2 words
   "xfade": 0.25 (left out on a rc-8 job = 0.04, its hard cut), "bed_gain": 0.75, "tail": 1.6,
+  "ring": false,                  # a press with a visible result (light / screen / water) gets the ring by itself (ring.py): false = none,
+                                  # {"shot": 1, "t": 4.5, "at": [460, 880]} = this moment of that shot, from this point of the 720x1280 frame
   "insert3d": {...},              # written by insert3d.py make (plan_3d.json): the 3D insert among the shots
   "bed_speech_ok": false          # true = keep Flow audio that has speech (default: speech found or not checkable -> bed muted)
 }
@@ -535,6 +537,15 @@ def main():
         if f.endswith(".ttf"):
             shutil.copy2(os.path.join(FONTS, f), fdir)
 
+    # ---- 0. the ring at a press (looks while the voice is made; only the picture step uses it). The 3D insert has its own ring
+    import threading
+
+    import ring
+    pressed = []
+    look = threading.Thread(target=lambda: pressed.append(ring.plan_ring(shots, False if plan.get("insert3d") else plan.get("ring"), wd)),
+                            daemon=True)                          # daemon: a refused plan never waits for it
+    look.start()
+
     # ---- 1. voiceover (gameplay recipe)
     vo_mp3, vo_ass = os.path.join(wd, "vo.mp3"), os.path.join(wd, "subs.ass")
     engine = "prebuilt"
@@ -638,9 +649,21 @@ def main():
             notes.append(note)
 
     # ---- 3. graph
+    look.join()
+    ring3, why = pressed[0] if pressed else (None, "ring: the search stopped, built without it")
+    if why:
+        notes.append(why)
+    if ring3:
+        at = sum(durs[:ring3["shot"]]) - xf * ring3["shot"] + ring3["t"]
+        if at + ring.SECS > total or ring3["t"] + ring.SECS > durs[ring3["shot"]] - xf or (ring3["shot"] and ring3["t"] < xf):
+            notes.append(f"ring: the press at {at:.2f} s is cut off by the end or a seam, built without it")
+            ring3 = None
+        else:
+            ring3["start"] = round(at, 2)
+            notes.append(f"ring at {at:.2f} s from {ring3['at']} ({ring3['what']}): look at ring.jpg once; wrong moment or point = \"ring\" in plan.json")
     ins, fv, fa = [], [], []
     for k, s in enumerate(shots):
-        ins += ["-i", s]
+        ins += ["-i", ring3["file"] if ring3 and ring3["shot"] == k else s]
         fv.append(f"[{k}:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,"
                   f"fps=30,format=yuv420p,settb=AVTB[v{k}]")
         if has_audio(s):
@@ -677,6 +700,11 @@ def main():
         fa.append(f"[{n + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(ins3['start'] * 1000)}:all=1,"
                   f"apad=whole_dur={total:.3f},atrim=0:{total:.3f}[fx3]")
         fx = "[fx3]"
+    if ring3:
+        ins += ["-i", os.path.join(GP, "assets", "sfx", "whoosh.wav")]
+        fa.append(f"[{n + 1}:a]aresample=48000,aformat=channel_layouts=stereo,volume=0.4,adelay={int(ring3['start'] * 1000)}:all=1,"
+                  f"apad=whole_dur={total:.3f},atrim=0:{total:.3f}[fx3]")
+        fx = "[fx3]"
     fa.append(f"[gduck][voa]{fx}amix=inputs={3 if fx else 2}:duration=first:normalize=0[aout]")
     pre = os.path.join(wd, "premaster.mp4")
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high",
@@ -699,6 +727,8 @@ def main():
     if ins3:
         report["insert3d"] = {"start": round(ins3["start"], 2), "end": round(ins3["start"] + ins3["dur"], 2),
                               "scene": ins3["scene_name"], "texts": ins3["texts"]}
+    if ring3:
+        report["ring"] = {k: ring3[k] for k in ("start", "shot", "t", "at", "what")}
     if sub_rects and len(sub_rects) == len(report["subs"]):     # Dialogue rows = timeline rows (gen_vo writes both)
         report["sub_rects"] = sub_rects
     elif sub_rects:

@@ -30,7 +30,6 @@ import hashlib
 import json
 import math
 import os
-import random
 import re
 import shutil
 import subprocess
@@ -39,6 +38,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import ring  # noqa: E402
 import speccheck  # noqa: E402
 
 ASSETS = os.path.join(HERE, "..", "assets", "insert3d")
@@ -485,36 +485,10 @@ def render(d, spec, wait_s):
     return {"state": "rendering", "frames": f"{done}/{n}", "left_s": round((n - done) * 1.4 + 20)}
 
 
-# ---------------------------------------------------------------- the ring that opens the insert
-# Fix 2026-12-24 «ใส่วงแหวนตอนเข้าท่อน 3D ได้เลย»: the inside opens as a ring of squares from the product in his footage. The idea and the
-# numbers are `Front` in cinetic's fx.py (MIT, assets/insert3d/LICENSE-cinetic.txt). The mask is 45x80 cells, so plain Python makes it.
-RING_S, CELL, RING_INK = 0.53, 16, "0x5BD6FF"
-RING_SOFT, RING_WIDTH, RING_JITTER = 0.02, 0.03, 0.06
+# ---------------------------------------------------------------- the ring that opens the insert (ring.py)
 SUB_WAIT = 0.2                       # by then the ring is over the subtitle band: a moved subtitle goes back to it now, not on the product
-W, H = 720, 1280
+W, H = ring.W, ring.H
 RING_MID = (360, 600)                # no product found: the middle of the safe box
-
-
-def ring_masks(at, n):
-    """n frames of (cover, rim), each 45x80 bytes: cover = where the insert already shows, rim = the coloured edge.
-    Frame 0 is all footage, frame n-1 all insert."""
-    cols, rows, rnd = W // CELL, H // CELL, random.Random(7)
-    order = [math.hypot((x + .5) * CELL - at[0], (y + .5) * CELL - at[1]) for y in range(rows) for x in range(cols)]
-    lo, span = min(order), max(order) - min(order)
-    order = [((v - lo) / span + rnd.uniform(0, 2 * RING_JITTER)) / (1 + 2 * RING_JITTER) for v in order]
-
-    def smooth(x):
-        x = min(1.0, max(0.0, x))
-        return round(255 * x * x * (3 - 2 * x))
-    out = []
-    for i in range(n):
-        t = i / (n - 1)
-        if t in (0, 1):
-            out.append((bytes([255 * int(t)]) * len(order), bytes(len(order))))
-            continue
-        edge = (1 + 2 * RING_WIDTH) * t - RING_WIDTH
-        out.append((bytes(smooth(.5 + (edge - v) / RING_SOFT) for v in order), bytes(smooth(1 - abs(edge - v) / RING_WIDTH) for v in order)))
-    return out
 
 
 def ring_point(video, t, ref, d):
@@ -541,32 +515,22 @@ def ring_in(d, spec, video, t, at, lead):
     """insert3d_ring.mp4 = the insert, its first frames opened as a ring over the footage it interrupts (`video` from second t on).
     Same length, same frame count: nothing in the builders' timing moves. `lead` = seconds of plain footage first (the dissolve)."""
     fps, src, out = spec["fps"], os.path.join(d, "insert3d.mp4"), os.path.join(d, "insert3d_ring.mp4")
-    hold, n = int(lead * fps), round(RING_S * fps)
-    masks = ring_masks(at, n)
-    masks = [masks[0]] * hold + masks
-    m = len(masks)
-    for k, name in enumerate(("cover", "rim")):
-        with open(os.path.join(d, name + ".gray"), "wb") as f:
-            f.write(b"".join(x[k] for x in masks))
-    raw = ["-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{W // CELL}x{H // CELL}", "-r", str(fps), "-i"]
-    big = f"scale={W}:{H}:flags=neighbor,format=gray"
-    tmp = os.path.join(d, "tmp_ring.mp4")
+    hold, n = int(lead * fps), round(ring.SECS * fps)
+    frames = ring.masks(at, n)
+    frames = [frames[0]] * hold + frames
+    m, tmp = len(frames), os.path.join(d, "tmp_ring.mp4")
     sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{max(0.0, min(t, ffdur(video) - 0.1)):.3f}", "-i", video, "-i", src,
-        *raw, os.path.join(d, "cover.gray"), *raw, os.path.join(d, "rim.gray"), "-filter_complex",
+        *ring.mask_files(d, frames, fps), "-filter_complex",
         f"[0:v]scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={fps},format=yuv420p,"
         f"tpad=stop_mode=clone:stop_duration=2,trim=end_frame={m},setpts=N/{fps}/TB[foot];"
         f"[1:v]setsar=1,split[i0][i1];[i0]trim=end_frame={m},setpts=N/{fps}/TB[head];[i1]trim=start_frame={m},setpts=N/{fps}/TB[rest];"
-        f"[2:v]{big}[cover];[3:v]{big}[rim];[head][cover]alphamerge[in];[foot][in]overlay=format=yuv420[a];"
-        f"color=c={RING_INK}:s={W}x{H}:r={fps},trim=end_frame={m},format=yuv420p[c];[c][rim]alphamerge[ink];[a][ink]overlay=format=yuv420,"
-        f"setsar=1,format=yuv420p,setpts=N/{fps}/TB[b];[b][rest]concat=n=2:v=1:a=0,"
+        + ring.graph("foot", "head", "2:v", "3:v", "b", m, fps) + ";[b][rest]concat=n=2:v=1:a=0,"
         "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv[v]",
         "-map", "[v]", "-r", str(fps), "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp], timeout=60)
-    got = int(sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", tmp]))
+    got = ring.frames_in(tmp)
     if got != frames_of(spec):
         raise Stop(f"the ring came out {got} frames, the insert has {frames_of(spec)}")
-    pick = "+".join(f"eq(n,{hold + round(n * x)})" for x in (0.15, 0.35, 0.6, 0.85))
-    sh(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-vf", f"select='{pick}',scale=360:-2,tile=4x1", "-frames:v", "1", "-fps_mode", "vfr",
-        os.path.join(d, "ring.jpg")])
+    ring.sheet(tmp, hold, n, os.path.join(d, "ring.jpg"))
     os.replace(tmp, out)
     return out
 
@@ -701,14 +665,14 @@ def make(plan_path, ins_path, wait_s=150):
     if got["state"] != "done":
         return {**got, "next": ("rerun the same make command (the render goes on by itself; other heavy jobs wait for it)" if got["state"] == "rendering" else
                                 "read `why`; the second failure = build plan.json without the insert's phrases, tell Fix the insert was left out")}
-    ring = False
+    ringed = False
     if at:
         try:
-            got["file"], ring = ring_in(d, spec, *under, at, lead), True
-        except (Stop, OSError, ValueError, subprocess.SubprocessError) as e:      # the insert is the point, never lose it to its opening
+            got["file"], ringed = ring_in(d, spec, *under, at, lead), True
+        except (Stop, ring.Stop, OSError, ValueError, subprocess.SubprocessError) as e:      # the insert is the point, never lose it to its opening
             note = f"no ring, a plain cut: {str(e)[-200:]}"
-    out = {**plan, "insert3d": {"file": got["file"], "ring": ring,
-                                "sub_wait": round(lead + SUB_WAIT, 3) if ring else 0, "sfx": os.path.join(d, "insert3d.wav"), "start": round(t0, 3), "dur": dur, "scene_name": kind,
+    out = {**plan, "insert3d": {"file": got["file"], "ring": ringed,
+                                "sub_wait": round(lead + SUB_WAIT, 3) if ringed else 0, "sfx": os.path.join(d, "insert3d.wav"), "start": round(t0, 3), "dur": dur, "scene_name": kind,
                                 "texts": texts_of(kind, facts)}}
     if presenter:
         out["insert3d"].update(scene=k)
@@ -727,8 +691,8 @@ def make(plan_path, ins_path, wait_s=150):
     with open(dst, "w", encoding="utf-8") as f:
         json.dump(out, f, ensure_ascii=False, indent=1)
     return {**got, "plan": dst, "window": [round(t0, 2), round(t0 + dur, 2)], "texts": texts_of(kind, facts), "sheet": os.path.join(d, "sheet.jpg"),
-            **({"ring": os.path.join(d, "ring.jpg"), "ring_at": list(at)} if ring else {}), **({"ring_note": note} if note else {}),
-            "next": f"look at {d}/sheet.jpg {'and ring.jpg ' if ring else ''}once, then {'post_presenter.py' if presenter else 'product_build.py'} plan_3d.json (pills outside the window), "
+            **({"ring": os.path.join(d, "ring.jpg"), "ring_at": list(at)} if ringed else {}), **({"ring_note": note} if note else {}),
+            "next": f"look at {d}/sheet.jpg {'and ring.jpg ' if ringed else ''}once, then {'post_presenter.py' if presenter else 'product_build.py'} plan_3d.json (pills outside the window), "
                     "then autogfx / graphics_layer as always"}
 
 
