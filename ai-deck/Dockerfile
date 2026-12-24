@@ -16,7 +16,7 @@ FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6
 
 FROM debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c AS desk_runtime
 
-ARG CODEX_VERSION=0.179.0
+ARG CODEX_VERSION=0.180.0
 ARG CLAUDE_VERSION=2.1.272
 ARG SKILLS_REF=34040c9c568585f6929bedeaad110ad08f079624
 ARG TTYD_VERSION=1.7.7
@@ -27,8 +27,8 @@ ARG RTK_SHA256=7278231dfd7e6a730a4ab7f847b195bcf02289c2d57622b0dab75a6411100c8f
 # Antigravity CLI (`agy`): <version>-<build id> as it appears in the release
 # URL, plus the sha512 Google's own installer checks. `make desk-latest`
 # bumps both from the installer's manifest.
-ARG AGY_RELEASE=1.6.1-5833254750781440
-ARG AGY_SHA512=30b9f46b8d3574f6b264ea4599d98ef026e32b46e0bcb1605221d8e2796968adf7ab5e5fafefde73719bca5fc3cc481fdc2716061d0463c76961533e3ebcf2c0
+ARG AGY_RELEASE=1.6.3-6436761342181376
+ARG AGY_SHA512=f54007ef7aaafea36535459780c4450f86bf37c402503a87d880363645400eab63fda19fcf2deb55e451bbf901968ece1590e648a91e43be3ac072314ce1104f
 
 ENV DEBIAN_FRONTEND=noninteractive \
     LANG=C.UTF-8 \
