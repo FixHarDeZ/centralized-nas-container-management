@@ -73,6 +73,7 @@ WASH_PAD = 0.1      # the ramp frames either side of a flash (205-215 luma) are 
 ASR_NEAR = 1.5      # s: a whisper word this close to a VAD span is the same speech, VAD cut its tail
 OCR_STEP = 1.0
 REFINE = (0.25, 0.5, 0.75)
+READ_MIN = 0.5      # RapidOCR's own text_score default: the map holds nothing under it
 MIN_SCORE = 0.6     # RapidOCR confidence for a hit
 # RapidOCR has no Thai model: a Thai line comes back as Latin gibberish at 0.5-0.6 ("wsaunasusunsiw aw" = the
 # "สื่อเพื่อการโฆษณา | สี รูปร่าง…" legal line huawei-freeclip2s-2 2026-12-04 shipped). Under MIN_SCORE it never
@@ -94,6 +95,11 @@ DATE_RE = re.compile(r"\b20[23]\d\b|\b\d{1,2}[./-]\d{1,2}[./-]20\d\d\b|\b(JAN(UA
 # a recorder / demo-kiosk timer is not game HUD even under --hud-ok: rs3-destinies-gp 2026-11-29 shipped
 # "● 55:54/60:00" (a TGS booth capture) for 3 s. elapsed/total clocks and REC marks only; a race lap time stays HUD
 TIMER_RE = re.compile(r"\d{1,2}\s*[:：]\s*\d{2}\s*/\s*\d{1,3}\s*[:：]\s*\d{2}|\bREC\b", re.I)  # noqa: RUF001 (full-width forms are real input)
+# a burned subtitle line, in shares of the frame (re-requiem-anniv trailer: cx 0.49-0.51, cy 0.934-0.937, h 0.042-0.054)
+SUB_CX, SUB_CY, SUB_TOP, SUB_H = 0.06, 0.02, 0.75, (0.02, 0.08)
+SUB_LINES = 2       # different lines read at one height before it counts as the subtitle band
+SUB_SEEDS = 16      # frames read inside speech to learn that band: subs sit where people talk, and no window is there
+UNREAD_SUB = "<unread subtitle line>"
 STATIC = 1.5        # mean abs frame diff (0-255, 160x90 gray) under this = static card / still
 CUT_MIN = 20.0      # a frame diff above max(CUT_MIN, 6 x median) = hard cut
 USABLE_S = 15.0
@@ -137,7 +143,46 @@ def pad(spans, p, lo, hi):
 
 # ---------------------------------------------------------------- OCR map rules (pure)
 def norm(text):
-    return re.sub(r"[^0-9A-Z]", "", text.upper())
+    """Letters and digits only. CJK / kana / hangul count: `情報正限` was stripped to "" and a Japanese-subbed trailer read as
+    clean (re-requiem-anniv 2026-12-24: マジかよ… and くそ… in both delivered clips)."""
+    return re.sub(r"[^0-9A-Z\u3005\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]", "", text.upper())
+
+
+def raw_box(box, text, score, w, h):
+    """One detector box, read or not, in shares of the frame: {"cx", "cy", "h", "text", "score"}."""
+    xs, ys = [float(p[0]) for p in box], [float(p[1]) for p in box]
+    return {"cx": round((min(xs) + max(xs)) / 2 / w, 3), "cy": round((min(ys) + max(ys)) / 2 / h, 3),
+            "h": round((max(ys) - min(ys)) / h, 3), "text": str(text or "").strip(), "score": round(float(score or 0), 3)}
+
+
+def sub_place(b):
+    """Where a burned subtitle sits: centred, in the lower part of the frame, one line high."""
+    return abs(b["cx"] - 0.5) <= SUB_CX and b["cy"] >= SUB_TOP and SUB_H[0] <= b["h"] <= SUB_H[1]
+
+
+def sub_bands(raw):
+    """[(cy, h)] of the subtitle lines of this source: SUB_LINES or more different sure reads, centred at the same height.
+    One line alone is a legal line or a title, not a subtitle track."""
+    got = [b for boxes in raw.values() for b in boxes if sub_place(b) and b["score"] >= MIN_SCORE and len(norm(b["text"])) >= 2]
+    out = []
+    for b in sorted(got, key=lambda b: b["cy"]):
+        near = [x for x in got if abs(x["cy"] - b["cy"]) <= SUB_CY]
+        if len({norm(x["text"]) for x in near}) >= SUB_LINES and not any(abs(cy - b["cy"]) <= SUB_CY for cy, _ in out):
+            hs = sorted(x["h"] for x in near)
+            out.append((round(sum(x["cy"] for x in near) / len(near), 3), hs[len(hs) // 2]))
+    return out
+
+
+def unread_subs(ocr_map, raw, bands):
+    """The detector finds a kana line and the recogniser has no letters for it (`""` at 0.0, `<·`): a box in the source's own
+    subtitle band is a subtitle whatever it reads. Added to the map as UNREAD_SUB, a sure hit."""
+    n = 0
+    for t, boxes in raw.items():
+        if str(t) in ocr_map and any(sub_place(b) and any(abs(b["cy"] - cy) <= SUB_CY and 0.6 * h <= b["h"] <= 1.6 * h for cy, h in bands)
+                                     for b in boxes) and not any(i["text"] == UNREAD_SUB for i in ocr_map[str(t)]):
+            ocr_map[str(t)].append({"text": UNREAD_SUB, "score": 1.0})
+            n += 1
+    return n
 
 
 def overlays(ocr_map):
@@ -207,13 +252,13 @@ def box_h(box, frame_h):
         return {}
 
 
-def frame_height(png):
+def frame_size(png):
     try:
         from PIL import Image
         with Image.open(png) as im:
-            return im.size[1]
+            return im.size
     except Exception:
-        return None
+        return None, None
 
 
 def dirty_spans(ocr_map, skip, hud=False):
@@ -246,6 +291,11 @@ def refine_times(ocr_map, skip, lo, hi, hud=False):
             want.update(round(t + d, 2) for d in REFINE)
     have = {round(float(t), 2) for t in ts}
     return sorted(t for t in want if lo <= t <= hi and t not in have)
+
+
+def seed_times(speech, n=SUB_SEEDS):
+    """At most n times spread over the speech spans, longest spans first."""
+    return sorted({round((a + b) / 2, 2) for a, b in sorted(speech, key=lambda s: s[0] - s[1])[:n]})
 
 
 def ocr_grid(spans, step=None):
@@ -504,8 +554,9 @@ def grab(src, t, out, dur=None):
     return os.path.exists(out) and os.path.getsize(out) > 0
 
 
-def ocr_frames(src, times, ocr, scratch, dur=None):
-    """A failed grab counts as text (dirty): an unreadable frame is never called clean."""
+def ocr_frames(src, times, ocr, scratch, dur=None, raw=None):
+    """A failed grab counts as text (dirty): an unreadable frame is never called clean. `raw` (a dict) also gets every
+    detector box of each frame, the unread ones too; the map itself keeps READ_MIN and up, as RapidOCR's own default does."""
     out = {}
     for t in times:
         f = os.path.join(scratch, f"_win_{t}.png")
@@ -515,12 +566,14 @@ def ocr_frames(src, times, ocr, scratch, dur=None):
             continue
         try:
             found, _ = ocr(f)
-            fh = frame_height(f)
+            fw, fh = frame_size(f)
         finally:
             if os.path.exists(f):
                 os.remove(f)
         out[str(t)] = [{"text": txt.strip(), "score": round(float(sc), 3), **box_h(box, fh)}
-                       for box, txt, sc in (found or []) if txt.strip()]
+                       for box, txt, sc in (found or []) if txt.strip() and float(sc) >= READ_MIN]
+        if raw is not None and fw:
+            raw[str(t)] = [raw_box(box, txt, sc, fw, fh) for box, txt, sc in found or []]
     return out
 
 
@@ -678,11 +731,17 @@ def scan(a):
     cand = [s for s in subtract([(0.0, dur)], speech + dark + wash) if s[1] - s[0] >= a.min]
 
     from rapidocr_onnxruntime import RapidOCR
-    ocr = RapidOCR()
-    ocr_map = ocr_frames(a.src, ocr_grid(cand, a.ocr_step), ocr, scratch, dur)
-    skip = set(overlays(ocr_map))
-    more = refine_times(ocr_map, skip, 0.0, dur, a.hud_ok)
-    ocr_map.update(ocr_frames(a.src, more, ocr, scratch, dur))
+    ocr = RapidOCR(text_score=0.0)          # unread boxes too: `raw`; the map keeps READ_MIN
+    raw, seed = {}, {}
+    ocr_map = ocr_frames(a.src, ocr_grid(cand, a.ocr_step), ocr, scratch, dur, raw)
+    ocr_frames(a.src, seed_times(speech), ocr, scratch, dur, seed)
+    bands = sub_bands({**seed, **raw})
+    unread_subs(ocr_map, raw, bands)
+    skip = set(overlays(ocr_map)) - {norm(UNREAD_SUB)}
+    for _ in range(2 if bands else 1):       # a sub edge found by a probe is probed again
+        more = refine_times(ocr_map, skip, 0.0, dur, a.hud_ok)
+        ocr_map.update(ocr_frames(a.src, more, ocr, scratch, dur, raw))
+        unread_subs(ocr_map, raw, bands)
     leads = date_leads(ocr_map, skip)
     text = merge(dirty_spans(ocr_map, skip, a.hud_ok) + leads)
     hits = date_hits(ocr_map, skip)
@@ -712,7 +771,7 @@ def scan(a):
 
     res = {"src": os.path.abspath(a.src), "dur": round(dur, 2), "vtt": a.vtt, "rebase": a.rebase, "hud_ok": a.hud_ok,
            "speech": speech, "speech_vtt": vtt_out, "asr_segments": asr_n, "dark": dark, "wash": wash, "text": text,
-           "date_reveal": reveal, "overlays": sorted(skip), "cuts": cuts,
+           "date_reveal": reveal, "overlays": sorted(skip), "sub_bands": bands, "cuts": cuts,
            "motion_median": round(med, 2), "ocr_frames": len(ocr_map), "windows": wins,
            "usable_s": usable, "moving_s": moving, "sheet": sheet_path,
            "sheet_windows": [w["n"] for w in picked]}
@@ -721,6 +780,9 @@ def scan(a):
 
     print(f"src={a.src} dur={dur:.1f}s speech={len(speech)} spans dark={len(dark)} wash={len(wash)} text={len(text)} "
           f"ocr_frames={len(ocr_map)} overlays={sorted(skip) or '-'}")
+    if bands:
+        print(f"SUBTITLED source (lines at y {', '.join(f'{cy:.0%}' for cy, _ in bands)} of the frame): every box in that band counts as "
+              "text, also a line the OCR cannot read. An unsubbed cut of the trailer has more clean seconds")
     for r in reveal:
         print(f"date reveal {r['span'][0]:.2f}-{r['span'][1]:.2f} = text (before {r['before']!r}): footage there is not clean")
     print(" W    start    end   dur  luma  motion  cuts  flags" + ("   master" if a.rebase else ""))

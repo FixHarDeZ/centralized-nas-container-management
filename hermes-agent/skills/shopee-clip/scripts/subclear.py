@@ -26,6 +26,8 @@ Pure geometry, no I/O: unit-tested in test_subclear.py.
 """
 import itertools
 
+import thainum
+
 W, H = 720, 1280
 X_LO, X_HI = 60, 580          # sub text area (safe-zones.md; the style's MarginL 60 / MarginR 140)
 Y_TOP, Y_BOT = 270, 832       # under the pill band (196-262) / the bottom-UI band starts at 832
@@ -75,8 +77,9 @@ def fold(line, room, width):
         for cuts in itertools.combinations(range(1, len(words)), n - 1):
             rows = [" ".join(words[a:b]) for a, b in zip((0, *cuts), (*cuts, len(words)))]
             wide = max(width(r) for r in rows)
-            if best is None or wide < best[0]:
-                best = (wide, rows)
+            cost = (wide > room, any(thainum.keep_together(a, b) for a, b in zip(rows, rows[1:])), wide)
+            if best is None or cost < best[2]:
+                best = (wide, rows, cost)
         if best[0] <= room:
             break
     return best[1] if best else [line]

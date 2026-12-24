@@ -104,6 +104,15 @@
     product picture or the function he wants seen; `"off: <why>"` when it should be dark. With `lit`, `black screen` / `dark screen` anywhere is
     refused: Flow draws the words (watch-d3-mocha: no reading in the clip; pura-x-max: a phone switched off). `SCREEN_OK=1` = the title fooled
     the rule, there is no screen.
+- **`shots` reads the board and the voice against the actions (12-24):**
+  - Counting fingers while she says หนึ่ง … สอง … สาม: one action per count, each opening with its own seconds (`(6.6-7.5 วิ) … one finger`).
+    The refusal prints the seconds from the VO; copy them. The 1 / 2 / 3 pills move onto the spoken number by themselves. `COUNT_OK=1` = the
+    count is not in the voice.
+  - The board's Set / Presenter line says what she wears: `presenter` carries it in English with its colour (`wearing a casual white
+    shirt`), or Flow picks the clothes. `OUTFIT_OK=1` only when Fix dropped it.
+  - `shape` is English: a Thai outline is refused, the reader of the shot cannot compare it.
+- **`deliver` of a game (12-24):** the listing title says PRE-ORDER (date not past) or GAME KEY CARD = the caption, post hook or comment
+  says it (`พรีออเดอร์ได้แล้ว`, `เป็น Game Key Card`), no date, no countdown. `LISTING_OK=1` only when it is on sale now.
 - **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run

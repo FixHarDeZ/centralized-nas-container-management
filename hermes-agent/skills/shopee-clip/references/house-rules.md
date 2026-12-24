@@ -25,8 +25,8 @@
   "ต้องรอรอบโควต้า". 📝: Fix taps 💳/🆓 on the delivery (free = not counted); in words → `clipjob.py account <job>
   main|free`. Plan (6th 21:16 back to 1000, free 50/day from 21:16): `credits --plan K=V`. `deliver` sends what is left today itself: no spend figure in `--notes`.
 - Never edit inside Flow (40 credits per edit). Never retry a failed submit with his credits without saying so.
-- **Do not pre-run `verify-clip.py` before `deliver`** (`deliver` runs it; the copy it leaves in Downloads can make
-  `deliver` refuse as a resend). If `deliver` refuses so, delete that copy from both Downloads dirs and re-run it.
+- **Do not pre-run `verify-clip.py` before `deliver`** (`deliver` runs it). Your own copy of the final in Downloads no
+  longer stops it (12-24); a "byte-identical" refusal now means a clip delivered or downloaded before: look at it.
 - Credit approval is per product and per question, cost in the question text. Reported spend = the clip-log
   row's `credits` (every attempt), never shots × a rate.
 

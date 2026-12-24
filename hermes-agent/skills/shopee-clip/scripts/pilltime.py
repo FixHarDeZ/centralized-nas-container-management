@@ -118,6 +118,13 @@ def main(argv=None):
     for s0, s1, t in r["segments"]:
         print(f"SEG {s0:6.2f}-{s1:6.2f} {t}")
     rows, link = plan_pills(r["chars"], [parse_pill(p) for p in a.pill], pp.norm, a.final)
+    import countcue                             # "1=หนึ่ง" "2=สอง": in counting order, no overlap (สอง is also in 200 ล้าน)
+    hit = [x for x in rows if not x.get("miss")]
+    fixed, notes = countcue.snap(hit, r["chars"], dur - 0.1)
+    for x, y in zip(hit, fixed):
+        x.update(y)
+    for n in notes:
+        print("COUNT " + n)
     for row in rows:
         if row.get("miss"):
             print(f"MISS {row['text']!r} (best {row['best']}) — read the SEG lines, add a |alt key as heard")

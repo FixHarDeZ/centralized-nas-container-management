@@ -108,6 +108,22 @@ def classes(text, table):
     return out
 
 
+def is_outline(text):
+    """An outline names a form and a colour. yoole-se-dryer 2026-12-24: the answer was `The request was rejected because it was
+    considered high risk`, it was compared as if it were the shot, nothing contradicted it and the check said ok. Replay: 28 of 28
+    real answers and every picture read pass, that one does not."""
+    return bool(classes(text, OUTLINES) | classes(text, BLOCK) | classes(text, DEPTHS)) and bool(classes(text, COLOURS))
+
+
+def outline_of(sheet, ask):
+    """One blind outline of the shot, asked once more when the answer is none; "" = still none."""
+    for _ in range(2):
+        t = " ".join(str(ask(sheet, ASK_SHOT) or "").split())
+        if is_outline(t):
+            return t
+    return ""
+
+
 def count_of(text):
     for w in re.findall(r"[a-z]+|\d+", str(text or "").lower()):
         if w.isdigit():
@@ -211,7 +227,7 @@ def picks(img, rows, ask):
 
 def read_ref(img, ask=call):
     got = [pc.parse_json(ask(img, ASK_REF)) or {} for _ in range(READS)]
-    en = [" ".join(str(g["en"]).split()) for g in got if g.get("en")]
+    en = [t for g in got if is_outline(t := " ".join(str(g.get("en") or "").split()))]
     th = next((" ".join(str(g["th"]).split()) for g in got if g.get("th")), "")
     return {"en": en, "th": th} if en else {"error": "no outline in the answer"}
 
@@ -247,7 +263,11 @@ def gone(img, sheet, a, seen, ask):
 
 def check_shot(img, sheet, a, ask=call):
     with ThreadPoolExecutor(READS) as ex:
-        seen = list(ex.map(lambda _: " ".join(str(ask(sheet, ASK_SHOT) or "").split()), range(min(READS, len(a)))))
+        seen = list(ex.map(lambda _: outline_of(sheet, ask), range(min(READS, len(a)))))
+        said = next((s for s in seen if s), None)
+        if not said:
+            raise RuntimeError("no outline of the shot in the answers")
+        seen = [s or said for s in seen]
         lost = ex.submit(gone, img, sheet, a, seen, ask)
         res = differs_in_shot(img, sheet, a, seen, ask)
         try:

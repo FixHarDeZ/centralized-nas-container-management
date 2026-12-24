@@ -2,14 +2,18 @@
 """Final verification for a downloaded/stitched Flow clip. One command, one verdict.
 
 Usage:
-    python3 verify-clip.py [path/to/clip.mp4]
+    python3 verify-clip.py [path/to/clip.mp4] [--log clip-log.jsonl [--again]]
 
 Without a path it picks the NEWEST .mp4 in /opt/data/Downloads and
 /opt/data/home/Downloads (Flow lands the file in either, never predictable).
 
 Checks, in order:
   1. sha256 of the file, compared against EVERY .mp4 in BOTH download dirs
-     (a byte-identical hash means you re-fetched an earlier clip, not a new one)
+     (a byte-identical hash means you re-fetched an earlier clip, not a new one).
+     A copy made AFTER the clip is not an earlier one (IU puts the final into
+     Downloads first: pomelo 08:37 and yoole 10:00 on 2026-12-24 were refused
+     over their own copy) unless --log says this very clip was delivered before;
+     --again = the same delivery run once more, its own row does not count
   2. ffprobe: h264 720x1280 + aac, duration > 1 s
   3. Reel-readiness (Facebook Reels gate): video pix_fmt yuv420p, profile NOT
      4:4:4 (an ffmpeg xfade stitch without explicit -pix_fmt/-profile ships
@@ -21,6 +25,7 @@ Checks, in order:
 
 Exit 0 + JSON verdict on success; exit 1 with the reason on any failure.
 """
+import argparse
 import glob
 import hashlib
 import json
@@ -63,8 +68,22 @@ def newest_mp4():
     return max(cands, key=os.path.getmtime)
 
 
+def delivered(log, digest):
+    """This very file is in the delivery log already."""
+    try:
+        with open(log, encoding="utf-8") as f:
+            return any(digest in line for line in f)
+    except OSError:
+        return False
+
+
 def main():
-    src = sys.argv[1] if len(sys.argv) > 1 else newest_mp4()
+    ap = argparse.ArgumentParser()
+    ap.add_argument("src", nargs="?")
+    ap.add_argument("--log")
+    ap.add_argument("--again", action="store_true")
+    a = ap.parse_args()
+    src = a.src or newest_mp4()
     if not os.path.isfile(src):
         sys.exit(json.dumps({"ok": False, "reason": "not a file: " + src}))
 
@@ -73,7 +92,8 @@ def main():
     # 1. uniqueness across both download dirs. The canonical copy in
     #    CANONICAL with the SAME basename is expected (it is this clip
     #    already placed for sending), so only a different file counts.
-    dupes = []
+    dupes, copies = [], []
+    before = bool(a.log) and not a.again and delivered(a.log, digest)
     for pattern in (os.path.join(DIRS[0], "*.mp4"), os.path.join(DIRS[1], "*.mp4")):
         for p in glob.glob(pattern):
             if os.path.abspath(p) == os.path.abspath(src):
@@ -82,6 +102,9 @@ def main():
                 continue
             if os.path.basename(p) == os.path.basename(src):
                 continue  # the canonical copy of this very file
+            if a.log and not before and os.path.getmtime(p) >= os.path.getmtime(src) - 1:
+                copies.append(p)
+                continue
             dupes.append(p)
     if dupes:
         sys.exit(json.dumps({
@@ -160,6 +183,7 @@ def main():
         "ok": True,
         "src": src,
         "sent_from": dst,
+        **({"copies": copies} if copies else {}),
         "sha256": digest,
         "size": os.path.getsize(src),
         "width": video["width"],

@@ -138,6 +138,10 @@ Measured on a 2:50 PS5 gameplay trailer: vision tiles gave roughly 5–8 s of ga
   and pass a header-only file instead (`printf 'WEBVTT\n\n' > nospeech.vtt`); that same header-only file is the
   `vtt` key for build_v5 (§3). Do not conclude "unusable source" from that STOP.
 
+- **`SUBTITLED source` (2026-12-24, re-requiem-anniv-sw2):** the trailer burns a story line at one height. Every box there now counts as text,
+  also one the OCR cannot read (the Japanese lines were invisible to it and shipped in the clip), so the clean seconds drop. Too few left =
+  look for an unsubbed cut of the same trailer (another region's channel, Steam) before building a short clip.
+
 ## 5. Contact sheets (cheap, no credits)
 - **Sheets go to vision as small JPEG, one call at a time**: `uv run --with pillow python /opt/data/skills/shopee-clip/scripts/vprep.py sheet.png` → send `sheet.v.jpg` (≤1600 px). The xenoblade sheets were 2–4 MB PNG and were sent two per batch; four batches hit the 420 s tool timeout.
 - Window tiles: `ffmpeg -ss T -t D -i master.mp4 -vf "crop=720:405:0:320,fps=N,scale=240:135,tile=CxR" -frames:v 1 sheet.png` with `N = C*R/D` so the grid covers the range.

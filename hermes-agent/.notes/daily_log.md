@@ -5110,3 +5110,33 @@ hit. Fallback: mimo → neon 08:03 worked; neon → hydrogen not seen.
 
 **Deploy status:** docs/port only, NOT synced (hanze-uv35 open). Before the next sync: `git checkout -- hermes-agent/skills` in the NAS clone, and the live
 `no-photo-sourcing.md` is replaced by the ported one. Scratch: Mac `/private/tmp/claude-501/rv1224`; NAS copy deleted.
+
+## 2026-12-24 (2) 🛠 12-24 review proposals 1-11 built (Fix: «ทำทั้งหมดได้เลย»)
+
+Every new refusal was replayed on the real jobs before it went in (140 jobs with a shots.json, 69 delivered 🎬, 33 queued jobs on `state.db`).
+
+| # | built | replay |
+|---|---|---|
+| 1 | `shaperead.is_outline`: an answer with no form + colour words is asked once more, then `unread` with an ℹ️ line to Fix, never `ok` | 28 of 28 real outlines pass, only yoole's refusal fails; yoole read again = a real outline and the flag "beige slotted cylinder vs ribbed pink base" |
+| 2 | `autogfx`: ad-card refs (`photo.verdict`) go straight to the vision boxes; `hue_leaked` also when the boxes touch the left AND right edge; vision fails = "subs not checked" ℹ️ | yoole: 10 of 10 boxes on the dryer (was 9 of 10 full width), 1 call, 17 s |
+| 3 | `clipjob.board_replies`: a job queued behind another keeps that job as a partner after it is closed, a tapped row that names two jobs is about the first one. `photo --none` ends older picture words | 33 queued jobs: 0 board approvals lost, 23 lists lose only rows about the other job (yoole: all four pomelo rows) |
+| 4 | `verify-clip.py --log [--again]`: a copy made after the final counts only when the clip is in the delivery log; a rerun after a failed send knows its own row | tests on real files (both 12-24 refusals were this case) |
+| 5 | hand-written `shape` is checked like the others; Thai text in it is refused | knife-holder-spin: no flag |
+| 6 | `chips_gate` in `reserve`: shot 1, and shot ≥2 with no start frame, needs `--chips` with the product and (🧑) the character; the refusal prints the full command. `chipcheck --chip <row>` says "ONE chip". `CHIPS_OK="<what you saw>"` | not replayable (no chip files kept for shot 1); a used plate is exempt |
+| 7 | `listing_problems` at 🎬 deliver: PRE-ORDER (date not past) / GAME KEY CARD in the title of Fix's order must be in caption, post hook or comment. `LISTING_OK=1` | 10 clips, all really without it (both RE, duskbloods, itdd, metroid …); captions that say พรีฯ or คีย์การ์ด pass |
+| 8 | `thainum.keep_together`: no break after ไม่ or between a count and its noun, also across two subs | 323 shipped breaks: 3 hits, all bad (akam x2, infinix) |
+| 9 | `countcue.py`: `shots` refuses finger counts off the voice and prints the seconds; pills 1 / 2 / 3 snap to the spoken word in post. `COUNT_OK=1` | 3 jobs: yoole, intel-i3, arcade-leg-day-tee. Estimate 6.6 / 7.5 / 8.5 s against 6.42 / 7.46 / 8.90 measured |
+| 10 | `windows.py` / `ocr_scan.py`: two different lines at one height = `SUBTITLED source`, every box in that band is text, also an unreadable one | RE trailer 20.8 s in 7 windows -> 13.8 s in 4, no subtitle left in 12 frames looked at (it is now `SHORT`, so a next one asks for a second source or a shorter clip); 6 other sources change by ≤1 s |
+| 11 | `outfit_problems` in `shots`: the board's Set / Presenter line names clothes and no prompt field does. `OUTFIT_OK=1` | 4 jobs: akam, cx750-white, sony-dualsense, wireless-mic-amp, all really lost |
+
+Tests: Mac 1,312 passed (21 need Raqm, they ran in the container), container 783 on the changed files, doc budgets ok. New: `countcue.py`, `test_countcue.py`,
+`test_delivery_gates.py`, `conftest.py` (sets `CHIPS_OK` for the tests that are not about chips).
+
+**Limits:** 7 reads only the title line of his order, a pre-order said in a picture is not seen. 9 estimates from the VO text, ±0.4 s. 10 needs two sure lines of a
+subtitle track; one single story line still passes. 11 knows the usual garment words only.
+
+**Watch:** chip gate on the next 🤖 shot 1 (does IU get through in one try?); `SUBTITLED` on a trailer whose UI text sits at one height (false drop); the count
+seconds on the next rc-5; an ad-card ref in post; the picture question when two jobs are queued.
+
+**Deploy status:** committed and pushed, NOT synced yet (`hanze-uv35` open, both shots approved, in post). Before the sync: `git checkout -- hermes-agent/skills`
+in the NAS clone (its edits are ported; no live file changed after 10:29). Then `make hermes-skills`.

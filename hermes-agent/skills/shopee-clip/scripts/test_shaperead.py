@@ -48,7 +48,7 @@ class Fake:
             flipped = f"P) {self.differs[0]['b']}" in text
             side = self.truth[img]
             return json.dumps({"1": {"a": "Q" if flipped else "P", "b": "P" if flipped else "Q"}.get(side, "X")})
-        return "an outline" if text == sr.ASK_SHOT else '{"en": "a black octagonal  block", "th": "บล็อกแปดเหลี่ยมสีดำ"}'
+        return "a round black pump block" if text == sr.ASK_SHOT else '{"en": "a black octagonal  block", "th": "บล็อกแปดเหลี่ยมสีดำ"}'
 
 
 PUMP = [row("pump block", "form", "octagonal block", "round pump block")]
@@ -75,6 +75,22 @@ def test_both_orders_must_agree(first, second, out):
 def test_a_count_comes_from_the_prompt_outline_only():
     two = [row("units", "number", "two identical units", "one unit")]
     seq = iter([[], two]); assert sr.differ([("a", "b")] * 2, "x", ("number",), lambda i, t: json.dumps({"differs": next(seq)})) == []
+
+
+REFUSED = "The request was rejected because it was considered high risk"        # yoole-se-dryer 2026-12-24, stored as `drawn`
+
+
+def test_a_refusal_is_not_an_outline():
+    assert not sr.is_outline(REFUSED) and not sr.is_outline("") and not sr.is_outline("I cannot help with this picture")
+    assert all(sr.is_outline(t) for t in ATMOS)
+    seq = iter([REFUSED, "a round black block"])
+    assert sr.outline_of("sheet", lambda i, t: next(seq)) == "a round black block"         # asked once more
+    f = Fake(PUMP, {"ref": "a", "sheet": "b"})
+    with pytest.raises(RuntimeError, match="no outline"):
+        sr.check_shot("ref", "sheet", ATMOS, lambda i, t: REFUSED if t == sr.ASK_SHOT else f(i, t))
+    n = iter([REFUSED, REFUSED, *["a round black block"] * 4])                              # one of the two reads is enough
+    assert sr.check_shot("ref", "sheet", ATMOS, lambda i, t: next(n) if t == sr.ASK_SHOT else f(i, t))["rows"] == PUMP
+    assert "error" in sr.read_ref("ref", lambda i, t: json.dumps({"en": REFUSED, "th": "x"}))
 
 
 def test_read_ref_and_retry():
@@ -194,7 +210,21 @@ def test_a_shot_drawn_unlike_the_picture_warns_fix_and_does_not_stop(atmos):
     ans["shot"] = {"rows": [], "seen": "x"}; cj.shot(j, 1)["idcheck"] = {"shape": cj.shape_check(j, "/s.mp4")}
     assert cj.shape_gate(j, 1) is None
     ans["shot"] = {"error": "x"}
-    assert cj.shape_check(j, "/s.mp4")["verdict"] == "unread"
+    got = cj.shape_check(j, "/s.mp4")
+    assert got["verdict"] == "unread"
+    cj.shot(j, 1)["idcheck"] = {"shape": got}; g = cj.shape_gate(j, 1)
+    assert g["info"] and g["ok"] and "อ่านช็อตนี้ไม่ได้" in g["note"]
+
+
+def test_an_outline_written_by_hand_is_checked_too(atmos):
+    """mali / knife-holder / pomelo 12-22..24: `photo --shape` switched the shot's shape check off."""
+    j, _ = atmos
+    with pytest.raises(cj.Refused, match="English"):
+        cj.set_shape(j, "กระเป๋าถือทรงโท้ต ผ้า สีเบจ ตัวกว้าง สาย หนังแบน สีดำ")
+    cj.set_shape(j, "one flat black slab with a round pump block beside it")
+    assert cj.shape_check(j, "/s.mp4")["verdict"] == "change"
+    j["product"] = "ผ้าห่มนวม"
+    assert cj.shape_check(j, "/s.mp4") is None                                              # cloth: folds read as parts
 
 
 def test_an_unread_parts_check_is_said(atmos):

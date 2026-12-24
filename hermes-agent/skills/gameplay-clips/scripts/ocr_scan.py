@@ -37,6 +37,9 @@ import os
 import subprocess
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import windows  # noqa: E402
+
 PERSIST_TEXT = 0.5      # >= : burned text (calibrated, see the docstring)
 PERSIST_SCENE = 0.4     # <  : moves with the picture
 STILL_FRAME = 0.7       # >= : the whole frame holds still (static 0.88-1.0, logo card 0.47-0.52, moving 0.0-0.18)
@@ -151,6 +154,18 @@ def hit_sheet(src, rows, out, scratch):
     return out
 
 
+def items_of(found, size):
+    """RapidOCR(text_score=0) result -> the hits to judge: every read at READ_MIN and up, and the boxes it could not read where a
+    subtitle sits (kana has no letters in its model: マジかよ… came back as "", re-requiem-anniv 2026-12-24)."""
+    out = []
+    for box, txt, score in found or []:
+        b = windows.raw_box(box, txt, score, *size)
+        if b["text"] and b["score"] >= windows.READ_MIN or windows.sub_place(b):
+            out.append({"text": b["text"] if b["score"] >= windows.READ_MIN and b["text"] else windows.UNREAD_SUB,
+                        "box": [[int(v) for v in p] for p in box], "score": b["score"]})
+    return out
+
+
 def main(argv):
     from PIL import Image
     from rapidocr_onnxruntime import RapidOCR
@@ -159,7 +174,7 @@ def main(argv):
     scratch = os.path.dirname(os.path.abspath(out))
     dur = duration(src)
 
-    ocr = RapidOCR()
+    ocr = RapidOCR(text_score=0.0)
     times = []
     t = t0
     while t < t1:
@@ -172,8 +187,7 @@ def main(argv):
         grab(src, t, frame)
         try:
             found, _ = ocr(frame)
-            items = [{"text": txt.strip(), "box": [[int(v) for v in p] for p in box], "score": round(float(score), 3)}
-                     for box, txt, score in (found or []) if txt.strip()]
+            items = items_of(found, windows.frame_size(frame))
         finally:
             if os.path.exists(frame):
                 os.remove(frame)

@@ -182,7 +182,11 @@ def main(argv=None):
     chips = load_chips(a)
     if not chips:
         ap.error("no chip: --chip FILE or --shot PNG --rects JSON")
+    rows = [p for p in a.chip if (s := Image.open(p).size)[0] > 1.6 * s[1]]
     res, rc = check(chips, [os.path.abspath(p) for p in a.expect], [os.path.abspath(p) for p in pool])
+    if rows and rc:                          # yoole 2026-12-24: the row of two chips given as one chip read "the capture is off"
+        res["next"] = (f"{', '.join(rows)} is a row of chips, --chip takes ONE chip: rerun with --shot <that image> --rects '<the chips' "
+                       "getBoundingClientRect, as read>' --origin <X,Y of the crop> --scale <its scale>")
     print(json.dumps(res, ensure_ascii=False, indent=1))
     return rc
 

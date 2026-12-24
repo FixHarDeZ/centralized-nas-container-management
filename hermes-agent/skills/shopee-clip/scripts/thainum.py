@@ -92,6 +92,26 @@ UNITS = sorted("""ปี เดือน วัน สัปดาห์ อา�
 ซม เมตร วัตต์ องศา ปุ่ม ข้อ ใบ แผ่น ม้วน เม็ด แคปซูล ลูก ช่อ ห้อง ชั้น เครื่อง""".split(), key=len, reverse=True)
 NUM_WORDS = re.compile("((?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|ยี่|สิบ|เอ็ด|ร้อย|พัน|หมื่น)+)(?=(?:"
                        + "|".join(UNITS) + "))")
+# a subtitle break here cuts one thing in two. akam-4g-solar-cam 2026-12-24: "4G 2 / เลนส์ 3 จอ" and "แต่ไม่ / อยากเดินสายไฟ";
+# wireless-mic-amp: "บลูทูธ / 5.4 เสียงดังใส"
+COUNTED = (*UNITS, "เลนส์", "จอ", "ล้าน", "แสน", "หมื่น", "พัน", "ร้อย", "พอร์ต", "โวลต์", "แอมป์", "เปอร์เซ็นต์", "บาท", "กิกะ", "เมกะ", "หัว",
+           "ใบพัด", "แกน", "ไมค์", "เฟรม")
+COUNTED_RE = re.compile("(?:" + "|".join(sorted(map(re.escape, COUNTED), key=len, reverse=True)) + r")(?!\s*(?:นี้|นั้น|ไหน))")   # LGA 1700 / กล่องนี้
+NOT_RE = re.compile(r"(?:^|[^\u0e40-\u0e44])(?:(?<!หรือ)ไม่|อย่า|ห้าม)$")
+VERSION_RE = re.compile(r"(?:บลูทูธ|เวอร์ชัน|เวอร์ชั่น|รุ่น|ไวไฟ|เจน)$")
+
+
+def keep_together(left, right):
+    """True when a line (or subtitle) must not end with `left` and go on with `right`: a count and what it counts, a negation and its
+    verb, a version number and its name."""
+    a, b = (left or "").rstrip(), (right or "").lstrip()
+    if not a or not b:
+        return False
+    if a[-1].isdigit() and COUNTED_RE.match(b) or b[0].isdigit() and VERSION_RE.search(a):
+        return True
+    return bool(NOT_RE.search(a)) and not b[0].isascii()
+
+
 MONTHS = ("มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน", "กรกฎาคม", "สิงหาคม", "กันยายน",
           "ตุลาคม", "พฤศจิกายน", "ธันวาคม")
 # a spelled day before a month name: aot3 2026-12-02 shipped "วางขายสิบธันวาคม" (Fix: digits read faster)

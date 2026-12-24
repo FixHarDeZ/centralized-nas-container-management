@@ -95,6 +95,7 @@ import json
 import math
 import os
 import re
+import shlex
 import shutil
 import sqlite3
 import subprocess
@@ -495,6 +496,24 @@ def names_job(raw, j):
     return len(title) >= 8 and title in re.sub(r"\s+", " ", raw or "")
 
 
+def named_at(raw, j):
+    """Where the row names job `j` first (slug or title), None = it does not."""
+    if not names_job(raw, j):
+        return None
+    flat = re.sub(r"\s+", " ", raw or "")
+    title = re.sub(r"\s+", " ", j.get("product") or "")[:40].strip()
+    return min(i for x in (j["job"], title) if x and (i := flat.find(x)) >= 0)
+
+
+def ahead_closed(j):
+    """The jobs `j` queued behind that are closed by now: what he answered about them is still about them. yoole-se-dryer 2026-12-24:
+    «✅ ใช้รูปนี้» on Pomelo's picture (07:55) read as yoole's three minutes after Pomelo was delivered, and IU could not ask."""
+    if not j.get("queued_behind"):
+        return []
+    rows = [read_dict(os.path.join(DIR, f"{x}.json")) for x in j["queued_behind"]]
+    return [r for r in rows if r.get("job") and r.get("status") != "open"]
+
+
 def partners(j, jobs=None):
     """Open jobs in the same queue as `j` (behind it or ahead of it). An unrelated job somebody left open (oppo-watch-5 stayed
     open across 6 boards in 12-06) has no say in what Fix's words on `j` mean."""
@@ -521,11 +540,12 @@ def needs_his_word(j):
 def about_job(raw, j, others, tapped=False):
     """With two jobs open, is this row about `j`? It names one of them, or it is bare: then yes, unless another job also
     waits on his word (a tapped answer sits under its own question)."""
-    if names_job(raw, j):
-        return True
+    here = named_at(raw, j)
+    if here is not None:                    # a question that mentions the job in the queue is about the one it names first
+        return not tapped or not any((o_at := named_at(raw, o)) is not None and o_at < here for o in others)
     if any(names_job(raw, o) for o in others):
         return False
-    return tapped or not any(needs_his_word(o) for o in others)
+    return tapped or not any(needs_his_word(o) for o in others if o.get("status", "open") == "open")
 
 
 def board_replies(since, db=None, cut=120, j=None):
@@ -534,7 +554,7 @@ def board_replies(since, db=None, cut=120, j=None):
     (01:02, before the board existed at 01:19) sat queued through two timed-out board asks, was replayed at 01:41
     and taken as approval: 60 cr on a board he never saw. A queued message keeps its ARRIVAL time, so it is older
     than the board and does not count here."""
-    others = partners(j) if j else []      # `j`: only what is about that job
+    others = [*partners(j), *ahead_closed(j)] if j else []      # `j`: only what is about that job
     db = db or HERMES_DB
     if not os.path.exists(db):
         return None
@@ -1389,8 +1409,11 @@ def set_link(j, url, product=None, not_mine=None):
 
 
 def picture_words(j):
-    """Fix's own latest words that settle the job's picture ('ใช้รูปนี้แหละ'), typed or tapped, else None."""
-    for _, txt in reversed(job_words(j, _epoch(j["created"]))):
+    """Fix's own latest words that settle the job's picture ('ใช้รูปนี้แหละ'), typed or tapped, else None. Words older than `photo
+    --none` settle nothing: there was no picture to use after them."""
+    p = j.get("photo") or {}
+    since = _epoch(p["at"]) if p.get("verdict") == "none" and p.get("at") else _epoch(j["created"])
+    for _, txt in reversed(job_words(j, since)):
         t = txt.removeprefix("clarify: ")
         if PICKED_RE.search(t):
             return t[:80]
@@ -3025,15 +3048,63 @@ def read_chips(path):
         return None
 
 
+def chips_command(j, k):
+    """The whole chip check, ready to run once the two <…> are read from the box."""
+    cc = os.path.join(os.path.dirname(os.path.dirname(HERE)), "flow-driver", "scripts", "chipcheck.py")
+    face = character_image(j.get("character")) if j.get("mode") == "presenter" else None
+    want = " ".join(f"--expect {shlex.quote(f)}" for f in [*j["refs"], *([face] if face else [])])
+    pool = f" --pool-dir {shlex.quote(CHAR_DIR)}" if face else ""
+    return (f"uv run --with pillow --with numpy python -I {cc} --shot <cdp_shot.py crop of the chip row: X Y w h 2> --rects "
+            f"'<getBoundingClientRect of every chip, as read>' --origin X,Y --scale 2 {want}{pool} > {j['workdir']}/chips{k}.json; "
+            f"clipjob.py reserve {j['job']} {k} --wait --chips {j['workdir']}/chips{k}.json")
+
+
+def chips_gate(j, k, chips=None):
+    """🤖 shot that starts from no frame: the product picture, and in 🧑 the character, must BE in the prompt box by chipcheck.py's own
+    answer. yoole-se-dryer 2026-12-24: chipcheck was run on the whole row as one chip, answered "the capture is off", and shot 1 was
+    paid for unchecked. CHIPS_OK="<what you saw>" = the box was checked another way (chipcheck exit 4 on a good box)."""
+    ok = (os.environ.get("CHIPS_OK") or "").strip()
+    if ok:
+        log(j, f"chips of shot {k} not checked by chipcheck.py: {ok[:120]}")
+        return
+    if (j.get("plate") or {}).get("state") == "used":                        # the plate holds the product and the face (scene-plate.md)
+        return
+    tail = ("list only the refs you attached. Run: " + chips_command(j, k) + " (it cannot read a good box, exit 4: look at the chip's own "
+            'bytes, flow-picker-dom.md, then CHIPS_OK="<what you saw>")')
+    if not chips:
+        raise Refused(f"shot {k}: reserve needs the chip check of the box as it is now, zero spend until then; {tail}")
+    rows = read_chips(chips)
+    if rows is None:
+        raise Refused(f"--chips {chips}: not an output of chipcheck.py; {tail}")
+    last = max((_epoch(a["reserved_at"]) for s in j["shots"] for a in s.get("attempts") or [] if a.get("reserved_at")), default=0)
+    if os.path.getmtime(chips) + 1 < last:
+        raise Refused(f"--chips {chips} is older than the last submit: check the box as it is now; {tail}")
+    seen = ", ".join(f"{r.get('best')} ({r.get('verdict')})" for r in rows) or "nothing"
+    if any(r.get("verdict") == "WRONG" for r in rows):
+        raise Refused(f"a wrong picture is in the prompt box (chips: {seen}): remove it with its cancel icon, attach the right one; {tail}")
+
+    def there(files):
+        sigs, names = {ref_sig(f) for f in files}, {os.path.basename(f) for f in files}
+        return any(r.get("verdict") in ("match", "unsure") and (r.get("sig") in sigs or r.get("best") in names) for r in rows)
+    face = character_image(j.get("character")) if j.get("mode") == "presenter" else None
+    gone = [w for w, files in (("the product picture", j["refs"]), (f"the character {j.get('character')}", [face] if face else []))
+            if files and not there(files)]
+    if gone:
+        raise Refused(f"{' and '.join(gone)} not in the prompt box (chips: {seen}): attach, check again; {tail}")
+
+
 def start_frame_gate(j, k, chips=None):
     """🤖 shot ≥2 whose prompt starts from the attached frame: the frame must BE in the prompt box (chipcheck.py's own
-    answer), taken from the file shot k-1 has now. START_FRAME_OK=1 = seen attached another way."""
+    answer), taken from the file shot k-1 has now. START_FRAME_OK=1 = seen attached another way. -> False: this shot starts from no
+    frame (chips_gate looks at its product and character)."""
     path = os.path.join(j["workdir"], f"shot{k}.txt")
-    if k < 2 or os.environ.get("START_FRAME_OK") or not os.path.exists(path):
-        return
+    if k < 2 or not os.path.exists(path):
+        return False
+    if os.environ.get("START_FRAME_OK"):
+        return True
     with open(path, encoding="utf-8") as f:
         if not START_FRAME_RX.search(f.read()):
-            return
+            return False
     s, cmd = shot(j, k), f"clipjob.py startframe {j['job']} {k}"
     rec = s.get("start_frame")
     if not rec:
@@ -3043,7 +3114,7 @@ def start_frame_gate(j, k, chips=None):
         raise Refused(f"the start frame of shot {k} is out of date (shot {rec['src']} has another file now): run `{cmd}` again and attach "
                       "the new one")
     if not rec["file"]:
-        return                                               # no earlier face to start from: character chip + refs
+        return False                                         # no earlier face to start from: character chip + refs
     tail = (f"with {rec['file']} attached, run chipcheck.py with --expect for it, its output into a file, then `reserve … --chips <that "
             "file>`. chipcheck cannot read the box (exit 4) and you saw the frame in it another way: START_FRAME_OK=1")
     if not chips:
@@ -3058,6 +3129,7 @@ def start_frame_gate(j, k, chips=None):
                (r.get("sig") == rec["sig"] or r.get("best") == os.path.basename(rec["file"])) for r in rows):
         seen = ", ".join(f"{r.get('best')} ({r.get('verdict')})" for r in rows) or "nothing"
         raise Refused(f"the start frame is not in the prompt box (chips: {seen}): {tail}")
+    return True
 
 
 # his words (or a gate) that say the PRODUCT was wrong; a line about the person is not one
@@ -3097,7 +3169,7 @@ def ref_sigs(j):
 
 
 def reserve(j, k, last_reserve, t=None, chips=None):
-    """-> new last_reserve. Raises Pacing / Refused. chips = the file with chipcheck.py's output (shot ≥2)."""
+    """-> new last_reserve. Raises Pacing / Refused. chips = the file with chipcheck.py's output."""
     t = now() if t is None else t
     need_open(j); need_flow(j)
     if j["production"] != "auto":
@@ -3124,7 +3196,8 @@ def reserve(j, k, last_reserve, t=None, chips=None):
         if prev["state"] == "in_review" and not gates_passed(prev.get("gates") or {}):
             raise Refused(f"shot {k - 1} is in review with a failed gate — its last frame may be thrown away. "
                           f"Wait for Fix's ✅/🔁 on shot {k - 1} before spending credits on shot {k}")
-        start_frame_gate(j, k, chips)
+    if not start_frame_gate(j, k, chips):
+        chips_gate(j, k, chips)
     same_prompt_gate(j, k)
     if last_reserve and t - last_reserve < PACING_S:
         raise Pacing(int(PACING_S - (t - last_reserve)) + 1)
@@ -4703,6 +4776,9 @@ def set_shape(j, text):
         raise Refused("no picture on the job yet: clipjob.py photo <job> --use <img> first")
     if toolshape.DIGIT_RE.search(text) or len(text.split()) < 6:
         raise Refused("--shape is the outline in words, part by part, no digits (Flow paints numerals)")
+    if re.search(r"[\u0e00-\u0e7f]", text):
+        raise Refused("--shape goes into the English prompt and is what idcheck compares the shot with: write it in English "
+                      "(pomelo-minicarry 12-24 had it in Thai, so nothing checked the bag in the clip)")
     j["photo"]["shape"] = {"en": [" ".join(text.split())], "th": "", "ref_sig": ref_sig(pic), "by": "hand"}
     log(j, f"shape set by hand: {text[:200]}")
     return j["photo"]["shape"]
@@ -4860,6 +4936,46 @@ def spec_deliver_problems(j, a, report, gfx):
             texts.append(("cover", json.loads(out.strip().splitlines()[-1]).get("text", "")))
     found = [f"{where} says {', '.join(h)}" for where, x in texts if (h := speccheck.hits(x, ban))]
     return [f"spec number: {'; '.join(found)} — {spec_why(j)}"] if found else []
+
+
+# what the buyer has to know from the listing title: it ships later, or the box holds a download key, not the game
+LISTING_FACTS = ((re.compile(r"pre[- ]?order(?:\s+(\d{1,2})\s+([a-z]{3})[a-z]*\s+(\d{4}|\d{2}))?", re.I),
+                  re.compile(r"พรี\s*-?\s*ออ|พรีฯ|pre[- ]?order|สั่งจอง|เปิดจอง|จองล่วงหน้า", re.I), "PRE-ORDER", "พรีออเดอร์ได้แล้ว"),
+                 (re.compile(r"(?:game[- ]?)?key[- ]?card|คีย์\s*การ์ด", re.I), re.compile(r"key[- ]?card|คีย์\s*การ์ด", re.I),
+                  "GAME KEY CARD", "เวอร์ชันนี้เป็น Game Key Card (โหลดตัวเกม)"))
+
+
+def order_title(j):
+    """The listing title as Fix sent it (the text of his message with this job's link, up to the price), else the product name on the
+    job: IU shortens that one, and PRE-ORDER / GAME KEY CARD is what goes first."""
+    key = link_key(j.get("link"))
+    if key:
+        for _, txt in reversed(board_replies(job_start(j) - 2 * 86400, cut=4000) or []):
+            if key in txt and not txt.startswith("clarify: "):
+                lines = re.split(r"ในราคา|฿|https?://", txt[:txt.index(key)])[0].strip().splitlines()
+                return lines[-1] if lines else j.get("product") or ""          # above it: Hermes' description of his picture
+    return j.get("product") or ""
+
+
+def listing_problems(j, a):
+    """re-requiem-anniv-sw2 / -ps5 and the-duskbloods 2026-12-23: pre-orders for March (one a key card), and not a word of it in what Fix
+    posts. A pre-order whose date is past is on sale."""
+    if j.get("mode") != "gameplay" or os.environ.get("LISTING_OK"):
+        return []
+    title, said = order_title(j), " ".join(str(x or "") for x in (a.caption, a.post_hook, a.comment))
+    out = []
+    for in_title, in_text, what, how in LISTING_FACTS:
+        m = in_title.search(title)
+        if not m or in_text.search(said):
+            continue
+        if m.lastindex and m.group(1):
+            with contextlib.suppress(ValueError):
+                d = dt.datetime.strptime(f"{m.group(1)} {m.group(2)} 20{m.group(3)[-2:]}", "%d %b %Y").date()
+                if d <= dt.date.today():
+                    continue
+        out.append(f"the listing Fix sent says {what} and neither the caption, the post hook nor the comment does: add it to --caption, e.g. "
+                   f"\"… {how}\" (no date, no countdown). LISTING_OK=1 only when it is on sale now or Fix dropped it")
+    return out
 
 
 def cta_hits(text):
@@ -5516,10 +5632,13 @@ def parts_check(raw, refs, out):
 
 def shape_check(j, raw):
     """shaperead.py shot: the rendered product outlined alone, against the outline of the picture. A ⚠ line for Fix and the facts for
-    IU's identity read; never a stop (2 known wrong products of 28 replayed were both caught)."""
+    IU's identity read; never a stop (2 known wrong products of 28 replayed were both caught). An outline IU wrote by hand counts
+    too: a row only stays when the picture itself shows A's side, so an option the picture does not show raises nothing."""
     sh = (j.get("photo") or {}).get("shape")
-    if not sh or sh.get("by") == "hand" or not os.path.exists(j["photo"].get("file") or ""):
+    if not sh or toolshape.is_soft(j.get("product")) or not os.path.exists(j["photo"].get("file") or ""):
         return None
+    if sh.get("by") == "hand" and not sh["en"][0].isascii():       # a Thai one from before set_shape refused it: nothing to compare by
+        return {"verdict": "unread", "why": "the outline set by hand is not in English", "flags": []}
     r = shaperead("shot", j["photo"]["file"], "--raw", raw, data={"a": sh["en"]}, timeout=150)
     if "rows" not in r:
         return {"verdict": "unread", "why": r.get("error") or "", "flags": []}
@@ -5642,6 +5761,10 @@ def cmd_shots(j, spec_path):
     if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
         import recipe
         probs += recipe.standing_spec_problems(spec)
+    if not os.environ.get("COUNT_OK"):
+        import countcue
+        probs += countcue.spec_problems(spec, [shot_seconds(s) for s in j["shots"]])
+    probs += outfit_problems(j, spec)
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     if "real_size" not in j:
@@ -5678,6 +5801,40 @@ def cmd_shots(j, spec_path):
             **({"warnings": warns} if warns else {}), **({"shape": shape_note} if shape_note else {}),
             **({"kept": [k for k in range(1, n + 1) if k not in ks]} if len(ks) < n else {}), "gates": gates, "next": (shots_next(j) if ok else
                                      "fix the spec (never the shot files by hand) and run `shots` again")}
+
+
+CLOTHES_TH_RE = re.compile(r"(?:สวม|ใส่|แต่ง)?(?:เสื้อ|กางเกง|กระโปรง|เดรส|ชุด(?=[ก-๙]*(?:นอน|ทำงาน|ลำลอง|กีฬา|เดรส|คลุม|สูท|ไทย|วอร์ม|ยีน))|"
+                           r"สูท|แจ็[คก]เก็ต|ฮู้ด|คาร์ดิแกน|ผ้ากันเปื้อน)[^\s,·()]*")
+CLOTHES_EN_RE = re.compile(r"\b(?:wear(?:s|ing)?|dressed|shirts?|t-shirts?|tees?|blouse|dress|robe|bathrobe|sweater|hoodie|jacket|cardigan|jeans|"
+                           r"trousers|pants|shorts|skirt|suit|apron|uniform|polo|tank top|camisole|pyjamas|pajamas|overalls|outfit)\b", re.I)
+CLOTHES_LINE_RE = re.compile(r"^\W*(?:Set|ฉาก|Presenter|พรีเซน\S*)\s*:.*$", re.M | re.I)
+
+
+# the product IS a garment: the word is not what the thing clips to, irons, dries or stores ("ไมค์หนีบปกเสื้อ" is a microphone)
+CLOTHES_PRODUCT_RE = re.compile(r"(?<!ปก)(?<!หนีบ)(?<!แขวน)(?<!รีด)(?<!ซัก)(?<!ตู้)(?<!พับ)(?<!เก็บ)(?<!อบ)(?<!ตาก)(?<!ราว)"
+                                r"(?:เสื้อ(?!ผ้า)|กางเกง|กระโปรง|เดรส|สูท|แจ็[คก]เก็ต|ฮู้ด|คาร์ดิแกน)|ชุด(?:นอน|เดรส|วอร์ม|กีฬา|ว่ายน้ำ)")
+
+
+def outfit_problems(j, spec):
+    """What the board dresses her in reaches the prompt. akam-4g-solar-cam 2026-12-23: the board Fix passed said เสื้อเชิ้ตลำลองสีขาว, no
+    word of it was in shots.json and Flow drew a light-blue camisole; the same words were lost on sony-dualsense, cx750-white and
+    wireless-mic-amp. OUTFIT_OK=1 = Fix dropped it. A product that is clothing has its own rules (look_check)."""
+    if j.get("mode") != "presenter" or os.environ.get("OUTFIT_OK") or CLOTHES_PRODUCT_RE.search(j.get("product") or "") \
+            or CLOTHES_EN_RE.search(j.get("product") or ""):
+        return []
+    try:
+        with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+            lines = CLOTHES_LINE_RE.findall(f.read())
+    except OSError:
+        return []
+    said = next((m.group(0) for ln in lines if (m := CLOTHES_TH_RE.search(ln))), None)
+    if not said:
+        return []
+    acts = [a for s in spec.get("shots") or [] for a in s.get("actions") or []]
+    if any(CLOTHES_EN_RE.search(str(x or "")) for x in (spec.get("presenter"), spec.get("set"), *acts)):
+        return []
+    return [f"the board Fix passed dresses her in «{said}» and no field says it: add `wearing <that, in English, with its colour>` to "
+            "`presenter` (akam 12-23: left out, Flow drew a camisole). OUTFIT_OK=1 only when Fix dropped it"]
 
 
 def shots_gate_check(j, k):
@@ -5727,7 +5884,8 @@ def ref_shape(j, shotbuild):
 def shots_next(j):
     if j.get("production") != "auto":
         return "clipjob.py pack (📝) / reserve (🤖)"
-    return (f"skill flow-driver, now, in this turn: {turngate.CHROME}; then chips, prompt, `clipjob.py reserve`, Start once. "
+    return (f"skill flow-driver, now, in this turn: {turngate.CHROME}; then chips, prompt, "
+            "chipcheck.py into chips<K>.json, `clipjob.py reserve … --chips` that file, Start once. "
             "Fix's tap covers all of it: no status report, no \"shall I go on?\"")
 
 
@@ -6007,6 +6165,8 @@ def parts_gate(j, k, identity, parts_ok):
 def shape_gate(j, k):
     """The ⚠ line of shape_check: the shot stays passable, Fix reads what differs before his ✅."""
     sc = (shot(j, k).get("idcheck") or {}).get("shape") or {}
+    if sc.get("verdict") == "unread":
+        return {"ok": True, "info": True, "note": "ตัวเช็คทรงอ่านช็อตนี้ไม่ได้ ดูทรงสินค้าเองอีกที"}
     if not sc.get("flags"):
         return None
     return {"ok": True, "warn": True, "note": "ทรงอาจไม่ตรงรูปจริง — " + "; ".join(sc["flags"]).replace("the picture = ", "รูปจริง = ")
@@ -6469,12 +6629,14 @@ def cmd_deliver(j, a):
     if not os.environ.get("CTA_OK"):
         probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
+    probs += listing_problems(j, a)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
     probs += link_problems(j)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
-    rc, out, err = run(["python3", os.path.join(HERE, "verify-clip.py"), a.final])
+    again = ["--again"] if (j.get("delivery") or {}).get("sha256") == fdigest else []      # a rerun after a failed send: its own row
+    rc, out, err = run(["python3", os.path.join(HERE, "verify-clip.py"), a.final, "--log", CLIP_LOG, *again])
     if rc:
         raise Refused(f"verify-clip failed: {out[-400:]} {err[-400:]}")
     try:
@@ -6698,7 +6860,7 @@ def main(argv=None):
     s = sub.add_parser("status"); s.add_argument("job", nargs="?")
     s = sub.add_parser("reserve"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--wait", action="store_true")
-    s.add_argument("--chips", help="shot ≥2: the file holding chipcheck.py's output, the start frame among its --expect")
+    s.add_argument("--chips", help="the file holding chipcheck.py's output for the box as it is now (product, character; shot ≥2: the start frame)")
     s = sub.add_parser("submitted"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--edit-id"); s.add_argument("--credits", type=int)
     s = sub.add_parser("edit-id"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("edit_id")

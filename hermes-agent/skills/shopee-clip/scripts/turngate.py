@@ -120,7 +120,7 @@ def iu_step(j):
                 f"`clipjob.py ready {job} {k}` sends it to Fix. Do not submit again")
     return (f"ช็อต {k} ยังไม่ได้ gen",
             f"shot {k} is approved for Flow and not sent. {CHROME}; then the flow-driver steps (chips, prompt from shot{k}.txt, "
-            f"`clipjob.py reserve {job} {k}`, Start once, `submitted`), then download, idcheck / scan, `ready`")
+            f"chipcheck.py into chips{k}.json, `clipjob.py reserve {job} {k} --wait --chips` that file, Start once, `submitted`), then download, idcheck / scan, `ready`")
 
 
 def gameplay_step(j):

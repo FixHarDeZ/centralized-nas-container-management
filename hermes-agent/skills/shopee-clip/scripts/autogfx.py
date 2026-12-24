@@ -502,21 +502,38 @@ def vision_boxes(video, ref, times, grab=None, call=None):
     return boxes, calls, round(time.time() - t0, 1)
 
 
+def ref_is_card(ref, jobs=None):
+    """The job's reference is an ad card (its `photo` verdict): the busiest hue is the card's own background, not the product's
+    (yoole-se-dryer 2026-12-24: hue 25 off the card, 9 of 10 boxes the full frame width, no sub was checked)."""
+    jobs = jobs or os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
+    want = os.path.realpath(ref)
+    for name in sorted(os.listdir(jobs), reverse=True) if os.path.isdir(jobs) else []:
+        try:
+            with open(os.path.join(jobs, name), encoding="utf-8") as f:
+                p = json.load(f).get("photo") or {}
+        except (OSError, ValueError, AttributeError):
+            continue
+        if p.get("file") and os.path.realpath(p["file"]) == want:
+            return p.get("verdict") in ("card", "painted")
+    return False
+
+
 def cmd_boxes(a):
     """`boxes`: the product box at each --at time (scene-local s) as JSON, for post_presenter's subtitles. A ref
-    with no hue falls back to one vision call (NO_VISION_BOXES=1 = the old 'not checked')."""
+    with no hue, or whose hue is an ad card's, falls back to one vision call (NO_VISION_BOXES=1 = the old 'not checked')."""
     import cv2
-    md = hue_model(cv2.imread(a.product))
+    card = ref_is_card(a.product)
+    md = None if card else hue_model(cv2.imread(a.product))
     times = [float(x) for x in a.at.split(",") if x]
     if md is None:
-        why = "the ref is black / white / grey: no hue to find it by"
+        why = "the ref is an ad card: its hue is the card's" if card else "the ref is black / white / grey: no hue to find it by"
         if os.environ.get("NO_VISION_BOXES"):
             return {"model": None, "boxes": [], "why": why}
         try:
             boxes, calls, secs = vision_boxes(a.video, a.product, times)
         except Exception as e:                      # no key, network, a refusal: the old behaviour, said why
             return {"model": None, "boxes": [], "why": f"{why}; vision fallback failed ({str(e)[:120]})"}
-        return {"model": {"vision": VISION_MODEL, "calls": calls, "s": secs}, "how": "vision",
+        return {"model": {"vision": VISION_MODEL, "calls": calls, "s": secs}, "how": "vision", **({"why": why} if card else {}),
                 "boxes": [[t, b] for t, b in zip(times, boxes)]}
     grab = lp().frame
     boxes = [[t, product_box(grab(a.video, t), md)] for t in times]
@@ -524,19 +541,22 @@ def cmd_boxes(a):
         try:                                        # the hue found the backdrop / outfit, not the product
             vb, calls, secs = vision_boxes(a.video, a.product, times)
             return {"model": {"vision": VISION_MODEL, "calls": calls, "s": secs}, "how": "vision",
-                    "why": "the ref's hue also matched the backdrop / outfit (a box from the frame top)",
-                    "boxes": [[t, b] for t, b in zip(times, vb)]}
-        except Exception:                           # no key / network: the hue boxes, as before
-            pass
+                    "why": LEAK_WHY, "boxes": [[t, b] for t, b in zip(times, vb)]}
+        except Exception as e:                      # no key / network: boxes of the backdrop answer nothing, say so
+            return {"model": None, "boxes": [], "why": f"{LEAK_WHY}; vision fallback failed ({str(e)[:120]})"}
     return {"model": md, "boxes": boxes}
+
+
+LEAK_WHY = "the ref's hue also matched the backdrop / outfit (boxes from the frame top or edge to edge)"
 
 
 def hue_leaked(boxes):
     """A product a person HOLDS never reaches the frame's top edge above her head: half or more of the found boxes
     doing so = the ref's hue matched the backdrop / her clothes (zentor-toolbag 12-12: every box [0, 0, ~620,
-    ~900], 0.45-0.71 of the frame, read as a close-up so no sub moved)."""
+    ~900], 0.45-0.71 of the frame, read as a close-up so no sub moved). Nor does it touch the left AND the right edge
+    (yoole-se-dryer 12-24: [0, ~300, 720, ~1200] on a hair dryer; anitech-opa818 3/3)."""
     found = [b for b in boxes if b]
-    return bool(found) and sum(1 for b in found if b[1] <= 2) * 2 >= len(found)
+    return bool(found) and sum(1 for b in found if b[1] <= 2 or b[0] <= 2 and b[2] >= W - 2) * 2 >= len(found)
 
 
 # ---------------------------------------------------------------- product locator (OpenCV)
@@ -703,9 +723,9 @@ def cmd_gfx(a):
     ref = a.product or a.product_sticker
     if ref:
         import cv2
-        md = hue_model(cv2.imread(ref))
+        md = None if ref_is_card(ref) else hue_model(cv2.imread(ref))
         if md is None and not report.get("product_boxes"):
-            notes.append(f"product not located: {os.path.basename(ref)} is black / white / grey (no hue) — check by "
+            notes.append(f"product not located: {os.path.basename(ref)} is black / white / grey or an ad card (no hue of its own) — check by "
                          "eye that the cut-out and headlines miss it")
         elif md is None:
             notes.append("product boxes: post_presenter's vision read (report `product_boxes`), no hue in the ref")
@@ -727,7 +747,8 @@ def cmd_gfx(a):
     # round the blue grip only, and "Adjustable Wrench" / "Claw Hammer" sat on the silver heads above it. A hue that
     # is under half the ref, or that misses the product in most frames, gets vision's boxes too (1-2 calls)
     part = md is not None and md.get("share", 1) < HUE_WEAK
-    weak = md is not None and (part or (frames and hits < HUE_WEAK * frames))
+    leak = md is not None and hue_leaked([b for w in wins for b in w["product"]])
+    weak = md is not None and (part or leak or (frames and hits < HUE_WEAK * frames))
     if ref and (md is None or weak) and not seen and not os.environ.get("NO_VISION_BOXES"):
         # adjwrench / hammer 12-16/17: a silver tool, no hue, no boxes -> the headline went "under the chin", onto the
         # tool in his hand. The same frames the hue would read go to vision instead (one call per VISION_BATCH)
@@ -735,8 +756,11 @@ def cmd_gfx(a):
         try:
             vb, calls, secs = vision_boxes(a.video, ref, times)
             seen = [(t, b) for t, b in zip(times, vb) if b]
+            if leak:                                # boxes of the backdrop would push every headline away
+                for w in wins:
+                    w["product"] = []
             if weak:
-                why = f"the hue is {md['share']:.0%} of the ref" if part else f"hue found it in {hits}/{frames} frames"
+                why = LEAK_WHY if leak else f"the hue is {md['share']:.0%} of the ref" if part else f"hue found it in {hits}/{frames} frames"
                 notes.append(f"product boxes: {why}, vision read added ({calls} call(s), {secs} s)")
             else:
                 notes[-1:] = [f"product boxes: vision read ({calls} call(s), {secs} s), no hue in the ref"]

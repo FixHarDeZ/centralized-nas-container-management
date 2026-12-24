@@ -166,6 +166,7 @@ def test_a_long_line_is_folded_at_spaces_into_even_rows():
     assert sc.fold("aaaa bbbb", 100, wide) == ["aaaa bbbb"]
     assert sc.fold("aaaa bbbb cccc dddd", 100, wide) == ["aaaa bbbb", "cccc dddd"]
     assert sc.fold("aaaa bb cc dddddddd", 120, wide) == ["aaaa bb cc", "dddddddd"]
+    assert sc.fold("กล้องบ้าน 4G 2 เลนส์คู่", 160, wide) == ["กล้องบ้าน 4G", "2 เลนส์คู่"]          # akam 12-24: "4G 2 / เลนส์"
     assert sc.fold("a" * 30, 100, wide) == ["a" * 30]                         # Thai with no space: libass cannot break it either
 
 

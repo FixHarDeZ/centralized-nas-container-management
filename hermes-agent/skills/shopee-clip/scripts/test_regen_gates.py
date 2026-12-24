@@ -195,3 +195,93 @@ def test_wait_cannot_ask_it_either(monkeypatch):
     assert cj.picture_wait_refusal(j, "รอฟิกกด ✅ ช็อต 1") is None
     monkeypatch.setattr(cj, "board_replies", lambda since, **kw: [])
     assert cj.picture_wait_refusal(j, "รอฟิกส่งรูปปืนยิงตะปูแบบโล่งๆ") is None
+
+
+# ---- shot 1's chips (yoole-se-dryer 2026-12-24)
+@pytest.fixture
+def boxed(wrench, monkeypatch):
+    """Shot 1 of a 🧑 job about to be sent, no frame to start from."""
+    monkeypatch.delenv("CHIPS_OK")
+    j, d = wrench
+    monkeypatch.setattr(cj, "CHAR_DIR", str(d)); (d / "น้องคิม.jpg").write_bytes(b"face")
+    j["shots"][0].update(state="pending", file=None, gates=None)
+    return j, d
+
+
+def test_shot_1_needs_product_and_character_in_the_box(boxed):
+    j, d = boxed
+    with pytest.raises(cj.Refused, match="needs the chip check") as e:
+        cj.reserve(j, 1, None)
+    msg = str(e.value)                                              # the whole command, with the files of this job
+    assert f"--expect {d}/ref1.jpg" in msg and "น้องคิม.jpg" in msg and "--rects" in msg and f"--chips {d}/chips1.json" in msg
+    with pytest.raises(cj.Refused, match="the character น้องคิม not in the prompt box"):
+        cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg")))
+    with pytest.raises(cj.Refused, match="the product picture not in the prompt box"):
+        cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg", "no-match"), row(d, "น้องคิม.jpg")))
+    with pytest.raises(cj.Refused, match="a wrong picture is in the prompt box"):
+        cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg"), row(d, "น้องคิม.jpg"), row(d, "น้องเนย.jpg", "WRONG")))
+    with pytest.raises(cj.Refused, match="not an output of chipcheck"):
+        cj.reserve(j, 1, None, chips=str(d / "shot2.txt"))
+    assert not j["shots"][0]["attempts"]                            # nothing reserved by a refusal
+    cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg", "unsure"), row(d, "น้องคิม.jpg")))
+    assert j["shots"][0]["state"] == "submitting"
+
+
+def test_a_regen_needs_a_new_chip_check(boxed):
+    j, d = boxed
+    c = chips(d, row(d, "ref1.jpg"), row(d, "น้องคิม.jpg"))
+    os.utime(c, (time.time() - 300,) * 2)
+    j["shots"][0].update(state="regen_approved", attempts=[{"via": "auto", "reserved_at": cj.iso()}])
+    with pytest.raises(cj.Refused, match="older than the last submit"):
+        cj.reserve(j, 1, None, chips=c)
+
+
+def test_one_of_two_refs_is_enough_and_hands_has_no_character(boxed):
+    j, d = boxed
+    (d / "back.jpg").write_bytes(b"back"); j["refs"].append(str(d / "back.jpg")); j["mode"] = "hands"
+    cj.chips_gate(j, 1, chips(d, row(d, "back.jpg")))
+
+
+def test_when_the_chip_check_is_not_asked(boxed, monkeypatch):
+    j, d = boxed
+    j["plate"] = {"state": "used"}; cj.chips_gate(j, 1)
+    j["plate"] = {"state": "skipped"}
+    with pytest.raises(cj.Refused):
+        cj.chips_gate(j, 1)
+    monkeypatch.setenv("CHIPS_OK", "both chips seen by their own bytes"); cj.chips_gate(j, 1)
+    assert "both chips seen" in j["events"][-1]["msg"]              # on the job, for the review
+
+
+def test_shot_2_without_a_frame_needs_its_chips(boxed):
+    j, d = boxed
+    j["shots"][0].update(state="approved", file=str(d / "s1.mp4"), gates={})
+    (d / "shot2.txt").write_text("a prompt that starts anywhere", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="needs the chip check"):
+        cj.reserve(j, 2, None)
+    cj.reserve(j, 2, None, chips=chips(d, row(d, "ref1.jpg"), row(d, "น้องคิม.jpg")))
+
+
+# ---- a tap on the picture of the job ahead (pomelo-minicarry / yoole-se-dryer 2026-12-24)
+ASKED = {"question": "งาน Pomelo Mini Carry รอคำตอบอยู่คะ ใช้รูปนี้ทำคลิปได้ไหม (งาน Yoole ไดร์คิว 2 รออยู่)?",
+         "user_response": "✅ ใช้รูปนี้ (Recommended)", "status": "answered"}
+
+
+@pytest.mark.parametrize("status", ["open", "delivered"])
+def test_a_tap_about_the_job_ahead_stays_about_it_after_its_delivery(tmp_path, monkeypatch, status):
+    monkeypatch.setattr(cj, "DIR", str(tmp_path))
+    ahead = {"job": "pomelo-minicarry", "product": "Pomelo Mini Carry", "status": status, "created": "2026-12-24T07:44:00+07:00",
+             "updated": "2026-12-24T08:38:00+07:00", "shots": [], "events": []}
+    j = {"job": "yoole-se-dryer", "product": "Yoole ไดร์", "status": "open", "created": "2026-12-24T07:47:00+07:00",
+         "updated": "2026-12-24T08:41:00+07:00", "queued_behind": ["pomelo-minicarry"], "shots": [], "events": []}
+    for x in (ahead, j):
+        (tmp_path / f"{x['job']}.json").write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
+    t0 = cj._epoch(j["created"])
+    own = {"question": "Yoole ไดร์: บอร์ดนี้ผ่านไหมคะ", "user_response": "ผ่าน 🤖", "status": "answered"}
+    db = test_clipjob.hermes_db(tmp_path / "state.db", [
+        (t0 + 480, "tool", json.dumps({"responses": [ASKED]}, ensure_ascii=False), "clarify"),
+        (t0 + 4000, "tool", json.dumps({"responses": [own]}, ensure_ascii=False), "clarify")])
+    monkeypatch.setattr(cj, "HERMES_DB", db)
+    assert [t for _, t in cj.board_replies(t0, j=j)] == ["clarify: ผ่าน 🤖"]
+    assert not cj.picture_words(j)
+    ahead_words = [t for _, t in cj.board_replies(t0, j=ahead)]
+    assert "clarify: ✅ ใช้รูปนี้ (Recommended)" in ahead_words

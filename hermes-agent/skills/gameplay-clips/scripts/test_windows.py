@@ -160,7 +160,7 @@ def test_ocr_frames_keeps_each_boxs_height(monkeypatch, tmp_path):
         open(out, "wb").write(b"png")
         return True
     monkeypatch.setattr(w, "grab", fake_grab)
-    monkeypatch.setattr(w, "frame_height", lambda png: 1000)
+    monkeypatch.setattr(w, "frame_size", lambda png: (1920, 1000))
     found = [([[0, 100], [50, 100], [50, 420], [0, 420]], "8", 0.99), ([[0, 0], [9, 0], [9, 9], [0, 9]], " ", 0.9)]
     out = w.ocr_frames("x.mp4", [1.0], lambda f: (found, None), str(tmp_path), dur=2.0)
     assert out == {"1.0": [{"text": "8", "score": 0.99, "h": 0.32}]}
@@ -275,3 +275,51 @@ def test_over_five_clean_seconds_is_built_without_asking():
     # Fix 2026-12-18: "ช่วงคลีนมากกว่า 5 วิสามารถทำได้เลยไม่ต้องมาถาม confirm"; acer-gp 12-17 asked over 7 s
     assert [w.verdict_of(s) for s in (0.0, 5.0, 5.1, 7.4, 14.9, 15.0)] == ["STOP", "STOP", "SHORT", "SHORT", "SHORT", "USABLE"]
     assert "do not ask Fix" in w.advice(7.4) and "to-presenter" in w.advice(0.0) and w.advice(21.5) == ""
+
+
+# ---------------------------------------------------------------- subtitles the OCR cannot read (re-requiem-anniv 2026-12-24)
+def quad(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+SUBBED = {"5.0": [(quad(699, 987, 1224, 1032), "情報正限", 0.98)], "9.5": [(quad(761, 986, 1158, 1034), "最想定", 1.0)]}   # as measured
+
+
+def raws(frames):
+    return {t: [w.raw_box(b, x, sc, 1920, 1080) for b, x, sc in f] for t, f in frames.items()}
+
+
+def test_japanese_text_is_text():
+    assert w.classify(hit("情報正限", 0.98), set())[0] == "text"
+    assert w.classify(hit("公", 0.86), set()) == ("suspect", ["公"])                   # one glyph is a texture as often as not
+    assert not w.DATE_RE.search("2021年2月東欧")          # a story caption: text, but its 10 s lead is no date reveal
+
+
+def test_an_unread_line_in_the_subtitle_band_is_text():
+    bands = w.sub_bands(raws(SUBBED))
+    assert len(bands) == 1 and abs(bands[0][0] - 0.935) < 0.01
+    raw = raws({"45.9": [(quad(857, 980, 1023, 1038), "", 0.0)], "58.2": [(quad(900, 988, 975, 1032), "<", 0.97)],
+                "47.2": [(quad(1738, 889, 1804, 950), "茶", 0.28)], "57.6": [(quad(1243, 864, 1265, 886), "公", 0.53)]})
+    m = {t: [] for t in raw}
+    assert w.unread_subs(m, raw, bands) == 2
+    assert [w.classify(m[t], set())[0] for t in ("45.9", "58.2", "47.2", "57.6")] == ["text", "text", "clean", "clean"]
+    assert w.unread_subs(m, raw, bands) == 0                                             # once per frame
+
+
+def test_no_band_without_two_different_lines():
+    one = {str(t): SUBBED["5.0"] for t in range(6)}
+    assert w.sub_bands(raws(one)) == [] and w.sub_bands(raws({"1": [(quad(100, 987, 500, 1032), "LEFT ONE", 0.9)],
+                                                              "2": [(quad(100, 987, 500, 1032), "LEFT TWO", 0.9)]})) == []
+
+
+def test_the_map_keeps_only_what_the_ocr_default_kept(monkeypatch, tmp_path):
+    monkeypatch.setattr(w, "grab", lambda *a, **k: True)
+    monkeypatch.setattr(w, "frame_size", lambda png: (1920, 1080))
+    raw = {}
+    found = [(quad(0, 0, 9, 9), "NOISE", 0.3), (quad(857, 980, 1023, 1038), "", 0.0), (quad(0, 0, 90, 90), "TITLE", 0.9)]
+    out = w.ocr_frames("x.mp4", [1.0], lambda f: (found, None), str(tmp_path), 9.0, raw)
+    assert [i["text"] for i in out["1.0"]] == ["TITLE"] and len(raw["1.0"]) == 3
+
+
+def test_seed_times_take_the_longest_speech_first():
+    assert w.seed_times([(0, 1), (10, 14), (20, 22)], 2) == [12.0, 21.0]

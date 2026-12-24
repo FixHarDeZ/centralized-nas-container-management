@@ -381,6 +381,8 @@ def test_a_held_product_box_from_the_frame_top_is_a_leaked_hue():
     assert ag.hue_leaked(leak)
     assert not ag.hue_leaked([[63, 609, 633, 1143], [74, 758, 695, 1264], [0, 0, 300, 300]])   # 1 of 3
     assert not ag.hue_leaked([None, None]) and not ag.hue_leaked([])
+    yoole = [[0, 312, 720, 1207]] * 9 + [[180, 420, 520, 900]]                       # 2026-12-24: the ad card's hue, edge to edge
+    assert ag.hue_leaked(yoole) and not ag.hue_leaked([[0, 400, 600, 900], [90, 400, 720, 900]])
 
 
 def test_boxes_held_falls_back_to_vision_on_a_leak(monkeypatch):
@@ -396,8 +398,31 @@ def test_boxes_held_falls_back_to_vision_on_a_leak(monkeypatch):
     a = argparse.Namespace(video="v.mp4", product="r.jpg", at="0.5,1.5", held=True)
     d = ag.cmd_boxes(a)
     assert d["how"] == "vision" and "backdrop" in d["why"] and d["boxes"][0][1] == [72, 473, 547, 1062]
+    monkeypatch.setattr(ag, "vision_boxes", lambda *k: (_ for _ in ()).throw(OSError("no key")))
+    d = ag.cmd_boxes(a)                                         # the backdrop's boxes are no answer: "not checked", said why
+    assert d["model"] is None and "vision fallback failed" in d["why"]
     a.held = False                                              # ✋ / 📦 / scalecheck: hue boxes as before
     assert "how" not in ag.cmd_boxes(a) and ag.cmd_boxes(a)["boxes"][0][1] == [0, 0, 620, 900]
+
+
+def test_an_ad_card_is_never_read_by_its_hue(monkeypatch, tmp_path):
+    import argparse
+    import json
+    import sys
+    import types
+    monkeypatch.setitem(sys.modules, "cv2", types.SimpleNamespace(imread=lambda p: None))
+    monkeypatch.setattr(ag, "hue_model", lambda img: {"hue": 25})
+    monkeypatch.setattr(ag, "lp", lambda: types.SimpleNamespace(frame=lambda v, t: None))
+    monkeypatch.setattr(ag, "product_box", lambda img, md: [10, 10, 50, 50])
+    monkeypatch.setattr(ag, "vision_boxes", lambda v, r, ts: ([[1, 2, 3, 4]] * len(ts), 1, 9.4))
+    monkeypatch.delenv("NO_VISION_BOXES", raising=False)
+    monkeypatch.setenv("CLIPJOB_DIR", str(tmp_path))
+    ref = tmp_path / "ref1.jpg"
+    (tmp_path / "pacing.json").write_text("[1]")
+    a = argparse.Namespace(video="v.mp4", product=str(ref), at="0.5", held=True)
+    for verdict, how in (("card", "vision"), ("clean", None)):
+        (tmp_path / "y-1.json").write_text(json.dumps({"photo": {"file": str(ref), "verdict": verdict}}))
+        assert ag.cmd_boxes(a).get("how") == how
 
 
 def test_an_opencv_without_the_face_cascade_names_the_pin(monkeypatch):

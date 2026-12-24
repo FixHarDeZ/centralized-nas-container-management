@@ -39,6 +39,7 @@ import argparse, json, math, os, re, shutil, subprocess, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import countcue  # noqa: E402
 import thainum  # noqa: E402
 import voiceflags  # noqa: E402
 GP = os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips"))
@@ -48,6 +49,7 @@ MASTER = os.path.join(GP, "scripts", "master.sh")
 PILL_COLORS = ["0xFF8FB1", "0xFFD166", "0x8AC926", "0x7A5CFF"]
 SUB_FONT, SUB_SIZE = "Itim", 46
 SUB_MAXW = 480            # px per subtitle line: text area x60-580 (safe-zones.md) - 2*16 box outline - slack
+SUB_ROOM = 520            # what libass really has between the margins (720 - 60 - 140): a two-line split may go this wide
 STYLE_HDR = """[Script Info]
 ScriptType: v4.00+
 PlayResX: 720
@@ -401,7 +403,8 @@ def split_thai(s):
         rest = "".join(words[k:])
         if not safe_break(acc.rstrip(), rest.lstrip()):
             continue
-        cost = max(text_w(acc), text_w(rest))
+        wide = max(text_w(acc), text_w(rest))
+        cost = (wide > SUB_ROOM, thainum.keep_together(acc, rest), wide)      # a bad place only when there is no other that fits
         if best is None or cost < best:
             best, bi = cost, acc
     return [bi.rstrip(), s[len(bi):].lstrip()] if bi else [s]
@@ -495,6 +498,21 @@ def glue_connectors(phr, max_gap=0.6):
         out.append(q)
     if hold is not None:
         out.append(hold)
+    return out
+
+
+def glue_kept(phr, max_gap=0.6):
+    """Two phrases whose border cuts one thing in two (thainum.keep_together) are one phrase while both still fit two lines:
+    split_thai then breaks it somewhere else."""
+    out = []
+    for p in phr:
+        q, prev = dict(p), out[-1] if out else None
+        if (prev and "SKIPPED" not in (q["status"], prev["status"]) and q["t0"] - prev["t1"] <= max_gap
+                and thainum.keep_together(prev["text"], q["text"]) and text_w(prev["text"] + " " + q["text"]) <= 1.8 * SUB_MAXW):
+            prev.update(text=prev["text"].rstrip() + " " + q["text"].lstrip(), t1=q["t1"],
+                        status=max(prev["status"], q["status"], key=lambda s: RANK.get(s, 9)))
+            continue
+        out.append(q)
     return out
 
 
@@ -707,7 +725,7 @@ def main():
         # silence snapping: speech edges from silencedetect beat Whisper's cross-attention times
         starts = [b for a_, b in sil]           # speech resumes
         ends = [a_ for a_, b in sil]            # speech stops
-        evs = build_events(glue_connectors(glue_numbers(phr)))
+        evs = build_events(glue_kept(glue_connectors(glue_numbers(phr))))
         nsnap = 0
         for e in evs:
             s = snap(e["t0"], starts, 0.30)
@@ -725,7 +743,9 @@ def main():
             e["t0"] += gstart; e["t1"] += gstart; e["scene"] = k
         events += evs
 
-        for pl in sc.get("pills", []):
+        counted, cnotes = countcue.snap(sc.get("pills", []), A, D - 0.1)      # "1" / "2" / "3" onto หนึ่ง / สอง / สาม
+        report.setdefault("notes", []).extend(f"scene{k+1}: {n}" for n in cnotes)
+        for pl in counted:
             t1 = min(pl["end"], D - 0.1)
             if t1 - pl["start"] < 0.8:              # the tail cut took the pill's window
                 report.setdefault("notes", []).append(f"pill '{pl['text']}' DROPPED: it showed in the dead tail "

@@ -269,6 +269,8 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
   already falls back to unprompted timing on its own (it prints `timing from unprompted` when prompted CER is
   high), so only the pill windows are at stake.
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
+- **Pills `1` / `2` / `3` sit on the spoken หนึ่ง / สอง / สาม by themselves** (12-24, `countcue.py`, note `count pill … moved`): give the
+  order, not the second.
 - **When her face fills the pill band post DROPPED the pill and says so** (`put that word in gfx.json as a
   headline`) — take that path: a headline can use the face_bottom → sub_top gap (Practical slots), a pill never can.
   **When EVERY pill on the shot was dropped, no pill ever shows, so the pill band y186–262 is free for the whole
@@ -324,8 +326,8 @@ The poster template and nothing else: `references/poster-cover.md` → `S/make_p
    (the key is `script`, a `prompt` key is ignored); `post_presenter.py <abs plan.json> --workdir <wd> --out out.mp4`; `autogfx.py gfx out.mp4 --report report.json --out gfx.json --fx1 fx1.json
    --product-sticker ref1.jpg --sticker-cut flood`; `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json --check`, then without `--check`. A vision FLAG on text ON the product's
    screen is its own wallpaper: judge the subs from `subs.ass`, not from that read.
-1. **Do NOT pre-run `verify-clip.py`** — `clipjob.py deliver` runs it, and a copy it stages in Downloads can make
-   deliver refuse as a resend (if it does, delete that copy from both Downloads dirs and re-run deliver). The QC
+1. **Do NOT pre-run `verify-clip.py`** — `clipjob.py deliver` runs it; "byte-identical" there = a clip delivered or
+   downloaded before (your own copy of this final does not count since 12-24). The QC
    that belongs here is `sub_linecheck` (1b) and the frame sheet (2–3).
 1b. `uv run --with pillow python /opt/data/skills/gameplay-clips/scripts/sub_linecheck.py <workdir>` (`fonts/`
    is already populated once `post_presenter` has run — it copies the skill's own font files into `<workdir>/fonts`

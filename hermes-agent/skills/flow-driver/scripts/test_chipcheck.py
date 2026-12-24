@@ -103,3 +103,13 @@ def test_shot_with_rects_origin_and_scale(tmp_path, capsys):
     assert cc.main(["--shot", str(tmp_path / "row.png"), "--rects", off, "--origin", "180,130", "--scale", "4",
                     "--expect", ref]) == 4                                             # capture off != attach wrong
     assert "do NOT remove" in json.loads(capsys.readouterr().out)["next"]
+
+
+def test_a_whole_row_given_as_one_chip_is_told_how(tmp_path, capsys):
+    """yoole-se-dryer 2026-12-24: --chip <the row> answered only "the capture is off" and the check was dropped."""
+    ref = picture(tmp_path / "ref1.jpg", 1); face = picture(tmp_path / "char.jpg", 2)
+    chip_of(ref, tmp_path / "a.png"); chip_of(face, tmp_path / "b.png")
+    row = Image.new("RGB", (240, 120))
+    row.paste(Image.open(tmp_path / "a.png"), (0, 0)); row.paste(Image.open(tmp_path / "b.png"), (120, 0)); row.save(tmp_path / "row.png")
+    rc, out = run(tmp_path, capsys, [str(tmp_path / "row.png")], [ref, face])
+    assert rc and "--rects" in out["next"] and "ONE chip" in out["next"]
