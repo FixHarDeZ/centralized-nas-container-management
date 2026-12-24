@@ -5053,7 +5053,7 @@ Review of 12-23 closed: all 8 proposals built and live (skills `7a2b3d4`). Check
 neon → hydrogen → mimo → Haiku, main = origin/main before this entry. Nothing left to build.
 **Next review:** the Watch lists of (2) and (3) above; none of 5-8 has been seen on a new job yet.
 
-## 2026-12-24 🔎 — review of 12-23 19:50 → 12-24 10:33 (5 delivered: 3 ✅ 2 ⚠ by picture, 1 cancelled, 1 open) · proposals NOT built
+## 2026-12-24 🔎 — review of 12-23 19:50 → 12-24 10:33 (5 delivered: 1 ✅ 4 ⚠ by picture, 1 cancelled, 1 open) · proposals NOT built
 
 **Pull:** router + `flow-driver/SKILL.md` + live-only `no-photo-sourcing.md`. Ported with corrections: chipcheck's "capture is off" was IU passing the
 whole chip row as `--chip` (one-chip mode), now in `flow-browser-env.md`; "delete the byte-identical twin" became "never copy the final into Downloads
@@ -5061,11 +5061,11 @@ first"; "the gate refuses every later picture question" is a bug (finding 3), no
 
 | job | mode | min | verdict |
 |---|---|---|---|
-| re-requiem-anniv-sw2 | 🎬 | 19 | ⚠ clip fine; order says PRE-ORDER 18 MAR 2027 + GAME KEY CARD, neither is in caption / hook / comment |
-| re-requiem-anniv-ps5 | 🎬 | 19 | ✅ clip; the caption lacks the pre-order too. Same trailer cuts as sw2 |
-| akam-4g-solar-cam | 🧑📝 | 277 (cancelled 20:52, new mp4 20:56, upscale 37) | ✅ subs split "4G 2 / เลนส์ 3 จอ" and "ไม่ / อยาก" |
+| re-requiem-anniv-sw2 | 🎬 | 19 | ⚠ Japanese trailer subs in two shots (~8-10 s, ~17 s); order says PRE-ORDER 18 MAR 2027 + GAME KEY CARD, neither is in caption / hook / comment |
+| re-requiem-anniv-ps5 | 🎬 | 19 | ⚠ same cuts and same Japanese subs; the caption lacks the pre-order too |
+| akam-4g-solar-cam | 🧑📝 | 277 (cancelled 20:52, new mp4 20:56, upscale 37) | ⚠ light-blue camisole, the approved board said a white casual shirt; subs split "4G 2 / เลนส์ 3 จอ" and "ไม่ / อยาก" |
 | pomelo-minicarry | 🧑🤖 | 53 | ✅ bag matches the ref; last sub sits on the knot motif |
-| yoole-se-dryer | 🧑🤖 | 133 (81 after its turn came) | ⚠ intake base drawn pink, the ref's is beige; dryer points away from her hair at 0-4 s; sub over handle and hand; pills 2 / 3 dropped |
+| yoole-se-dryer | 🧑🤖 | 133 (81 after its turn came) | ⚠ fingers run ahead of the voice (6.7 s: two on หนึ่ง, 8.0 s: three on สอง); intake base drawn pink, the ref's is beige; dryer points away from her hair at 0-4 s; sub over handle and hand; pills 2 / 3 dropped |
 | huawei-pura-x-max-pft | 🎬 | – | cancelled, official footage not usable |
 | hanze-uv35 | ✋🤖 rc-8 | OPEN | shot 1 in review: product close to the ref, brand text garbled, an upper arm shows. Not judged |
 
@@ -5074,15 +5074,20 @@ Fix rejected nothing in this window. Gens since 12-23: 18 for 17 known Omni 360p
 **Findings**
 1. **The shape check passed a refusal as an outline.** yoole `idcheck.shape.drawn` = "The request was rejected because it was considered high risk",
    verdict `ok`. `shaperead.check_shot` takes any text as the outline, so shape and missing-part had nothing real to compare. 1 of the 28 shots on disk.
-2. **Sub-vs-product check was blind on yoole.** The ref is an ad card (pink, yellow, a hand): hue model 25 matches skin and robe, boxes are 720 px
-   wide (18 of 20). `autogfx.hue_leaked` only tests the frame's top edge, `subclear.close_up` then drops the boxes and nothing is
+2. **Sub-vs-product check was blind on yoole.** The ref is an ad card; the hue model is 25 = yellow / skin, most likely the card's yellow panel and the hand, not the
+   pink dryer. Boxes are 720 px wide (18 of 20). `autogfx.hue_leaked` only tests the frame's top edge, `subclear.close_up` then drops the boxes and nothing is
    noted. Full-width boxes also in anitech-opa818 (3/3) and deli-toolbox-20261217 (15/30), not looked at.
 3. **Picture gate used the answer of another job.** «ใช้รูปนี้» was for pomelo (07:48:48), but yoole's intake was 07:47:57, so `picture_words` counted
    it for yoole. The question was refused at 08:41 although yoole had `photo --none`; IU then hunted for a picture until 09:15.
 4. **Deliver refused twice** (08:37, 10:00): IU copies the final into Downloads, runs verify-clip, deliver then sees its own copy. The only 2 since 12-10.
 5. **pomelo had no shape check**: IU replaced a good blind read with a hand-written Thai one, and `by: hand` skips it. Its own ⚠ "drift" was a
    false alarm by the frames (Fix approved it).
-6. **pomelo went out without a chipcheck verdict**: 4 calls, all usage errors, `reserve` sent in parallel with the last one.
+6. **pomelo went out without a chipcheck verdict**: 3 calls, all errors (no numpy, wrong arguments), `reserve` sent together with the last one; IU only counted the chips in the page.
+7. **Finger count vs voice, second time** (intel-i3 12-23, now yoole). VO: หนึ่ง 6.42-7.10, สอง 7.46-8.62, สาม 8.90-9.82; shots.json put ONE finger at
+   4-7 s, "two then three" at 7-10 s and pill "1" at 4.6 s, tied to no word.
+8. **Japanese subs passed the 🎬 text check.** `windows.py` lists 43.88-47.88 (マジかよ) and 56.88-58.38 (くそ) as clean; the second had a `suspect` "<N·". IU's
+   vision read of the tiles found Japanese only in window 3 (left out, right) and called these two clean: the subs were not in the sampled tiles.
+9. **akam's outfit never reached the prompt**: no clothing word in `shots.json` or `shot1.txt`; pomelo and yoole name it.
 
 **Watch items of 12-23 (2)/(3):** `unread_file` / 📥: no case. VO keys: no 🎬/✋ VO since the sync (both RE plans, before it, still had `gap`).
 Bed mute, rc-8 headline at deliver: hanze not there yet. rc-8 bare set: fired once, right ("Clean white kitchen counter"), fixed in 2 min.
@@ -5091,13 +5096,17 @@ hit. Fallback: mimo → neon 08:03 worked; neon → hydrogen not seen.
 
 **Proposals (not built):**
 1. `shaperead`: an answer that is a refusal / no outline = asked again, then `unread` with a ⚠ line, never `ok` (yoole).
-2. `hue_leaked`: also half or more boxes at full frame width → vision boxes; product check skipped = ℹ️ line (yoole). Replay the 48 jobs with boxes first.
+2. Ad-card ref: hue model from the product cut-out only, not the card; `hue_leaked`: also half or more boxes at full frame width → vision boxes; product check skipped = ℹ️ line (yoole). Replay the 48 jobs with boxes first.
 3. Picture gate: a tap counts only for the job its question names; a job with `photo --none` may always ask (yoole, ~35 min).
 4. `deliver` ignores a twin that is newer than the job's final and not in the delivery log (2 refusals).
 5. A hand-written shape keeps the blind read beside it and the shot is still checked (pomelo).
 6. `reserve` needs a passed chipcheck for this shot's refs; `--chip` with a wide crop says "one chip only" (pomelo, yoole).
 7. 🎬 deliver: PRE-ORDER / GAME KEY CARD in the order title must be in the caption (both RE clips). No date in the video, as now.
 8. Subs never break between a number and its unit or after ไม่ (akam).
+9. rc-5 finger count: each finger action quotes its VO word ("raises two fingers as she says สอง"), not a time range; post puts the number pill at
+   the measured word (yoole, intel-i3).
+10. 🎬 windows: OCR that reads Japanese, denser on the bottom strip; a `suspect` window needs a full-size look (both RE clips).
+11. `shots` refuses when the board names clothes and `presenter` has none (akam).
 
 **Deploy status:** docs/port only, NOT synced (hanze-uv35 open). Before the next sync: `git checkout -- hermes-agent/skills` in the NAS clone, and the live
 `no-photo-sourcing.md` is replaced by the ported one. Scratch: Mac `/private/tmp/claude-501/rv1224`; NAS copy deleted.
