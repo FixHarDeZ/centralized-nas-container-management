@@ -62,16 +62,16 @@ on a face.
    🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names = `new --model …`, first button.
    Costs: `house-rules.md` → Credits; `prompt-pack.md` → Omni 360p.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
-   `gameplay-clips` and follow it.** No shots; `note` at each stage (state across resets);
+   `gameplay-clips` and follow it.** No shots; `note` at each stage;
    ends with step 12's `deliver`. Any other product reads its
    `references/product-footage.md` first (official brand video of the exact model only, gated by
    `source_check.py`). A revision of a delivered clip: `clipjob.py reopen <job> --reason …`, then
-   `deliver` again (logs REVISED). Stop reading here for 🎬.
-5. **Photo — the best picture there is, never a stop.** Pick the one that shows the product best, then
+   `deliver` again. Stop reading here for 🎬.
+5. **Photo — the best picture there is, never a stop.** Pick it, then
    `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg`, prints the board's 📎 line (ad card /
    small) + 🔎 line = the outline Flow gets: compare it (`command-gotchas.md` → Shape).
    Ask him only when NO picture shows the product or its type/model/printed brand differs from the listing name (both as
-   buttons; `--none "<why>"` first). «ใช้รูปนี้» = settled. Only an ad card = drift risk on ⚠️.
+   buttons; `--none "<why>"` first). «ใช้รูปนี้» = settled. No picture came: `references/no-photo-sourcing.md` first. Only an ad card = drift risk on ⚠️.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
    More refs: `<workdir>/ref2.jpg …`.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
@@ -129,7 +129,7 @@ on a face.
       `S/hero_pick.py <raw shot>` + `S/make_poster_cover.py` (`references/poster-cover.md`; a hero cut from the finished clip is refused).
 12. **Deliver — one command, nothing else sends the final clip:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
-    It refuses on a failed gate, black tail or open report flag; report `notes` are no flags: nothing to ask.
+    It refuses on a failed gate, black tail or open report flag; `notes` ask nothing. Never copy the final into Downloads first.
     `--identity` is required with refs; 📝 = one `postsheet.py --ref` read (`references/frame-check.md` → Product identity).
     `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (no rephrasing).
     Open flag: ask once with its frame time; as-is = `--ack "<flag>=<his call>"` (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`; run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`, `command-gotchas.md`).
