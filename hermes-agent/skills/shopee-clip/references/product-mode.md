@@ -4,7 +4,7 @@
 
 Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเสียงจากคลิปแนว gameplay ได้เลย อันนั้นเทสมาแล้ว").
 
-🧊 CPU, power supply, power bank or M.2 SSD: the clip also gets a 5-6 s 3D look inside → `insert3d.md` (plan its two phrases with the board).
+🧊 CPU, power supply, power bank, M.2 SSD, monitor or USB charger: the clip also gets a 5-6 s 3D look inside → `insert3d.md` (plan its two phrases with the board).
 
 ## Shots (Flow)
 - 📦: no person and no hands: the product on a lit stage, macro or texture, the product in use by itself (pouring,

@@ -15,6 +15,7 @@ import product_build  # noqa: E402
 
 X3D = "AMD CPU (ซีพียู) Ryzen 5 5500X3D 3.0 GHz 6C 12T AM4"
 PSU = "POWER SUPPLY (พาวเวอร์ซัพพลาย) CORSAIR CX750 750W 80 PLUS BRONZE (สีดำ)"
+UGREEN = "UGREEN 100W GaN Desktop Charger 6-Port 4 USB -C 2 USB-A Fast Charging สําหรับ MacBook Xiaomi Huawei iPhone 18Pro Max 17 Pro Max Samsung S26 Ultra"
 BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชาร์จเร็ว PD 20W"
 
 
@@ -45,7 +46,24 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("CUKTECH BP01 + BF02 พัดลม Jet Fan พัดลมพกพา พร้อมแบตสำรองแบบ Power-Pin 5000mAh ลมแรง 11 m/s", None),
     ("ไฟฉายแรงสูง 4000mAh ใช้เป็น Power Bank ได้", None), ("กระเป๋าใส่พาวเวอร์แบงค์ กันกระแทก", None),
     ("เคสคอมพิวเตอร์ ATX พร้อม Power Supply 550W", None), ("สายต่อ Power Supply 24PIN Extension Cable", None),
-    ("Switching Power Supply 12V 10A 120W", None)])
+    ("Switching Power Supply 12V 10A 120W", None),
+    ("ACER MONITOR 21.5'' EK221QG3BI (IPS, VGA, HDMI) 120Hz - A0179182", "monitor"), ("ASUS MONITOR 27'' TUF GAMING VG27AQ5F (IPS,DP,HDMI, SPK) 2K 220Hz", "monitor"),
+    ('LENOVO MONITOR 34" LEGION 34W-2C 68F6GACBTH (VA, HDMI, DP) 240Hz', "monitor"), ('LG MONITOR 27" UltraGear 27G41WB-B (IPS, HDMI, DP) 155Hz OC', "monitor"),
+    ("ACER MONITOR 21.5'' EK221QJ0BI (VA, VGA, HDMI) 120Hz", "monitor"), ("LENOVO จอคอมพิวเตอร์ MONITOR 27'' LOQ 27Q-10 (IPS, HDMI, DP) 180Hz", "monitor"),
+    ("SAMSUNG จอคอมพิวเตอร์ MONITOR  27'' ESSENTIAL G3 G31H LS27HG310EEXXT (IPS, HDMI) 144Hz", "monitor"),
+    ("DAHUA จอคอมพิวเตอร์ MONITOR 23.8 LM24-B221YS (IPS, ,VGA,HDMI, SPK) 144Hz", "monitor"), ("จอคอมพิวเตอร์ 24 นิ้ว พร้อมสาย HDMI ต่อ Notebook ได้", "monitor"),
+    ("ขาตั้งจอคอมพิวเตอร์ 17-32 นิ้ว", None), ("Monitor Arm 27 inch", None), ("Monitor Light Bar โคมไฟแขวนจอคอม 24 นิ้ว", None), ("ฟิล์มกันรอยจอคอม 27 นิ้ว", None),
+    ("สาย HDMI ต่อจอคอม 4K 120Hz", None), ("ลำโพงมอนิเตอร์ Studio Monitor 50Hz-20kHz", None), ("In-Ear Monitor 20Hz-20kHz", None), ("Baby Monitor 5 นิ้ว HDMI", None),
+    ("Portable Monitor 15.6 นิ้ว IPS HDMI", None), ("จอคอม OLED 27 นิ้ว 240Hz", None), ("COMPUTER SET Ryzen 5 5600 พร้อมจอคอม 24 นิ้ว", None), ("โน้ตบุ๊ค + Monitor 24 นิ้ว", None),
+    ("การ์ดจอ RTX 4060 ต่อ 4 Monitor HDMI DP", None), ("เครื่องวัดความดัน Blood Pressure Monitor จอ 24 นิ้ว", None), ("USB-C Hub Dual Monitor HDMI 4K 60Hz", None),
+    ("CUKTECH AD653U GaN AVS 65W (สูงสุด100W) หัวชาร์จเร็ว มีจอแสดงผล for iPhone 18 PD 3.2 , QC 3.0, MiPP -24M", "charger"),
+    ("CUKTECH AD1204U หัวชาร์จ 120W 4 พอร์ต เชื่อมต่อแอป Xiaomi Home รองรับ PD3.0 , PPS (รับประกัน 2 ปี)", "charger"),
+    ("CUKTECH AD653 AVS 90W GaN หัวชาร์จเร็ว ชาร์จ 3 อุปกรณ์ PD 3.2 , PPS , UFCS , SCP สำหรับ iPhone 18 -24M", "charger"), ("CUKTECH TA1208 AVS Desktop Charger 120W Max PD3.2", "charger"),
+    (UGREEN, "charger"), ("หัวชาร์จ GaN 65W สำหรับ Notebook MacBook", "charger"), ("Baseus Adapter GaN5 Pro 65W", "charger"), ("CUKTECH AD653U GaN AVS 65W", "charger"), ("GAN 356 Rubik Cube", None), ("GaN Power Supply 240W", "psu"), ("Anker 65W GaN Wall Charger", "charger"),
+    ("2026 3‑In‑1 TEC Cooling Magnetic Wireless Charger Stand for iPhone, Apple Watch SE 2‑8, Airpods", None), ("หัวชาร์จในรถ GaN 65W", None), ("Car Charger GaN 100W", None),
+    ("สายชาร์จ Type-C 100W ใช้กับหัวชาร์จ GaN", None), ("พัดลมตั้งโต๊ะ ชาร์จ USB แถมหัวชาร์จ", None), ("สว่านไร้สาย 21V พร้อมหัวชาร์จ", None), ("ปลั๊กพ่วง GaN 65W หัวชาร์จในตัว", None),
+    ("โคมไฟ (ไม่รวมหัวชาร์จ)", None), ("แท่นชาร์จไร้สาย GaN 15W", None), ("แท่นชาร์จแบตสว่าน Makita", None), ("ที่ชาร์จถ่าน AA ตั้งโต๊ะ", None),
+    ("Lenovo Notebook IPS 144Hz USB-C Adapter GaN 65W", None)])
 def test_scene_of_a_title(title, scene):
     assert i3.scene_of(title) == scene
 
@@ -106,12 +124,56 @@ def test_an_ssd_speed_is_on_screen_only_when_the_listing_prints_it():
     assert list(beats) == ["fill"] and i3.scene_spec("ssd", facts, beats, t0, t1 - t0, 30)["template"] == "ssd"
 
 
+def test_a_monitor_is_read_off_its_title():
+    f = lambda t: i3.facts_from("monitor", t)
+    assert f("ACER MONITOR 21.5'' EK221QG3BI (IPS, VGA, HDMI) 120Hz") == {"hz": 120, "inch": 21.5, "panel": "IPS"}
+    assert f('LENOVO MONITOR 34" LEGION 34W-2C (VA, HDMI, DP) 240Hz') == {"hz": 240, "inch": 34, "panel": "VA"}
+    assert f("จอคอม 27 นิ้ว 1ms/180Hz ไฟ 220V 50/60Hz") == {"hz": 180, "inch": 27, "panel": ""}
+    assert f("MONITOR 27'' IPS/VA 24'' 4K 160Hz")["panel"] == "" and f("MONITOR 27'' IPS 24''")["inch"] is None
+    two = i3.offer("MONITOR 27'' (IPS) 4K 160Hz / FHD 320Hz", "presenter")                        # one screen, two modes
+    assert two["missing"] == ["hz"] and "160 / 320 Hz" in two["ask_line"] and "ให้โชว์เลขไหน" in two["ask_line"]
+    assert "ไม่ชัด" in i3.offer("จอคอม 27 นิ้ว IPS", "presenter")["ask_line"]
+    facts = {"hz": 155, "inch": 27, "panel": "IPS"}
+    assert 'จอ 27"' in i3.texts_of("monitor", facts) and "ภาพเปลี่ยนได้ 155 ครั้งต่อวินาที" in i3.texts_of("monitor", facts)
+    with pytest.raises(i3.Stop, match="VA"):
+        i3.check_facts("monitor", {"hz": 155, "panel": "VA"}, ["LG MONITOR 27 นิ้ว IPS 155Hz VGA"])
+    for bad in ({"hz": "155"}, {"hz": 155, "panel": "OLED"}, {"hz": 155, "inch": "27"}, {"hz": 155, "res": "2K"}, {}):
+        assert i3.shape_problem("monitor", bad), bad
+
+
+@pytest.mark.parametrize("text,c,a", [
+    (UGREEN, 4, 2), ("GaN 2C1A 65W", 2, 1), ("USB-C 2 USB-A", None, 2), ("USB-C x2 + USB-A x1", 2, 1), ("USB-C 2 ช่อง USB-A 1 ช่อง", 2, 1), ("4 USB C+2 USB A", 4, 2),
+    ("USB-C1 USB-C2 USB-C3 USB-C4 USB-A1 USB-A2", 4, 2), ("USB-C1 USB-C4", None, None), ("PD 3 USB-C", None, None), ("PD3.0 2 USB-C", 2, None), ("หัวชาร์จ 120W 4 พอร์ต", None, None)])
+def test_ports_a_charger_names(text, c, a):
+    assert (i3.port_count(text, "c"), i3.port_count(text, "a")) == (c, a)
+
+
+def test_a_charger_shows_only_what_the_listing_prints():
+    o = i3.offer(UGREEN, "hands")
+    assert o["ready"] and (o["facts"]["out_w"], o["facts"]["gan"], o["facts"]["desk"]) == (100, True, True) and "100W ด้วยชิป GaN → 4 USB-C + 2 USB-A" in o["board_line"]
+    two = i3.offer("CUKTECH AD653U GaN AVS 65W (สูงสุด100W) หัวชาร์จเร็ว", "hands")
+    assert two["missing"] == ["out_w"] and "65 / 100 วัตต์" in two["ask_line"] and "ให้โชว์เลขไหน" in two["ask_line"]
+    assert i3.offer("หัวชาร์จ 65/100W", "hands")["facts"]["out_w"] is None and i3.offer("หัวชาร์จ PD 3.0 / 65W", "hands")["facts"]["out_w"] == 65
+    assert i3.offer("CUKTECH TA1208 AVS แท่นชาร์จ Desktop Charger 120W Max PD3.2 พร้อมเต้ารับไฟ 2500W รองรับหน้าจอขนาด 2.8 นิ้ว- 2Y", "presenter")["facts"]["out_w"] == 120
+    plain = i3.offer("CUKTECH AD1204U หัวชาร์จ 120W 4 พอร์ต", "hands")                       # not one word of GaN, no ports it cannot name
+    assert plain["ready"] and "GaN" not in plain["board_line"] and i3.scene_steps("charger", plain["facts"]) == ["power"]
+    title = "หัวชาร์จ 120W 4 พอร์ต"
+    for facts, why in (({"out_w": 120, "gan": True}, "GaN"), ({"out_w": 120, "usb_c": 3}, "3 USB-C"), ({"out_w": 100}, "100W")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("charger", facts, [title])
+    i3.check_facts("charger", {"out_w": 120, "usb_c": 3, "usb_a": 1}, [title], ["img1.jpg"], lambda p: "USB-C1 USB-C2 USB-C3 1 USB-A")
+    for bad in ({"out_w": 65.5}, {"out_w": 900}, {"out_w": 65, "usb_c": 5, "usb_a": 3}, {"out_w": 65, "usb_c": "2"}, {"out_w": 65, "gan": "yes"}, {"out_w": 65, "ports": 4}):
+        assert i3.shape_problem("charger", bad), bad
+
+
 def test_every_scene_is_wired():
-    facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}}
+    facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
         assert i3.scene_spec(scene, f, {}, 0, 5, 30)["theme"] in ("red", "blue", "green")
+        assert scene == "chip" or i3.claims(scene, f)                      # without a claim any number IU types is on screen
+        assert os.path.exists(os.path.join(i3.ASSETS, f"{scene}.js"))
         for need in i3.SCENES[scene]["need"]:
             assert scene == "chip" or i3.ask_line(need, "")
 
@@ -182,7 +244,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A 5-6 s 3D look inside the product, cut into the finished review clip (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»).
 
-Four fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe). 0 credits: headless Chrome in this
-container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
+Six fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
+desktop charger). 0 credits: headless Chrome in this container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
 
   python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line (🧊❓ = a number is
                                                  missing). --fact mah=20000 = that number, off a listing photo or from Fix;
@@ -98,6 +98,25 @@ NOT_SSD = re.compile(r"enclosure|กล่อง|ถาด|caddy|bracket|adapt[e
                      r"duplicat|cloner|เครื่องโคลน|เครื่องอ่าน|reader|steam\s*deck|handheld|เครื่องเกม|tablet|แท็บเล็ต|(?<![A-Za-z])sata(?![A-Za-z])|\brams?\b|(?<!ดี)แรม", re.I)
 HEATSINK = re.compile(r"heat\s*sink|ซิง[คก]์", re.I)
 PCIE_RE = re.compile(r"(?:pci[\s-]*e?(?:xpress)?\s*(?:gen\s*)?|gen\s*)([345])(?:\.0)?(?![\d.])", re.I)
+# USB chargers: หัวชาร์จ, or a charger / adapter whose title says GaN, wall or desktop. The noun that comes first is the product, and
+# "แถมหัวชาร์จ" / "ไม่รวมหัวชาร์จ" is something else's box
+GAN_RE = re.compile(r"(?<![A-Za-z])gan(?![A-Za-z])", re.I)
+CHG_RE = re.compile(r"หัวชาร์จ|(?:ที่|ตัว|แท่น)ชาร์จ|(?<![A-Za-z])chargers?(?![A-Za-z])|(?<![A-Za-z])adapt[eo]r|อะแด๊?ปเตอร์", re.I)
+CHG_KIND = re.compile(r"หัวชาร์จ|(?<![A-Za-z])gan(?![A-Za-z])|(?<![A-Za-z])(?:wall|desktop)(?![A-Za-z])|ตั้งโต๊ะ", re.I)
+CHG_EXTRA = re.compile(r"(?:แถม|พร้อม|ฟรี|ไม่รวม|ไม่มี|ไม่แถม|ใช้กับ|รองรับ|สำหรับ|กับ|\+|&)\s*หัวชาร์จ", re.I)
+NOT_CHG = re.compile(r"wireless|ไร้สาย|(?<![A-Za-z])qi2?(?![A-Za-z])|magsafe|magnetic|แม่เหล็ก|(?<![A-Za-z])car(?![A-Za-z])|ในรถ|รถยนต์|หัวชาร์จรถ|จุดบุหรี่|(?<![A-Za-z])ev(?![A-Za-z])|"
+                     r"battery\s*charger|(?:ชาร์จ|ใส่)\s*(?:แบต|ถ่าน)|สว่าน|ไขควง|makita|dewalt|ปลั๊กพ่วง|ปลั๊กราง|รางปลั๊ก|ปลั๊กไฟ|power\s*strip|(?<!\d)19(?:\.\d+)?\s*v(?![A-Za-z])", re.I)
+CHG_BEFORE = re.compile(r"สายชาร์จ|(?<![A-Za-z])cables?(?![A-Za-z])|พัดลม|(?<![A-Za-z])fan(?![A-Za-z])|โคม|lamp|ไฟฉาย|นาฬิกา|watch|เคส|(?<![A-Za-z])case(?![A-Za-z])|กระเป๋า|pouch|ลำโพง|speaker|"
+                        r"หูฟัง|กล้อง|โดรน|เครื่อง|(?<![A-Za-z])stand(?![A-Za-z])|ขาตั้ง|ที่วาง|hub|dock|ฮับ|ด็อก", re.I)
+# LCD computer screens. Never a bare จอ (มีจอแสดงผล, การ์ดจอ); "monitor" alone needs a sign that it is a screen
+MON_RE = re.compile(r"จอคอม|จอเกมมิ่ง|จอ\s*มอนิเตอร์|มอนิเตอร์|(?<![A-Za-z])monitor(?![A-Za-z])", re.I)
+MON_CUE = re.compile(r"(?<![A-Za-z])(?:IPS|VA|HDMI|DP|VGA|display\s*port)(?![A-Za-z])", re.I)
+NOT_MON = re.compile(r"monitor\s*(?:arm|stand|mount|riser|light|lamp|bar|cable|holder)|(?:ขาตั้ง|แขนจับ|แขน|ขาแขวน|ขายึด|ที่วาง|ชั้นวาง|แท่นวาง)(?:จอ|มอนิเตอร์)|โคมไฟ|light\s*bar|"
+                     r"screen\s*bar|ฟิล์ม|(?<![A-Za-z])film(?![A-Za-z])|protector|กันรอย|studio|สตูดิโอ|in[\s-]*ear|หูฟัง|headphone|baby|เด็ก|cctv|กล้อง|heart|หัวใจ|ความดัน|blood|portable|พกพา|oled|"
+                     r"(?<![A-Za-z])tv(?![A-Za-z])|ทีวี|computer\s*set|คอมประกอบ|คอมเซ็ต|เซ็ตคอม|mini\s*pc|all[- ]in[- ]one|ทำความสะอาด|clean|อะไหล่", re.I)
+MON_BEFORE = re.compile(r"สาย|(?<![A-Za-z])cables?(?![A-Za-z])|hub|dock|ฮับ|ด็อก|splitter|switch|kvm|convert|แปลง|adapt[eo]r|capture|project|โปรเจ|ลำโพง|speaker|โต๊ะ", re.I)
+PANEL_RE = re.compile(r"(?<![A-Za-z])(IPS|VA)(?![A-Za-z])")
+INCH_RE = re.compile(r"(?<![\d.])(\d{2}(?:\.\d{1,2})?)\s*-?\s*(?:''|’’|[\"”″]|นิ้ว|inch|in(?![A-Za-z]))", re.I)
 EFF_RE = re.compile(r"80\s*(?:\+|plus)\s*(titanium|platinum|gold|silver|bronze|white)?|(cybenetics)\s+(titanium|platinum|gold|silver|bronze)", re.I)
 MODULAR = ((re.compile(r"(?:fully?|100\s*%)[\s-]*modular|ถอดสายได้(?:ทุกเส้น|ทั้งหมด)|\bFM\b", re.I), "full"),
            (re.compile(r"semi[\s-]*modular|กึ่งโมดูลาร์|ถอดสายได้บางเส้น", re.I), "semi"))
@@ -110,9 +129,11 @@ COLOURS = ((r"\bwhite\b|ขาว", "white"), (r"\bblack\b|ดำ", "black"), (r
 SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
           "psu": {"need": ("watts",), "steps": ("power", "badge")},
           "powerbank": {"need": ("mah",), "steps": ("power", "ports")},
-          "ssd": {"need": ("gb",), "steps": ("fill", "read")}}
-THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue"}
-FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD"
+          "ssd": {"need": ("gb",), "steps": ("fill", "read")},
+          "monitor": {"need": ("hz",), "steps": ("layers", "refresh")},
+          "charger": {"need": ("out_w",), "steps": ("power", "ports")}}
+THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green"}
+FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger"
 
 
 class Stop(Exception):
@@ -126,6 +147,13 @@ def scene_of(title):
     if (m := SSD_RE.search(t)) and NVME_RE.search(t) and not (NOT_SSD.search(t) or CPU_WORD.search(t) or PC_RE.search(t[:m.start()])
                                                               or HEATSINK.search(t) and not sizes_gb(t)):
         return "ssd"
+    if (m := CHG_RE.search(t) or sizes_out(t) and GAN_RE.search(t)) and CHG_KIND.search(t):       # "Nexode GaN 65W" has no noun at all
+        ok = not (PSU_RE.search(t) or NOT_CHG.search(t) or CHG_EXTRA.search(t) or CHG_BEFORE.search(t[:m.start()]) or PC_RE.search(t[:m.start()]))
+        if ok or "หัวชาร์จ" in t[:m.end()]:
+            return "charger" if ok else None
+    if (m := MON_RE.search(t)) and (MON_CUE.search(t) or inches(t) or sizes_hz(t)):
+        if not (NOT_MON.search(t) or MON_BEFORE.search(t[:m.start()]) or PC_RE.search(t[:m.start()])):
+            return "monitor"
     if PC_RE.search(t):
         return None
     if PSU_RE.search(t):
@@ -171,8 +199,50 @@ def sizes_gb(text):
     return sizes(text, "gb" + end, lambda n: n >= 100) | {1000 * n for n in sizes(text, "tb(?!w)" + end, lambda n: n <= 16)}
 
 
+def sizes_hz(text):
+    """Refresh rates. "50/60Hz" is the mains, "20Hz-20kHz" a loudspeaker."""
+    return {n for n in sizes(re.sub(r"50\s*[/~–-]\s*60\s*hz", " ", text or "", flags=re.I), "hz", lambda n: n >= 50) if n >= 50}
+
+
+def sizes_out(text):
+    """Watts of a charger: "65/100W" and "65W (สูงสุด100W)" are two. The 2500W beside them is the wall socket of a desktop one (cuktech-ta1208)."""
+    return {n for n in sizes(text, r"(?:w(?:atts?)?|วัตต์)", lambda n: n >= 15) if 10 <= n <= 500}
+
+
+def inches(text):
+    return {float(x) for x in INCH_RE.findall(text or "") if 15 <= float(x) <= 65}
+
+
+def port_counts(text, kind):
+    """How many USB-C / USB-A ports a text names: "4 USB -C 2 USB-A", "2C1A", "USB-C x2", "USB-C 2 ช่อง", or the numbered sockets of a photo
+    ("USB-C1 … USB-C4"). A bare number behind the name is the next port's: "USB-C 2 USB-A" has two USB-A."""
+    t = re.sub(r"(?<![A-Za-z])(?:usb|pd|qc|ufcs|iphone|gen)\s*\d+(?:\.\d+)?", " ", text or "", flags=re.I)
+    name, unit = rf"(?:usb|type)[\s-]*{kind}", r"(?:ports?|พอร์ต|ช่อง)"
+    after = rf"(?:usb|type)[\s-]*([ca])\s*(?:[x×*]\s*([1-6])(?!\d)|\s([1-6])\s*{unit})"
+    hits = [a or b for x, a, b in re.findall(after, t, re.I) if x.lower() == kind]
+    hits += re.findall(rf"(?<![A-Za-z0-9.])([1-6])\s*(?:x|×|\*|-|{unit})?\s*{name}(?![A-Za-z0-9])", re.sub(after, " ", t, flags=re.I), re.I)
+    got = {int(n) for n in hits}
+    if m := re.search(r"(?<![A-Za-z0-9.])([1-6])\s*C\s*\+?\s*([1-6])\s*A(?![A-Za-z0-9])", t):
+        got.add(int(m.group("ca".index(kind) + 1)))
+    nums = {int(x) for x in re.findall(rf"{name}([1-6])(?!\d)", t, re.I)}
+    return got or ({max(nums)} if nums and len(nums) == max(nums) else set())
+
+
+def port_count(text, kind):
+    got = port_counts(text, kind)
+    return got.pop() if len(got) == 1 else None
+
+
 def size_text(gb):
     return f"{gb // 1000} TB" if gb >= 1000 and gb % 1000 == 0 else f"{gb} GB"
+
+
+def whole(n):
+    return int(n) if float(n).is_integer() else float(n)
+
+
+def usb_ports(facts):
+    return [(name, facts[k]) for name, k in (("USB-C", "usb_c"), ("USB-A", "usb_a")) if facts.get(k)]
 
 
 def facts_from(scene, text):
@@ -189,6 +259,13 @@ def facts_from(scene, text):
     if scene == "ssd":
         gb, gen = sizes_gb(text), set(PCIE_RE.findall(text))
         return {"gb": int(min(gb)) if len(gb) == 1 else None, "pcie": f"{gen.pop()}.0" if len(gen) == 1 else "", "read_mbs": None}
+    if scene == "monitor":
+        hz, inch, panel = sizes_hz(text), inches(text), set(PANEL_RE.findall(text))
+        return {"hz": int(min(hz)) if len(hz) == 1 else None, "inch": whole(min(inch)) if len(inch) == 1 else None, "panel": panel.pop() if len(panel) == 1 else ""}
+    if scene == "charger":
+        w = sizes_out(text)
+        return {"out_w": int(min(w)) if len(w) == 1 else None, "gan": bool(GAN_RE.search(text)), "usb_c": port_count(text, "c"), "usb_a": port_count(text, "a"),
+                "desk": bool(re.search(r"desktop|ตั้งโต๊ะ", text, re.I)), "colour": colour}
     mah = sizes_mah(text)
     return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
 
@@ -206,6 +283,11 @@ def board_line(scene, facts, mode):
         what = f"เปิดฝาพาวเวอร์ซัพพลายดูข้างใน → จ่ายไฟ {facts['watts']}W" + (f" → {facts['eff']}" if facts.get("eff") else "")
     elif scene == "ssd":
         what = f"ลอกสติกเกอร์ SSD ดูข้างใน → ชิปเก็บข้อมูลติดไฟจนเต็ม {size_text(facts['gb'])}" + (f" → ส่งข้อมูลผ่าน PCIe {facts['pcie']}" if facts.get("pcie") else "")
+    elif scene == "monitor":
+        what = f"แยกชั้นจอดูข้างใน → ไฟส่องหลัง ผลึกเหลว{' ' + facts['panel'] if facts.get('panel') else ''} แผ่นสี RGB → ภาพขยับ {facts['hz']}Hz"
+    elif scene == "charger":
+        what = f"เปิดฝาหัวชาร์จดูข้างใน → จ่ายไฟ {facts['out_w']}W" + (" ด้วยชิป GaN" if facts.get("gan") else "")
+        what += " → " + " + ".join(f"{n} {name}" for name, n in usb_ports(facts)) if usb_ports(facts) else ""
     else:
         what = f"เปิดฝาพาวเวอร์แบงค์ดูข้างใน → ไฟเติมจนเต็ม {facts['mah']:,} mAh" + (" → ช่องจ่ายไฟ" if facts.get("ports") else "")
     how = "ทับภาพช่วงที่พูดเรื่องข้างใน ความยาวคลิปเท่าเดิม" if mode == "presenter" else "คลิปยาวขึ้นจากช็อตรวม ~6 วิ"
@@ -214,7 +296,8 @@ def board_line(scene, facts, mode):
 
 BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip gets an insert: a promise deliver holds it to
 ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could get one, a number is missing: Fix decides, nothing is promised
-ASKS = {"gb": (sizes_gb, "ความจุ", "GB / TB", 100), "mah": (sizes_mah, "ความจุ", "mAh", 1000), "watts": (sizes_w, "กำลังไฟ", "วัตต์", 200)}
+ASKS = {"gb": (sizes_gb, "ความจุ", "GB / TB", 100), "mah": (sizes_mah, "ความจุ", "mAh", 1000), "watts": (sizes_w, "กำลังไฟ", "วัตต์", 200),
+        "hz": (sizes_hz, "รีเฟรชเรต", "Hz", 50), "out_w": (sizes_out, "กำลังไฟ", "วัตต์", 10)}
 
 
 def ask_line(lack, text):
@@ -223,7 +306,8 @@ def ask_line(lack, text):
     seen = sorted(find(text))
     if len(seen) > 1 and seen[0] >= least:
         many = " / ".join(f"{n:,.0f}" for n in seen) + f" {name}" if lack != "gb" else " / ".join(size_text(int(n)) for n in seen)
-        why = f"ลิสติ้งมีหลายขนาด ({many}) คลิปนี้ขายรุ่นไหน"
+        # one screen / charger can print two numbers (AD653U: 65W, 100W at most), a power bank with two is two products
+        why = f"ลิสติ้งมีหลายเลข ({many}) ให้โชว์เลขไหน" if lack in ("hz", "out_w") else f"ลิสติ้งมีหลายขนาด ({many}) คลิปนี้ขายรุ่นไหน"
     else:
         why = f"ลิสติ้งบอก{what} ({name}) ไม่ชัด รุ่นที่ขายเท่าไหร่"
     return f"🧊❓ ใส่ท่อน 3D ดูข้างในได้ (ภาพจำลอง 0 เครดิต) แต่{why}: ส่งเลขมา = ใส่ให้ · ไม่ส่ง = ทำคลิปแบบไม่มี 3D"
@@ -262,6 +346,18 @@ def claims(scene, facts):
             out.append((f"PCIe {facts['pcie']}", lambda t: facts["pcie"][0] in PCIE_RE.findall(t)))
         if facts.get("read_mbs"):
             out.append((f"{facts['read_mbs']} MB/s", lambda t: facts["read_mbs"] in sizes(t, r"mb\s*(?:/|p)\s*s")))
+    if scene == "monitor":
+        out.append((f"{facts['hz']}Hz", lambda t: facts["hz"] in sizes_hz(t)))
+        if facts.get("inch"):
+            out.append((f"{facts['inch']} นิ้ว", lambda t: float(facts["inch"]) in inches(t)))
+        if facts.get("panel"):
+            out.append((facts["panel"], lambda t: facts["panel"] in PANEL_RE.findall(t)))
+    if scene == "charger":
+        out.append((f"{facts['out_w']}W", lambda t: facts["out_w"] in sizes_out(t)))
+        if facts.get("gan"):
+            out.append(("GaN", lambda t: bool(GAN_RE.search(t))))
+        for name, n in usb_ports(facts):
+            out.append((f"{n} {name}", lambda t, k=name[-1].lower(), n=n: n in port_counts(t, k)))
     if scene == "powerbank":
         out.append((f"{facts['mah']} mAh", spec("MAH", facts["mah"])))
         for name, w in facts.get("ports") or []:
@@ -276,7 +372,8 @@ def claims(scene, facts):
 
 def shape_problem(scene, facts):
     known = {"chip": {"model"}, "psu": {"watts", "eff", "modular", "fan_mm", "colour"}, "powerbank": {"mah", "ports", "wireless_w", "colour"},
-             "ssd": {"gb", "pcie", "read_mbs"}}[scene]
+             "ssd": {"gb", "pcie", "read_mbs"}, "monitor": {"hz", "inch", "panel"},
+             "charger": {"out_w", "gan", "usb_c", "usb_a", "desk", "colour"}}[scene]
     if odd := set(facts) - known:
         return f"facts {', '.join(sorted(odd))} are not read by the {scene} scene (it knows {', '.join(sorted(known))})"
     if lack := missing(scene, facts):
@@ -288,6 +385,13 @@ def shape_problem(scene, facts):
     if scene == "ssd" and (not isinstance(facts["gb"], int) or not 100 <= facts["gb"] <= 16000 or facts.get("pcie") not in (None, "", "3.0", "4.0", "5.0")
                            or facts.get("read_mbs") and not (isinstance(facts["read_mbs"], int) and 500 <= facts["read_mbs"] <= 16000)):
         return "facts: gb = a whole number (1 TB = 1000), pcie = \"3.0\" | \"4.0\" | \"5.0\", read_mbs = the read speed the listing prints (MB/s)"
+    if scene == "monitor" and (not isinstance(facts["hz"], int) or not 50 <= facts["hz"] <= 1000 or facts.get("panel") not in (None, "", "IPS", "VA")
+                               or facts.get("inch") and not (isinstance(facts["inch"], (int, float)) and 15 <= facts["inch"] <= 65)):
+        return "facts: hz = a whole number, panel = \"IPS\" | \"VA\" (left out otherwise), inch = the screen size"
+    if scene == "charger" and (not isinstance(facts["out_w"], int) or not 10 <= facts["out_w"] <= 500 or facts.get("gan") not in (None, True, False)
+                               or any(type(facts.get(k) or 0) is not int or not 0 <= (facts.get(k) or 0) <= 6 for k in ("usb_c", "usb_a"))
+                               or sum(n for _, n in usb_ports(facts)) > 6):
+        return "facts: out_w = whole watts, gan = true | false, usb_c / usb_a = how many of each (6 in all at most)"
     if scene == "powerbank":
         ports = facts.get("ports") or []
         if len(ports) > 3 or any(len(p) != 2 or p[0] not in ("USB-C", "USB-A", "Lightning") for p in ports):
@@ -327,8 +431,8 @@ def step_times(steps, phrases):
 def scene_steps(scene, facts):
     """The steps this product's scene has: only an X3D part has a slab to stack, a badge needs a rating, ports need ports."""
     c = CPUS.get(facts.get("model") or "", {})
-    have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w"),
-            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs")}
+    have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w") or usb_ports(facts),
+            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1}
     return [s for s in SCENES[scene]["steps"] if have[s]]
 
 
@@ -425,6 +529,11 @@ def texts_of(scene, facts):
     if scene == "ssd":
         return [f"ความจุ {size_text(facts['gb'])}"] + ([f"PCIe {facts['pcie']}"] if facts.get("pcie") else []) + \
             ([f"อ่านข้อมูลสูงสุด {facts['read_mbs']:,} MB/s"] if facts.get("read_mbs") else [])
+    if scene == "monitor":
+        return [*([f"จอ {facts['inch']}\""] if facts.get("inch") else []), "ไฟส่องหลัง", f"ผลึกเหลว {facts.get('panel') or ''}".strip(), "แผ่นสี RGB",
+                f"รีเฟรชเรตสูงสุด {facts['hz']}Hz", f"ภาพเปลี่ยนได้ {facts['hz']} ครั้งต่อวินาที"]
+    if scene == "charger":
+        return [f"กำลังไฟ {facts['out_w']}W", *(["ชิป GaN"] if facts.get("gan") else []), *(f"{name} {n} ช่อง" for name, n in usb_ports(facts))]
     return [f"ความจุ {facts['mah']:,} mAh"] + [f"{n} {w}W" if w else n for n, w in facts.get("ports") or []] + \
         ([f"ไร้สาย {facts['wireless_w']}W"] if facts.get("wireless_w") else [])
 
@@ -525,7 +634,7 @@ def mux(d, spec):
         "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,"
         "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp])
     beats, dur = spec["beats"], spec["dur"]
-    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill") if b in beats), 1.0)
+    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill", "refresh") if b in beats), 1.0)
     fx = os.path.join(GP, "assets", "sfx")
     sh(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(fx, "whoosh.wav"), "-i", os.path.join(fx, "impact.wav"), "-filter_complex",
         f"[0:a]aformat=channel_layouts=stereo,volume=0.5,adelay=150:all=1[a];[1:a]aformat=channel_layouts=stereo,volume=0.55,adelay={int(hit * 1000)}:all=1[b];"

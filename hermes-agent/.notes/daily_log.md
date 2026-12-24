@@ -5276,3 +5276,21 @@ Fix: «ทำ 1,2 แสดงว่า 3d ต้องทำเตรียม�
   title), charger (reuses the power bank ports), cordless tool. Not built, Fix picks.
 
 **Watch:** first real 🧊❓ and whether Fix answers it, first SSD insert, false 🧊❓ on odd titles.
+
+## 2026-12-24 (9) 🛠 Two more 3D insert scenes: LCD monitor and USB charger
+
+Fix: «ทำฉากจอคอมกับหัวชาร์จ GaN ได้เลย».
+
+- **`monitor` scene** (`monitor.js`, steps `layers`, `refresh`): panel comes off its stand and apart into back light, liquid crystal, RGB filter; light runs through; it closes, the picture
+  runs and Hz counts up. `hz` needed, `inch` and `panel` (IPS / VA) from the title. Crystals lie in the panel for IPS and stand up for VA (3M Display Optics 101, Wikipedia "IPS panel",
+  TechSpot TN / VA / IPS); no type on the listing = round dots, nothing said. 34" is drawn 21:9. Not for OLED, portable, TV, arms, light bars, cables, PC sets. No 60 Hz comparison.
+- **`charger` scene** (`charger.js`, steps `power`, `ports`): shell off, power runs chip → transformer → sockets, watts count up, sockets light up. `out_w` needed; "GaN" is on screen only when the
+  listing says it; sockets drawn as counted (`usb_c`, `usb_a`), "4 พอร์ต" alone = blank front until IU counts them on a photo. No plug drawn. Not for wireless, car, power strips, tool chargers.
+- **Two numbers = the 🧊❓ question** with "ให้โชว์เลขไหน" (cuktech-ad653u 65W / 100W, a dual-mode screen); 50/60Hz is the mains, 2500W the wall socket of cuktech-ta1208.
+- `test_every_scene_is_wired` now also refuses a scene without `claims` (a typed number would have passed unchecked) or without its JS file.
+- **Checked:** Mac suites 377 + 929 + 8 passed. Matcher old vs new over 12,620 lines (jobs + Fix's messages): all 8 monitors, 5 CUKTECH / UGREEN chargers and one more UGREEN order taken, no other
+  product. Real clips built on the Mac: 🧑 lg-27g41wb-b, ✋ ugreen-100w-6port (`~/Downloads/hermes-demo/3d-insert-monitor-lg.mp4`, `3d-insert-charger-ugreen.mp4`), frames looked at. 5 stills each on
+  the NAS look the same, ~2 s a frame. 0 Gemini, 0 credits. The charger sample uses the old voice take: edge-tts answered nothing at 16:43-16:46, on the Mac and on the NAS.
+- ffmpeg 9 (Mac) reads `ass=/abs/path` as an option file: our filter strings need `ass=filename=/…` before the NAS gets ffmpeg 9. Not changed, the NAS build works.
+
+**Watch:** first real monitor / charger 🧊 board, port counts IU reads off photos, edge-tts back (it is the fallback when Gemini is out of quota).
