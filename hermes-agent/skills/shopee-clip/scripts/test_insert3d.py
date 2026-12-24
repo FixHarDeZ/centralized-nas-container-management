@@ -16,6 +16,7 @@ import product_build  # noqa: E402
 X3D = "AMD CPU (ซีพียู) Ryzen 5 5500X3D 3.0 GHz 6C 12T AM4"
 PSU = "POWER SUPPLY (พาวเวอร์ซัพพลาย) CORSAIR CX750 750W 80 PLUS BRONZE (สีดำ)"
 UGREEN = "UGREEN 100W GaN Desktop Charger 6-Port 4 USB -C 2 USB-A Fast Charging สําหรับ MacBook Xiaomi Huawei iPhone 18Pro Max 17 Pro Max Samsung S26 Ultra"
+STRIX = "ASUS ROG STRIX RTX5070TI OC 16GB GDDR7"
 BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชาร์จเร็ว PD 20W"
 
 
@@ -55,7 +56,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("ขาตั้งจอคอมพิวเตอร์ 17-32 นิ้ว", None), ("Monitor Arm 27 inch", None), ("Monitor Light Bar โคมไฟแขวนจอคอม 24 นิ้ว", None), ("ฟิล์มกันรอยจอคอม 27 นิ้ว", None),
     ("สาย HDMI ต่อจอคอม 4K 120Hz", None), ("ลำโพงมอนิเตอร์ Studio Monitor 50Hz-20kHz", None), ("In-Ear Monitor 20Hz-20kHz", None), ("Baby Monitor 5 นิ้ว HDMI", None),
     ("Portable Monitor 15.6 นิ้ว IPS HDMI", None), ("จอคอม OLED 27 นิ้ว 240Hz", None), ("COMPUTER SET Ryzen 5 5600 พร้อมจอคอม 24 นิ้ว", None), ("โน้ตบุ๊ค + Monitor 24 นิ้ว", None),
-    ("การ์ดจอ RTX 4060 ต่อ 4 Monitor HDMI DP", None), ("เครื่องวัดความดัน Blood Pressure Monitor จอ 24 นิ้ว", None), ("USB-C Hub Dual Monitor HDMI 4K 60Hz", None),
+    ("การ์ดจอ RTX 4060 ต่อ 4 Monitor HDMI DP", "gpu"), ("เครื่องวัดความดัน Blood Pressure Monitor จอ 24 นิ้ว", None), ("USB-C Hub Dual Monitor HDMI 4K 60Hz", None),
     ("CUKTECH AD653U GaN AVS 65W (สูงสุด100W) หัวชาร์จเร็ว มีจอแสดงผล for iPhone 18 PD 3.2 , QC 3.0, MiPP -24M", "charger"),
     ("CUKTECH AD1204U หัวชาร์จ 120W 4 พอร์ต เชื่อมต่อแอป Xiaomi Home รองรับ PD3.0 , PPS (รับประกัน 2 ปี)", "charger"),
     ("CUKTECH AD653 AVS 90W GaN หัวชาร์จเร็ว ชาร์จ 3 อุปกรณ์ PD 3.2 , PPS , UFCS , SCP สำหรับ iPhone 18 -24M", "charger"), ("CUKTECH TA1208 AVS Desktop Charger 120W Max PD3.2", "charger"),
@@ -65,7 +66,12 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("2026 3‑In‑1 TEC Cooling Magnetic Wireless Charger Stand for iPhone, Apple Watch SE 2‑8, Airpods", None), ("หัวชาร์จในรถ GaN 65W", None), ("Car Charger GaN 100W", None),
     ("สายชาร์จ Type-C 100W ใช้กับหัวชาร์จ GaN", None), ("พัดลมตั้งโต๊ะ ชาร์จ USB แถมหัวชาร์จ", None), ("สว่านไร้สาย 21V พร้อมหัวชาร์จ", None), ("ปลั๊กพ่วง GaN 65W หัวชาร์จในตัว", None),
     ("โคมไฟ (ไม่รวมหัวชาร์จ)", None), ("แท่นชาร์จไร้สาย GaN 15W", None), ("แท่นชาร์จแบตสว่าน Makita", None), ("ที่ชาร์จถ่าน AA ตั้งโต๊ะ", None),
-    ("Lenovo Notebook IPS 144Hz USB-C Adapter GaN 65W", None)])
+    ("Lenovo Notebook IPS 144Hz USB-C Adapter GaN 65W", None),
+    (STRIX, "gpu"), ("VGA (การ์ดแสดงผล) ASUS DUAL GEFORCE RTX 5060 TI O8G - 8GB GDDR7", "gpu"), ("การ์ดจอ MSI RTX 4060 VENTUS 2X BLACK 8G OC", "gpu"),
+    ("SAPPHIRE PULSE RADEON RX 9070 XT 16GB GDDR6", "gpu"), ("การ์ดจอ RTX 5060 / RTX 5070", None), ("Notebook Gaming RTX 4050 16GB", None),
+    ("ASUS TUF Gaming A15 Ryzen 7 RTX 4050 6GB", None), ("Advice Computer Set AMD #A298 Ryzen 5 5600 RTX3060 12GB", None), ("ขาค้ำการ์ดจอ RTX 4090", None),
+    ("สาย Riser PCIe 4.0 การ์ดจอ RTX 4080", None), ("พัดลมการ์ดจอ RTX 3060 อะไหล่", None), ("Power Supply 850W รองรับ RTX 5070", None), ("SONY RX100 VII กล้อง", None),
+    ("COMPUTER SET Intel i7-14700 NO VGA", None), ("เคสคอม รองรับการ์ดจอ RTX 5090", None), ("RTX 4060 DDR5 32GB gaming", None)])
 def test_scene_of_a_title(title, scene):
     assert i3.scene_of(title) == scene
 
@@ -169,8 +175,30 @@ def test_a_charger_shows_only_what_the_listing_prints():
         assert i3.shape_problem("charger", bad), bad
 
 
+def test_a_graphics_card_is_read_off_its_title():
+    f = lambda t: i3.facts_from("gpu", t)
+    assert f(STRIX) == {"model": "RTX 5070 Ti", "vram_gb": 16, "mem": "GDDR7", "fans": None, "colour": ""}
+    assert f("ASUS DUAL RTX 5060 TI O8G GDDR7 28Gbps PCIe 5.0")["vram_gb"] == 8 and f("GIGABYTE RTX5070-16G")["vram_gb"] == 16
+    assert f("RTX 4070 Ti SUPER 16GB GDDR6X TRIPLE FAN WHITE") == {"model": "RTX 4070 Ti SUPER", "vram_gb": 16, "mem": "GDDR6X", "fans": 3, "colour": "white"}
+    assert f("RADEON RX7900XTX 24GB")["model"] == "RX 7900 XTX" and f("Intel ARC B580 12GB")["model"] == "Arc B580"
+    o = i3.offer(STRIX, "hands")
+    assert o["ready"] and "RTX 5070 Ti" in o["board_line"] and "16 GB GDDR7" in o["board_line"]
+    two = i3.offer("การ์ดจอ RTX 5060 Ti 8GB/16GB", "hands")
+    assert two["missing"] == ["vram_gb"] and "8 / 16 GB" in two["ask_line"] and "แรมการ์ดจอ" in i3.offer("การ์ดจอ RTX 5060", "hands")["ask_line"]
+    facts = {"model": "RTX 5070 Ti", "vram_gb": 16, "mem": "GDDR7", "fans": 3}
+    i3.check_facts("gpu", facts, [STRIX])
+    for bad, why in (({"model": "RTX 5070"}, "RTX 5070"), ({"vram_gb": 12}, "12 GB"), ({"mem": "GDDR6"}, "GDDR6"), ({"fans": None}, "count the big fans"), ({"fans": 4}, "count the big fans"),
+                     ({"model": "RTX5070TI"}, "written like that"), ({"tdp": 300}, "not read")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("gpu", {**facts, **bad}, [STRIX])
+    assert i3.scene_steps("gpu", facts) == ["memory", "cool"] and "ระบายความร้อน 3 พัดลม" in i3.texts_of("gpu", facts)
+    for m, theme in (("RTX 5070 Ti", "green"), ("RX 9070 XT", "red"), ("Arc B580", "blue")):
+        assert i3.scene_spec("gpu", {**facts, "model": m}, {}, 0, 5, 30)["theme"] == theme
+
+
 def test_every_scene_is_wired():
-    facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65}}
+    facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
+             "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -247,7 +275,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

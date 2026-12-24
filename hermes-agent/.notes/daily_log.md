@@ -5320,3 +5320,12 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
 - **Watch:** first Gemini take after the sync (no burst, voice end where the last word ends); first real 🧊 / 🧊❓ board; first press ring.
 - **Session closed** (Fix: «ได้รับแล้ว จบงาน»): the 3D clip is received. Skills live = `2f1d057`, only notes were committed after it. NAS scratch of this session removed. Nothing waits for a sync or an answer.
   Open offer: clips delivered 12-17 … 12-24 with a Gemini voice can be re-cut without the burst for 0 credits, when Fix names one.
+
+## 2026-12-24 (10) 🛠 3D insert scene for graphics cards (IU, on Fix's order asus-strix-5070ti «ทำ 3d ไว้สำหรับ vga งานหน้าด้วย»)
+
+- **`gpu` scene** (`gpu.js`, steps `memory`, `cool`): cooler lifts off, graphics chip and memory light up, GB count up; the cooler closes and air runs through the fans. Model, GB and GDDR type
+  from the title (gated by `claims`); `fans` 1-3 is counted on the product picture and `make` refuses without it (no text prints it, so no OCR check). Green RTX / GTX, red RX, blue Arc.
+- Not for PC sets, notebooks, brackets, risers, spare fans, cases or supplies that name a card. Two sizes in a title = 🧊❓.
+- The memory ring round the chip grows with the GB; the label never names a chip count. No brand print on the shroud.
+
+**Watch:** first real card clip (asus-strix-5070ti), a 1- or 2-fan card and a long name (`RTX 4070 Ti SUPER`) on a real order.

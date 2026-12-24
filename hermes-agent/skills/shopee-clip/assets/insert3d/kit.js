@@ -1,5 +1,5 @@
 // Shared stage of the 5-6 s 3D insert: 720x1280, one deterministic function renderAt(t). A template (chip.js, psu.js,
-// powerbank.js, ssd.js, monitor.js, charger.js) exports build(kit, spec) and gets back render(t). Times come from spec.beats (seconds into the insert).
+// powerbank.js, ssd.js, monitor.js, charger.js, gpu.js) exports build(kit, spec) and gets back render(t). Times come from spec.beats (seconds into the insert).
 import * as T from './three.min.js';
 import { W, H, cl, lerp, io, rnd, tex } from './lib.js';
 const $ = q => document.querySelector(q);
