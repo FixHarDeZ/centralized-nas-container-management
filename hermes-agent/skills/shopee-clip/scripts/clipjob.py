@@ -4421,6 +4421,46 @@ def showcase_board_check(j):
                       f"{showcase.OVERRIDE}=1 only when his order asks for a plain / calm look)")
 
 
+def insert_offer(j):
+    import insert3d
+    return insert3d.offer(order_title(j), j.get("mode"), j.get("product") or "")
+
+
+def insert_board_check(j):
+    """A CPU / power supply / power bank clip carries the 5-6 s 3D insert (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»), and
+    the board says so (🧊 line) before he approves the length. -> the offer for the check's output, or None."""
+    import insert3d
+    path = os.path.join(j["workdir"], "board.txt")
+    if j.get("mode") not in FLOW_MODES or not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        said = insert3d.BOARD_RE.findall(f.read())
+    o = insert_offer(j)
+    if os.environ.get("INSERT_OK"):
+        return o
+    if said and not o:
+        raise Refused(f"{path} promises a 3D insert (🧊), and no scene fits this product (a CPU of insert3d.py's table, a power supply, a power "
+                      "bank): take the line out")
+    if o and o["ready"] and not said:
+        raise Refused(f"{path}: this product gets the 5-6 s 3D insert, add this line under ✂️ ตัดต่อ and plan 2 พากย์ phrases about the inside "
+                      f"(references/insert3d.md): {o['board_line']}  (INSERT_OK=1 only when Fix wants this clip without it)")
+    return o
+
+
+def insert_problems(j, report):
+    """deliver: he approved a board with the 🧊 line, so the clip has the insert, or he hears why not."""
+    import insert3d
+    try:
+        with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+            said = insert3d.BOARD_RE.search(f.read())
+    except OSError:
+        return []
+    if not said or report.get("insert3d") or os.environ.get("INSERT_OK"):
+        return []
+    return ["the board Fix approved has the 3D insert (🧊) and this build has none: insert3d.py make, then build plan_3d.json "
+            "(references/insert3d.md). It failed twice = INSERT_OK=1, and --notes tells Fix it was left out and why"]
+
+
 def board_hands_check(j):
     """🧑 / ✋ board: every shot line carries its hand plan (มือ: ซ้าย … / ขวา … · สินค้า …) so Fix sees it before
     he approves. Read from <workdir>/board.txt — the file the board was sent from (house-rules)."""
@@ -4928,6 +4968,7 @@ def spec_deliver_problems(j, a, report, gfx):
         return []
     texts = [("caption", a.caption), ("post hook", a.post_hook), ("comment", a.comment), ("hashtags", a.hashtags)]
     texts += [("graphics", x) for x in _texts(gfx)]
+    texts += [("3D insert", x) for x in (report.get("insert3d") or {}).get("texts") or []]
     texts += [(kind, r[2]) for kind in ("pills", "subs") for r in report.get(kind) or []
               if isinstance(r, (list, tuple)) and len(r) > 2]
     if os.path.exists(a.cover) and not os.environ.get("CLIPJOB_SPEC_JSON"):
@@ -6664,6 +6705,7 @@ def cmd_deliver(j, a):
         probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += listing_problems(j, a)
+    probs += insert_problems(j, report)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
     probs += link_problems(j)
@@ -7135,6 +7177,7 @@ def main(argv=None):
                 recipe_board_check(j, a.recipe)
                 lite_board_check(j, a.model)
                 showcase_board_check(j)
+                ins3 = insert_board_check(j)
                 cast_board_check(j)
                 vo = vo_board_check(j)
                 board_numbers_check(j)
@@ -7142,7 +7185,7 @@ def main(argv=None):
                 sh_next = shade_board_check(j)
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
-                res = {"job": a.job, "mode": j["mode"], "board_ok": True, **({"vo": vo} if vo else {})}
+                res = {"job": a.job, "mode": j["mode"], "board_ok": True, **({"vo": vo} if vo else {}), **({"insert3d": ins3} if ins3 else {})}
                 if j["mode"] in FLOW_MODES:
                     res["credits_line"] = credits_line()
                     res["model_advice"] = model_advice(j)
@@ -7176,6 +7219,7 @@ def main(argv=None):
             recipe_board_check(j, a.recipe)
             lite_board_check(j, a.model)
             showcase_board_check(j)
+            insert_board_check(j)
             cast_board_check(j)
             vo_board_check(j)
             board_numbers_check(j)

@@ -19,6 +19,7 @@ plan.json:
   "from_take": "gemini_take.wav", # optional: rebuild the VO from a saved take (0 Gemini requests)
   "pills": [{"text": "Soft Tip", "start": 0.4, "end": 2.2}],   # FINAL-timeline seconds, EN <=2 words
   "xfade": 0.25 (left out on a rc-8 job = 0.04, its hard cut), "bed_gain": 0.75, "tail": 1.6,
+  "insert3d": {...},              # written by insert3d.py make (plan_3d.json): the 3D insert among the shots
   "bed_speech_ok": false          # true = keep Flow audio that has speech (default: speech found or not checkable -> bed muted)
 }
 Outputs in workdir: vo.mp3, subs.ass, out.mp4 (mastered, faststart), report.json
@@ -321,7 +322,7 @@ def side_margins(ass_text):
         return 50, 50
 
 
-def clear_subs(ass_text, shots, durs, xf, ref, notes):
+def clear_subs(ass_text, shots, durs, xf, ref, notes, skip=None):
     """Move each VO sub off the product (subclear) -> (the ass text to burn, one drawn rect per Dialogue row).
     The rects go to report.json `sub_rects`, which autogfx headlines/stickers and graphics_layer --check read
     (without them they assume the fixed band and can land a headline on a moved sub)."""
@@ -331,6 +332,8 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes):
     boxes = [[None] * 3 for _ in events]
     seen = {}
     for k, pts in moments(events, durs, xf).items():
+        if k == skip:                                  # the 3D insert keeps its subtitle band free
+            continue
         got, why = pp.product_boxes(shots[k], ref, [t for _, t in pts])
         if got is None:
             notes.append(f"shot {k + 1}: subtitles not checked against the product - {why}")
@@ -451,6 +454,23 @@ def bed_verdict(shots, check=checked_speech):
 
 
 HARD_CUT = 0.05
+
+
+def insert_problem(ins3, shots, durs, xf, timeline, pills):
+    """The 3D insert was rendered to one voice take and one place between the shots: another take, a moved shot or a pill over
+    it = make it again, never ship it out of step. -> refusal or ''."""
+    k = ins3["index"]
+    if not 0 < k < len(shots) - 1:
+        return "the 3D insert is never the first or the last shot of a clip: make it again (insert3d.py make plan.json insert.json)"
+    at = sum(durs[:k]) - xf * k
+    voice = (float(timeline[0]["start"]), float(timeline[-1]["end"]))
+    if abs(at - ins3["start"]) > 0.12 or any(abs(a - b) > 0.08 for a, b in zip(voice, ins3["voice"])):
+        return (f"the 3D insert was timed to another voice take or other shots (starts at {at:.2f} s, made for {ins3['start']:.2f} s): run "
+                "insert3d.py make plan.json insert.json again and build the new plan_3d.json")
+    a, b = ins3["start"], ins3["start"] + ins3["dur"]
+    if hit := [p["text"] for p in pills if p["start"] < b and a < p["end"]]:
+        return f"pill {', '.join(map(repr, hit))} shows during the 3D insert ({a:.2f}-{b:.2f} s, it has its own text): move it out of that window"
+    return ""
 
 
 def job_recipe(wd):
@@ -584,16 +604,25 @@ def main():
             if why:
                 notes.append(why)
 
+    ins3 = plan.get("insert3d")
+    if ins3:
+        if why := insert_problem(ins3, shots, durs, xf, timeline, pills):
+            sys.exit(why)
+    real = [s for k, s in enumerate(shots) if not ins3 or k != ins3["index"]]        # the shots Flow made
+
     ref = plan.get("product") or ("ref1.jpg" if os.path.exists(os.path.join(base, "ref1.jpg")) else None)
     sub_rects = None
     if ref and not os.environ.get("NO_SUB_CLEAR"):
         with open(vo_ass, encoding="utf-8") as f:
             ass_text = f.read()
         try:
-            moved, sub_rects = clear_subs(ass_text, shots, durs, xf, P(ref), notes)
+            moved, sub_rects = clear_subs(ass_text, shots, durs, xf, P(ref), notes, skip=ins3 and ins3["index"])
         except Exception as e:                       # a measuring error never blocks the build
             moved = ass_text
             notes.append(f"subtitles not checked against the product ({str(e)[:120]})")
+        if ins3:
+            import insert3d
+            moved = insert3d.band_subs(moved, ins3["start"], ins3["start"] + ins3["dur"])
         if moved != ass_text:
             with open(vo_ass, "w", encoding="utf-8") as f:
                 f.write(moved)
@@ -602,7 +631,7 @@ def main():
 
     # ---- 2b. Flow speech in the bed -> mute the bed (plan "bed_speech_ok": true keeps it; NO_BED_SPEECH=1 skips)
     if not plan.get("bed_speech_ok") and not os.environ.get("NO_BED_SPEECH"):
-        mute, note = bed_verdict(shots)
+        mute, note = bed_verdict(real)
         if mute:
             plan["bed_gain"] = 0.0
         if note:
@@ -642,7 +671,13 @@ def main():
               f"atrim=0:{total:.3f},asplit=2[voa][vok]")
     fa.append("[vok]pan=mono|c0=0.5*c0+0.5*c1[key]")
     fa.append("[bed][key]sidechaincompress=threshold=0.04:ratio=4:attack=15:release=500[gduck]")
-    fa.append("[gduck][voa]amix=inputs=2:duration=first:normalize=0[aout]")
+    fx = ""
+    if ins3:                                           # its own sounds stay when Flow's bed is muted for speech
+        ins += ["-i", P(ins3["sfx"])]
+        fa.append(f"[{n + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(ins3['start'] * 1000)}:all=1,"
+                  f"apad=whole_dur={total:.3f},atrim=0:{total:.3f}[fx3]")
+        fx = "[fx3]"
+    fa.append(f"[gduck][voa]{fx}amix=inputs={3 if fx else 2}:duration=first:normalize=0[aout]")
     pre = os.path.join(wd, "premaster.mp4")
     enc = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-profile:v", "high",
            "-level", "4.0", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709",
@@ -661,6 +696,9 @@ def main():
               "v_dur": ffdur(out, "v:0"), "a_dur": ffdur(out, "a:0"),
               "pills": [(p["start"], p["end"], p["text"]) for p in pills],
               "subs": [(round(e["start"], 2), round(e["end"], 2), e.get("sub", e.get("say", ""))) for e in timeline]}
+    if ins3:
+        report["insert3d"] = {"start": round(ins3["start"], 2), "end": round(ins3["start"] + ins3["dur"], 2),
+                              "scene": ins3["scene_name"], "texts": ins3["texts"]}
     if sub_rects and len(sub_rects) == len(report["subs"]):     # Dialogue rows = timeline rows (gen_vo writes both)
         report["sub_rects"] = sub_rects
     elif sub_rects:

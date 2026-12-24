@@ -795,6 +795,18 @@ def main():
             a_["t1"] = b_["t0"] - 0.04
     events = [e for e in events if e["t1"] - e["t0"] >= 0.3]
 
+    # ---- 2a. the 3D insert (insert3d.py make): a picture over her voice; its own text, so no pill and no moved sub inside
+    ins3 = plan.get("insert3d")
+    if ins3:
+        a3 = report["scenes"][ins3["scene"] - 1]["global_start"] + ins3["start"]
+        b3 = a3 + ins3["dur"]
+        report["insert3d"] = {"start": round(a3, 2), "end": round(b3, 2), "scene": ins3["scene_name"], "texts": ins3["texts"]}
+        if hit := [p["text"] for p in pills if p["t0"] < b3 and a3 < p["t1"]]:
+            sys.exit(f"pill {', '.join(map(repr, hit))} shows during the 3D insert ({a3:.2f}-{b3:.2f} s, it has its own text): move it out")
+
+    def in_insert(e):
+        return bool(ins3) and min(e["t1"], b3) - max(e["t0"], a3) > 0.5 * (e["t1"] - e["t0"])
+
     # ---- 2b. a subtitle never covers the product she holds: move it beside / above the product (subclear.py)
     import pillclear
     import subclear
@@ -824,7 +836,8 @@ def main():
     elif not os.environ.get("NO_SUB_CLEAR"):
         by_scene = {}
         for i, e in enumerate(events):
-            by_scene.setdefault(e["scene"], []).append(i)
+            if not in_insert(e):
+                by_scene.setdefault(e["scene"], []).append(i)
         for k, idx in sorted(by_scene.items()):
             sc, g = scenes[k], starts[k]
             loc = [(events[i]["t0"] - g, events[i]["t1"] - g) for i in idx]
@@ -860,6 +873,8 @@ def main():
         # the sub band sits low, where a toddler's face often is (saker-stroller 2026-12-08: 4 subs on the child):
         # a sub on ANY face moves off every face like it moves off the product; no spot left = stays, a note
         for i, e in enumerate(events):
+            if in_insert(e):
+                continue
             k, g = e["scene"], starts[e["scene"]]
             measure(k, scenes[k])
             if not allf.get(k):
@@ -889,6 +904,11 @@ def main():
             ml, mr, mv = subclear.margins(ch, ch.get("w", w)) if ch["how"] == "moved" else (0, 0, 0)
             tag = subclear.SMALL_TAG if ch["how"] == "moved" and ch.get("scale") else ""
             f.write(f"Dialogue: 0,{ts(e['t0'])},{ts(e['t1'])},Sub,,{ml},{mr},{mv},,{tag}{'\\N'.join(e['lines'])}\n")
+    if ins3:
+        import insert3d
+        with open(os.path.join(wd, "subs.ass"), "r+", encoding="utf-8") as f:
+            text = insert3d.band_subs(f.read(), a3, b3)
+            f.seek(0); f.truncate(); f.write(text)
 
     # ---- 3. pills: validate
     # no link CTA on screen (Fix 2026-12-04): the auto `Link below!` pill is gone, a planned one is refused
@@ -934,7 +954,7 @@ def main():
                     return None             # a face cut by the frame top (lean-in) sits under the band
                 return spot
 
-            taken = [(q["t0"] - g, q["t1"] - g) for q in kept if q["scene"] == k]
+            taken = [(q["t0"] - g, q["t1"] - g) for q in kept if q["scene"] == k] + ([(a3 - g, b3 - g)] if ins3 else [])
             hi = sc["_D"] - (xf if k < len(scenes) - 1 else 0.0) - 0.15
             got = pillclear.relocate(fit, p["t0"] - g, p["t1"] - g, 0.1 + (xf if k else 0.0), hi, taken)
             if got is None:
@@ -1003,12 +1023,20 @@ def main():
             fv.append(f"[{vl}][v{k}]concat=n=2:v=1:a=0[vx{k}]")
             fa.append(f"[{al}][a{k}]concat=n=2:v=0:a=1[ax{k}]")
         vl, al = f"vx{k}", f"ax{k}"
+    fx = ""
+    if ins3:
+        ins += ["-i", P(ins3["file"]), "-i", P(ins3["sfx"])]
+        fv.append(f"[{n}:v]fps=24,format=yuva420p,fade=t=in:st=0:d=0.12:alpha=1,fade=t=out:st={ins3['dur'] - 0.12:.3f}:d=0.12:alpha=1,"
+                  f"setpts=PTS-STARTPTS+{a3:.3f}/TB[i3]")
+        fv.append(f"[{vl}][i3]overlay=eof_action=pass:format=yuv420:enable='between(t,{a3:.3f},{b3:.3f})'[vi3]")
+        fa.append(f"[{n + 1}:a]aresample=48000,aformat=channel_layouts=stereo,adelay={int(a3 * 1000)}:all=1[fx3]")
+        vl, fx, n = "vi3", "[fx3]", n + 2
     ins += ["-i", wh]
     fa.append(f"[{n}:a]volume={a.whoosh_gain},asplit={len(hits)}" + "".join(f"[w{i}]" for i in range(len(hits))))
     for i, h in enumerate(hits):
         fa.append(f"[w{i}]adelay={int(max(0, h) * 1000)}:all=1[wd{i}]")
-    fa.append(f"[{al}]" + "".join(f"[wd{i}]" for i in range(len(hits))) +
-              f"amix=inputs={len(hits)+1}:duration=first:normalize=0,apad=whole_dur={total}[aout]")
+    fa.append(f"[{al}]" + "".join(f"[wd{i}]" for i in range(len(hits))) + fx +
+              f"amix=inputs={len(hits) + (2 if fx else 1)}:duration=first:normalize=0,apad=whole_dur={total}[aout]")
     # Flow tags its mp4s sRGB (trc iec61966-2-1); frame props beat -color_trc, so retag here
     vchain = (",".join(chain) + "," if chain else "") + (f"ass={wd}/subs.ass:fontsdir={wd}/fonts:shaping=complex,format=yuv420p,"
               f"setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv")

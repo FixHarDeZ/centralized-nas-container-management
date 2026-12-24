@@ -204,7 +204,7 @@ def align_bounds(fr):
                  "VO_REPEAT_OK=1 only after LISTENING and hearing it once (an ASR echo).")
     est = vo_split.estimate_bounds(words, [ph["say"] for ph in P["phrases"]])
     runs = vo_split.pauses(st, SR)
-    chosen = vo_split.pick(runs, est)
+    chosen = vo_split.pick(runs, est, vo_split.text_fit(runs, words, [ph["say"] for ph in P["phrases"]]))
     if chosen is None:  # fewer real pauses than boundaries: old snap, loudly
         print(f"GATE WARN: only {len(runs)} pauses for {len(est)} boundaries -> quietest-point snap; "
               "a cut may sit inside a word: listen to every boundary / ASR it")

@@ -5156,7 +5156,7 @@ found 1 of 3 subtitled frames, Opus found all.
 | 1 | `clipjob.opus_look` in `idcheck` (4th check, side by side) + `look_gate`: ⚠️ two differences / ℹ️ one on Fix's review, never a stop | 77 saved id sheets: 18 same, 39 minor, 20 wrong. All 20 looked at: about 18 true (nailgun-1 another tool, nobuckle-belt-h 3 prongs for 2, advice PCs in another case, iphone-duo cases drawn as a normal phone), 2 arguable (butterfly-hinge, dodo-bottle) |
 | 2 | `windows.look_text`: a frame every 0.5 s of the clean windows (≤96), subtitles and titles cut out, windows computed again | old RE table: all three Japanese lines found, 20.8 -> 15.0 s. Fixed RE table, spyro, pokopia, instax, rayban: nothing cut. forza's constant IN-GAME FOOTAGE mark stays an overlay. Whole run with the OCR blinded: subs still cut |
 | 3 | review skill step 5: `scripts/look.py <job>…`, blind to the verdict | found the two below |
-| 4 | **not in the pipeline.** Sample for ryzen-5500x3d (11 s, three.js + VO + sfx): `~/Downloads/hermes-demo/`, its source in `src/` there | 327 frames in 7-15 s on the Mac (GPU). NAS: no Chromium in `hermes-gateway`, software GL ~1.7 s a frame on the Mac = 10 min or more |
+| 4 | **not in the pipeline.** Sample for ryzen-5500x3d (11 s, three.js + VO + sfx): `~/Downloads/hermes-demo/`, its source in `src/` there | 327 frames in 7-15 s on the Mac (GPU). (first written: no Chromium in `hermes-gateway`. Wrong: Playwright's headless shell is there, see 12-24 (4)) |
 
 **Corrections to earlier reviews:** `cm-riser-pcie4-200` ✅ -> ⚠️ (the cable turns grey in one frame), `milk-frother-3speed` ✅ -> ⚠️ (while frothing the whisk
 sits at the other end of the handle).
@@ -5171,3 +5171,29 @@ used up both checks go quiet: look for `look:` in the job log and `read by the O
 **Deploy status:** LIVE, synced `2abb3ea` on 2026-12-24, 0 open jobs right before, no restart. Tests: Mac 377 + 779 (21 skipped) + 129, root 82; sync gate 1346 passed, 11 skipped.
 Run live after the sync: `look.py ryzen-5500x3d-hands hanze-uv35` = 4 shots in 21 s, 1 same, 3 minor (small print on the box / panel garbled). No real job has gone through
 `idcheck` or `windows.py` with it yet.
+
+## 2026-12-24 (4) 🛠 3D insert: 5-6 s inside a CPU / power supply / power bank, cut into the review clip
+
+Fix picked แบบ ก of the 3D sample: «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย».
+
+- **`shopee-clip/scripts/insert3d.py`** (`offer`, `make`), `insert3d_render.mjs`, `assets/insert3d/` (three.js 0.188 + three fixed scenes `chip`, `psu`,
+  `powerbank`). Playwright's headless shell in `hermes-gateway`, software GL: 1-2.5 s a frame, 3-5 min per insert at 6 cores (nice 10), in the background
+  behind `heavylock`. 0 credits, 0 extra Gemini. IU writes `insert.json` only (which phrase starts which step).
+- ✋ / 📦: an extra shot between the others, the clip gets ~6 s longer (`product_build.py`). 🧑: the picture over her own voice, same length
+  (`post_presenter.py`). Pills / headlines / stickers are refused inside the window; a subtitle moved off the product goes back to its band at the cut.
+- **Numbers:** title, Fix's message with this job's link, or OCR of a listing photo; CPUs from the table in the script (read off Wikipedia: List of AMD Ryzen
+  processors, Alder Lake, Raptor Lake). `ภาพจำลองภายใน` is always on. A model that is not in the table gets no insert (9800X3D left out on purpose).
+- **Gates:** `board --check` / stamp want the 🧊 line when the product fits (and refuse it when it does not), `deliver` refuses a clip whose approved board has
+  the line and whose report has no insert. `INSERT_OK=1` = Fix said no, or it failed twice.
+- Doc: `references/insert3d.md`, pointers in `product-mode.md`, `presenter-post.md`.
+
+**Found while testing, fixed:** `vo_split.pick` cut a take in the wrong place when the script is full of English and numbers (the test take: 2 of 4 cuts inside a
+phrase = 0.35 s holes there and wrong phrase times). `text_fit` now compares what the ASR heard on each side of a pause with the script. Old vs new on 17
+real takes: 14 the same, 2 fixed (the test take; **`re-requiem-anniv-sw2`, already posted: «สำหรับสวิตช์ทู» was cut into the next phrase**), 1 neutral (kids-piano: no
+pause at that place, both wrong, the GATE WARN prints either way).
+
+**Tested on the NAS (scratch copies, real footage):** ryzen-5500x3d-hands ✋ whole chain to `final.mp4` (14.2 s, insert 4.9-10.7), corsair-cx750-white 🧑
+(9.1 s, insert 3.4-7.8), orsen-e29 power bank render only. 2 of the 10 Gemini requests of the day used.
+
+**Watch:** first real 🧊 board (does IU paste the line, keep the two phrases short, drop it when Fix says no); render time next to other jobs; `INSERT_OK` used
+without a word to Fix.

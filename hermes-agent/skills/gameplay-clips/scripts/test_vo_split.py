@@ -3,6 +3,7 @@ import importlib.util
 import os
 
 import numpy as np
+import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 spec = importlib.util.spec_from_file_location("vo_split", os.path.join(HERE, "vo_split.py"))
@@ -133,3 +134,36 @@ def test_gen_vo_refuses_keys_it_does_not_read(tmp_path):
     script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "gen_vo_natural.py")
     r = subprocess.run([sys.executable, script, str(plan), "--probe"], capture_output=True, text=True)
     assert r.returncode == 1 and "write `sub`" in r.stderr
+
+
+# Whisper "small" on the ryzen-5500x3d-hands test take (2026-12-24): English and numbers heard shorter than written.
+RYZEN_SAY = ["อัปคอม เอเอ็มโฟร์ ให้เฟรมนิ่งขึ้น", "ไรเซน ห้า ห้าห้าศูนย์ศูนย์ เอ็กซ์สามดี", "ข้างในหกคอร์ สิบสองเธรด",
+             "ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก", "แคชใหญ่ เล่นเกมลื่น"]
+RYZEN_TAKE = [("UP.", 0.0, 0.14), ("com.", 0.34, 0.48), ("am", 0.56, 0.68), ("4", 0.68, 1.04), (" ให้", 1.06, 1.28), (" Frame", 1.28, 1.58),
+              (" นิ่ง", 1.62, 1.84), ("คืน", 1.84, 2.26), (" ราย", 2.3, 2.6), ("เส้น", 2.6, 2.84), (" 5", 2.84, 3.1), (" 550", 3.1, 3.8),
+              ("X", 3.8, 4.48), ("3", 4.48, 4.72), ("DE", 4.72, 4.94), ("ข้าง", 4.94, 5.44), ("ใน", 5.44, 5.64), (" 6", 5.64, 5.78),
+              ("X", 5.78, 6.06), ("12", 6.06, 6.52), (" Thread", 6.52, 6.88), (" สอน", 7.18, 7.32), (" Cash", 7.32, 7.58), (" เพิ่ม", 7.72, 8.14),
+              (" ร่วม", 8.26, 8.42), (" 96", 8.42, 8.74), ("M,", 8.74, 9.1), (" Cash", 9.42, 9.68), (" ใหญ่", 9.84, 10.26), (" เล่น", 10.26, 10.52),
+              ("เกม", 10.52, 10.78), (" ลื่น", 10.9, 11.18)]
+RYZEN_RUNS = [(2.09, 2.19), (2.27, 2.37), (3.2, 3.45), (4.2, 4.29), (4.37, 4.43), (5.06, 5.26), (5.76, 5.9), (6.86, 7.09), (7.65, 7.72),
+              (7.98, 8.2), (8.41, 8.48), (8.9, 8.97), (9.14, 9.45), (10.01, 10.24)]
+
+
+def test_the_words_heard_beat_a_longer_pause_inside_a_phrase():
+    """Letters alone put boundary 0 inside "ไรเซน ห้า | ห้าห้า" (0.25 s) and boundary 2 after "ซ้อนแคชเพิ่ม"."""
+    est = [2.6, 5.52, 7.58, 9.68]                                    # what the take measured
+    assert [round(c, 2) for c, _ in vs.pick(RYZEN_RUNS, est)][0] == 3.33
+    got = vs.pick(RYZEN_RUNS, est, vs.text_fit(RYZEN_RUNS, RYZEN_TAKE, RYZEN_SAY))
+    assert [c for c, _ in got] == [pytest.approx(t, abs=0.01) for t in (2.32, 5.16, 6.975, 9.295)]
+
+
+def test_a_match_one_word_away_does_not_win():
+    """re-requiem-anniv-sw2 (shipped 12-23): Whisper heard "สำหรับสวิตช์ทู" as "จัดเต็ม". The old cut (6.55) sent those words
+    into the next phrase; comparing 8 letters in one go put it at 6.94, inside them."""
+    says = ["เรซิเดนท์ อีวิล เรควีเอ็ม ชุดฉลอง 30 ปี สำหรับสวิตช์ทู", "รวมเกมหลัก เนื้อเรื่องเสริม"]
+    words = [("Resident", 3.46, 3.9), (" Evil", 3.9, 4.2), (" Requiem", 4.2, 4.88), (" ชุด", 5.04, 5.22), ("ชะหล่อง", 5.22, 5.54),
+             (" 30", 5.54, 5.88), (" ตี", 5.9, 6.36), ("จัด", 6.58, 6.96), ("เต็ม", 6.96, 7.3), (" ร่วม", 7.6, 7.8), ("เกม", 7.8, 8.06),
+             ("ลัก", 8.06, 8.38), ("เนื้อ", 8.38, 8.8), ("เรื่อง", 8.8, 9.1), ("เสริม", 9.1, 9.5)]
+    runs = [(5.15, 5.21), (5.96, 6.09), (6.37, 6.74), (6.85, 7.03), (7.33, 7.53), (7.8, 7.86), (8.24, 8.52)]
+    assert vs.pick(runs, [6.96])[0][0] == pytest.approx(6.555)
+    assert vs.pick(runs, [6.96], vs.text_fit(runs, words, says))[0][0] == pytest.approx(7.43)

@@ -8,6 +8,10 @@ fell outside the window and the cut snapped to the 60 ms closure of a stop conso
 Gemini pauses at every newline of the script, and those pauses are the longest silences in the take.
 So the cuts are chosen from real pauses: an ordered set of N-1 pauses that maximises
 sum(pause length) - SLOPE * sum(|pause middle - estimate|). Cut = middle of the pause.
+
+2026-12-24: a script full of English/number words (AM4, Ryzen, 5500X3D) is heard as shorter or longer letters than
+it is written, the estimates slid 0.3-0.6 s and pick took a long pause INSIDE phrase 2. `text_fit` adds what the ASR
+heard on each side of a pause: words that match the end of this phrase and the start of the next one.
 """
 import difflib
 import os
@@ -53,8 +57,8 @@ def pauses(mono, sr):
     return [(a, b) for a, b in runs if a > 0.05 and b < total - 0.05]
 
 
-def pick(runs, estimates):
-    """Choose one run per estimate, in order, no run used twice.
+def pick(runs, estimates, fit=None):
+    """Choose one run per estimate, in order, no run used twice. fit = text_fit(...): seconds of bonus per (estimate, run).
     -> list of (cut_s, run_len_s) or None when there are fewer usable runs than estimates."""
     k, m = len(estimates), len(runs)
     if k == 0:
@@ -67,7 +71,7 @@ def pick(runs, estimates):
 
     def score(i, j):
         d = abs(mid[j] - estimates[i])
-        return NEG if d > REACH else ln[j] - SLOPE * d
+        return NEG if d > REACH else ln[j] - SLOPE * d + (fit[i][j] if fit else 0.0)
 
     best = [[NEG] * m for _ in range(k)]
     back = [[-1] * m for _ in range(k)]
@@ -114,6 +118,35 @@ def estimate_bounds(words, says):
                 break
         est.append(float(t))
     return est
+
+
+FIT_N = (3, 5, 8)   # letters compared on each side of a pause; short ones first, so a match one word away does not count
+FIT_W = 0.6         # s of pause length a perfect text match on both sides is worth
+
+
+def text_fit(runs, words, says):
+    """[[bonus_s per run] per boundary]: how well the ASR letters just before / after each pause match the end of the
+    phrase and the start of the next one. A letter's time is spread evenly over its ASR word."""
+    heard = []
+    for text, t0, t1 in thainum.merge_digit_tokens(words):
+        ls = [c for c, _ in _letters(text)]
+        heard += [(float(t0) + (float(t1) - float(t0)) * (k + 0.5) / len(ls), c) for k, c in enumerate(ls)]
+    lines = ["".join(c for c, _ in _letters(x)) for x in says]
+
+    def like(a, b):
+        """How alike two letter strings start, read away from the pause."""
+        return sum(difflib.SequenceMatcher(None, a[:n], b[:n], autojunk=False).ratio() for n in FIT_N) / len(FIT_N) if a and b else 0.0
+
+    out = []
+    for prev, nxt in zip(lines, lines[1:]):
+        row = []
+        for a, b in runs:
+            mid = (a + b) / 2
+            before = "".join(c for t, c in heard if t <= mid)[::-1]
+            after = "".join(c for t, c in heard if t > mid)
+            row.append(FIT_W * (like(before, prev[::-1]) + like(after, nxt)) / 2)
+        out.append(row)
+    return out
 
 
 # oppo-watch-5 2026-12-06 (and deli-trash-can 11-30): Gemini read the hook line TWICE in one whole-script take; every

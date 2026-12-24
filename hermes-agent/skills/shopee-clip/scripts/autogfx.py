@@ -104,8 +104,11 @@ def scene_windows(report):
     for i, s0 in enumerate(starts):
         s1 = starts[i + 1] if i + 1 < len(starts) else end
         a, b = s0 + (0.3 if i else 0.1), s1 - (0.3 if i + 1 < len(starts) else 0.5)
-        if b - a >= 0.8:
-            out += [(i, c0, c1) for c0, c1 in chunks(a, b)]
+        ins3 = report.get("insert3d")                  # the 3D insert has its own text and nobody in it: no graphics there
+        parts = [(a, b)] if not ins3 or ins3["end"] <= a or b <= ins3["start"] else [(a, ins3["start"] - 0.2), (ins3["end"] + 0.2, b)]
+        for a, b in parts:
+            if b - a >= 0.8:
+                out += [(i, c0, c1) for c0, c1 in chunks(a, b)]
     return out
 
 
@@ -818,6 +821,8 @@ def cmd_gfx(a):
             if not text:
                 sys.exit(f"--headline needs TEXT@T0-T1, got {spec!r}")
             t0, t1, _ = parse_span(span)
+            if (w3 := report.get("insert3d")) and t0 < w3["end"] and w3["start"] < t1:
+                sys.exit(f"--headline '{text}' {t0}-{t1} falls in the 3D insert ({w3['start']}-{w3['end']} s, it has its own text): another moment")
             for why in gl.echo_problems({"headlines": [{"text": text, "start": t0, "end": t1}]}, report):
                 sys.exit(f"--headline {why}")
             entry, note = place_headline(text, t0, t1, faces, report.get("pills") or [], report.get("subs") or [],

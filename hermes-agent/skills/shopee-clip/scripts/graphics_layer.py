@@ -305,6 +305,19 @@ def layout_check(plan, report, fonts):
                     break
 
 
+def insert_problems(plan, report):
+    """Nothing of the graphics layer shows while the 3D insert (insert3d.py) runs: it carries its own title and labels."""
+    w = (report or {}).get("insert3d")
+    if not w:
+        return
+    rows = [(kind, x) for kind in ("headlines", "stickers", "callouts", "badges", "image_stickers") for x in plan.get(kind) or []]
+    for kind, x in rows + [("endcard", e) for e in [plan.get("endcard")] if e]:
+        a, b = float(x.get("start", 0)), float(x.get("end", 3600))
+        if a < w["end"] - 0.05 and w["start"] + 0.05 < b:
+            yield (f"{kind} {x.get('text') or x.get('label') or x.get('kind') or ''!r} {a}-{b} s runs into the 3D insert "
+                   f"({w['start']}-{w['end']} s): move it out of that window")
+
+
 def product_problems(plan, fonts):
     """A headline drawn on the product in his hand (hyundai-adjwrench / -hammer 12-16/17: "Adjustable Wrench" y 512 and
     "Claw Hammer" y 562 across the held tool). `product_boxes` = what autogfx found (hue or vision). A sticker may
@@ -455,7 +468,7 @@ def main():
     for err in cut_errors(plan):
         sys.exit(f"PLAN ERROR: {err}")
     probs = (list(layout_check(plan, report, a.fonts)) + list(echo_problems(plan, report))
-             + list(product_problems(plan, a.fonts)))
+             + list(product_problems(plan, a.fonts)) + list(insert_problems(plan, report)))
     if report and "scenes" in report and not os.environ.get("FACE_OK"):   # presenter clips (post_presenter report)
         faces = face_problems(a.src, plan, a.fonts, all_faces=report.get("cast") == "family")
         if faces is None:

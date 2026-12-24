@@ -1,0 +1,46 @@
+# 🧊 3D insert: 5-6 s inside the product, in the middle of a review clip
+
+Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย». For products whose selling point is inside, where no camera can go: a **CPU**
+(the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**. 0 credits, 0 Gemini requests beyond the clip's own voice,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the three scenes are fixed,
+you give `insert.json`.
+
+| scene | what it shows | steps |
+|---|---|---|
+| `chip` | lid off, cores light up, the extra cache drops on (X3D only), cache total counts up | `core`, `stack` (X3D only), `cache` |
+| `psu` | cover off, fan and power path, watts count up, 80 PLUS badge | `power`, `badge` (when `eff` is known) |
+| `powerbank` | shell off, cells fill up, mAh counts up, ports light up | `power`, `ports` (when `ports` is given) |
+
+## Order of work
+1. **Board.** `clipjob.py board JOB --check` returns `insert3d` when the product fits, and refuses a board without its line. Paste
+   `board_line` as it is under ✂️ ตัดต่อ and write the voice lines about the inside. Fix can say no: then drop the line, `INSERT_OK=1`.
+   `ready: false` = a needed number (`missing`) is not in the title: read it off a listing photo, or leave the insert out.
+2. **Voice budget: two phrases over the insert, about 40-45 Thai characters together** (5-6 s with the pauses), one fact each:
+   `ข้างในหกคอร์ สิบสองเธรด` / `ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก`. A phrase comes before them (the clip opens on the product) and one after
+   (it closes on the product or her face). Three phrases run past 7 s and are refused.
+3. **`insert.json`** (`insert3d.py offer JOB --write` starts it):
+   `{"after_shot": 1, "steps": {"core": 2, "stack": 3, "cache": [3, 1.1]}}`. A step = the 0-based phrase it starts with, or
+   `[phrase, seconds into it]` when two steps share a phrase: put `cache` where the total is said. 🧑: `"scene": 1` for `after_shot`.
+   `facts` only for what the title does not say: psu `watts, eff, modular ("full"|"semi"), fan_mm, colour`; powerbank
+   `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; chip `model`.
+4. **Render, timed to the real voice.**
+   - ✋ / 📦: `gen_vo_natural.py vo_plan.json --take-out vo_take.wav --out-ass subs.ass`, `"from_take": "vo_take.wav"` in plan.json, then
+     `insert3d.py make plan.json insert.json`. It returns `rendering` with `left_s`: run the same command again until `done`.
+   - 🧑: `post_presenter.py plan.json` once (its report has the time of every phrase), then `make`.
+5. **Look at `insert3d/sheet.jpg` once**, then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑). Then
+   `autogfx.py` and `graphics_layer.py` as always. Pills, headlines and stickers stay out of the window (`report.json` `insert3d`); the
+   scripts refuse one inside it.
+
+✋ / 📦: the insert is an extra shot, the clip gets about 6 s longer; one-shot clips are split and go on after it. 🧑: the picture lies
+over her own voice, the clip keeps its length.
+
+## Rules
+- **Every number on screen is in the title, Fix's order or a listing photo.** `make` reads them itself and names what it cannot find:
+  take it out of `facts`. A CPU comes from the table; a model that is not there gets no insert (add it with a source, never from
+  memory; 9800X3D is left out on purpose, its cache lies under the cores).
+- The label `ภาพจำลองภายใน` is always on. No brand logo, no FPS or speed claim, no "real cutaway" in caption or voice.
+- **Another voice take, another cut of the shots or other `gap_after` values = `make` again**, `product_build.py` refuses the old one.
+- A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
+  (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
+- `failed` twice, or no Chrome: build plan.json without the insert, deliver with `INSERT_OK=1` and one line in `--notes` that says it was
+  left out and why. The clip never waits for it.

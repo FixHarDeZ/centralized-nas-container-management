@@ -1,0 +1,655 @@
+#!/usr/bin/env python3
+"""A 5-6 s 3D look inside the product, cut into the finished review clip (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»).
+
+Three fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`. 0 credits: headless Chrome in this
+container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
+
+  python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line
+                                                 (--write = also <workdir>/insert.json, steps left to fill in)
+  python3 insert3d.py make plan.json insert.json check the facts, time the scene to the voice, render; rerun until "done"
+
+insert.json:
+{ "after_shot": 1,                    ✋ / 📦: the insert comes after this shot of plan.json (never first or last; a clip with one
+                                      shot is split there and goes on after it). 🧑: "scene": 1 instead = the picture is laid over
+                                      her own voice in that scene
+  "steps": {"open": 2, "core": 3, "cache": 4},   which phrase starts each step (0-based: vo_plan.json phrases, 🧑: the phrases of
+                                      that scene in report.json). [3, 0.9] = 0.9 s into phrase 3. "open" may be left out
+  "facts": {...} }                    only what `offer` could not read from the title
+
+✋ / 📦: voice take first (subs.timeline.json in the workdir, "from_take" in plan.json), then make, then product_build.py on the
+plan_3d.json it writes. 🧑: post_presenter.py once without it (report.json has the phrase times), then make, then post_presenter.py
+on plan_3d.json. The insert's window goes to report.json `insert3d`; pills, headlines and stickers stay out of it.
+Every number on screen is in the title, Fix's order, or read off a listing photo; a CPU comes from the CPUS table below.
+"""
+import argparse
+import fcntl
+import glob
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import speccheck  # noqa: E402
+
+ASSETS = os.path.join(HERE, "..", "assets", "insert3d")
+GP = os.path.join(HERE, "..", "..", "gameplay-clips")
+SECS = (3.5, 7.0)                    # what a window may measure; aim 5-6
+OPEN_S = 1.0                         # the shell needs this long to come off before the first step
+STEP_MIN, LAST_MIN = 0.7, 0.9        # seconds a step stays on screen; the last one
+EDGE_S = 1.0                         # her face / the product opens and closes the clip for at least this long
+CHROMES = ("/opt/hermes/.playwright/chromium_headless_shell-*/*/chrome-headless-shell", "/opt/hermes/.playwright/chromium-*/*/chrome",
+           "/opt/data/tools/chromium-*/*/chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome")
+
+# ---------------------------------------------------------------- what the product is
+# cores, threads, L3 MB, socket, layout; base_l3 = the die's own part under an X3D slab. Read 2026-12-24 off Wikipedia's Ryzen list,
+# Alder Lake and Raptor Lake tables. A model that is not here gets no insert: add it with a source, never from memory.
+CPUS = {}
+
+
+def _cpu(models, series, cores, threads, l3, socket, layout, **more):
+    for m in models.split():
+        CPUS[m] = {"brand": "Intel" if series.startswith("Core") else "AMD", "series": series, "model": m,
+                   "name": series + ("-" if series.startswith("Core") else " ") + m, "cores": cores, "threads": threads,
+                   "l3": l3, "base_l3": 0, "socket": socket, "layout": layout, **more}
+
+
+_cpu("5500 5600G 5600GT 5500GT", "Ryzen 5", 6, 12, 16, "AM4", "mono")
+_cpu("5600 5600X 5600XT", "Ryzen 5", 6, 12, 32, "AM4", "chiplet")
+_cpu("5700X 5800X", "Ryzen 7", 8, 16, 32, "AM4", "chiplet")
+_cpu("5500X3D", "Ryzen 5", 6, 12, 96, "AM4", "chiplet", base_l3=32)
+_cpu("5700X3D 5800X3D", "Ryzen 7", 8, 16, 96, "AM4", "chiplet", base_l3=32)
+_cpu("7500F 7600 7600X 9600X", "Ryzen 5", 6, 12, 32, "AM5", "chiplet")
+_cpu("7700 7700X 9700X", "Ryzen 7", 8, 16, 32, "AM5", "chiplet")
+_cpu("7800X3D", "Ryzen 7", 8, 16, 96, "AM5", "chiplet", base_l3=32)
+# not 9800X3D: its extra cache lies UNDER the cores (Zen 5), the scene drops it on top
+_cpu("12100 12100F 13100 13100F 14100 14100F", "Core i3", 4, 8, 12, "LGA1700", "mono")
+_cpu("12400 12400F", "Core i5", 6, 12, 18, "LGA1700", "mono")
+_cpu("13400 13400F 14400 14400F", "Core i5", 10, 16, 20, "LGA1700", "mono", p=6, e=4)
+_cpu("13500 14500 13600K 13600KF 14600K 14600KF", "Core i5", 14, 20, 24, "LGA1700", "mono", p=6, e=8)
+_cpu("14700K 14700KF", "Core i7", 20, 28, 33, "LGA1700", "mono", p=8, e=12)
+
+PC_RE = re.compile(r"computer\s*set|คอมประกอบ|คอมเซ็ต|เซ็ตคอม|โน้?ตบุ๊?ค|notebook|laptop|mini\s*pc|all[- ]in[- ]one|main\s?board|motherboard|เมนบอร์ด|"
+                   r"cooler\b(?!\s*master)|ซิงค์|heat\s*sink|liquid|graphic|การ์ดจอ|\bRTX\b|\bGTX\b|\bddr[345]\b|\bram\b|แรม", re.I)
+CPU_RE = re.compile(r"(?<![A-Za-z0-9])(?:i[3579][\s-]*)?(\d{4,5}(?:X3D|KF|XT|GT|[XGFK])?)(?![A-Za-z0-9])", re.I)
+CPU_WORD = re.compile(r"\bcpu\b|ซีพียู|processor|ryzen|core\s*i[3579]|\bi[3579]-\d", re.I)
+PSU_RE = re.compile(r"power\s*supply|พาวเวอร์\s*ซัพ?พลาย|เพาเวอร์\s*ซัพ?พลาย|\bpsu\b", re.I)
+PB_RE = re.compile(r"power\s*bank|(?:พา|เพา)วเวอร์\s*แบงค?์?ก?์?|แบต(?:เตอรี่)?\s*สำรอง", re.I)
+EFF_RE = re.compile(r"80\s*(?:\+|plus)\s*(titanium|platinum|gold|silver|bronze|white)?|(cybenetics)\s+(titanium|platinum|gold|silver|bronze)", re.I)
+MODULAR = ((re.compile(r"(?:fully?|100\s*%)[\s-]*modular|ถอดสายได้(?:ทุกเส้น|ทั้งหมด)|\bFM\b", re.I), "full"),
+           (re.compile(r"semi[\s-]*modular|กึ่งโมดูลาร์|ถอดสายได้บางเส้น", re.I), "semi"))
+FAN_RE = re.compile(r"(?<!\d)(80|92|120|135|140)\s*(?:mm|มม|มิล)", re.I)
+COLOURS = ((r"white|ขาว", "white"), (r"black|ดำ", "black"), (r"blue|น้ำเงิน|ฟ้า", "blue"), (r"pink|ชมพู", "pink"), (r"green|เขียว", "green"),
+           (r"purple|ม่วง", "purple"), (r"gr[ae]y|เทา", "gray"), (r"beige|เบจ|ครีม", "beige"), (r"orange|ส้ม", "orange"), (r"\bred\b|แดง", "red"),
+           (r"yellow|เหลือง", "yellow"))
+
+# step order of each scene; "need" = facts without which there is no insert
+SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
+          "psu": {"need": ("watts",), "steps": ("power", "badge")},
+          "powerbank": {"need": ("mah",), "steps": ("power", "ports")}}
+THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue"}
+
+
+class Stop(Exception):
+    """A refusal: one line that says what to change."""
+
+
+def scene_of(title):
+    t = title or ""
+    if PB_RE.search(t):
+        return "powerbank"
+    if PC_RE.search(t):
+        return None
+    if PSU_RE.search(t):
+        return "psu"
+    return "chip" if CPU_WORD.search(t) and cpu_of(t) else None
+
+
+def cpu_of(text):
+    hit = {m.upper() for m in CPU_RE.findall(text or "")} & set(CPUS)
+    return hit.pop() if len(hit) == 1 else None
+
+
+def eff_of(text):
+    m = EFF_RE.search(text or "")
+    if not m:
+        return ""
+    return f"Cybenetics {m.group(3).title()}" if m.group(2) else f"80 PLUS {(m.group(1) or '').title()}".strip()
+
+
+def facts_from(scene, text):
+    """What the title says outright. A listing with two sizes (10000 / 20000 mAh) names none: IU writes the one that is sold."""
+    colour = next((c for pat, c in COLOURS if re.search(pat, text, re.I)), "")
+    spec = speccheck.spec_tokens(text)
+    if scene == "chip":
+        return {"model": cpu_of(text)}
+    if scene == "psu":
+        w = spec.get("W") or {n for n in re.findall(r"(?<![\w.])(\d{3,4})(?![\w.])", text) if 300 <= int(n) <= 2000 and int(n) % 50 == 0}
+        out = {"watts": int(float(min(w))) if len(w) == 1 else None, "eff": eff_of(text), "fan_mm": None, "colour": colour,
+               "modular": next((v for pat, v in MODULAR if pat.search(text)), "")}
+        fan = set(FAN_RE.findall(text))
+        return {**out, "fan_mm": int(fan.pop()) if len(fan) == 1 else None}
+    mah = spec.get("MAH") or set()
+    return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
+
+
+def missing(scene, facts):
+    return [k for k in SCENES[scene]["need"] if not facts.get(k)]
+
+
+def board_line(scene, facts, mode):
+    if scene == "chip":
+        c = CPUS[facts["model"]]
+        what = f"เปิดฝา {c['name']} ดูข้างใน {c['cores']} คอร์ {c['threads']} เธรด"
+        what += f" → แคชซ้อนเพิ่มอีกชั้น รวม {c['l3']} MB" if c["base_l3"] else f" → แคช L3 {c['l3']} MB"
+    elif scene == "psu":
+        what = f"เปิดฝาพาวเวอร์ซัพพลายดูข้างใน → จ่ายไฟ {facts['watts']}W" + (f" → {facts['eff']}" if facts.get("eff") else "")
+    else:
+        what = f"เปิดฝาพาวเวอร์แบงค์ดูข้างใน → ไฟเติมจนเต็ม {facts['mah']:,} mAh" + (" → ช่องจ่ายไฟ" if facts.get("ports") else "")
+    how = "ทับภาพช่วงที่พูดเรื่องข้างใน ความยาวคลิปเท่าเดิม" if mode == "presenter" else "คลิปยาวขึ้นจากช็อตรวม ~6 วิ"
+    return f"🧊 แทรก 3D 5-6 วิ: {what} (ภาพจำลอง 0 เครดิต, {how})"
+
+
+BOARD_RE = re.compile(r"^\s*🧊\s*(.+)$", re.M)
+
+
+def offer(title, mode, text=""):
+    """The insert this product can carry, or None. `ready` = every needed fact stands in the title (or Fix's order text)."""
+    scene = scene_of(title)
+    if not scene or mode not in ("presenter", "product", "hands"):
+        return None
+    facts = facts_from(scene, f"{title} {text}")
+    lack = missing(scene, facts)
+    return {"scene": scene, "facts": facts, "ready": not lack, "missing": lack,
+            **({} if lack else {"board_line": board_line(scene, facts, mode)})}
+
+
+# ---------------------------------------------------------------- facts: on the listing, or not on screen
+def claims(scene, facts):
+    """[(what is shown, test(text) -> bool)] of every fact IU typed."""
+    def spec(unit, v):
+        return lambda t: speccheck._num(str(v)) in (speccheck.spec_tokens(t).get(unit) or set())
+    out = []
+    if scene == "psu":
+        n = str(facts["watts"])
+        out.append((f"{n}W", lambda t: spec("W", n)(t) or bool(PSU_RE.search(t) and re.search(rf"(?<![\w.]){n}(?![\w.])", t))))
+        if facts.get("eff"):
+            out.append((facts["eff"], lambda t: eff_of(t) == facts["eff"]))
+        if facts.get("modular"):
+            out.append((f"{facts['modular']} modular", lambda t: any(v == facts["modular"] and p.search(t) for p, v in MODULAR)))
+        if facts.get("fan_mm"):
+            out.append((f"พัดลม {facts['fan_mm']} มม.", lambda t: str(facts["fan_mm"]) in FAN_RE.findall(t)))
+    if scene == "powerbank":
+        out.append((f"{facts['mah']} mAh", spec("MAH", facts["mah"])))
+        for name, w in facts.get("ports") or []:
+            pat = {"USB-C": r"usb[\s-]*c|type[\s-]*c", "USB-A": r"usb[\s-]*a\b|\busb\b", "Lightning": r"lightning|\bL\b"}[name]
+            out.append((name, lambda t, p=pat: bool(re.search(p, t, re.I))))
+            if w:
+                out.append((f"{w}W", spec("W", w)))
+        if facts.get("wireless_w"):
+            out.append((f"ไร้สาย {facts['wireless_w']}W", spec("W", facts["wireless_w"])))
+    return out
+
+
+def shape_problem(scene, facts):
+    known = {"chip": {"model"}, "psu": {"watts", "eff", "modular", "fan_mm", "colour"}, "powerbank": {"mah", "ports", "wireless_w", "colour"}}[scene]
+    if odd := set(facts) - known:
+        return f"facts {', '.join(sorted(odd))} are not read by the {scene} scene (it knows {', '.join(sorted(known))})"
+    if lack := missing(scene, facts):
+        return f"facts.{lack[0]} is missing: read it off a listing photo, or leave the insert out"
+    if scene == "chip" and facts["model"] not in CPUS:
+        return f"{facts['model']} is not in insert3d.py CPUS: no insert for it (its layout and cache are not known here)"
+    if scene == "psu" and facts.get("modular") not in (None, "", "full", "semi"):
+        return "facts.modular is \"full\", \"semi\" or \"\""
+    if scene == "powerbank":
+        ports = facts.get("ports") or []
+        if len(ports) > 3 or any(len(p) != 2 or p[0] not in ("USB-C", "USB-A", "Lightning") for p in ports):
+            return "facts.ports = up to 3 of [\"USB-C\" | \"USB-A\" | \"Lightning\", watts or 0]"
+    return None
+
+
+def check_facts(scene, facts, texts, photos=(), read=None):
+    """Refuse a typed fact that is in no text of the order; `read(photo)` = its OCR, asked only while something is open."""
+    if why := shape_problem(scene, facts):
+        raise Stop(why)
+    todo = [(w, t) for w, t in claims(scene, facts) if not any(t(x) for x in texts)]
+    seen = []
+    for p in photos:
+        if not todo:
+            break
+        txt = read(p)
+        seen.append(os.path.basename(p))
+        todo = [(w, t) for w, t in todo if not t(txt)]
+    if todo:
+        raise Stop(f"{', '.join(w for w, _ in todo)}: not in the title, Fix's order or the listing photos ({', '.join(seen) or 'none here'}). "
+                   "Take it out of facts, or save the listing photo that prints it as img<N>.jpg in the workdir. "
+                   "INSERT_FACTS_OK=1 only when Fix gave the number himself")
+
+
+# ---------------------------------------------------------------- timing: the scene follows the voice
+def step_times(steps, phrases):
+    out = {}
+    for name, at in steps.items():
+        i, off = at if isinstance(at, (list, tuple)) else (at, 0.0)
+        if not isinstance(i, int) or not 0 <= i < len(phrases):
+            raise Stop(f"steps.{name} = {at}: the voice has phrases 0-{len(phrases) - 1}")
+        out[name] = (float(phrases[i][0]) + float(off), i)
+    return out
+
+
+def scene_steps(scene, facts):
+    """The steps this product's scene has: only an X3D part has a slab to stack, a badge needs a rating, ports need ports."""
+    c = CPUS.get(facts.get("model") or "", {})
+    have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w")}
+    return [s for s in SCENES[scene]["steps"] if have[s]]
+
+
+def window(scene, facts, steps, phrases):
+    """-> (t0, t1, beats) on the clock of `phrases` [(start, end)]; the insert opens before its first step and ends after its last
+    phrase, so a cut never lands in a word."""
+    want = scene_steps(scene, facts)
+    optional = {"badge", "ports"}
+    got = [s for s in want if s in steps]
+    if lack := [s for s in want if s not in steps and s not in optional]:
+        raise Stop(f"steps.{lack[0]} is missing: the {scene} scene of this product has {', '.join(want)}")
+    if odd := [s for s in steps if s != "open" and s not in want]:
+        raise Stop(f"steps.{odd[0]}: this product has no such step (it has open, {', '.join(want)})")
+    at = step_times(steps, phrases)
+    first = at[got[0]][0]
+    t0 = min(at["open"][0] - 0.25, first - OPEN_S) if "open" in at else first - OPEN_S
+    last = max(i for _, i in at.values())
+    t1 = phrases[last][1] + 0.35
+    if last + 1 < len(phrases):
+        t1 = min(t1, max(phrases[last][1] + 0.05, phrases[last + 1][0] - 0.05))
+    order = [(s, at[s][0]) for s in got]
+    for (a, x), (b, y) in zip(order, order[1:] + [("the end", t1)]):
+        need = LAST_MIN if b == "the end" else STEP_MIN
+        if y - x < need:
+            raise Stop(f"step {a} gets {y - x:.1f} s before {b} (needs {need}): move a step ([phrase, seconds]) or give that phrase more words")
+    return max(0.0, t0), t1, {s: x for s, x in order}
+
+
+def check_secs(d):
+    if not SECS[0] <= d <= SECS[1]:
+        raise Stop(f"the insert would run {d:.1f} s (allowed {SECS[0]}-{SECS[1]}, aim 5-6): {'fewer or shorter' if d > SECS[1] else 'more'} "
+                   "phrases over it (2 phrases, about 40-45 Thai characters in all)")
+
+
+def lay_shots(durs, xf, after, t0, t1):
+    """Where the insert goes between b-roll shots. -> {"cut": seconds kept of shot `after`, "start", "resume": the same shot goes on
+    from here (one-shot clip) or None}. The footage before it ends at its seam: longer is trimmed, a little shorter opens it earlier."""
+    if not 1 <= after <= len(durs):
+        raise Stop(f"after_shot {after}: plan.json has {len(durs)} shot(s)")
+    seam = sum(durs[:after]) - xf * after                 # the insert may start here at the latest
+    cut = durs[after - 1]
+    if seam < t0:
+        if t0 - seam > 1.2:
+            raise Stop(f"the shots before the insert end at {seam:.1f} s and its voice starts at {t0:.1f} s: shorten the gaps / phrases before it, "
+                       "or start it one phrase earlier")
+        t0 = seam
+    else:
+        cut -= seam - t0
+    if cut < 1.2:
+        raise Stop(f"shot {after} would keep {cut:.1f} s before the insert: put it after a later phrase")
+    resume = None
+    if after == len(durs):
+        resume = cut
+        if durs[-1] - cut < 1.2:
+            raise Stop(f"nothing is left of shot {after} to close the clip after the insert ({durs[-1] - cut:.1f} s): the insert is never last. "
+                       "Start it earlier")
+    return {"cut": round(cut, 3), "start": round(t0, 3), "resume": resume and round(resume, 3)}
+
+
+def band_subs(ass_text, start, end):
+    """A subtitle moved off the product in the shot before runs on over the cut and lands on the insert's title (ryzen-5500x3d test:
+    «Ryzen 5 5500X3D» twice). It goes back to its band at the cut: two rows, the moved one and the plain one."""
+    def sec(t):
+        h, m, x = t.split(":")
+        return int(h) * 3600 + int(m) * 60 + float(x)
+
+    def ts(t):
+        return f"{int(t // 3600)}:{int(t // 60) % 60:02d}:{t % 60:05.2f}"
+    out = []
+    for line in ass_text.splitlines():
+        f = line.split(",", 9) if line.startswith("Dialogue: ") else []
+        if len(f) < 10 or not any(int(x) for x in f[5:8]) or not (sec(f[1]) < end and start < sec(f[2])):
+            out.append(line)
+            continue
+        plain = [*f[:5], "0", "0", "0", f[8], re.sub(r"^\{[^}]*\}", "", f[9])]
+        if sec(f[1]) < start - 0.3:
+            out.append(",".join([f[0], f[1], ts(start), *f[3:]]))
+            plain[1] = ts(start)
+        if sec(f[2]) - sec(plain[1]) >= 0.2:
+            out.append(",".join(plain))
+    return "\n".join(out) + "\n"
+
+
+def texts_of(scene, facts):
+    """Everything the scene writes on screen (report.json, for the number and link gates of deliver)."""
+    if scene == "chip":
+        c = CPUS[facts["model"]]
+        out = [c["name"], f"{c['cores']} คอร์ {c['threads']} เธรด", f"แคช L3 รวม {c['l3']} MB"]
+        return out + ([f"แคชเดิม {c['base_l3']} MB", f"3D V-Cache +{c['l3'] - c['base_l3']} MB"] if c["base_l3"] else [])
+    if scene == "psu":
+        return [f"จ่ายไฟรวม {facts['watts']}W"] + ([facts["eff"]] if facts.get("eff") else []) + \
+            ([f"พัดลม {facts['fan_mm']} มม."] if facts.get("fan_mm") else []) + \
+            ({"full": ["ถอดสายได้ทุกเส้น"], "semi": ["ถอดสายได้บางเส้น"]}.get(facts.get("modular"), []))
+    return [f"ความจุ {facts['mah']:,} mAh"] + [f"{n} {w}W" if w else n for n, w in facts.get("ports") or []] + \
+        ([f"ไร้สาย {facts['wireless_w']}W"] if facts.get("wireless_w") else [])
+
+
+def scene_spec(scene, facts, beats, t0, dur, fps):
+    f = dict(CPUS[facts["model"]]) if scene == "chip" else {"ports": [], **facts}
+    return {"template": scene, "theme": THEME.get(f.get("brand") or scene), "fps": fps, "dur": round(dur, 4),
+            "beats": {k: round(v - t0, 3) for k, v in beats.items()}, "facts": f}
+
+
+# ---------------------------------------------------------------- render
+def sh(cmd, **kw):
+    r = subprocess.run(cmd, capture_output=True, text=True, stdin=subprocess.DEVNULL, **kw)      # ffmpeg takes a "q" on stdin as quit
+    if r.returncode:
+        raise Stop(f"{os.path.basename(cmd[0])} failed ({r.returncode}): {r.stderr.strip()[-400:]}")
+    return r.stdout
+
+
+def ffdur(p):
+    return float(sh(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration", "-of", "csv=p=0", p]).strip())
+
+
+def chrome():
+    if p := os.environ.get("INSERT3D_CHROME"):
+        return p
+    for pat in CHROMES:
+        if hit := sorted(glob.glob(pat)):
+            return hit[-1]
+    raise Stop("no Chrome in this container (looked in /opt/hermes/.playwright and /opt/data/tools): build the clip without the insert and tell Fix")
+
+
+def frames_of(spec):
+    return round(spec["dur"] * spec["fps"])
+
+
+def digest(spec):
+    h = hashlib.sha256(json.dumps(spec, sort_keys=True, ensure_ascii=False).encode())
+    for f in sorted(os.listdir(ASSETS)):
+        with open(os.path.join(ASSETS, f), "rb") as fh:
+            h.update(fh.read())
+    return h.hexdigest()[:16]
+
+
+def start(d, spec):
+    """New spec = new frames; the same spec goes on where a killed run stopped."""
+    os.makedirs(d, exist_ok=True)
+    key, mark = digest(spec), os.path.join(d, "key")
+    old = open(mark).read() if os.path.exists(mark) else ""
+    if old != key:
+        if running(d):
+            raise Stop("an older version of this insert is still rendering: wait for it (rerun in 2 minutes), then make again")
+        shutil.rmtree(os.path.join(d, "frames"), ignore_errors=True)
+        for f in ("insert3d.mp4", "error"):
+            if os.path.exists(os.path.join(d, f)):
+                os.remove(os.path.join(d, f))
+        with open(os.path.join(d, "spec.json"), "w", encoding="utf-8") as f:
+            json.dump(spec, f, ensure_ascii=False, indent=1)
+        with open(mark, "w") as f:
+            f.write(key)
+
+
+def running(d):
+    try:
+        with open(os.path.join(d, "lock"), "a") as f:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            return False
+    except BlockingIOError:
+        return True
+
+
+def worker(d):
+    """Detached: one at a time per insert, behind the container's one-heavy-job lock."""
+    lock = open(os.path.join(d, "lock"), "a")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return
+    import heavylock
+    heavylock.acquire("insert3d", wait_s=1500)
+    err = os.path.join(d, "error")
+    try:
+        os.nice(10)
+        with open(os.path.join(d, "spec.json"), encoding="utf-8") as f:
+            spec = json.load(f)
+        r = subprocess.run(["node", os.path.join(HERE, "insert3d_render.mjs"), chrome(), ASSETS, os.path.join(GP, "fonts"),
+                            os.path.join(d, "spec.json"), os.path.join(d, "frames")], capture_output=True, text=True, timeout=1500)
+        if r.returncode:
+            raise Stop(r.stderr.strip()[-600:] or f"renderer ended with {r.returncode}")
+        mux(d, spec)
+    except (Stop, OSError, subprocess.SubprocessError) as e:
+        with open(err, "w", encoding="utf-8") as f:
+            f.write(str(e))
+
+
+def mux(d, spec):
+    tmp = os.path.join(d, "tmp.mp4")          # jpeg = full-range bt601, the clip = tv-range bt709
+    sh(["ffmpeg", "-y", "-v", "error", "-framerate", str(spec["fps"]), "-i", os.path.join(d, "frames", "f%05d.jpg"), "-vf",
+        "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,"
+        "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp])
+    beats, dur = spec["beats"], spec["dur"]
+    hit = beats["stack"] + 0.5 if "stack" in beats else beats.get("cache", beats.get("power", 1.0))
+    fx = os.path.join(GP, "assets", "sfx")
+    sh(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(fx, "whoosh.wav"), "-i", os.path.join(fx, "impact.wav"), "-filter_complex",
+        f"[0:a]aformat=channel_layouts=stereo,volume=0.5,adelay=150:all=1[a];[1:a]aformat=channel_layouts=stereo,volume=0.55,adelay={int(hit * 1000)}:all=1[b];"
+        f"[a][b]amix=inputs=2:normalize=0,apad=whole_dur={dur},atrim=0:{dur}[o]", "-map", "[o]", "-ar", "48000", os.path.join(d, "insert3d.wav")])
+    pts = sorted({0.3, *(min(dur - 0.1, b + 0.6) for b in beats.values()), dur - 0.15})
+    pick = "+".join(f"eq(n,{min(frames_of(spec) - 1, int(p * spec['fps']))})" for p in pts)
+    sh(["ffmpeg", "-y", "-v", "error", "-i", tmp, "-vf", f"select='{pick}',scale=360:-2,tile={len(pts)}x1", "-frames:v", "1", "-fps_mode", "vfr",
+        os.path.join(d, "sheet.jpg")])
+    os.replace(tmp, os.path.join(d, "insert3d.mp4"))
+
+
+def render(d, spec, wait_s):
+    """-> {"state": "done" | "rendering" | "failed", ...}; at most `wait_s` seconds, the terminal kills a call at 180."""
+    start(d, spec)
+    out, err, n = os.path.join(d, "insert3d.mp4"), os.path.join(d, "error"), frames_of(spec)
+    if os.path.exists(err):                      # an explicit rerun tries again
+        os.remove(err)
+    if not os.path.exists(out) and not running(d):
+        with open(os.path.join(d, "worker.log"), "a") as lf:
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), "_worker", d], stdout=lf, stderr=lf, stdin=subprocess.DEVNULL,
+                             start_new_session=True)
+        time.sleep(1.5)
+    end = time.time() + wait_s
+    while time.time() < end and not os.path.exists(out) and not os.path.exists(err) and running(d):
+        time.sleep(2)
+    if os.path.exists(out):
+        return {"state": "done", "file": out}
+    if os.path.exists(err):
+        with open(err, encoding="utf-8") as f:
+            return {"state": "failed", "why": f.read().strip()}
+    done = len(glob.glob(os.path.join(d, "frames", "f*.jpg")))
+    if not running(d):
+        return {"state": "failed", "why": f"the renderer stopped at frame {done}/{n} without a message (killed?): run make again, it goes on from there"}
+    return {"state": "rendering", "frames": f"{done}/{n}", "left_s": round((n - done) * 1.4 + 20)}
+
+
+# ---------------------------------------------------------------- make
+def cut_file(src, dst, a, b):
+    sh(["ffmpeg", "-y", "-v", "error", "-ss", f"{a:.3f}", "-i", src, *(["-t", f"{b - a:.3f}"] if b else []), "-c:v", "libx264", "-preset", "fast",
+        "-crf", "13", "-threads", "3", "-c:a", "aac", "-b:a", "256k", dst])
+
+
+def job_of(wd):
+    """The job this folder belongs to: its workdir, or a folder in it (🧑 plans sit in <workdir>/post)."""
+    import clipjob
+    for name in (os.path.basename(wd), os.path.basename(os.path.dirname(wd))):
+        try:
+            return clipjob.load(name)
+        except (clipjob.Refused, OSError, ValueError):
+            continue
+    return None
+
+
+def sources(j, wd):
+    """(texts, photos): the title, Fix's messages with this job's link or name, his photos, the ref. Never every message since the
+    job began: another order's «USB-C» passed for a power bank whose listing does not say it (orsen-e29 test)."""
+    import clipjob
+    texts = [j.get("product") or "", clipjob.order_title(j)] if j else []
+    if j:
+        key = clipjob.link_key(j.get("link"))
+        texts += [t for t in clipjob.fix_texts(clipjob.job_start(j) - 2 * 86400) if (key and key in t) or clipjob.names_job(t, j)]
+    dirs = [wd, *([os.path.dirname(wd)] if j and os.path.basename(wd) != j.get("job") else [])]
+    photos = [os.path.join(d, f) for d in dirs for f in sorted(os.listdir(d)) if re.match(r"(?:img|off|ref|listing)\d*\.(?:jpe?g|png|webp)$", f, re.I)]
+    return texts, photos
+
+
+def ocr_cached(wd):
+    import clipjob
+    path = os.path.join(wd, "insert3d", "ocr.json")
+
+    def read(p):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        seen = json.load(open(path, encoding="utf-8")) if os.path.exists(path) else {}
+        key = f"{os.path.basename(p)}:{os.path.getsize(p)}"
+        if key not in seen:
+            _, out, _ = clipjob.run([*clipjob.SPEC_CMD, "ocr", p])
+            try:
+                seen[key] = json.loads(out.strip().splitlines()[-1])["text"]
+            except (ValueError, IndexError, KeyError):
+                return ""
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump(seen, f, ensure_ascii=False, indent=1)
+        return seen[key]
+    return read
+
+
+def make(plan_path, ins_path, wait_s=150):
+    base = os.path.dirname(os.path.abspath(plan_path))
+    with open(plan_path, encoding="utf-8") as f:
+        plan = json.load(f)
+    with open(ins_path, encoding="utf-8") as f:
+        ins = json.load(f)
+    if odd := set(ins) - {"scene_name", "after_shot", "scene", "steps", "facts"}:
+        raise Stop(f"insert.json: {', '.join(sorted(odd))} is not read (after_shot | scene, steps, facts)")
+    if "insert3d" in plan:
+        raise Stop(f"{plan_path} is the plan make wrote: give it the plan.json without the insert")
+    j = job_of(base)
+    texts, photos = sources(j, base)
+    kind = ins.get("scene_name") or next((s for t in texts if (s := scene_of(t))), None)
+    if kind not in SCENES:
+        raise Stop("no 3D scene fits this product (a CPU of the table, a power supply, a power bank)")
+    facts = {k: v for k, v in {**facts_from(kind, " ".join(texts[:2])), **(ins.get("facts") or {})}.items() if v not in (None, "", [])}
+    if not os.environ.get("INSERT_FACTS_OK"):
+        check_facts(kind, facts, texts, photos, ocr_cached(base))
+    elif why := shape_problem(kind, facts):
+        raise Stop(why)
+    if j:
+        import clipjob
+        if hit := speccheck.hits(" ".join(texts_of(kind, facts)), clipjob.spec_banned(j)):
+            raise Stop(f"{', '.join(hit)}: {clipjob.spec_why(j)}")
+    d = os.path.join(base, "insert3d")
+    os.makedirs(d, exist_ok=True)
+    P = lambda p: p if os.path.isabs(p) else os.path.join(base, p)
+    steps = ins.get("steps") or {}
+    presenter = "scenes" in plan
+    if presenter:
+        k = int(ins.get("scene") or 0)
+        if not 1 <= k <= len(plan["scenes"]):
+            raise Stop(f"insert.json needs \"scene\": 1-{len(plan['scenes'])} (whose voice it plays over)")
+        try:
+            with open(os.path.join(base, "report.json"), encoding="utf-8") as f:
+                sc = json.load(f)["scenes"][k - 1]
+        except (OSError, ValueError, KeyError, IndexError):
+            raise Stop("run post_presenter.py on plan.json first: its report.json has the times she says each phrase") from None
+        if sc.get("silent"):
+            raise Stop(f"scene {k} has no voice: the insert goes over the scene where she talks about the inside")
+        t0, t1, beats = window(kind, facts, steps, [(p["t0"], p["t1"]) for p in sc["phrases"]])
+        lo, hi = (EDGE_S if k == 1 else 0.3), sc["dur_s"] - (EDGE_S if k == len(plan["scenes"]) else 0.3)
+        t0, fps = max(t0, lo), 24
+        first = min(beats.values())
+        if first - t0 < 0.6 or t1 > hi:
+            raise Stop(f"scene {k}: her face opens and closes the clip, so the insert fits {lo:.1f}-{hi:.1f} s of it and this one wants "
+                       f"{first - OPEN_S:.1f}-{t1:.1f} s: move the steps to phrases nearer the middle")
+        lay = {"scene": k, "at": round(t0, 3)}
+    else:
+        tl_path = os.path.join(base, "subs.timeline.json")
+        if not (plan.get("from_take") or plan.get("vo_mp3")) or not os.path.exists(tl_path):
+            raise Stop("the voice comes first: run gen_vo_natural.py (--take-out vo_take.wav --out-ass subs.ass) with the insert's phrases in vo_plan.json, "
+                       "and put \"from_take\": \"vo_take.wav\" in plan.json: the scene is timed to that take")
+        with open(tl_path, encoding="utf-8") as f:
+            tl = json.load(f)
+        t0, t1, beats = window(kind, facts, steps, [(p["start"], p["end"]) for p in tl])
+        import product_build
+        xf, why = product_build.seam(plan, product_build.job_recipe(base))
+        if why:
+            raise Stop(why)
+        shots, fps = [P(s) for s in plan["shots"]], 30
+        lay = lay_shots([ffdur(s) for s in shots], xf, int(ins.get("after_shot") or 0), t0, t1)
+        t0 = lay["start"]
+        t1 += xf
+    check_secs(t1 - t0)
+    dur = round((t1 - t0) * fps) / fps
+    spec = scene_spec(kind, facts, beats, t0, dur, fps)
+    got = render(d, spec, wait_s)
+    if got["state"] != "done":
+        return {**got, "next": ("rerun the same make command (the render goes on by itself; other heavy jobs wait for it)" if got["state"] == "rendering" else
+                                "read `why`; the second failure = build plan.json without the insert's phrases, tell Fix the insert was left out")}
+    out = {**plan, "insert3d": {"file": got["file"], "sfx": os.path.join(d, "insert3d.wav"), "start": round(t0, 3), "dur": dur, "scene_name": kind,
+                                "texts": texts_of(kind, facts)}}
+    if presenter:
+        out["insert3d"].update(scene=k)
+    else:
+        n = ins["after_shot"]
+        a = os.path.join(d, f"shot{n}_a.mp4")
+        cut_file(shots[n - 1], a, 0, lay["cut"])
+        tail = shots[n:]
+        if lay["resume"]:
+            b = os.path.join(d, f"shot{n}_b.mp4")
+            cut_file(shots[n - 1], b, lay["resume"], None)
+            tail = [b]
+        out["shots"] = [*shots[:n - 1], a, got["file"], *tail]
+        out["insert3d"].update(index=n, voice=[tl[0]["start"], tl[-1]["end"]])
+    dst = os.path.join(base, "plan_3d.json")
+    with open(dst, "w", encoding="utf-8") as f:
+        json.dump(out, f, ensure_ascii=False, indent=1)
+    return {**got, "plan": dst, "window": [round(t0, 2), round(t0 + dur, 2)], "texts": texts_of(kind, facts), "sheet": os.path.join(d, "sheet.jpg"),
+            "next": f"look at {d}/sheet.jpg once, then {'post_presenter.py' if presenter else 'product_build.py'} plan_3d.json (pills outside the window), "
+                    "then autogfx / graphics_layer as always"}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    s = sub.add_parser("offer"); s.add_argument("job"); s.add_argument("--write", action="store_true")
+    s = sub.add_parser("make"); s.add_argument("plan"); s.add_argument("insert"); s.add_argument("--wait", type=float, default=150)
+    s = sub.add_parser("_worker"); s.add_argument("dir")
+    a = ap.parse_args(argv)
+    if a.cmd == "_worker":
+        worker(a.dir)
+        return 0
+    try:
+        if a.cmd == "make":
+            res = make(a.plan, a.insert, a.wait)
+        else:
+            import clipjob
+            j = clipjob.load(a.job)
+            res = offer(clipjob.order_title(j), j.get("mode"), j.get("product") or "") or {"scene": None, "why": "no 3D scene fits this product"}
+            if a.write and res["scene"]:
+                where = {"scene": 1} if j.get("mode") == "presenter" else {"after_shot": 1}
+                dst = os.path.join(j["workdir"], "insert.json")
+                with open(dst, "w", encoding="utf-8") as f:
+                    json.dump({**where, "steps": {s: None for s in ("open", *scene_steps(res["scene"], res["facts"]))},
+                               "facts": {k: v for k, v in res["facts"].items() if v}}, f, ensure_ascii=False, indent=1)
+                res["wrote"] = dst
+    except Stop as e:
+        print(f"REFUSED: {e}", file=sys.stderr)
+        return 2
+    print(json.dumps(res, ensure_ascii=False, indent=1))
+    return 1 if res.get("state") == "failed" else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
