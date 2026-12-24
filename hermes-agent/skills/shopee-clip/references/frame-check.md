@@ -13,6 +13,11 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   compartments vs 3). `presenter:` words the review line as the face, not the product (eucerin 2026-11-19).
   **📝 shots skip all of this** — Fix's reply is his review (`prompt-pack.md`); this file is for 🤖 shots and
   the post frame sheet.
+- **`idcheck` says `ffmpeg made no identity sheet` and `mpeg1video … Picture size 0x0` / `Cannot determine format of input N` scrolls = one
+  timestamp of the raw is corrupt** (hanze-uv35 shot 2, 1.80 s), not the sheet command. A clean full decode (`-f null -`) does not clear it, and a
+  new download is the same bytes. Extract each sheet time by itself (`ffmpeg -ss <t> -i <raw> -frames:v 1 -update 1 f.jpg`, `ffprobe` it: the
+  bad one is mpeg1video 0x0), re-encode the raw (`-c:v libx264 -crf 14 -preset fast -pix_fmt yuv420p -c:a copy`), put it in the raw's place,
+  run `idcheck` again. Never build the sheet by hand: `ready` wants the sheet of that file.
 - **Pixel check (2026-11-25, 0 vision): `idcheck` also runs `scripts/prodcheck.py`** — it locates each ref in the
   shot (SIFT) and compares the product with ITSELF over time, band by band. `pixel.verdict: change` names the band
   and seconds (cal-d-protein-1mo: the boxes' navy bottom band went brown/pink at 3 s; the vision read said MATCH and
