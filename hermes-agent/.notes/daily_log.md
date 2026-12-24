@@ -5234,3 +5234,6 @@ Fix: «ใส่วงแหวนตอนเข้าท่อน 3D ได้
 - **Known, left alone:** a one-shot clip goes on after the insert from the cut, so up to 0.5 s of what showed around the ring is seen again.
 
 **Watch:** ring start on a real order (`ring_note` in the make output), Fix's word on the look.
+
+**Deploy:** pushed + synced `e0cbd24`, 0 open jobs. Live check with `/opt/data/skills`: `make` + `product_build.py` at xfade 0.25 = ring at 366,629, subtitle switch at 5.46 s, no
+flags. NAS scratch `ring1` deleted.
