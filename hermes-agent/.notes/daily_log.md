@@ -5295,7 +5295,7 @@ Fix: «ทำฉากจอคอมกับหัวชาร์จ GaN ไ�
 
 **Watch:** first real monitor / charger 🧊 board, whether photos print the port counts, edge-tts back (it is the fallback when Gemini is out of quota).
 
-## 2026-12-24 (10) 🧊 lexar-nq780 with the SSD insert (built on the Mac, not redelivered by the job); 🔎 noise burst at the end of Gemini takes
+## 2026-12-24 (10) 🧊 lexar-nq780 with the SSD insert (built on the Mac, not redelivered by the job); 🔎 noise burst at the end of Gemini takes, fixed
 
 Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแทรก 3d มาให้ผมด้วย».
 - **Clip:** `~/Downloads/hermes-demo/lexar-nq780-3d.mp4`, 10.07 s, insert 2.88-7.45 s, ring from the drive, −14.1 LUFS, 0 credits, 0 Gemini. The delivered clip and the job are untouched (saker-eucalyptus-spray is open,
@@ -5304,3 +5304,8 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
 - **Found, not fixed:** Gemini TTS answers with a WAV file (RIFF header + a C2PA chunk after the audio), `gen_vo_natural.py` `synth_gemini` reads it as raw s16le. The C2PA bytes become a 0.17 s noise burst at about −8 dB
   after the last word. Same burst in 33 of the 40 newest takes on the NAS (12-17 … 12-24); at the end of the voice in the delivered lexar-nq780, and a like-sounding spot in 5 of 6 other finals sampled.
   Proposal: when the bytes start with `RIFF`, let ffmpeg read the container (no `-f s16le`) + a test; 0 requests. Old takes: cut the last 0.17 s before `--from-take`.
+- **Fixed** (Fix: «แก้เสียงซ่าเลย รอ Saker ปิดแล้วค่อย sync»): `vo_gates.gemini_input` lets ffmpeg read a `RIFF` answer as a file; `vo_gates.unwrap_take` cuts the header and the chunk out of a take saved before the fix, so a
+  `--from-take` re-cut is clean too. `test_vo_take.py` (new). On the 40 newest real takes: 33 cleaned (peak of the last 5 ms ≤ 313, was about 13,000), 7 good ones byte-identical. lexar take re-cut: voice ends at 7.99 s, no burst.
+  Suites: 938 passed, 21 skipped; vo 23; hermes_skills 8. Not proven on a fresh Gemini answer (0 requests spent): check the first take after the sync.
+- **Sent:** the 3D version went to Fix's Telegram with `send_clip.py` (message 26843, size verified).
+- **Deploy:** waits with (7), (8), (9) for saker-eucalyptus-spray to close. Its own clip is made with the old script and will carry the burst: offer a free re-cut (`--from-take`) after the sync.

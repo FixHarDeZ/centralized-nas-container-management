@@ -135,11 +135,8 @@ def synth_gemini(ph, model=None):
             if "content" not in c0:  # intermittent: candidate with finishReason only, no audio
                 raise RuntimeError(f"no audio (finishReason={c0.get('finishReason')})")
             part = c0["content"]["parts"][0]["inlineData"]
-            mime = part.get("mimeType", "")
-            rate = 24000
-            if "rate=" in mime:
-                rate = int(mime.split("rate=")[1].split(";")[0])
-            return base64.b64decode(part["data"]), ["-f", "s16le", "-ar", str(rate), "-ac", "1"]
+            raw = base64.b64decode(part["data"])
+            return raw, vo_gates.gemini_input(raw, part.get("mimeType", ""))
         except Exception as e:  # 429/500/empty candidate -> retry
             body = getattr(e, "read", lambda: b"")() or str(e).encode()
             last = body[:300]
@@ -153,7 +150,7 @@ def gemini_whole():
     """ONE request for the whole script (free tier = 10 requests/DAY/model -> per-phrase calls burn
     the quota in 1-2 clips). Returns 48k stereo s16 frames of the raw take."""
     if args.from_take:
-        return to_frames(open(args.from_take, "rb").read(), [])
+        return vo_gates.unwrap_take(to_frames(open(args.from_take, "rb").read(), []))
     lines = "\n".join(ph["say"] for ph in P["phrases"])
     style = P.get("style", "")
     chain = GEMINI_CHAIN if os.environ.get("VO_GEMINI_CHAIN") or not P.get("model") \

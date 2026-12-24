@@ -1,4 +1,5 @@
 """VO timing gates shared by gen_vo_natural.py and gen_vo_custom.py (stdlib only)."""
+import struct
 
 
 def gap_need(vo_end):
@@ -27,3 +28,28 @@ def plan_problems(plan):
         if "sub" not in ph:
             out.append(f"[{i}] no `sub`: the spoken spelling of `say` would be burned on screen")
     return out
+
+
+def gemini_input(raw, mime):
+    """ffmpeg input args for the audio Gemini sent. Since about 2026-12-17 it is a whole WAV file with a C2PA chunk after the sound;
+    read as bare samples that chunk is a 0.17 s noise burst after the last word (lexar-nq780 12-24, 33 of 40 takes)."""
+    if raw[:4] == b"RIFF":
+        return []
+    rate = mime.split("rate=")[1].split(";")[0] if "rate=" in mime else "24000"
+    return ["-f", "s16le", "-ar", str(int(rate)), "-ac", "1"]
+
+
+def unwrap_take(fr):
+    """A take saved before that fix (48k stereo s16) holds the WAV header and the C2PA chunk as sound: cut both off, so a re-cut with
+    --from-take is clean too. Every 2nd frame is one 24k sample at 1/sqrt(2). Any other take comes back as it is."""
+    if len(fr) < 22 * 8:
+        return fr
+    head = [round(struct.unpack_from("<h", fr, 8 * i)[0] * 2 ** 0.5) for i in range(22)]
+    if any(abs(head[i] - v) > 3 for i, v in ((0, 0x4952), (1, 0x4646), (4, 0x4157), (12, 24000))):
+        return fr
+    have = len(fr) // 8 * 2 - 44                       # bytes of 24k mono after the header
+    for hi in (head[21] - 1, head[21], head[21] + 1):  # the high half of the data size is only known to +-1
+        size = (hi << 16) + (head[20] & 0xFFFF)
+        if 0 < have - size < 20000:                    # the chunk is about 7.7 kB; a take cut by hand has none left
+            return fr[22 * 8:(22 + size // 2 - 48) * 8]    # 2 ms less: the resampler smeared the burst into the last samples
+    return fr[22 * 8:]

@@ -59,6 +59,7 @@ Apply the warm EQ chain from SKILL.md pitfalls ("เสียงเหมือ�
   together: **check the take's envelope before acting** — decode it and print 10 ms RMS around the cut; digital silence straddling the cut means the pause is real and whisper's word boundaries (which run long) only made it look mid-word, so keep the take and re-gap with `--from-take` (a re-gen on that guess burns a request for nothing). Speech on both sides inside the dip is the real defect: fix by joining those two lines into one phrase, not by nudging gaps.
   Never use per-phrase mode (`"mode": "phrase"`) on the free tier: it burns 6 requests per clip.
 - The raw take is saved (`--take-out`). Re-time or re-gap with `--from-take` at **0 requests**.
+- A burst of noise after the last word = a take from 12-17 … 12-24 (Gemini's WAV read as bare sound). `--from-take` cuts it off; no new take.
 - Fallback models when one is 429: `gemini-3.8-flash-tts` → `gemini-3.1-flash-tts-preview` →
   `gemini-3.8-flash-lite-tts` → `gemini-2.5-flash-preview-tts`. Each has its own 10/day.
 - **Prompt form is model-specific (ASR-verified):**
