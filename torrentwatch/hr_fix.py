@@ -238,21 +238,26 @@ async def ds_tasks() -> list[dict] | None:
         return None
 
 
-async def check_vanished(rows: list[dict], settings: dict | None = None) -> int:
+async def check_vanished(
+    rows: list[dict], settings: dict | None = None, page_empty: bool = False
+) -> int:
     """Handle rows that dropped off myhr.php, then re-snapshot the page.
 
     check_cleared only ever sees a file that is still listed at 48/48, which the
     twice-a-day read almost never catches — bearbit removes the row as soon as the
     obligation is met. This closes that gap for every listed file, not just the
     auto-fixed ones, using the last sighting as proof (hr.was_cleared).
+
+    `page_empty` = the caller verified the page really lists nothing (hr.is_empty_page).
     """
-    if not rows:
+    if not rows and not page_empty:
         # parse_hr returns [] for a failed fetch too — that is not 20 files clearing.
         return 0
     settings = settings or {}
     present = {r["site_id"] for r in rows if r["site_id"]}
     tasks = _UNASKED  # fetched once, and only if something actually needs DS
     done = 0
+    released: list[dict] = []  # gone from the page without a full seed on record
     for snap in db.hr_seen_vanished(present):
         site_id = snap["site_id"]
         fix = db.hr_fix_get(site_id)
@@ -270,7 +275,17 @@ async def check_vanished(rows: list[dict], settings: dict | None = None) -> int:
                     tasks = await ds_tasks()
                 seed_h = _ds_seed_h(tasks, names)
             target = snap["target_h"] or _ORPHAN_TARGET_H
+            if tasks is None:
+                # DS down is not "DS has no such task" — ask again next round.
+                print(f"[hr_fix] {site_id} ถาม Download Station ไม่ได้ — เก็บ snapshot ไว้รอบหน้า")
+                continue
             if seed_h is None:
+                # Short and still gone is normal since the 2026-12-18 rules: bearbit
+                # waives a file with 10+ other seeders, or one uploaded back 1x. Say
+                # so, but do not record it `cleared` — a row that comes back must
+                # still be able to get an auto-fix prompt. A `hit` stays silent.
+                if snap["state"] != "hit" and (not fix or fix["status"] in _PRE_CLEAR):
+                    released.append(snap)
                 db.hr_seen_forget(site_id)
                 print(
                     f"[hr_fix] {site_id} หายจากหน้า myhr แต่ครั้งสุดท้ายยังขาด "
@@ -295,11 +310,32 @@ async def check_vanished(rows: list[dict], settings: dict | None = None) -> int:
         if await _close_cleared(site_id, title, names, fix, seed_line, settings, tasks):
             db.hr_seen_forget(site_id)
             done += 1
+    await _notify_released(released)
     done += await _sweep_orphans(present, settings, tasks)
     db.hr_seen_snapshot(rows)
     if done:
         print(f"[hr_fix] {done} file(s) cleared H&R by dropping off the page")
     return done
+
+
+_RELEASED_MAX = 20  # titles per message — Telegram rejects anything past 4096 chars
+
+
+async def _notify_released(snaps: list[dict]):
+    """One message for every file the site stopped holding us to this round."""
+    if not snaps or not (config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID):
+        return
+    lines = [
+        f"🎬 {(s['title'] or s['site_id'])[:80]}\n"
+        f"    เห็นล่าสุด seed {_fmt(s['seeded_h'])}/{_fmt(s['target_h'])} ชม."
+        for s in snaps[:_RELEASED_MAX]
+    ]
+    if len(snaps) > _RELEASED_MAX:
+        lines.append(f"…และอีก {len(snaps) - _RELEASED_MAX} ไฟล์")
+    await telegram_notify.notify_hr(
+        f"✅ ไม่อยู่ในรายการ H&R แล้ว {len(snaps)} ไฟล์\n"
+        f"(เว็บยกเว้นให้ หรือครบด้วยทางอื่น เช่นปล่อยคืนครบ 1 เท่า)\n\n" + "\n".join(lines)
+    )
 
 
 # Target to hold an orphan to: its snapshot (and so its own target) is gone, and
@@ -389,7 +425,7 @@ async def _close_cleared(site_id, title, names, fix, seed_line, settings, tasks)
         if config.TELEGRAM_BOT_TOKEN and config.TELEGRAM_CHAT_ID:
             # An auto-fixed row was already told it cleared a few lines up; only
             # the "not ours to delete" half is news to it.
-            head = "" if told_cleared else f"✅ seed ครบ พ้น Hit & Run แล้ว\n\n🎬 {title[:80]}\n"
+            head = "" if told_cleared else f"✅ พ้น Hit & Run แล้ว\n\n🎬 {title[:80]}\n{seed_line}\n"
             await telegram_notify.notify_hr(
                 f"{head}"
                 f"📱 ไม่มี task ใน Download Station — โหลดจาก client อื่น (เช่นมือถือ)\n"
@@ -562,7 +598,10 @@ if __name__ == "__main__":
         assert len(_prompts) == 1 and "หนัง 1" in _prompts[0]
         assert db.hr_fix_get("1")["status"] == "del_asked"
         assert db.hr_fix_get("2") is None and db.hr_fix_get("4") is None
-        assert _notices == []  # no "cleared" push for a file that skipped auto-fix
+        # no "cleared" push for a file that skipped auto-fix; the one that left 20h
+        # short is reported as released, the hit is not
+        assert len(_notices) == 1 and "หนัง 2" in _notices[0] and "หนัง 4" not in _notices[0]
+        _notices.clear()
 
         db.hr_fix_add_pending("9", "หนัง 9", 5)
         db.hr_fix_set_status("9", "fixed", "x.torrent")
@@ -669,6 +708,31 @@ if __name__ == "__main__":
         assert await check_vanished([_row("3", 0.0)], {}) == 1
         assert db.hr_fix_get("31")["status"] == "del_asked"
         assert len(_prompts) == _before + 2
+
+        # 2026-12-18 replay: the page went empty with ten files 11h short, six hours
+        # after the last sighting, none of them in DS
+        for s in db.hr_seen_vanished(set()):
+            db.hr_seen_forget(s["site_id"])
+        _batch = [_row(str(sid), 11.0) for sid in range(70, 80)]
+        db.hr_seen_snapshot(_batch)
+        with db._conn() as c:
+            c.execute(
+                "UPDATE hr_seen SET seen_at=?",
+                ((datetime.now(_TZ) - timedelta(hours=6)).isoformat(timespec="seconds"),),
+            )
+        _before, _before_n = len(_prompts), len(_notices)
+        await check_vanished([], {})  # unverified page: decide nothing
+        assert len(_notices) == _before_n and len(db.hr_seen_vanished(set())) == 10
+        _ds = None
+        await check_vanished([], {}, page_empty=True)  # DS down: keep them too
+        assert len(_notices) == _before_n and len(db.hr_seen_vanished(set())) == 10
+        _ds = []
+        await check_vanished([], {}, page_empty=True)
+        assert len(_notices) == _before_n + 1 and "10 ไฟล์" in _notices[-1], _notices[-1]
+        assert all(f"หนัง {sid}" in _notices[-1] for sid in range(70, 80))
+        assert len(_prompts) == _before and db.hr_fix_get("70") is None
+        await check_vanished([], {}, page_empty=True)  # said once
+        assert len(_notices) == _before_n + 1 and db.hr_seen_vanished(set()) == []
 
         # orphan: fixed row whose snapshot was already forgotten
         for sid in ("40", "41", "42"):

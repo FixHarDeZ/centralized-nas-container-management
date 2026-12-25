@@ -182,7 +182,7 @@ Bearbit blocks any request whose `Referer` header isn't a bearbit URL — both f
 
 Bearbit requires every downloaded file to seed **48.0 hours**. The clock per file is
 download-done → 24h ผ่อนผัน (`pause`) → เตือน (`warn`) → ผิด (`hit`) once 168h have
-passed. **18 pending violations lock downloading.**
+passed. **22 pending violations lock downloading** (this account: class 18 + 4 member bonus).
 
 `hr.py` parses `myhr.php` and computes, per file:
 
@@ -267,7 +267,12 @@ almost never sampled. Every round therefore snapshots each listed row into `hr_s
 the last snapshot:
 
 * still owed, minus the hours elapsed since that sighting, **≤ 2h** and not `hit` → treated as cleared
-* anything further behind → logged and dropped, never treated as cleared
+* further behind, no DS task to vouch for it, not `hit` → one Telegram message per round
+  listing the files as **ไม่อยู่ในรายการ H&R แล้ว**. Since the site rules of 2026-12-18
+  this is a normal way out: a file with 10+ other seeders, or one uploaded back 1x, is
+  waived before its hours are served. It is not recorded as `cleared` and never offered
+  for deletion, so a row that comes back can still get an auto-fix prompt
+* `hit` → logged and dropped
 
 The file keeps seeding after the last sighting, so `was_cleared()` credits the elapsed
 time against what it still owed — a flat tolerance cannot, and silently wrote off
@@ -277,9 +282,12 @@ the credit is capped at one round (13h): a failed fetch returns before the re-sn
 so an older `seen_at` means the reader was broken, not that the file kept seeding —
 uncapped it would clear every vanished row, `state` included, since a row that went
 `hit` during the outage still reads `warn` in the stale snapshot.
-An empty `rows` list (failed fetch —
-`parse_hr` returns `[]` for both) is ignored, so a broken login can never read as
-"every file cleared at once".
+`parse_hr` returns `[]` both for a page with nothing left to seed and for one it could
+not read. `hr.is_empty_page()` tells them apart: the heading above the table and the
+section below it must both be there, with no torrent link on the page. A verified empty
+page clears its snapshots like any other round; anything else changes nothing and the run
+is logged as failed. (Until 2026-12-25 both were ignored, so files that all cleared
+together were only announced once the next download put a row back on the page.)
 
 This path covers **all** listed files, not just auto-fixed ones: a file that seeds to
 completion on its own gets a `cleared` row in `hr_fixes` (`hr_fix_add_cleared`) so it

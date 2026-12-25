@@ -2,7 +2,7 @@
 
 Site rules (myhr.php): every downloaded file must seed 48.0 hours. Timeline per
 file is download-done → 24h ผ่อนผัน (pause) → เตือน (warn) → ผิด (hit) at 168h.
-18 pending violations locks downloading.
+22 pending violations lock downloading (class base 18 + 4 long-standing member bonus).
 
 Only the parser lives here — fetching is scraper.fetch_hr_html() (myhr.php is
 served as windows-874, which is Python's cp874).
@@ -19,7 +19,7 @@ from bs4 import BeautifulSoup
 _TZ = ZoneInfo(config.TZ)
 
 HR_WINDOW_H = 168.0  # total hours from download-done to violation
-HR_CAP = 18  # pending violations that lock downloading
+HR_CAP = 22  # pending violations that lock downloading — per account, shown on myhr.php
 
 # Badge class → meaning. Unknown classes fall through as-is (site may add more).
 STATE_LABELS = {
@@ -106,6 +106,30 @@ def parse_hr(html: str) -> list[dict]:
             },
         )
     return rows
+
+
+_PAGE_HEAD = re.compile(r"สถานะ\s*Hit\s*&\s*Run\s*ของฉัน")
+_PAGE_TAIL = re.compile(r"Hit\s*&\s*Run\s*คืออะไร")  # printed below the file table
+_TORRENT_LINK = re.compile(r"(?<!user)details\.php\?(?:[^#]*&)?id=\d")
+
+
+def is_empty_page(html: str) -> bool:
+    """True when this really is myhr.php with nothing left to seed.
+
+    parse_hr returns [] for that and equally for an error page, a cut-off body or a
+    changed layout, and the two must not be confused: one means every file cleared,
+    the other means nothing. So the page has to prove itself — heading above the
+    table and section below it both present — and hold no torrent link at all, which
+    is what a table we merely failed to parse would still have.
+
+    Matched on extracted text: the site sends its Thai as numeric entities. Its
+    "ไม่มี H&R ค้าง" banner is no use here, it shows while files are still listed.
+    """
+    soup = BeautifulSoup(html or "", "html.parser")
+    if any(_TORRENT_LINK.search(a["href"]) for a in soup.find_all("a", href=True)):
+        return False
+    text = soup.get_text(" ")
+    return bool(_PAGE_HEAD.search(text) and _PAGE_TAIL.search(text)) and not parse_hr(html)
 
 
 def summarize(rows: list[dict], slack_threshold_h: float = 24.0) -> dict:
@@ -382,6 +406,19 @@ if __name__ == "__main__":
         now=_now,
     )
     assert digest(_s) == digest(summarize(parse_hr(_html)))
+
+    # empty page: real only with both headings and no torrent link. Entity-encoded
+    # like the site sends it, with the profile link every page carries.
+    def _page(body: str, tail: str = "<h2>📖 Hit &amp; Run คืออะไร?</h2>") -> str:
+        raw = f'<a href=userdetails.php?id=5>x</a><h1>🚂 สถานะ Hit & Run ของฉัน</h1>{body}{tail}'
+        return raw.encode("ascii", "xmlcharrefreplace").decode()
+
+    assert is_empty_page(_page(""))
+    assert is_empty_page(_page('<table class="t"><tr><th>ไฟล์</th></tr></table>'))
+    assert not is_empty_page(_page(_html))
+    assert not is_empty_page(_page(_html.replace('class="t"', 'class="new"')))  # layout changed
+    assert not is_empty_page(_page("", tail=""))  # body cut off
+    assert not is_empty_page("<html>502 Bad Gateway</html>") and not is_empty_page("")
     assert "H&R" in format_message(_s)
     # badges are injected by db.attach_badges; the risky lines must carry them
     # through without disturbing the rest of the block

@@ -336,11 +336,17 @@ async def _check_hr_once(force: bool = False) -> dict:
         return {"ok": False, "error": "fetch myhr.php failed"}
 
     rows = db.attach_badges(hr.parse_hr(html))
+    # No rows is either "everything cleared" or "could not read the page". Treating
+    # both as the latter sat on ten cleared files for a week (2026-12-18 → 25).
+    empty = not rows and hr.is_empty_page(html)
+    if not rows and not empty:
+        print(f"[scheduler] H&R: myhr.php has no rows and is not recognisably empty ({len(html)} chars)")
+        return {"ok": False, "error": "อ่านหน้า myhr.php ไม่ออก (หน้าเว็บอาจเปลี่ยน)"}
     summary = hr.summarize(rows, float(settings.get("hr_slack_hours") or 24))
     # Both phases run before the dedup early-return below: the at-risk set stays
     # identical for days, so anything behind the digest check would never fire.
     await hr_fix.check_cleared(rows, settings)
-    await hr_fix.check_vanished(rows, settings)
+    await hr_fix.check_vanished(rows, settings, page_empty=empty)
     await hr_fix.scan_and_prompt(rows, settings)
 
     fingerprint = hr.digest(summary)
