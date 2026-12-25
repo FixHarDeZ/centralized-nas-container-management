@@ -269,10 +269,11 @@ ASKED = {"question": "งาน Pomelo Mini Carry รอคำตอบอยู
 @pytest.mark.parametrize("status", ["open", "delivered"])
 def test_a_tap_about_the_job_ahead_stays_about_it_after_its_delivery(tmp_path, monkeypatch, status):
     monkeypatch.setattr(cj, "DIR", str(tmp_path))
-    ahead = {"job": "pomelo-minicarry", "product": "Pomelo Mini Carry", "status": status, "created": "2026-12-24T07:44:00+07:00",
-             "updated": "2026-12-24T08:38:00+07:00", "shots": [], "events": []}
-    j = {"job": "yoole-se-dryer", "product": "Yoole ไดร์", "status": "open", "created": "2026-12-24T07:47:00+07:00",
-         "updated": "2026-12-24T08:41:00+07:00", "queued_behind": ["pomelo-minicarry"], "shots": [], "events": []}
+    fresh = lambda s: cj.iso(cj.now() - s)     # open_jobs() drops an open job untouched for ACTIVE_FRESH_H (24 h): a fixed
+    ahead = {"job": "pomelo-minicarry", "product": "Pomelo Mini Carry", "status": status, "created": fresh(5180),
+             "updated": fresh(4400), "shots": [], "events": []}          # date 24 h old left partners() empty and the tap
+    j = {"job": "yoole-se-dryer", "product": "Yoole ไดร์", "status": "open", "created": fresh(5000),  # read as this job's
+         "updated": fresh(4300), "queued_behind": ["pomelo-minicarry"], "shots": [], "events": []}
     for x in (ahead, j):
         (tmp_path / f"{x['job']}.json").write_text(json.dumps(x, ensure_ascii=False), encoding="utf-8")
     t0 = cj._epoch(j["created"])
