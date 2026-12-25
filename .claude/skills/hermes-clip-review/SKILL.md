@@ -37,6 +37,8 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
    ≈cm), gens per shot `docker exec … python3 /opt/data/skills/shopee-clip/scripts/clipjob.py genrate --since <date>`,
    and re-run a gate's own function on the job (`sys.path` = live scripts dir) when a gate "should have" fired.
    Read the job's `board.txt` / `shots.json` / `shot1.txt` to tie a defect to the prompt that caused it.
+   3D: `docker exec -u hermes … python3 /opt/data/skills/shopee-clip/scripts/scenefit.py survey`: read `unknown` (add a row to `KINDS` / `NOT_LAST` in
+   `scenefit.py` + a test title for each) and put the first two kinds of `text` in the reply; a new scene is built only when Fix picks it.
 7. **Root cause before proposal.** For each defect: was the rule live then (`.repo-synced` mtime vs job `created`),
    did the gate fire, did IU ignore its output, or is there no gate? Docs that already say it but did not stop
    it = propose a code gate (router rule: "a missed gate is fixed in code + a test").

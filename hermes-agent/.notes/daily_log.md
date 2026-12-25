@@ -5435,3 +5435,26 @@ shape reads, IU's move after the next 🔢 tap, a wrong letter-wall refusal.
 modules: claim and headline-time rules answer as in the replay, the letter wall is found in 16 of 174 prompt files on disk (11 jobs).
 **Session closed 12-25 (Fix: «จบงาน»).** Everything pushed and live, NAS scratch removed. Open: subs still cover the product on close-up openings (only a wider opening
 shot solves it, Fix has not decided); wd-passport-2tb not looked at frame by frame. Next = `/hermes-clip-review` with the Watch items above.
+
+## 2026-12-25 (4) 🛠 — which products are worth a 3D insert (`scenefit.py`)
+
+Fix: «อยากให้มีระบบช่วย analyze ให้ว่างานไหนเหมาะที่จะทำ 3d ไว้สำหรับให้ใช้กับงานอื่นๆต่อไปด้วย». `insert3d.py` only knew the 8 kinds that have a scene; a product
+that would suit one and had none was passed over in silence, and the next scene was picked from a survey made by hand (12-24 (8)).
+
+- **`scripts/scenefit.py`**, 0 AI calls: 23 kinds with what works inside, the number that counts up, the nearest scene, a caution (no health values on watches); reasons for
+  what does not fit; `unknown` for a title no rule knows (listed, never counted as unfit). `job JOB` / `survey` / `title "…"`. `insert3d.scene_of` is asked first, so a
+  kind leaves the list the day its scene is built.
+- **Rank** = different products + different days they came on + titles that print the number. Days, because 8 PC sets came in one batch of two days. It says "drawable and it
+  comes back", not that 3D sells: nothing measures that yet.
+- **Board:** `board --check` prints `scene3d_hint` for a kind made 3 times or more, once a week per kind (`scene3d_told` on the job). The line starts with 💡 3D, not 🧊 (a
+  🧊 line without a scene is refused, with one it is a promise). Advice only: an error in it is printed and the board goes on.
+- **Titles:** all listing titles in one pass over the messages: 2 s for 304 jobs (`order_title` job by job = 154 s), same title 304/304. `clipjob.title_in` is the shared cut.
+- **Replay on 304 product clips:** 35 have a scene, 185 not for 3D, 13 unknown clips (11 products), the rest fits. Every title read by eye; wrong groups found and fixed on the
+  way: button cells as watches, an inverter as a fan, a camera and a milk frother as phones.
+- **Top of the list:** PC sets 8 products (2 days, none since 12-15), cordless tools 7 (5 days, last 12-19), fans 5, smart watches 6 (number in 1 of 6 titles),
+  notebooks 6 (1 of 6). Against the hand survey of 12-24 (tools 8, PC sets 8, notebooks 5): the nail gun job was named as a wrench, and the mini PC is counted with the notebooks.
+- Router line `Next 3D scene`, `insert3d.md`, `insert3d-new-scene.md`, and a step in the clip review (add a row for each unknown).
+- **Tests:** `test_scenefit.py` 30, also on the NAS; Mac 379 + 189 + 476 + 538 pass. No scene built: Fix picks.
+
+**Watch:** first `scene3d_hint` on a real board (pasted? once a week?), wrong kinds on new titles, whether Fix orders a scene from it.
+- **Deploy:** pushed, NOT synced: seagate-firecuda-forge was open. Next: job status as its own step, then `make hermes-skills`.

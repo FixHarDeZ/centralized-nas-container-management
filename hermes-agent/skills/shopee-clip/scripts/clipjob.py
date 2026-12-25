@@ -4465,6 +4465,24 @@ def insert_board_check(j):
     return o
 
 
+def scene_hint(j):
+    """board --check: a kind of product that keeps coming back and has no 3D scene yet is worth one line to Fix (scenefit.py). Advice: whatever
+    goes wrong here, the board goes on. The line on board.txt = he has been told, the kind rests for a week."""
+    if j.get("mode") not in FLOW_MODES:
+        return None
+    try:
+        import scenefit
+        if scenefit.MARK in _read(os.path.join(j["workdir"], "board.txt")):
+            kind = scenefit.verdict(order_title(j), j.get("product") or "").get("kind")
+            if kind:
+                j["scene3d_told"] = {"kind": kind, "at": iso()}
+            return None
+        return scenefit.board_hint(j)
+    except Exception as e:  # noqa: BLE001
+        print(f"(3D hint skipped: {e})", file=sys.stderr)
+        return None
+
+
 def insert_problems(j, report):
     """deliver: he approved a board with the 🧊 line, so the clip has the insert, or he hears why not."""
     import insert3d
@@ -5011,9 +5029,14 @@ def order_title(j):
     if key:
         for _, txt in reversed(board_replies(job_start(j) - 2 * 86400, cut=4000) or []):
             if key in txt and not txt.startswith("clarify: "):
-                lines = re.split(r"ในราคา|฿|https?://", txt[:txt.index(key)])[0].strip().splitlines()
-                return lines[-1] if lines else j.get("product") or ""          # above it: Hermes' description of his picture
+                return title_in(txt, key) or j.get("product") or ""
     return j.get("product") or ""
+
+
+def title_in(txt, key):
+    """The title in his message `txt`, which holds the link with `key`."""
+    lines = re.split(r"ในราคา|฿|https?://", txt[:txt.index(key)])[0].strip().splitlines()
+    return lines[-1] if lines else ""          # above it: Hermes' description of his picture
 
 
 def listing_problems(j, a):
@@ -7259,6 +7282,8 @@ def main(argv=None):
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
                 res = {"job": a.job, "mode": j["mode"], "board_ok": True, **({"vo": vo} if vo else {}), **({"insert3d": ins3} if ins3 else {})}
+                if not ins3 and (hint := scene_hint(j)):
+                    res["scene3d_hint"] = hint
                 if j["mode"] in FLOW_MODES:
                     res["credits_line"] = credits_line()
                     res["model_advice"] = model_advice(j)

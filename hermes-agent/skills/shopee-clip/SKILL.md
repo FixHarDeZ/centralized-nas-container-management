@@ -1,6 +1,6 @@
 ---
 name: shopee-clip
-description: Use for EVERY Shopee clip order from Fix (ทำคลิป shopee, ทำคลิปจากลิงก์นี้, a product link or product photos with a clip request, gen ใหม่อีกคลิป). Also a clipjob button tap (✅/🔁 ช็อต, 🤖 ไอยูกด Flow แทน, 🏁 จบงาน, 💳/🆓). Reads the mode off the order, then routes to gameplay-clips or runs the Flow modes.
+description: Use for EVERY Shopee clip order from Fix (ทำคลิป shopee, ทำคลิปจากลิงก์นี้, a product link or product photos with a clip request, gen ใหม่อีกคลิป). Also a clipjob button tap (✅/🔁 ช็อต, 🤖 ไอยูกด Flow แทน, 🏁 จบงาน, 💳/🆓), or a question about 3D scenes. Routes by mode.
 version: 2.0.0
 author: Hermes (IU) + Fix
 license: MIT
@@ -16,7 +16,8 @@ metadata:
 ## Ground rules for this skill
 - **Source of truth is the repo** (`hermes-agent/skills/`); a change, or a style clip Fix sends:
   `references/reference-clip-and-skill-change.md`. Runtime data: `/opt/data/clips/` (workdirs in `work/<job>`).
-- **A missed gate is fixed in code (`clipjob.py` + a test), not a paragraph here** (15 KB budget).
+- **A missed gate is fixed in code (`clipjob.py` + a test), not a paragraph here**.
+- Next 3D scene: `S/scenefit.py survey`, send `text`.
 - File names are unique across the 3 clip skills (not here = flow-driver/gameplay-clips).
 
 ## Hard rules (every mode)

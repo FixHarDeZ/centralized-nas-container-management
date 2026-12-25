@@ -18,6 +18,14 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 | `gpu` | cooler with the fans lifts off, graphics chip and memory light up, GB count up; the cooler closes, air runs through the fans | `memory`, `cool` |
 | `hdd` | case and steel lid lift off, the platter spins up and its tracks fill while the capacity counts up, the head jumps between tracks, data runs out through the USB socket | `store`, `seek` |
 
+## A product without a scene: is it worth one?
+`scripts/scenefit.py` knows the kinds that could have a scene (what works inside, which number counts up, the nearest scene) and why the rest do not.
+- `scenefit.py job JOB` = the verdict for one product; `scenefit.py survey` = all clips so far, kinds ranked, `text` for Fix as it is. He asks
+  «งานไหนเหมาะทำ 3D» / «ควรเตรียมฉากอะไร» = `survey`, no own list.
+- `board --check` prints `scene3d_hint` when the kind has been made 3 times or more and he has not read it this week: paste its `line` (💡 3D, never 🧊)
+  under ✂️ ตัดต่อ and go on. This clip gets no 3D and waits for nothing. Fix orders the scene = `insert3d-new-scene.md`, after this job.
+- `unknown` = no rule knows the title: say so, never "not suitable". The review adds the row.
+
 ## Order of work
 1. **Board.** `clipjob.py board JOB --check` returns `insert3d` when the product fits, and refuses a board without its line. Paste
    `board_line` as it is under ✂️ ตัดต่อ and write the voice lines about the inside. Fix can say no: then drop the line, `INSERT_OK=1`.

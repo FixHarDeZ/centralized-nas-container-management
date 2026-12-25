@@ -3,6 +3,9 @@
 Only on Fix's order. Using a scene that exists: `insert3d.md`. Work in the repo clone
 (`/opt/data/centralized-nas-container-management/hermes-agent/skills/shopee-clip/`), not in the live copy.
 
+Which kind next, with its steps and number: `scenefit.py survey` (rank = how often it comes, not what it sells). A finished scene leaves that list by itself, because
+`insert3d.scene_of` is asked first.
+
 ## Order of work
 1. `git pull --ff-only`, `sync.sh --pull`. Register the order (`intake`, `photo`, `size`) and send Fix one status line first: the scene and its
    tests take a while and he sees nothing of it.
