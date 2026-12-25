@@ -10,20 +10,26 @@ import re
 import boardread
 
 OVERRIDE = "FOOT_OK"
-SHOE_RE = re.compile(r"รองเท้า|(?<![a-z])(?:shoes?|sneakers?|clogs?|sandals?|slippers?|loafers?|heels|boots?|flip[- ]?flops?)(?![a-z])", re.I)
+# no bare boots / clogs / heels: Boots is a pharmacy brand, `anti-clog` a shower head, `cracked heels` a cream
+SHOE_RE = re.compile(r"รองเท้า|(?<![a-z])(?:shoes?|sneakers?|sandals?|slippers?|loafers?|high\s+heels|(?:ankle|rain|hiking|chelsea|combat|work|safety)\s+boots?|flip[- ]?flops?)(?![a-z])", re.I)
 NOT_SHOE_RE = re.compile(r"(?:ชั้น|ตู้|กล่อง|ที่|ราว|เครื่อง|แปรง|น้ำยา|สเปรย์|โฟม|ถุง|กระเป๋า|เชือก|แผ่น|พื้น|กาว|ครีม|ผ้า|หุ้ม|คลุม)[ก-๙\s]{0,18}รองเท้า|"
                          r"shoe\s*(?:rack|cabinet|box|dryer|cleaner|brush|bag|lace|care|tree|deodor\w*)|"
                          r"(?:rack|cabinet|dryer|cleaner|brush|bag|spray)s?\s+(?:for|of)\s+shoes?|insoles?", re.I)
 HIGH_EN_RE = re.compile(r"\b(?:beside|next to|near|by|against|at|to|in front of)\s+(?:her|his|the)\s+(?:\w+\s+)?(?:cheek|face|chin|head|ear|shoulders?|chest)\b|"
-                        r"\b(?:cheek|face|shoulder|chest|eye|head)[- ](?:height|level|high)\b", re.I)
+                        r"\b(?:cheek|face|shoulder|chest|head)[- ](?:height|level|high)\b", re.I)
 NOT_RE = re.compile(r"\b(?:never|not|away from|instead of|below)\b[^.;\n]{0,40}$", re.I)
-HIGH_TH_RE = re.compile(r"(?:ข้าง|แนบ|ใกล้|ระดับ|เสมอ|ตรง|หน้า)\s*(?:แก้ม|ใบหน้า|หน้า(?!แข้ง|ต่าง|เท้า|จอ|บ้าน|กล้อง|กระจก)|คาง|ไหล่|อก)")
+# `ข้างหน้า` / `ตรงหน้า` = in front of, not beside her face
+HIGH_TH_RE = re.compile(r"(?:ข้าง|แนบ|ใกล้|ระดับ|เสมอ|ตรง|หน้า)\s*(?:แก้ม|ใบหน้า|คาง|ไหล่|อก)|(?:แนบ|ใกล้|ระดับ|เสมอ)\s*หน้า(?!แข้ง|ต่าง|เท้า|จอ|บ้าน|กล้อง|กระจก)")
 WORN_RE = re.compile(r"\b(?:on|onto|into)\s+(?:her|his|both|the)\s+(?:\w+\s+)?(?:foot|feet)\b|\b(?:wear|wears|wearing|worn|slips?|steps?)\b[^.;\n]{0,60}"
                      r"\b(?:shoes?|clogs?|sandals?|sneakers?|slippers?|boots?|heels|pair|foot|feet)\b|\b(?:beside|next to|by|near)\s+(?:her|his)\s+(?:\w+\s+)?(?:foot|feet|ankle)\b", re.I)
 WORN_TH_RE = re.compile(r"(?:สวม|ใส่)[^—\n]{0,25}รองเท้า|รองเท้า[^—\n]{0,40}บนพื้น|(?:ที่|บน|ข้าง|ใกล้|ติด)\s*(?:ปลาย)?(?<!รอง)เท้า(?!แขน)")
 FOOT_SIZE_RE = re.compile(r"\b(?:foot|feet)\b", re.I)
 HOW = ("the pair is on her feet from the first frame (she sits on a bench or stands, her whole body and the floor in frame, the camera low), or one shoe "
        "stands on the floor / bench right beside her foot and her hand points at it")
+
+
+# the style card of every 🧑 shot closes on the product held up to the camera
+CARD_END, CARD_END_SHOE = "จบด้วยถือสินค้าโชว์เข้ากล้อง", "จบด้วยรองเท้าที่สวมอยู่บนเท้าโชว์เข้ากล้อง"
 
 
 def is_shoe(title):

@@ -962,6 +962,11 @@ def unread_file(j, db=None):
     return None
 
 
+# typed after a ✅: the shot is not fine after all. Read wide: a miss approves a shot he turned down, a false hit only waits for his next tap
+TAKES_BACK_RE = re.compile(r"(?:gen|เจน|ทำ|รัน)\s*(?:ช็อต\s*\d+\s*)?(?:ใหม่|ซ้ำ|อีก)|ไม่เอา|ไม่ใช่|ไม่ได้|ไม่โอเค|ไม่สวย|ไม่ตรง|ไม่เหมือน|เพี้ยน|ผิด|เกิน|หาย|แปลก|ใหญ่ไป|เล็กไป|"
+                           r"เปลี่ยน|เดี๋ยว|🔁|\b(?:redo|regen\w*|wrong|no)\b", re.I)
+
+
 def lost_tap(j, db=None):
     """{"k", "at"} of his ✅ on a shot that is still in review, when nothing he said after it takes it back; else None. camp-wagon 2026-12-25
     14:05: he tapped ✅ and sent the next order 10 s later. Hermes dropped the first turn («Your request was not processed»), the job stayed
@@ -988,7 +993,8 @@ def lost_tap(j, db=None):
             continue
         tap = parse_decision_text(txt)
         if tap is None:
-            if (turngate.HOLD_RE.search(txt) or turngate.REVISE_RE.search(txt)) and not BASKET_RE.search(txt) and about_job(raw, j, others):
+            if (turngate.HOLD_RE.search(txt) or turngate.REVISE_RE.search(txt) or TAKES_BACK_RE.search(txt)) and not BASKET_RE.search(txt) \
+                    and not NEW_ORDER_RE.search(txt) and about_job(raw, j, others):
                 return None
             continue
         job, k, dec = tap
@@ -5506,8 +5512,8 @@ def headline_board_problems(j, report, gfx):
     import recipe
     have = [*boardread.drawn(board), *boardread.voice(board), j.get("product") or "", order_title(j)]
     flat = lambda t: re.sub(r"[\W_]+", "", str(t or "").replace("\\N", " ").lower())                 # noqa: E731
-    probs = [f"the board's headline «{h}» is not on the clip: `autogfx.py gfx … --headline \"{h}@T0-T1\"`; no free spot = another moment. "
-             "None at all: HEADLINE_OK=1, Fix is told in the delivery message" for h in undrawn_headlines(j, report, gfx)]
+    probs = [f"the board's headline «{h}» is not on the clip: `autogfx.py gfx … --headline \"{h}@T0-T1\"`; no free spot, or a sub with the same words = another "
+             "moment. None at all: HEADLINE_OK=1, Fix is told in the delivery message" for h in undrawn_headlines(j, report, gfx)]
     for h in gfx.get("headlines") or []:
         t = flat(h.get("text")) if isinstance(h, dict) else ""
         if t and THAI_RE.search(t) and not any(t in flat(x) or recipe.alike(h["text"], x) >= 0.8 for x in have):
@@ -6027,7 +6033,8 @@ def cmd_shots(j, spec_path):
     n = len(j["shots"])
     import footrule
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
-    if footrule.is_shoe(j.get("product")):                # "write `beside her cheek`" is the wrong order for a shoe: footrule has its own
+    if j["mode"] == "presenter" and footrule.is_shoe(j.get("product")) and not os.environ.get(footrule.OVERRIDE):
+        spec["footwear"] = True                            # shotbuild: the style card must not end on the shoe held up
         probs = [p for p in probs if "at chest height" not in p]
     shape = ref_shape(j, shotbuild)
     card = (j.get("photo") or {}).get("verdict") in ("card", "painted")
@@ -6133,7 +6140,8 @@ def colourless(line):
 def outfit_colour_problems(j, spec):
     """Two shots, one outfit: a garment without a colour is drawn twice. air-mattress-pvc 2026-12-25: «comfortable lounge pants» came back cream in
     shot 1 and grey-brown in shot 2."""
-    if j.get("mode") != "presenter" or len(spec.get("shots") or []) < 2 or os.environ.get("OUTFIT_OK"):
+    if j.get("mode") != "presenter" or len(spec.get("shots") or []) < 2 or os.environ.get("OUTFIT_OK") \
+            or CLOTHES_PRODUCT_RE.search(j.get("product") or "") or CLOTHES_EN_RE.search(j.get("product") or ""):
         return []
     bare = colourless(spec.get("presenter"))
     return [f"`presenter`: no colour on {' / '.join(f'«{b}»' for b in bare)}. Every garment of a clip with 2+ shots carries its colour (`beige lounge "

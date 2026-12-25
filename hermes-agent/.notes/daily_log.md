@@ -5547,12 +5547,13 @@ Gens 17 for 17 = 1.0. Still unproven: big-product shot 2, 🔎 message on a real
    («พูดกับคนดู … "เดี๋ยวนะ"») is no voice. `board` refuses a 🧑 shot line without a voice line and without `(ไม่มีเสียงพูด)`, and a Thai line under a field name no check knows.
    Replay on 158 boards: 2 refused (12-17 pliers, 12-18 tplink: the voice stood on its own line, so no check had ever read it).
 2. **Shoes** (`footrule.py`, 🧑 only, board + spec): worn, or on the floor / bench by her foot; cheek / face / shoulder / chest refused, `size` measured against her foot; the "write `beside her cheek`" order is
-   no longer given for a shoe. Replay: only shu-gummies refused; a spec rewritten by the new rule passes every other gate of `shots`. ONE cancelled job on record and the height is the likely cause, not a proven one. No render yet.
+   no longer given for a shoe. Replay: only shu-gummies refused; a spec rewritten by the new rule passes every other gate of `shots`, and the style card's fixed line `จบด้วยถือสินค้าโชว์เข้ากล้อง` is swapped for a worn-shoe one
+   (it stood in every generated prompt and would have undone the rule). Bare boots / clogs / heels do not count (Boots the pharmacy, anti-clog heads, heel cream). ONE cancelled job on record and the height is the likely cause, not a proven one. No render yet.
 3. **Repeats** (`repeatrule.py`, `board`): headline and the end of each voice line against the last 10 clips (not cancelled, not the twin, not the same product; a board sent again is compared with what came before
    its first send). Same headline, a second `สาย…ต้อง…`, or 9 letters of the same close. Bare «ต้อง…» stays allowed. Replay on 158 boards: 16 refused, all stock lines (ของมันต้องมี, ตัวนี้เลย, ตัวนี้จบเลย,
    สายแคมป์ต้องมี); 12-23 … 12-25 = 8 boards. `clip-prompt.md` and `hooks.md` taught «ของมันต้องมี!» as the closer: now once in 10.
 4. **Lost ✅** (`clipjob.lost_tap` -> `turngate`): a ✅ sent after the shot's review and not decided makes the continue gate order `decide <job> K approve`. Only a row that is the button's text; the newest tap of the shot decides;
-   a later หยุด / แก้ / ยกเลิก about that job stops it; 🔁 is left to him (credits). Replay of the real rows of 12-25 14:05: found, and nothing one row earlier.
+   a later หยุด / แก้ / ยกเลิก / gen ใหม่ / a complaint (มือเกิน, เพี้ยน …) about that job stops it, read wide on purpose; 🔁 is left to him (credits). Replay of the real rows of 12-25 14:05: found, and nothing one row earlier.
    Correction to (7).5: the «not processed» line came 4 times, but only ONE of them was a ✅ (camp-wagon). The others: a 🏁, a 🔢 and a row that was no tap.
 5. **Headline** (`deliver`, 🧑): a board headline that is neither headline nor pill of the clip, or a Thai headline that is not on the board = refused. `HEADLINE_OK=1` when no free spot exists; the delivery message then
    tells Fix which headline is missing. Replay on 105 delivered 🧑 clips: 8 (5 not drawn, 3 added), mattress and chair among them. ✋ has the same slip once (msi-rtx5070ti-ventus-hands drew other words than its board): NOT covered, not ordered.
@@ -5560,4 +5561,4 @@ Gens 17 for 17 = 1.0. Still unproven: big-product shot 2, 🔎 message on a real
 7. **3D fit:** inflatable beds and camp tables / chairs / tents = not for 3D; `seagate-firecuda-forge` = scene `hdd` (seagate.com: a spinning drive with an empty slot for a cache SSD), only for a title that prints
    `<n>TB External HDD` with the NVMe slot as its own `|` clause: enclosures stay out. Replay on 453 titles: 6 changed, all meant.
 
-Tests: `test_review_1225b.py` + all suites green (1700 passed on the Mac, 33 skipped there: Raqm / cv2). Not done: regen of camp-wagon shot 2 (IU's job, 4 credits), a new 3D scene (Fix has not picked).
+Tests: `test_review_1225b.py` + all suites green (1711 passed on the Mac, 33 skipped there: Raqm / cv2). Not done: regen of camp-wagon shot 2 (IU's job, 4 credits), a new 3D scene (Fix has not picked).

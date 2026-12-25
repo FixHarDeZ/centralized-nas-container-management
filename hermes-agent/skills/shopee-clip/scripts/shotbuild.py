@@ -40,6 +40,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import footrule  # noqa: E402
 import liftrule  # noqa: E402
 import recipe  # noqa: E402
 import literule  # noqa: E402
@@ -290,6 +291,8 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
                     (b["card"], [b["tail"][0], LOCATION, b["tail"][1]]))
     if mode == "hands":     # nobody to smile or narrate: both lines invite a person / a voice
         style = "\n".join(x.replace(" + ยิ้ม", "") for x in style.splitlines() if not x.startswith("- ผู้บรรยาย"))
+    if spec.get("footwear"):     # set by clipjob for a worn shoe: the card ends on the product held up to the camera
+        style = style.replace(footrule.CARD_END, footrule.CARD_END_SHOE)
     cam = recipe.prompt_line(s.get("camera"), mode) if s.get("camera") and mode != "product" else None
     sections = [head,
                 [f"SET (identical for every beat{', SAME as the previous shot' if later else ''}): {spec['set'].strip()}"],

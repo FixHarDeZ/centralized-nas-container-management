@@ -60,7 +60,8 @@ SHU = 'SHU GUMMIES GLOGS 2.5" MONCHERI รองเท้าแตะมีส�
 
 
 @pytest.mark.parametrize("title,yes", [(SHU, True), ("sneakers canvas", True), ("ชั้นวางรองเท้า 5 ชั้น", False), ("เครื่องอบรองเท้า UV", False),
-                                       ("shoe rack 4 tier", False), ("สเปรย์ดับกลิ่นรองเท้า", False), ("เก้าอี้แคมป์", False)])
+                                       ("shoe rack 4 tier", False), ("Boots Vitamin C Serum", False), ("Anti-Clog shower head", False), ("cracked heels cream", False),
+                                       ("hiking boots for men", True), ("สเปรย์ดับกลิ่นรองเท้า", False), ("เก้าอี้แคมป์", False)])
 def test_what_a_shoe_is(title, yes):
     assert footrule.is_shoe(title) is yes
 
@@ -78,6 +79,7 @@ def test_a_shoe_stays_down():
 
 
 @pytest.mark.parametrize("scene,ok", [("นั่งบนม้านั่ง สวมรองเท้าทั้งสองข้าง ชี้ที่ส้น", True), ("รองเท้าวางบนพื้นข้างเท้า มือชี้", True),
+                                      ("สวมรองเท้า ยื่นเท้าไปข้างหน้า", True), ("วางรองเท้าบนพื้นตรงหน้า", True), ("สวมรองเท้า แล้วยกอีกข้างแนบหน้า", False),
                                       ("สองมือถือรองเท้ายกขึ้นระดับอก", False), ("ถือรองเท้าข้างแก้ม", False), ("มือถือรองเท้าโชว์", False)])
 def test_the_board_says_where_the_shoe_is(scene, ok):
     assert (footrule.board_problems(camp(scene=scene), SHU) == []) is ok
@@ -87,6 +89,13 @@ def test_the_cheek_advice_is_not_given_for_a_shoe():
     """`shots` used to order «beside her cheek» for a shoe written at her chest."""
     assert shotbuild.chest_hits(shoe(act="She holds the clog at chest height"))
     assert "holds the shoe up" in footrule.spec_problems(shoe(act="She holds the clog at chest height"), SHU)[0]
+
+
+def test_the_style_card_does_not_end_on_the_shoe_held_up():
+    spec = {**shoe(), "pitch": "รองเท้า", "set": "a cafe bench", "presenter": "the chip", "product": ["a clog"]}
+    spec["shots"][0].update(vo="ใส่สบาย", seconds=6)
+    held, worn = (shotbuild.build(x, 1, 1, "presenter") for x in (spec, {**spec, "footwear": True}))
+    assert footrule.CARD_END in held and footrule.CARD_END not in worn and footrule.CARD_END_SHOE in worn
 
 
 # ---------------------------------------------------------------- 3 repeats
@@ -157,7 +166,8 @@ ORDER = 'ลองดู SHU GUMMIES ในราคา ฿1,390 ที่ Shope
     ([("user", OK, 36), ("assistant", NO, 49), ("user", ORDER, 46)], True), ([("user", ORDER, 46)], False),
     ([("user", OK, -60)], False),                                                                            # a tap on the take before
     ([("user", OK, 36), ("user", "🔁 gen ใหม่ ช็อต 1 · camp-wagon", 60)], False), ([("user", "🔁 gen ใหม่ ช็อต 1 · camp-wagon", 36), ("user", OK, 60)], True),
-    ([("user", OK, 36), ("user", "หยุดก่อน", 60)], False), ([("user", OK, 36), ("user", "แก้ช็อต 1 หน่อย camp-wagon", 60)], False),
+    ([("user", OK, 36), ("user", "gen ใหม่", 60)], False), ([("user", OK, 36), ("user", "มือเกินมาข้างนึงนะ", 60)], False),
+    ([("user", OK, 36), ("user", "[The user sent an image] เปลี่ยนสี", 60)], True), ([("user", OK, 36), ("user", "หยุดก่อน", 60)], False), ([("user", OK, 36), ("user", "แก้ช็อต 1 หน่อย camp-wagon", 60)], False),
     ([("user", f"[CONTEXT COMPACTION] ... `{OK}` → เตรียมช็อต 2", 36)], False), ([("user", "✅ ผ่าน ช็อต 2 · camp-wagon", 36)], False),
     ([("user", "✅ ผ่าน ช็อต 1 · other-job", 36)], False), ([("user", "🏁 จบงาน · camp-wagon", 36), ("assistant", NO, 40)], False)])
 def test_the_lost_tap_is_found(tmp_path, monkeypatch, rows, found):
@@ -208,6 +218,7 @@ def test_every_garment_of_two_shots_has_its_colour(line, bare):
     assert cj.colourless(line) == bare
     j = {"mode": "presenter"}
     assert bool(cj.outfit_colour_problems(j, {"presenter": line, "shots": [{}, {}]})) is bool(bare)
+    assert cj.outfit_colour_problems({**j, "product": "กางเกงวอร์ม"}, {"presenter": line, "shots": [{}, {}]}) == []         # look_check's own
     assert cj.outfit_colour_problems(j, {"presenter": line, "shots": [{}]}) == [] == cj.outfit_colour_problems({"mode": "hands"}, {"presenter": line, "shots": [{}, {}]})
 
 
