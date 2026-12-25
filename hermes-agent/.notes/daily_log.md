@@ -5353,7 +5353,8 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
 **Pull:** only `shopee-clip/SKILL.md`, and it holds nothing new: it is IU's own longer board-order note, which IU already shortened in `ecd9ee20` (router budget). No port.
 IU's 8 commits (`7c525c2d` … `99233a92`: `gpu` and `hdd` scenes, string fields in shots.json, board order, test dates) read; `tests/test_hermes_skills.py` 8 passed.
 **Side effect of this pull:** IU's sync run 7 was going (08:53). The pull put the old live SKILL.md into the clone, so the sync copied it back: live SKILL.md = 15,422 B, 62 B
-over budget, same rules. The next sync puts the short one in. Everything else live = `99233a9`.
+over budget, same rules. That sync also used up the pull record, so the next one would have been refused: pulled once more at the end of this review (no sync running) and the clone's working tree
+cleaned. The next sync puts the short text in. Everything else live = `99233a9`.
 
 ⚠️ **`wd-passport-2tb` waits for nothing:** both shots are approved and upscaled (08:58), but IU read the 🔢 tap (08:45, "1 รอบ · ช็อต 2") as a 🔁 and told Fix at 08:53 to gen shot 2 again.
 
@@ -5363,8 +5364,8 @@ over budget, same rules. The next sync puts the short one in. Everything else li
 | bibistori-b8 | 🧑🤖 | 28 | ⚠ on the table (0-7 s) the pump has a clear lid standing open like a second globe, the picture shows it closed; last sub covers about half of the pump |
 | ryzen-5500x3d-hands | ✋🤖 rc-8 | 32 | ⚠ sub on the box at 0-1 s; noise burst at the end (before the fix); small print and the Advice sticker garbled in shot 2 |
 | lexar-nq780 | ✋🤖 rc-8 | 55 | ✅ picture; the burst is known, Fix has the 3D version without it |
-| saker-eucalyptus-spray | 🧑🤖 rc-2 | 32 | ⚠ 7.0-7.8 s: Flow draws a mist out of the can towards her own face; the approved walk-in is not in the prompt ("stands beside the bed") |
-| adata-legend-900-pro | ✋🤖 rc-8 🧊 ssd | 76 | ✅ first real 3D insert from a board, 3.96-10.09 s, facts from the title |
+| saker-eucalyptus-spray | 🧑🤖 rc-2 | 32 | ⚠ 7.0-7.8 s: Flow draws a mist out of the can towards her own face; the approved walk-in is lost: the prompt's Camera line has her walking, its action beat says "stands beside the cream bed" |
+| adata-legend-900-pro | ✋🤖 rc-8 🧊 ssd | 76 | ✅ first real 3D insert from a board, 3.96-10.09 s, facts from the title; label mirrored for a moment in the pull-back (1.5-2.7 s), IU told Fix, he approved |
 | asus-strix-5070ti | ✋📝 rc-8 🧊 gpu | 82 (scene built inside the job) | ✅ card matches, insert 4.91-9.84 s |
 | deli-dl240006-hands | ✋📝 rc-8 | 56 | ⚠ bottom caps white / yellow / red, sold = yellow / red / orange; sub on the case at 0.3-1.7 s, the headline over the caps from 1.0 s |
 | msi-rtx5070ti-ventus-hands | ✋📝 rc-8 🧊 gpu | 89 | ⚠ headline «แรงเย็นเงียบ 3 พัดลม»: «เงียบ» is not in the title or on the approved board (the cover says «เย็นเงียบ» too); it shows only 15.6-16.5 s; sub splits "MSI RTX 5070 / Ti"; 16.6 s |
@@ -5378,18 +5379,19 @@ Fix's words: «Prompt shot 2 รันไม่ผ่าน» 07:55, «ไม่
    `d2109447` handles `actions / hands / extra` only. Built again with the fixed code: the five `product` jobs still give 67-175 one-letter lines, deli and msi 0. wd shot 2 ran once the line
    was repaired; whether the letters were what Flow refused is not proven (the other 16 prompts with them ran). IU told Fix only about wd and msi.
 2. **🔢 read as 🔁** (wd). `tries` answers `{shot, tries, credits}` with no `next`, and nothing says the shot stays approved.
-3. **Subs sit on the product in the rc-8 opening while the report says 0%** (hanze, ryzen, deli). `subclear.close_up` drops a product box over 0.5 of the frame; the opening boxes are
-   0.53-0.63, so only the later, small ones count. The rule is meant for shots with nothing free; rc-8 has that for 1-1.5 s in every clip.
-4. **bibistori's open lid came from our prompt:** the shape reader wrote "transparent case with a hinged lid" off a picture of a closed case. The shape check compares with the same sentence, so it said ok.
+3. **Subs sit on the product in the rc-8 opening while the report says 0%** (hanze, ryzen, deli). with no face in the shot `subclear.close_up` drops every product box over `CLOSE_UP` = 0.3 of the frame; the opening boxes are
+   0.53-0.63 (measured by hand on the frames), so only the later, small ones count. The rule is meant for shots with nothing free; rc-8 has that for 1-1.5 s in every clip.
+4. **bibistori's open lid most likely came from our prompt** (it says "hinged lid", never "closed")**:** the shape reader wrote "transparent case with a hinged lid" off a picture of a closed case. The shape check compares with the same sentence, so it said ok.
    Opus said minor (logo, button), not the lid.
 5. **deli's caps:** the prompt lists six colours without saying which row they are in.
 6. **5 hours lost on wd:** the test render of the new scene had an `rm -rf` in it (the renderer skips frames that exist, the doc says clear the folder); the approval button timed out after a minute at 02:04
    and Fix answered at 07:06.
 7. Seven syncs in 1 h 20 (07:42-09:0x), five refused: tests 3, live edits 2. All while wd was open; nothing broke in the job.
 
-**Watch items:** Gemini burst: ✅ proven, the four takes after the sync (adata, asus, deli, msi) end clean. 🧊 board: ✅ 3 of 3 pasted and delivered. Ring opening: ✅ 3 of 3 opens from the middle of the product (`ring.jpg`); it stays light blue on the green gpu scene.
-`look` line: ran on lexar, saker, adata; Fix approved every ℹ️, IU did not regen on it. Chip gate on shot 1 and `INSERT_OK` use: not checked. 🧊❓, press ring, monitor / charger scenes, `SUBTITLED`,
-finger counts, pre-order gate: no case. rc-8 headline: in all 7 delivered rc-8 clips, msi's in the last second.
+**Watch items:** Gemini burst: ✅ proven, the four Gemini takes after the sync (adata, asus, deli, msi) fade out (−43 dB or lower at the end); hanze and ryzen, from before, end in two −8 dB blocks. 🧊 board: ✅ 3 of 3 pasted and delivered. Ring opening: ✅ 3 of 3 opens from the middle of the product (`ring.jpg`); it stays light blue on the green gpu scene.
+`look` line: ran on lexar, saker, adata; Fix approved every ℹ️, IU did not regen on it. Chip gate: right each time, but refused first on lexar, saker and adata, because IU ran
+`chipcheck.py` with plain `python3` (no numpy = an empty file); the printed command then worked. `CHIPS_OK` used once (adata shot 2, after a vision read of the row). `INSERT_OK`: only printed in help and docs, never set by IU. 🧊❓, press ring, monitor / charger scenes, `SUBTITLED`,
+finger counts, pre-order gate: no case. Outfit gate: ✅ caught saker's missing shirt before the gen. rc-8 headline: in all 7 delivered rc-8 clips, msi's in the last second.
 
 **Proposals (not built):**
 1. `load_spec`: every list field takes a string, `product` too; `shots` refuses a prompt with 5 or more one-letter lines, whatever the cause (11 jobs).
@@ -5399,6 +5401,6 @@ finger counts, pre-order gate: no case. rc-8 headline: in all 7 delivered rc-8 c
 5. Headline words that are a claim (เงียบ, ทน, กันน้ำ …) must be in the title, the board or the voice; a headline stays ≥1.5 s and never only in the last second (msi).
 6. `keep_together`: a model number and its Ti / Pro / Max / SUPER (msi).
 7. `insert3d_render.mjs --fresh` clears its own frames, so no `rm -rf` and no approval button (wd, 5 h).
-8. Spray products: prompt says the can is only held, or sprays away from her; `shots` checks that a walk on the board is a walk in the prompt (saker).
+8. Spray products: prompt says the can is only held, or sprays away from her; a walk on the board must be in the `actions` lines, the Camera line alone does not count (saker).
 
 **Deploy status:** notes only. NOT synced, nothing restarted (wd-passport-2tb open).
