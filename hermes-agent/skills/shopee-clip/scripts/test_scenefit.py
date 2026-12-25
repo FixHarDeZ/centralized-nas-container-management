@@ -16,7 +16,7 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
     ("เลื่อยไฟฟ้าไร้สาย 21V แบต 2 ก้อน", "cutter"), ("เครื่องเจียรไร้สาย 4 นิ้ว", "cutter"),
     ("คอมประกอบ Advice : Computer Set intel #i441 i7 14700 NO VGA - A0184385", "pcset"),
     ("ACER Notebook Aspire Lite 15 AL15-44P-R4S1/T001 (Lunar Grey)", "notebook"),
-    ("พัดลมไฟฟ้า 16 นิ้ว ตั้งโต๊ะและ ใบพัด 5 ใบ ปรับแรงลม 3 ระดับ", "fan"),
+    ("พัดลมพกพา ปรับแรงลม 3 ระดับ", "handfan"),
     ("Markura เครื่องเป่าลม พัดลมเทอร์โบเจ็ท 500W แบตเตอรี่ลิเธียมแท้ 21V", "turbine"),
     ("อินเวอร์เตอร์พกพา 220V เครื่องแปลงไฟ AC ใช้กับพัดลม ชาร์จมือถือ", "inverter"),
     ("Deli ถ่านกระดุม ถ่านลิเธียม CR2032/CR2025 ถ่านรีโมทรถยนต์ 3V ถ่านนาฬิกา", "cell"),
@@ -45,7 +45,7 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
     assert sf.verdict("ลองดู Decker สว่านไร้สาย สว่าน 2/3 ระบบ แบตเตอรี่ 2 ก้อน") == {"fit": "scene", "scene": "tool"}
     assert sf.verdict("พวงกุญแจ Clicker AI") == {"fit": "unknown"} == sf.verdict("")
     # his message was a picture: Hermes' description stands where the title should be
-    assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "fan"
+    assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "handfan"
     assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili เครื่องเจียรไร้สาย")["fit"] == "unknown"          # the listing wins over a wrong job name
 
 

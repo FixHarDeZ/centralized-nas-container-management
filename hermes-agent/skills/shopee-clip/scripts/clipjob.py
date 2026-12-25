@@ -4504,7 +4504,7 @@ def insert_offer(j):
 
 
 def insert_board_check(j):
-    """A CPU / power supply / power bank / M.2 SSD / monitor / USB charger / graphics card / hard drive / electric drill clip carries the 5-6 s 3D insert (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»), and
+    """A CPU / power supply / power bank / M.2 SSD / monitor / USB charger / graphics card / hard drive / electric drill / electric fan clip carries the 5-6 s 3D insert (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»), and
     the board says so (🧊 line) before he approves the length. -> the offer for the check's output, or None."""
     import insert3d
     path = os.path.join(j["workdir"], "board.txt")

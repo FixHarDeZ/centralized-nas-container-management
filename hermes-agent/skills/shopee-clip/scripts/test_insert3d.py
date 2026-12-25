@@ -290,10 +290,39 @@ def test_a_tool_shows_the_torque_or_the_volts_of_its_listing(tmp_path, monkeypat
     assert i3.main(["offer", "t", "--fact", "vram_gb=8"]) == 0
 
 
+KAISER = "ลองดู พัดลมอุตสาหกรรม 18 นิ้ว พัดลมตั้งพื้น 3 ใบพัด ลมแรง เสียงเงียบ ทนทาน ส่ายซ้าย-ขวา ปรับก้ม-เงยได้ รุ่น GD-PF3YH 18"
+
+
+@pytest.mark.parametrize("title,scene", [
+    (KAISER, "fan"), ("CREATE GO พัดลมไฟฟ้า 16 นิ้ว ตั้งโต๊ะ ใบพัด 5 ใบ ปรับแรงลม 3 ระดับ ส่าย 120°", "fan"), ("Hatari พัดลมสไลด์ 14 นิ้ว S14M1 (สีขาว)", "fan"),
+    ("พัดลมติดผนัง 16/18 นิ้ว", "fan"), ("Industrial Fan 24 inch", "fan"), ("พัดลมตั้งพื้น 16 นิ้ว พร้อมรีโมท", "fan"),
+    ("Anitech พัดลมเทอร์โบ 8 นิ้ว 2-in-1 SMF7200 พร้อมโคมไฟ", None), ("CUKTECH BP01 + BF02 พัดลมพกพา Jet Fan", None), ("พัดลมตั้งโต๊ะ USB 6 นิ้ว", None),
+    ("พัดลมไอเย็น ตั้งพื้น 20 ลิตร", None), ("พัดลมเพดาน 56 นิ้ว", None), ("พัดลมระบายอากาศ ติดผนัง 8 นิ้ว", None), ("ผ้าคลุมพัดลมตั้งพื้น 16 นิ้ว", None),
+    ("ใบพัดพัดลมตั้งพื้น 16 นิ้ว", None), ("ตะแกรงพัดลม 18 นิ้ว อุตสาหกรรม", None), ("พัดลมเคส 120mm", None), ("รีโมทพัดลมตั้งพื้น", None)])
+def test_a_fan_is_read_off_its_title(title, scene):
+    assert i3.scene_of(title) == scene
+
+
+def test_a_fan_shows_the_inches_of_its_listing_and_the_blades_of_its_picture():
+    f = lambda t: i3.facts_from("fan", t)
+    assert f(KAISER) == {"inch": 18, "blades": 3, "colour": ""} and f("พัดลมไฟฟ้า 16 นิ้ว ตั้งโต๊ะ ใบพัด 5 ใบ 3 ระดับ สีดำ") == {"inch": 16, "blades": 5, "colour": "black"}
+    o = i3.offer(KAISER, "hands")
+    assert o["ready"] and "18 นิ้ว" in o["board_line"] and "3 ใบพัด" in o["board_line"] and i3.BOARD_RE.search(o["board_line"])
+    two = i3.offer("พัดลมติดผนัง 16/18 นิ้ว", "hands")
+    assert two["missing"] == ["inch"] and "16 / 18 นิ้ว" in two["ask_line"]
+    good = {"inch": 18, "blades": 3, "colour": "black"}
+    i3.check_facts("fan", good, [KAISER])
+    for bad, why in (({"blades": None}, "count the blades"), ({"blades": 9}, "count the blades"), ({"inch": 20}, "20 นิ้ว"), ({"inch": 80}, "6-36"), ({"rpm": 1300}, "not read")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("fan", {**good, **bad}, [KAISER])
+    with pytest.raises(i3.Stop, match="blow is missing"):                     # the inches count up there
+        i3.window("fan", good, {"spin": 1}, [(0, 2), (2.2, 4), (4.3, 6.5), (7, 8)])
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
-             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}}
+             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -370,7 +399,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 
@@ -423,7 +452,7 @@ def test_make_splits_a_one_shot_clip_and_needs_the_voice_first(tmp_path, monkeyp
         with pytest.raises(i3.Stop, match=why):
             fake(tmp_path, monkeypatch, plan, ins)
     with pytest.raises(i3.Stop, match="no 3D scene"):
-        fake(tmp_path, monkeypatch, {"shots": ["a.mp4"], "from_take": "t"}, {"after_shot": 1}, title="พัดลมตั้งโต๊ะ")
+        fake(tmp_path, monkeypatch, {"shots": ["a.mp4"], "from_take": "t"}, {"after_shot": 1}, title="หมอนยางพารา")
 
 
 def test_make_for_a_presenter_lies_over_her_voice(tmp_path, monkeypatch):
@@ -480,7 +509,7 @@ def test_the_board_promises_it_and_deliver_wants_it(tmp_path, monkeypatch):
     board.write_text("🎬 Storyboard: X\n" + line + "\n", encoding="utf-8")
     assert clipjob.insert_board_check(j)["scene"] == "chip"
     with pytest.raises(clipjob.Refused, match="no scene fits"):
-        clipjob.insert_board_check({**j, "product": "พัดลมตั้งโต๊ะ"})
+        clipjob.insert_board_check({**j, "product": "หมอนยางพารา"})
     assert clipjob.insert_problems(j, {}) and clipjob.insert_problems(j, {"insert3d": {"start": 5}}) == []
 
     # a number is missing: he hears of it on the board, and nothing is promised
@@ -494,7 +523,7 @@ def test_the_board_promises_it_and_deliver_wants_it(tmp_path, monkeypatch):
     with pytest.raises(clipjob.Refused, match="add this line"):                    # the title has the number: no question
         clipjob.insert_board_check(j)
     with pytest.raises(clipjob.Refused, match="no scene fits"):
-        clipjob.insert_board_check({**j, "product": "พัดลมตั้งโต๊ะ"})
+        clipjob.insert_board_check({**j, "product": "หมอนยางพารา"})
     promise = i3.offer(two["product"], "hands", given={"mah": 20000})["board_line"]
     board.write_text("🎬 Storyboard: X\n" + promise + "\n", encoding="utf-8")                  # read off a photo
     assert clipjob.insert_board_check(two) and clipjob.insert_problems(two, {})

@@ -5578,3 +5578,11 @@ Tests: 1711 passed on the Mac.
 **Session closed (จบงาน) 12-25.** Everything ordered is built, pushed and live; 0 open jobs.
 Open with Fix: (a) regenerate camp-wagon shot 2 (third hand, ~4 credits, first render of the big-product rule); (b) the next 3D scene, คอมประกอบ or พัดลม.
 Unproven until a real clip: the shoe rule, the lost-✅ pickup, big-product shot 2, the 🔎 search-word message, the first `tool` 3D scene.
+
+## 2026-12-25 🧊 3D insert scene `fan`: floor, desk, wall, industrial fan
+Fix «ทำฉาก 3d พัดลม แล้วแทรกฉากในคลิปล่าสุดให้เลย» (kaiser-fan-18). Tenth scene, built in the container.
+- **What it shows:** the fan turns its back, the motor cover slides off, the motor lights up and turns the blades (`spin`); it turns round, air runs out through the grille,
+  inches count up (`blow`). `blades` (3-7) from the title or counted on ref1.jpg, foot not drawn, no rpm / watts named.
+- **Which titles:** พัดลม + ตั้งพื้น / ตั้งโต๊ะ / อุตสาหกรรม / สไลด์ / ติดผนัง / โคจร. Not hand-held, rechargeable, turbo, tower, ceiling, mist, PC, parts, covers.
+- `scenefit.py`: the `fan` row became `handfan` (hand-held / turbo).
+- Tests: 1755 passed, 11 skipped. Only 3 blades in black was rendered and looked at: other blade counts and colours are not.

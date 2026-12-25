@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A 5-6 s 3D look inside the product, cut into the finished review clip (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»).
 
-Nine fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
-desktop charger), `gpu` (graphics card), `hdd` (external hard drive), `tool` (cordless drill, screwdriver, wrench). 0 credits: headless Chrome in this container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
+Ten fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
+desktop charger), `gpu` (graphics card), `hdd` (external hard drive), `tool` (cordless drill, screwdriver, wrench), `fan` (floor / desk / wall fan). 0 credits: headless Chrome in this container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
 
   python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line (🧊❓ = a number is
                                                  missing). --fact mah=20000 = that number, off a listing photo or from Fix;
@@ -149,6 +149,13 @@ NOT_TOOL = re.compile(r"vde|ฉนวน|1000\s*(?:v|โวล)|ช่างไ�
                       r"(?:เฉพาะ|ขายแค่)\s*(?:แบต|หัว|ดอก|กล่อง|แท่นชาร์จ)", re.I)
 TOOL_BEFORE = re.compile(r"ดอก|หัว|ลูก(?!ค้า)|(?<!ไร้)แปรง|กระเป๋า|กล่อง|ซอง|ชั้น|ที่แขวน|ที่วาง|แท่น|(?:ที่|เครื่อง|สาย)ชาร์จ|charger|(?<![A-Za-z])(?:bits?|sockets?|bag|box|holder|rack|vacuum|blower|fan)(?![A-Za-z])|ถุงมือ|เลื่อย|เจียร|"
                          r"พ่น|ปั๊ม|ดูดฝุ่น|เป่าลม|ฉีดน้ำ|พัดลม|ไฟฉาย|ข้อต่อ|แปลง|adapt|แบต(?:เตอรี่)?\s*$|(?:สำหรับ|ใช้กับ|รองรับ|ติด|ต่อ|(?<![A-Za-z])for)\s*(?:เครื่อง(?:มือ)?)?\s*$", re.I)
+# electric fans with a grille and a motor behind it: floor, desk, wall, industrial. Not a hand-held, rechargeable, turbo, tower, ceiling, mist or PC fan (another
+# object inside), nor a part or a cover for one
+STAND_FAN = re.compile(r"พัดลม(?=.{0,80}?(?:ตั้งพื้น|ตั้งโต๊ะ|อุตสาหกรรม|สไลด์|ติดผนัง|โคจร))|(?<![A-Za-z])(?:stand|pedestal|desk|floor|wall|industrial)\s*fan(?![A-Za-z])", re.I)
+NOT_STAND_FAN = re.compile(r"พกพา|มือถือ|คล้องคอ|usb|ชาร์จ|ไร้สาย|แบต|โซล่า|โซลาร์|solar|ไอเย็น|ไอน้ำ|พ่นหมอก|เพดาน|ระบายอากาศ|ดูดอากาศ|ทาวเวอร์|tower|ไร้ใบ|bladeless|เทอร์โบ|turbo|"
+                           r"(?<![A-Za-z])jet|เป่าลม|blower|หมุนเวียน|circulat|โคมไฟ|เคส|การ์ดจอ|ซีพียู|(?<![A-Za-z])cpu|อะไหล่|คลุม|cover|(?:ใบ|รีโมท|ขาตั้ง|มอเตอร์|ฐาน|ปุ่ม|สวิตช์|หน้ากาก|ตะแกรง)พัดลม", re.I)
+FAN_BEFORE = re.compile(r"สำหรับ|ใช้กับ|ใบพัด|ตะแกรง|มอเตอร์|คาปาซิเตอร์|ปลั๊ก|(?<![A-Za-z])for(?![A-Za-z])", re.I)
+BLADES_RE = re.compile(r"(?<!\d)([3-7])\s*ใบพัด|ใบพัด\s*([3-7])\s*ใบ|(?<!\d)([3-7])\s*(?:blades?|ใบ)(?![A-Za-zก-๙])", re.I)
 BRUSHLESS = re.compile(r"ไร้แปรง(?:ถ่าน)?|brushless", re.I)
 NOT_COLOUR = re.compile(r"ไฟ้?ฟ้า|ทองแดง|ทองเหลือง")           # สว่านไฟฟ้า is not light blue, a copper motor is not red
 USB_RE = re.compile(r"usb[\s-]*(3\.[0-2]|2\.0)(?!\d)", re.I)
@@ -169,9 +176,10 @@ SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
           "charger": {"need": ("out_w",), "steps": ("power", "ports")},
           "gpu": {"need": ("vram_gb",), "steps": ("memory", "cool")},
           "hdd": {"need": ("gb",), "steps": ("store", "seek")},
-          "tool": {"need": ("nm",), "steps": ("motor", "drive")}}            # nm or volt: either one is enough, see missing()
-THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green", "hdd": "blue", "tool": "red", "RTX": "green", "GTX": "green", "GT": "green", "RX": "red", "Arc": "blue"}
-FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger, a graphics card, an external hard drive, an electric drill / screwdriver / wrench"
+          "tool": {"need": ("nm",), "steps": ("motor", "drive")},             # nm or volt: either one is enough, see missing()
+          "fan": {"need": ("inch",), "steps": ("spin", "blow")}}
+THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green", "hdd": "blue", "tool": "red", "fan": "blue", "RTX": "green", "GTX": "green", "GT": "green", "RX": "red", "Arc": "blue"}
+FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger, a graphics card, an external hard drive, an electric drill / screwdriver / wrench, a floor / desk / wall fan"
 
 
 class Stop(Exception):
@@ -198,6 +206,8 @@ def scene_of(title):
     if (m := MON_RE.search(t)) and (MON_CUE.search(t) or inches(t) or sizes_hz(t)):
         if not (NOT_MON.search(t) or MON_BEFORE.search(t[:m.start()]) or PC_RE.search(t[:m.start()])):
             return "monitor"
+    if fan_of(t):
+        return "fan"
     if PC_RE.search(t):
         return None
     if PSU_RE.search(t):
@@ -212,6 +222,16 @@ def tool_of(title):
     if m.group().startswith("บล็อก"):
         return bool(re.search(r"ไร้สาย|แบต|ไร้แปรง|ประแจ|cordless", title, re.I) or sizes_nm(title))
     return bool(TOOL_SIGN.search(title) or TOOL_NEAR.search(title[m.end():]))
+
+
+def fan_of(title):
+    m = STAND_FAN.search(title)
+    return bool(m and not NOT_STAND_FAN.search(title) and not FAN_BEFORE.search(title[:m.start()]))
+
+
+def blades_in(text):
+    hit = {int(next(x for x in m if x)) for m in BLADES_RE.findall(text or "")}
+    return hit.pop() if len(hit) == 1 else None
 
 
 def hdd_of(title):
@@ -312,6 +332,11 @@ def inches(text):
     return {float(x) for x in INCH_RE.findall(text or "") if 15 <= float(x) <= 65}
 
 
+def sizes_fan(text):
+    """Blade size of a fan: "16/18 นิ้ว" is two."""
+    return {n for n in sizes(text, r"(?:นิ้ว|inch(?:es)?|''|[\"”″])", lambda n: n >= 6) if 6 <= n <= 36}
+
+
 def port_counts(text, kind):
     """How many USB-C / USB-A ports a text names: "4 USB -C 2 USB-A", "2C1A", "USB-C x2", "USB-C 2 ช่อง", or the numbered sockets of a photo
     ("USB-C1 … USB-C4"). A bare number behind the name is the next port's: "USB-C 2 USB-A" has two USB-A. "3 พอร์ต USB-C USB-A" = all of them."""
@@ -377,6 +402,9 @@ def facts_from(scene, text):
         nm, v = sizes_nm(text), sizes_v(text)
         return {"nm": whole(min(nm)) if len(nm) == 1 else None, "volt": whole(min(v)) if len(v) == 1 else None, "brushless": bool(BRUSHLESS.search(text)),
                 "body": None, "tip": None, "colour": colour}
+    if scene == "fan":
+        inch = sizes_fan(text)
+        return {"inch": whole(min(inch)) if len(inch) == 1 else None, "blades": blades_in(text), "colour": colour}
     mah = sizes_mah(text)
     return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
 
@@ -408,6 +436,8 @@ def board_line(scene, facts, mode):
     elif scene == "tool":
         volt, force = f" {facts['volt']}V " if facts.get("volt") else "", f" แรงบิด {facts['nm']:,} N.m ตามสเปกร้าน" if facts.get("nm") else "ถึงหัวจับ"
         what = f"เปิดฝาเครื่องดูข้างใน → ไฟ{volt}เข้ามอเตอร์ → ส่งแรงผ่านชุดเฟือง{force}"
+    elif scene == "fan":
+        what = f"เปิดฝาหลังพัดลมดูข้างใน → มอเตอร์หมุน{' ' + str(facts['blades']) + ' ' if facts.get('blades') else ''}ใบพัด → ลมพุ่งผ่านตะแกรง ขนาด {facts['inch']} นิ้ว"
     else:
         what = f"เปิดฝาพาวเวอร์แบงค์ดูข้างใน → ไฟเติมจนเต็ม {facts['mah']:,} mAh" + (" → ช่องจ่ายไฟ" if facts.get("ports") else "")
     how = "ทับภาพช่วงที่พูดเรื่องข้างใน ความยาวคลิปเท่าเดิม" if mode == "presenter" else "คลิปยาวขึ้นจากช็อตรวม ~6 วิ"
@@ -418,7 +448,8 @@ BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip ge
 ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could get one, a number is missing: Fix decides, nothing is promised
 ASKS = {"gb": (sizes_gb, "ความจุ", "GB / TB", 100), "mah": (sizes_mah, "ความจุ", "mAh", 1000), "watts": (sizes_w, "กำลังไฟ", "วัตต์", 200),
         "hz": (sizes_hz, "รีเฟรชเรต", "Hz", 50), "out_w": (sizes_out, "กำลังไฟ", "วัตต์", 10),
-        "vram_gb": (sizes_vram, "แรมการ์ดจอ", "GB", 1), "nm": (sizes_nm, "แรงบิดหรือโวลต์", "N.m / V", 1)}
+        "vram_gb": (sizes_vram, "แรมการ์ดจอ", "GB", 1), "nm": (sizes_nm, "แรงบิดหรือโวลต์", "N.m / V", 1),
+        "inch": (sizes_fan, "ขนาดพัดลม", "นิ้ว", 6)}
 
 
 def ask_line(lack, text):
@@ -497,6 +528,8 @@ def claims(scene, facts):
             out.append((f"{facts['volt']}V", lambda t: facts["volt"] in sizes_v(t)))
         if facts.get("brushless"):
             out.append(("มอเตอร์ไร้แปรงถ่าน", lambda t: bool(BRUSHLESS.search(t))))
+    if scene == "fan":                           # `blades` and `colour` are read off the product picture
+        out.append((f"{facts['inch']} นิ้ว", lambda t: facts["inch"] in sizes_fan(t)))
     if scene == "powerbank":
         out.append((f"{facts['mah']} mAh", spec("MAH", facts["mah"])))
         for name, w in facts.get("ports") or []:
@@ -514,7 +547,7 @@ def shape_problem(scene, facts):
              "ssd": {"gb", "pcie", "read_mbs"}, "monitor": {"hz", "inch", "panel"},
              "charger": {"out_w", "gan", "usb_c", "usb_a", "desk", "colour"},
              "gpu": {"model", "vram_gb", "mem", "fans", "colour"}, "hdd": {"gb", "usb", "colour"},
-             "tool": {"nm", "volt", "brushless", "body", "tip", "colour"}}[scene]
+             "tool": {"nm", "volt", "brushless", "body", "tip", "colour"}, "fan": {"inch", "blades", "colour"}}[scene]
     if odd := set(facts) - known:
         return f"facts {', '.join(sorted(odd))} are not read by the {scene} scene (it knows {', '.join(sorted(known))})"
     if lack := missing(scene, facts):
@@ -549,6 +582,11 @@ def shape_problem(scene, facts):
                     "round head across it), tip = \"chuck\" (three jaws, a drill) | \"bit\" (hex holder) | \"socket\" (square drive, a wrench); colour = the body on that picture")
         if facts["body"] == "ratchet" and facts["tip"] != "socket":
             return "facts: a \"ratchet\" body carries a \"socket\""
+    if scene == "fan":
+        if type(facts["inch"]) not in (int, float) or not 6 <= facts["inch"] <= 36:
+            return "facts: inch = the blade size the listing prints (6-36)"
+        if type(facts.get("blades")) is not int or not 3 <= facts["blades"] <= 7:
+            return "facts.blades is missing: count the blades on ref1.jpg (3-7), the fan is drawn with that many; colour = the body on that picture"
     if scene == "powerbank":
         ports = facts.get("ports") or []
         if len(ports) > 3 or any(len(p) != 2 or p[0] not in ("USB-C", "USB-A", "Lightning") for p in ports):
@@ -589,7 +627,7 @@ def scene_steps(scene, facts):
     """The steps this product's scene has: only an X3D part has a slab to stack, a badge needs a rating, ports need ports."""
     c = CPUS.get(facts.get("model") or "", {})
     have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w") or usb_ports(facts),
-            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1, "memory": 1, "cool": 1, "store": 1, "seek": 1, "motor": 1, "drive": 1}
+            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1, "memory": 1, "cool": 1, "store": 1, "seek": 1, "motor": 1, "drive": 1, "spin": 1, "blow": 1}
     return [s for s in SCENES[scene]["steps"] if have[s]]
 
 
@@ -698,6 +736,8 @@ def texts_of(scene, facts):
     if scene == "tool":
         return [{"chuck": "สว่านไฟฟ้า", "bit": "ไขควงไฟฟ้า", "socket": "ประแจไฟฟ้า"}[facts["tip"]], "มอเตอร์ไร้แปรงถ่าน" if facts.get("brushless") else "มอเตอร์",
                 *([f"แรงดันไฟ{'ตามสเปกร้าน' if facts['volt'] > 60 else ''} {facts['volt']}V"] if facts.get("volt") else []), *([f"แรงบิดตามสเปกร้าน {facts['nm']:,} N.m"] if facts.get("nm") else []), "ชุดเฟือง"]
+    if scene == "fan":
+        return ["พัดลม", f"มอเตอร์หมุน {facts['blades']} ใบพัด", f"พัดลมขนาด {facts['inch']} นิ้ว", "ลมพุ่งผ่านตะแกรง"]
     return [f"ความจุ {facts['mah']:,} mAh"] + [f"{n} {w}W" if w else n for n, w in facts.get("ports") or []] + \
         ([f"ไร้สาย {facts['wireless_w']}W"] if facts.get("wireless_w") else [])
 
@@ -798,7 +838,7 @@ def mux(d, spec):
         "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,"
         "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp])
     beats, dur = spec["beats"], spec["dur"]
-    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill", "refresh", "memory", "store", *(("drive", "motor") if spec["facts"].get("nm") else ("motor",))) if b in beats), 1.0)
+    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill", "refresh", "memory", "store", "blow", *(("drive", "motor") if spec["facts"].get("nm") else ("motor",))) if b in beats), 1.0)
     fx = os.path.join(GP, "assets", "sfx")
     sh(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(fx, "whoosh.wav"), "-i", os.path.join(fx, "impact.wav"), "-filter_complex",
         f"[0:a]aformat=channel_layouts=stereo,volume=0.5,adelay=150:all=1[a];[1:a]aformat=channel_layouts=stereo,volume=0.55,adelay={int(hit * 1000)}:all=1[b];"
@@ -1081,7 +1121,7 @@ def main(argv=None):
                 if not os.environ.get("INSERT_FACTS_OK"):
                     texts, photos = sources(j, j["workdir"])
                     # with what the title says; what is counted on the picture (fans, the shape of a tool) is asked for by `make`, not here
-                    look = {"gpu": {"fans": 1}, "tool": {"body": "pistol", "tip": "chuck"}}.get(kind, {})
+                    look = {"gpu": {"fans": 1}, "tool": {"body": "pistol", "tip": "chuck"}, "fan": {"blades": 3}}.get(kind, {})
                     check_facts(kind, {**facts_from(kind, title), **given, **look}, texts, photos, ocr_cached(j["workdir"]))
             res = offer(title, j.get("mode"), j.get("product") or "", given) or {"scene": None, "why": "no 3D scene fits this product"}
             if a.write and res["scene"]:

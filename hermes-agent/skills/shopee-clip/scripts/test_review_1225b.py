@@ -227,7 +227,7 @@ def test_every_garment_of_two_shots_has_its_colour(line, bare):
 # ---------------------------------------------------------------- 7 3D
 @pytest.mark.parametrize("title,fit", [
     ("ที่นอนเป่าลม PVC ผิวกำมะหยี่ เตียงเป่าลมสำหรับบ้าน", "no"), ("เก้าอี้ทรงพระจันทร์พับได้", "no"), ("โต๊ะพับกลางแจ้ง โต๊ะแคมป์ปิ้ง 90 ซม.", "no"),
-    ("เครื่องเป่าลมไร้สาย 21V", "fits"), ("เครื่องดูดฝุ่นที่นอน 12000Pa", "fits"), ("พัดลมตั้งโต๊ะ 8 นิ้ว", "fits"), ("โคมไฟตั้งโต๊ะ LED", "unknown"),
+    ("เครื่องเป่าลมไร้สาย 21V", "fits"), ("เครื่องดูดฝุ่นที่นอน 12000Pa", "fits"), ("พัดลมตั้งโต๊ะ 8 นิ้ว", "scene"), ("โคมไฟตั้งโต๊ะ LED", "unknown"),
     ("เก้าอี้นวดไฟฟ้า", "unknown")])
 def test_camp_furniture_is_not_for_3d(title, fit):
     assert scenefit.verdict(title)["fit"] == fit
