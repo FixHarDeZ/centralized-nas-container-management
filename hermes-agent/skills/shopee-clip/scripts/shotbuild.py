@@ -486,6 +486,21 @@ def write_all(spec, workdir, mode, n, cast=None, kid=None, only=None, card=False
     return hits
 
 
+def _seq(v):
+    """`actions` / `hands` / `extra` of one shot is a list of lines; a bare STRING written in shots.json is one line —
+    iterating it put one character per line into the prompt (msi-rtx5070ti-ventus-hands 12-25: a 163-line wall of single
+    letters after the product block, and wd-passport-2tb shot 2 would not generate at all)."""
+    if v is None:
+        return []
+    return [v] if isinstance(v, str) else [str(x) for x in v]
+
+
 def load_spec(path):
     with open(path, encoding="utf-8") as f:
-        return json.load(f)
+        spec = json.load(f)
+    for s in spec.get("shots") or []:
+        if isinstance(s, dict):
+            for k in ("actions", "hands", "extra"):
+                if k in s:
+                    s[k] = _seq(s[k])
+    return spec

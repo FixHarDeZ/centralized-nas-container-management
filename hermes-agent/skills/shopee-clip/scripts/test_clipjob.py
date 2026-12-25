@@ -3086,6 +3086,20 @@ def test_shotbuild_writes_every_shot_from_the_owner_files_in_order(tmp_path):
     assert shotbuild.style_word_hits(one + "\nA pill badge beside her.", b) == ["pill"]
 
 
+def test_a_spec_line_written_as_one_string_is_one_line(tmp_path):
+    """`extra` as a bare string went into the prompt one CHARACTER per line (msi-rtx5070ti-ventus-hands 12-25: 163
+    single-letter lines after the product block; wd-passport-2tb shot 2 would not generate in Flow at all)."""
+    import shotbuild
+    p = tmp_path / "shots.json"
+    p.write_text(json.dumps({**SPEC, "shots": [{**SPEC["shots"][0], "extra": "Camera pace: one quick push-in."}]},
+                            ensure_ascii=False), encoding="utf-8")
+    spec = shotbuild.load_spec(str(p))
+    assert spec["shots"][0]["extra"] == ["Camera pace: one quick push-in."]
+    assert spec["shots"][1]["actions"] == SPEC["shots"][1]["actions"]          # a list is left exactly as written
+    text = shotbuild.build(spec, 1, 2, "presenter", blocks=shotbuild.fixed_blocks())
+    assert "Camera pace: one quick push-in." in text and "\nC\na\nm\ne\n" not in text
+
+
 def test_shotbuild_refuses_a_missing_fixed_block(tmp_path, monkeypatch):
     import shotbuild
     empty = tmp_path / "card.md"; empty.write_text("no card here", encoding="utf-8")
