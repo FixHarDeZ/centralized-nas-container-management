@@ -15,8 +15,9 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 - **Shot 2 (hand-sized product):** the cut is made in post, never written as `hard cut`. Same set, both hands already hold it, a small tilt.
   No turn to the back.
 - **Shot 2 (big product: ≥45 cm, or countertop / waist-high / standing on the floor):** nobody can tilt it, and shot 2 starts from shot 1's last
-  frame. Its first `hands` row = shot 1's last row, word for word, and the first action says `the same two hands stay where they are: the left
-  still on …, the right still on …`. The camera does the move; one hand may slide / open / point in a later beat. `shots` checks it.
+  frame. So its first `hands` row and first action hold only what that frame shows: a hand keeps shot 1's last words (`the left hand is still
+  on …`), a hand that is not in the frame is `none`. Look at the frame `startframe` makes and rerun `shots` when it differs from the plan
+  (hanze-uv35 ended with no hand, its row had two). Never `both hands already hold …` there. The camera does the move; one hand may slide / open / point in a later beat. `shots` checks it.
   Why (12-25): rolling-cart-4tier ended shot 1 with a hand on the rim, shot 2 said `both hands already hold the top handles`; Flow kept the
   hand on the rim and drew a new one on the handle, three hands for 2.8 of 4 s. Not yet proven on a render.
 - **A `left =` / `right =` row speaks of that one hand.** `left = … with both hands already up` + a right row = three hands, and Flow drew three

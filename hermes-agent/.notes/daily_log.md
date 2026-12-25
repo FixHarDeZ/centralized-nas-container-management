@@ -5484,19 +5484,20 @@ Fix: «เช็คเรื่อง prompt ให้หน่อยเหม�
 
 - **Seen:** both in shot 2 (rc-8, Omni). hanze-uv35 0-1 s: two hands on the sides + one at the front base. rolling-cart-4tier 1.5-4 s: left handle, tray rim, and a new hand on
   the far handle. Both had gone to Fix as passed: IU's own frame read has the question («count the arms and hands») and answered clean.
-- **Cause, hanze:** the ledger itself: `left = holding the cabinet's left side with both hands already up …; right = holding the cabinet's right side`. The only such row of 445.
+- **Cause, hanze:** the ledger itself: `left = holding the cabinet's left side with both hands already up …; right = holding the cabinet's right side`. The only such row of 445. Shot 1's real last frame has no hand in it, although its row has two.
 - **Cause, cart:** shot 2 starts from shot 1's last frame (hand on the rim) and the prompt said `both hands already hold … two top handles`, which `recipe.py` itself demanded.
   Flow kept the hand and drew another. The same change of hands stands in 5 hand-sized jobs (corsair, pura-x, ryzen, lexar, adata) and all 5 are clean: size decides, so
   their recipe is unchanged. Two failures are a small sample, the big-product rule is a reasoned guess until a render proves it.
 - **Built:** (1) `opusread.py hands`: one frame per 0.5 s, ⚠️ `hands` with the seconds on Fix's review, «ผ่านทุกข้อ» is not said under it; never a stop, no gen by itself.
   Replay over every raw ✋ / 🧑 shot on the NAS (>90): 4 flagged, all true by eye (also stray fingertips at the frame edge in ergonoz-shaver-2 and screw-extractor-13pcs); the final
   prompt again: 4 bad shots x2 all caught, 10 clean ones quiet. ~10 s inside `idcheck`. (2) `handsrule`: `both hands` in a left / right row refused. (3) rc-8 with a big product
-  (≥45 cm or the size words): shot 2's first row = shot 1's last row, no tilt / lift with both hands. Replay on 15 rc-8 specs: big = hanze, cart, camp table, camp wagon.
+  (≥45 cm or the size words; not cloth): each hand in shot 2's first row = shot 1's last words or `none`, no `both hands already hold` in its first action,
+  no tilt / lift with both hands; `startframe` tells IU to look at the frame first and rerun `shots`; the header says `never more than TWO` when a hand is out. Replay on 15 rc-8 specs: big = hanze, cart, camp table, camp wagon.
   (4) `hard cut` is taken out of the prompt text (the cut is made in post).
 - **🔎 search words:** own message with a copy button, last step of `deliver`, Secretary copy too; `searchword.py` from the job's product name, `--keyword` replaces it. Fix's example
   comes out as «WD 2 TB EXT HDD 2.5 MY PASSPORT»; all 113 recent names read by eye. A mirror stored before today has no words and skips the step.
-- Tests: clipjob 380, skills + gameplay + flow 190 (1 skip), a-l 504 (9 skip), m-z 559 (24 skip).
+- Tests: clipjob 380, skills + gameplay + flow 190 (1 skip), a-l 504 (9 skip), m-z 562 (24 skip).
 - **Seen, not touched:** camp-wagon (open, 150 cm): shot 1 ends with the right hand on the fabric side, shot 2's text says both hands hold the frame edge and the D handle: the same
-  setup as the cart, not generated yet. Fix told.
+  setup as the cart, not generated yet at 14:07. Fix told in the closing reply, with a line for IU.
 - **Watch:** first big ✋ product after the sync (hands, and does shot 2 still have punch without the tilt); a false ⚠️ `hands`; the words on odd names.
 - **Deploy:** NOT LIVE, open jobs 12-25 14:10: camp-wagon, air-mattress-pvc, msi-spatium-m461. Sync when all are closed.

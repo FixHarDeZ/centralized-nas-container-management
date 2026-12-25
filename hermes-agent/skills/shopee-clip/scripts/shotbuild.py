@@ -55,6 +55,8 @@ PRESENTER_POST = os.path.join(SKILL, "references", "presenter-post.md")
 
 HANDS_HEADER = ("HANDS AND LIMBS: exactly TWO arms and TWO hands in every frame, never a third arm or an extra hand; "
                 "nothing floats in mid-air — every product is worn, held in a hand or resting on a surface.")
+# a beat whose hand is out of the frame: "exactly TWO in every frame" would ask Flow to draw it
+HANDS_HEADER_MOST = HANDS_HEADER.replace("exactly TWO arms and TWO hands in every frame", "never more than TWO arms and TWO hands in any frame")
 HANDS_HEADER_FAMILY = ("HANDS AND LIMBS: the mother has exactly TWO arms and TWO hands, the child exactly two arms and "
                        "two hands, never a third arm or an extra hand; nothing floats in mid-air — every product is "
                        "worn, held in a hand or resting on a surface.")
@@ -278,7 +280,9 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     seq += [f"{i}. {no_cut(a) if later else a.strip()}" for i, a in enumerate(s["actions"], 1)]
     hands = []
     if mode in ("presenter", "hands"):
-        hands = [HANDS_HEADER_FAMILY if cast == "family" else HANDS_HEADER]
+        hands = [HANDS_HEADER_FAMILY if cast == "family" else
+                 HANDS_HEADER_MOST if any(re.search(r"\b(?:left|right)\s*[=:]\s*(?:none|no hand|out of frame|not in frame)", str(h), re.I)
+                                          for h in s["hands"]) else HANDS_HEADER]
         hands += [f"Beat {i} hands: {h.strip()}" for i, h in enumerate(s["hands"], 1)]
     audio = (f'Audio (Thai voiceover): "{s["vo"].strip()}"{b["vo_suffix"]}' if mode == "presenter" else NO_SPEECH)
     # 📦: its own card; the 🧑 one asks for soft light, a smile and the product held up (baseus, remax 12-19)

@@ -199,36 +199,51 @@ BIG_RE = re.compile(r"\b(?:counter-?top[- ]sized|(?:ankle|knee|thigh|hip|waist|c
 MOVED_RE = re.compile(r"\bboth\s+hands\b[^.;]*?\b((?:tilt|lift|rais|pick)(?:s|es|ed|ing|e)?)\b", re.I)      # one hand may tilt a handle
 
 
+ALREADY_BOTH_RE = re.compile(r"\b(?:both|two)\s+hands\b[^.;]{0,40}\b(?:hold|grip|grasp)", re.I)
+
+
 def is_big(spec, real_size=None):
     return ((real_size or {}).get("max_cm") or 0) >= BIG_CM or bool(BIG_RE.search(str(spec.get("size") or "")))
 
 
 def _row(shot, i):
+    """{"left", "right", "product"} of one hands row of the spec."""
+    import handsrule
     rows = (shot or {}).get("hands") or [""]
-    return " ".join(str(rows[i]).split())
+    got = handsrule.rows(f"Beat 1 hands: {' '.join(str(rows[i]).split())}")
+    return got[0][1] if got else {}
 
 
 def big_problems(shots):
-    """rc-8 with a big product: shot 2 goes on with the hands where shot 1 left them, and the product stays standing."""
+    """rc-8 with a big product: shot 2 goes on with the hands where shot 1 left them (or without them, hanze-uv35's last frame had none), and
+    the product stays standing."""
+    import handsrule
     if len(shots) < 2:
         return []
     probs, last, first = [], _row(shots[0], -1), _row(shots[1], 0)
-    if last.lower() != first.lower():
-        probs.append(f"a big product: shot 2 starts from shot 1's last frame, so its first hands row is shot 1's last one, word for word: `{last}`, "
-                     "and its first action says the same (`the same two hands stay where they are: the left still on …, the right still on …`). "
-                     "One hand may move in a later beat. New hands on another grip = three hands on screen (rolling-cart-4tier 12-25)")
-    if m := next((m for a in shots[1].get("actions") or [] if (m := MOVED_RE.search(str(a)))), None):
+    acts = [str(a) for a in shots[1].get("actions") or []] or [""]
+    new = [s for s in ("left", "right") if not handsrule.ABSENT.match(first.get(s) or "") and
+           (first.get(s) or "").lower() != (last.get(s) or "-").lower()]
+    if new:
+        want = "; ".join(f"{s} = {last.get(s) or 'none'}" for s in ("left", "right"))
+        probs.append(f"a big product: shot 2 starts from shot 1's last frame, so in its first hands row each hand is what shot 1's last row says "
+                     f"(`{want}`) or `none`; {' and '.join(new)} differ. The frame `startframe` makes decides which: a hand that is not in it is "
+                     "`none`. One hand may move in a later beat. New hands on another grip = three hands on screen (rolling-cart-4tier 12-25)")
+    if ALREADY_BOTH_RE.search(acts[0]) and not all(handsrule.HOLDS.search(last.get(s) or "") for s in ("left", "right")):
+        probs.append("a big product: shot 2's first action says both hands hold it, and shot 1 does not end that way. Flow follows the action: "
+                     "write where the hands of the last frame are (`the left hand is still on …, the right hand is still on …`), or no hands")
+    if m := next((m for a in acts if (m := MOVED_RE.search(a))), None):
         probs.append(f"a big product stays standing in shot 2 (both hands `{m.group(1)}` it): the camera moves, or one hand opens / slides / points at a part")
     return probs
 
 
-def standing_spec_problems(spec, real_size=None):
+def standing_spec_problems(spec, real_size=None, soft=False):
     """rc-8 shots.json: a dressed set, and shot 2 opens with the product already in both hands (the hard cut's other half); a big product
     has its own shot 2 (big_problems)."""
     probs = []
     if m := BARE_EN_RE.search(str(spec.get("set") or "")):
         probs.append(f"`set` is bare ({m.group(0)!r}): {PROPS}")
-    if is_big(spec, real_size):
+    if is_big(spec, real_size) and not soft:              # a swaddle or a duvet is long and is held up all the same
         return probs + big_problems(spec.get("shots") or [])
     acts = ((spec.get("shots") or [{}, {}])[1:2] or [{}])[0].get("actions") or [""]
     if not re.search(r"\balready\b[^.]{0,40}\b(?:hold|held|in)", str(acts[0]), re.I) or LIFT_RE.search(str(acts[0])):

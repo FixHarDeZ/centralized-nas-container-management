@@ -3023,6 +3023,14 @@ def note_start_frame(j, k, sf):
                                  "src_sig": start_source(j, m), "sig": ref_sig(sf["file"]) if sf["file"] else None}
 
 
+def big_hands_job(j):
+    """✋ rc-8 with a product too big to tilt (recipe.big_problems)."""
+    if j.get("mode") != "hands" or (j.get("board") or {}).get("recipe") != "rc-8" or toolshape.is_soft(j.get("product")):
+        return False
+    import recipe
+    return recipe.is_big(read_dict(os.path.join(j.get("workdir") or "", "shots.json")) or {}, j.get("real_size"))
+
+
 def start_frame_next(j, k, sf):
     if not sf["file"]:
         return ("no start frame: character chip + refs only" if sf["faceless"] else
@@ -3033,7 +3041,9 @@ def start_frame_next(j, k, sf):
         who = (f"; leave the character chip OUT: Fix approved shot {sf['from']} with a face that is not {j.get('character')}'s, and the "
                "frame already shows it" if (face.get("portrait") or {}).get("ok") is False else
                "; the character chip may stay out, the frame shows the same face")
-    return (f"attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run chipcheck.py with --expect "
+    look = ("LOOK AT `file` FIRST: a big product, so shot 2's first hands row and first action hold only the hands that are in this frame, where "
+            "they are (a hand that is not in it = `none`); other than that = correct shots.json and run `shots` again. Then " if big_hands_job(j) else "")
+    return (f"{look}attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run chipcheck.py with --expect "
             f"{sf['file']} as well, its output into a file: `… > {j['workdir']}/chips{k}.json`, and `clipjob.py reserve {j['job']} {k} "
             f"--wait --chips {j['workdir']}/chips{k}.json` (reserve refuses without the frame among the chips)")
 
@@ -5934,7 +5944,7 @@ def cmd_shots(j, spec_path):
                   for k, sh in enumerate(spec.get("shots") or [], 1) if not str(sh.get("camera") or "").strip()]
     if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
         import recipe
-        probs += recipe.standing_spec_problems(spec, j.get("real_size"))
+        probs += recipe.standing_spec_problems(spec, j.get("real_size"), toolshape.is_soft(j.get("product")))
     if not os.environ.get("COUNT_OK"):
         import countcue
         probs += countcue.spec_problems(spec, [shot_seconds(s) for s in j["shots"]])

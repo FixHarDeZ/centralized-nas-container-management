@@ -204,19 +204,38 @@ def test_a_fast_camera_is_not_a_size_jump(tmp_path, monkeypatch):
     assert sc.verdict(rows)["ok"] is False and sc.verdict(rows, no_jump=True)["ok"] is True
 
 
+CART_END = "left = holds the left top handle steady; right = pats and taps the rim of the tray; products = cart on the floor"
 CART = {"set": "A warm, richly dressed living room corner", "size": "a waist-high four-tier rolling cart standing on the wood floor", "shots": [
-    {"actions": ["a"], "hands": ["left = x", "left = holds the left top handle steady; right = pats the rim of the tray; products = cart on the floor"]},
-    {"actions": ["(0-2 s) A new closer angle: both hands already hold the cart by its two top handles", "(2-4 s) Both hands tilt the cart"],
+    {"actions": ["a"], "hands": ["left = x", CART_END]},
+    {"actions": ["(0-2 s) A new closer angle: both hands already hold the four-tier cart by its two top handles", "(2-4 s) Both hands tilt the cart"],
      "hands": ["left = grips the left handle; right = grips the right handle; products = cart on the floor"]}]}
+
+
+def shot2(row, *acts, spec=CART):
+    return {**spec, "shots": [spec["shots"][0], {"actions": list(acts), "hands": [row]}]}
 
 
 def test_a_big_product_keeps_the_hands_where_shot_one_left_them():
     """rolling-cart-4tier 2026-12-25: a new hand on the far handle, the old one still on the rim = three hands for 2.8 s."""
     p = recipe.standing_spec_problems(CART)
-    assert len(p) == 2 and CART["shots"][0]["hands"][-1] in p[0] and "stays standing" in p[1]
-    good = {**CART, "shots": [CART["shots"][0], {"actions": ["The same two hands stay where they are.", "The right hand tilts the handle."],
-                                                 "hands": [CART["shots"][0]["hands"][-1].upper()]}]}
-    assert recipe.standing_spec_problems(good) == []
+    assert len(p) == 3 and "pats and taps the rim" in p[0] and "left and right differ" in p[0] and "first action" in p[1] and "stays standing" in p[2]
+    p = recipe.standing_spec_problems(shot2(CART_END, CART["shots"][1]["actions"][0]))         # the row copied, the old words kept: Flow follows them
+    assert len(p) == 1 and "first action" in p[0]
+    ok = "The left hand is still on the handle, the right hand is still on the rim."
+    assert recipe.standing_spec_problems(shot2(CART_END.upper(), ok, "The right hand tilts the handle.")) == []
+
+
+def test_a_hand_that_is_not_in_the_last_frame_is_left_out():
+    """hanze-uv35's shot 1 ended with no hand in the frame although its row had two."""
+    row = "left = none; right = none; products = cabinet on the counter"
+    assert recipe.standing_spec_problems(shot2(row, "The cabinet stands on the counter, no hands, the glow is on.")) == []
+    p = recipe.standing_spec_problems(shot2("left = none; right = grips the far handle; products = cart on the floor", "x"))
+    assert len(p) == 1 and "right differ" in p[0]
+
+
+def test_a_swaddle_is_long_but_not_big():
+    soft = {**CART, "size": "", "shots": [CART["shots"][0], {"actions": ["both hands already hold the swaddle up"], "hands": ["left = holds it"]}]}
+    assert recipe.standing_spec_problems(soft, {"max_cm": 85}, True) == [] and recipe.standing_spec_problems(soft, {"max_cm": 85})
 
 
 def test_what_counts_as_big():
