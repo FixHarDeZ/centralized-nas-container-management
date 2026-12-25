@@ -5562,3 +5562,7 @@ Gens 17 for 17 = 1.0. Still unproven: big-product shot 2, 🔎 message on a real
    `<n>TB External HDD` with the NVMe slot as its own `|` clause: enclosures stay out. Replay on 453 titles: 6 changed, all meant.
 
 Tests: `test_review_1225b.py` + all suites green (1711 passed on the Mac, 33 skipped there: Raqm / cv2). Not done: regen of camp-wagon shot 2 (IU's job, 4 credits), a new 3D scene (Fix has not picked).
+
+**LIVE** 12-25 16:47 at `b0fea77` (0 open jobs, 0 live edits to pull, container tests 1737 passed / 11 skipped, live = repo). `sync.sh` sometimes prints `EXTRA (not in repo)` for a file that IS in the repo
+(`printf | grep -q` under pipefail): a wrong label only, the copy is right.
+**Watch next review:** first shoe clip by the new rule; first real lost ✅ picked up; how often `board` is refused for repeats and whether the rewritten headline is better; `HEADLINE_OK` use. Open question to Fix: board headline = clip headline for ✋ too?
