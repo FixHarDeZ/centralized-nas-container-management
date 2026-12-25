@@ -5459,7 +5459,7 @@ that would suit one and had none was passed over in silence, and the next scene 
 - **Tests:** `test_scenefit.py` 32; Mac 379 + 189 + 476 + 540 pass; the closing line read on 13 real finished jobs (0.2-1.0 s each). No scene built: Fix picks.
 
 **Watch:** the line under the first real 🏁 messages (right kind? too much for every clip?), what IU does with «ทำฉาก 3D …», wrong kinds on new titles.
-- **Deploy:** pushed, NOT synced: seagate-firecuda-forge was open. Next: job status as its own step, then `make hermes-skills`.
+- **Deploy:** LIVE 12-25 11:25 at `f661da5`, with (5).
 
 ## 2026-12-25 (5) 🛠 3D insert scene `tool`: electric drill, screwdriver, wrench
 Fix «ระหว่างรอ ทำฉาก 3D เครื่องมือช่างไร้สาย». Ninth scene, built on the Mac (stills + two full renders there, nothing on the NAS: jobs were open).
@@ -5476,4 +5476,5 @@ Fix «ระหว่างรอ ทำฉาก 3D เครื่องมื
 - Tests: clipjob 379, skills + gameplay + flow 189 (1 skip), a-l 503 (9 skip), m-z 540 (24 skip). Samples for Fix: `~/Downloads/hermes-demo/tool3d-*`.
 - Container check: Python 3.14 parses it, 8 stills 13.9 s against 12.4 s for `hdd` (same render time).
 - **Watch:** first tool clip with a 🧊 line: does IU read `body` / `tip` / `colour` right; the scene against the real product next to it.
-- **Deploy: pushed, NOT synced** (jobs open, same sync as (4)).
+- **Deploy: LIVE 12-25 11:25 at `f661da5`** (0 open jobs, container tests 1634 passed), with (4). Checked live: files = repo, `offer` on matikaili-wrench / deli-cs36 = 🧊, decker = 🧊❓.
+- **Seen, not fixed:** seagate-firecuda-forge («8TB External HDD USB4 … รองรับ NVMe SSD») is kept out of the `hdd` scene by its words «NVMe SSD», so its closing line advises a scene for hard drives that exists.
