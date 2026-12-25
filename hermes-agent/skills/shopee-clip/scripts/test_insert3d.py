@@ -196,9 +196,46 @@ def test_a_graphics_card_is_read_off_its_title():
         assert i3.scene_spec("gpu", {**facts, "model": m}, {}, 0, 5, 30)["theme"] == theme
 
 
+PASSPORT = "WD 2 TB EXT HDD 2.5\'\' MY PASSPORT BLACK (BG6U0020BBK - A0187777"
+
+
+@pytest.mark.parametrize("title,scene", [
+    (PASSPORT, "hdd"), ("Seagate One Touch External Hard Disk 1TB Portable USB 3.2", "hdd"),
+    ("External HDD 2.5 นิ้ว 2TB พกพา ยี่ห้ออะไรก็ได้", "hdd"), ("ฮาร์ดดิสก์ภายนอก 500GB USB 3.0", "hdd"),
+    ("MY PASSPORT 4TB BLACK", "hdd"),
+    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", None),          # internal: no external word
+    ("External SSD T7 1TB NVMe", None), ("HDD enclosure 2.5 USB 3.0", None),   # a box, not the drive
+    ("สายต่อ HDD SATA to USB 2.5", None), ("กระเป๋าใส่ HDD พกพา กันกระแทก", None),
+    ("ตัวแปลง HDD to USB adapter", None), ("Duplicator หรือ cloner สำหรับ HDD", None),
+    ("External HDD สำหรับต่อกล้อง CCTV", None), ("โน้ตบุ๊คพร้อม External HDD 1TB", None),
+    ("PS2 External HDD 175/225/275 games (HDD เล่นผ่านคอมพิวเตอร์)", None),       # shipped before the scene existed: it must not change
+    ("External HDD 500GB / 1TB", "hdd")])                                      # two sizes: the scene fits, the board asks
+def test_an_external_drive_is_read_off_its_title(title, scene):
+    assert i3.scene_of(title) == scene
+
+
+def test_an_external_drive_shows_only_what_the_listing_prints():
+    f = lambda t: i3.facts_from("hdd", t)
+    assert f(PASSPORT) == {"gb": 2000, "usb": "", "colour": "black"}
+    assert f("Seagate One Touch External Hard Disk 1TB Portable USB 3.2") == {"gb": 1000, "usb": "3.2", "colour": ""}
+    o = i3.offer(PASSPORT, "hands")
+    assert o["ready"] and "เปิดฝา External HDD" in o["board_line"] and "2 TB" in o["board_line"] and i3.BOARD_RE.search(o["board_line"])
+    assert "USB" in o["board_line"] and "USB 3.2" not in o["board_line"]        # never printed, never promised
+    two = i3.offer("External HDD 500GB / 1TB", "hands")
+    assert two["missing"] == ["gb"] and "500 GB / 1 TB" in two["ask_line"] and i3.ASK_RE.search(two["ask_line"]) and not i3.BOARD_RE.search(two["ask_line"])
+    assert i3.offer("External HDD 500GB / 1TB", "hands", given={"gb": 1000})["ready"]
+    assert i3.scene_steps("hdd", {"gb": 2000}) == ["store", "seek"]
+    assert i3.texts_of("hdd", {"gb": 2000}) == ["External HDD", "ความจุ 2 TB", "ส่งข้อมูลผ่าน USB"]
+    assert i3.texts_of("hdd", {"gb": 500, "usb": "3.0"})[1] == "ความจุ 500 GB"
+    assert i3.claims("hdd", {"gb": 2000})[0][1](PASSPORT) and not i3.claims("hdd", {"gb": 4000})[0][1](PASSPORT)
+    for bad in ({"usb": "3.2"}, {"gb": 1.5}, {"gb": 1000, "usb": "4.0"}, {"gb": 50000}, {"gb": 1000, "rpm": 5400}, {}):
+        assert i3.shape_problem("hdd", bad), bad
+    assert i3.scene_spec("hdd", {"gb": 2000, "usb": "", "colour": "black"}, {"store": 1.0, "seek": 3.1}, 0, 5.4, 30)["theme"] == "blue"
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
-             "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}}
+             "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -275,7 +312,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

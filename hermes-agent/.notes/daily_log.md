@@ -5329,3 +5329,21 @@ Fix: «งาน ssd ปิดงานไปแล้ว ทำแบบแท�
 - The memory ring round the chip grows with the GB; the label never names a chip count. No brand print on the shroud.
 
 **Watch:** first real card clip (asus-strix-5070ti), a 1- or 2-fan card and a long name (`RTX 4070 Ti SUPER`) on a real order.
+
+
+## 2026-12-25 (1) 🛠 3D insert scene `hdd` (external hard drive, IU on Fix's order wd-passport-2tb «ทำ 3»)
+
+- **`hdd` scene** (`hdd.js`, steps `store`, `seek`): case top and steel lid lift off, the platter spins up and its tracks fill while the
+  capacity counts up, the head jumps between tracks, data runs out through the USB socket. `gb` (1 TB = 1000), `usb` ("3.0"/"3.2" only when
+  the listing prints it) and colour off the title; two sizes = 🧊❓. Blue theme.
+- **Not for:** internal drives (WD Purple, no external word), SSD/NVMe, enclosures, docks, cables, caddy/bracket/hub, readers/cloners, bags,
+  a drive named as another device's accessory (`PS2 External HDD …`, laptop, CCTV) — `HDD_BEFORE` / `NOT_HDD`. `my passport` alone now counts
+  as the drive word.
+- **`three.min.js` has no `SphereGeometry`** (its geometry set is Box/Buffer/Circle/Cylinder/Extrude/Plane/Ring/RoundedBox/Torus/Tube): the
+  data bits are a `RoundedBoxGeometry` cube instead. A scene that reaches for a geometry the build lacks dies at `renderAt` with
+  "X is not a constructor" and no frames.
+- Tests: `test_insert3d.py` 184 pass (title table, facts, two sizes, wrong facts, wired, asset list); `scene_of` over every product in
+  clip-log.jsonl changed for none. Full scripts suite 1354 passed, 4 pre-existing `test_clipjob.py` failures (vision gate / workdir) that
+  also fail at HEAD — not from this change.
+- First render verified on stills (black/white/blue × 5 moments): lid off, platter + arm + tracks, 2 TB / 1 TB / 500 GB counting, Thai labels
+  inside the safe box.
