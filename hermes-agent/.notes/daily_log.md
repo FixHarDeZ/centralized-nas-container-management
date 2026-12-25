@@ -5572,3 +5572,9 @@ Tests: `test_review_1225b.py` + all suites green (1711 passed on the Mac, 33 ski
 `headline_board_problems` / `undrawn_headlines` now cover 🧑 and ✋ (📦 / 🎬 not): a board headline that is not on the clip, or a Thai headline that is not on the board = `deliver` refused; `HEADLINE_OK=1` = no free spot, Fix is told.
 Replay on 33 delivered ✋ clips: 8 refused: ventus-hands (other words than the board) and 7 of 12-21 / 12-22 where IU added a Thai headline to a board that had none. Since 12-24 every rc-8 board carries one.
 Tests: 1711 passed on the Mac.
+
+**LIVE** 12-25 16:56 at `b4dbd46` (container tests 1737 passed / 11 skipped, live = repo; on the real ventus-hands job the drawn words are refused and the board's words pass).
+
+**Session closed (จบงาน) 12-25.** Everything ordered is built, pushed and live; 0 open jobs.
+Open with Fix: (a) regenerate camp-wagon shot 2 (third hand, ~4 credits, first render of the big-product rule); (b) the next 3D scene, คอมประกอบ or พัดลม.
+Unproven until a real clip: the shoe rule, the lost-✅ pickup, big-product shot 2, the 🔎 search-word message, the first `tool` 3D scene.
