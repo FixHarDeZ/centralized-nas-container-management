@@ -20,6 +20,8 @@ import re
 import subprocess
 import sys
 
+import boardread
+
 # English: the product meets another object exactly (connect, insert, fasten, assemble)
 ACTION_RE = re.compile(
     r"\bplug(?:s|ged|ging)?\b(?:\s+[\w'-]+){0,4}?\s+(?:in|into)\b|"
@@ -92,7 +94,7 @@ def shot_hits(text):
 def board_hits(text):
     """Board shot lines: only the scene part (before '— พากย์' / กราฟิก / กล้อง), never the VO, graphics or camera."""
     rows = []
-    for ln in text.splitlines():
+    for ln in boardread.norm(text).splitlines():
         if BOARD_SHOT_RE.match(ln):
             rows.append(re.split(r"—\s*(?:พากย์|\(ไม่มีเสียงพูด\)|กราฟิก|กล้อง)", ln, 1)[0])
     return hits(rows, BOARD_RE)

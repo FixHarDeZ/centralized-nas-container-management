@@ -31,6 +31,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import boardread  # noqa: E402
 import handsrule  # noqa: E402
 
 OVERRIDE = "LIFT_OK"
@@ -159,7 +160,7 @@ def spec_why(spec):
 def board_hits(text):
     """Thai board shot lines (scene part only, before '— พากย์') that pick the product up among its kind."""
     res = []
-    for ln in text.splitlines():
+    for ln in boardread.norm(text).splitlines():
         m = BOARD_SHOT_RE.match(ln)
         if not m:
             continue
@@ -201,7 +202,7 @@ def lid_why(spec):
 def lid_board_why(text, product=""):
     """The same on the board's Thai shot lines."""
     res = []
-    for ln in text.splitlines():
+    for ln in boardread.norm(text).splitlines():
         m = BOARD_SHOT_RE.match(ln)
         if not m or not LAPTOP_RE.search(f"{product} {ln}"):
             continue
@@ -266,7 +267,7 @@ def flip_why(spec):
 def flip_board_why(text):
     """The same on the board's Thai shot lines: a two-hand product turned to its back."""
     res = []
-    for ln in text.splitlines():
+    for ln in boardread.norm(text).splitlines():
         m = BOARD_SHOT_RE.match(ln)
         if not m:
             continue

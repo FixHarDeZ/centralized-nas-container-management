@@ -14,6 +14,8 @@ held up by hand. So the look is in the 📦 style card (templates/style-card.md)
 import os
 import re
 
+import boardread
+
 OVERRIDE = "SHOWCASE_OK"
 PEOPLE_OVERRIDE = "PEOPLE_OK"
 MIN_MOVES = 3               # of the four, over the whole clip (baseus 0, remax 1, deli-battery 2, airnub 2)
@@ -103,7 +105,7 @@ def board_problems(text):
     """The board sells what will render: the stage and the camera moves stand on it before he taps."""
     if os.environ.get(OVERRIDE):
         return []
-    body = "\n".join(re.split(r"—\s*พากย์", ln, maxsplit=1)[0] for ln in text.splitlines() if not ln.strip().startswith(BOARD_SIDE))
+    body = "\n".join(re.split(r"—\s*พากย์", ln, maxsplit=1)[0] for ln in boardread.norm(text).splitlines() if not ln.strip().startswith(BOARD_SIDE))
     probs = []
     plain = BOARD_PLAIN_RE.search(body)
     if plain or not BOARD_LIGHT_RE.search(body):

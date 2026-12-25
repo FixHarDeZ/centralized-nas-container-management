@@ -147,6 +147,9 @@ the prompt's exactly-ONE lock. Judge from the background itself, not from "lifes
   blob caught only a few teal accents. A black / white / grey ref has no hue: `gfx` then reuses post's vision boxes
   (`report.json` `product_boxes`, 2026-11-30); with none, `skipped` says "product not located" — then look at the
   frame sheet for a cut-out or headline on the product yourself.
+- **🧑: the headline of the board is the headline of the clip** (12-25: air-mattress-pvc's was never drawn, moon-camp-chair got one Fix never saw).
+  `deliver` refuses a board headline that is neither a headline nor a pill of the clip, and a Thai headline that is not on the board. No free spot at any
+  moment: `HEADLINE_OK=1`, and the delivery message tells Fix it is missing.
 - `--headline TEXT@T0-T1` (repeatable; ≥1.2 s and not starting in the last 1.5 s of the clip, `HEADLINE_TIME_OK=1` = Fix set the time) = a text the board promised, e.g. a pill `post_presenter` dropped off her
   face; size 58→46, y measured clear of faces, the product, live pills/subs (where `report.json` `sub_rects` says
   each sub is drawn) and the sticker, and clear of the chin / neck (0.3 × face height under the face box; hyundai-

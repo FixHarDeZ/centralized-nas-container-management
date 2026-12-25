@@ -80,6 +80,10 @@ def iu_step(j):
         return (f"ฟิกส่งไฟล์ช็อต {f['k']} มาแล้ว ยังไม่ได้รับเข้างาน",
                 f"Fix ALREADY sent his clip for shot {f['k']} and it was never taken in: `clipjob.py ingest {job} {f['path']} "
                 f"--shot {f['k']}`, then what its `next` says. Never tell him you are waiting for it, never ask him to send it again")
+    if t := j.get("_tap"):
+        return (f"ฟิกกด ✅ ช็อต {t['k']} แล้ว ยังไม่ได้บันทึก",
+                f"Fix ALREADY tapped ✅ for shot {t['k']} and the tap was lost (another message came in on top of it): `clipjob.py decide "
+                f"{job} {t['k']} approve`, then what its `next` says. It records his own tap; never ask him to tap again")
     if j["production"] == "prompt" and j.get("_repack"):
         k = j["_repack"][0]
         return (f"แก้ prompt ช็อต {k} แล้ว ยังไม่ได้ส่งให้ฟิก",
@@ -242,7 +246,7 @@ def decide(jobs, turn, told, epoch):
         return {"allow": True, "why": "Fix said stop"}
     last = turn["said"][0][1] if turn["said"] else ""
     if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last for j in jobs)
-            or ABOUT_RE.search(last) or any(j.get("_file") for j in jobs)):
+            or ABOUT_RE.search(last) or any(j.get("_file") or j.get("_tap") for j in jobs)):
         return {"allow": True, "why": "the turn was not about a clip job"}
     why = "no open Flow job is IU's move"
     for j in jobs:
@@ -253,7 +257,7 @@ def decide(jobs, turn, told, epoch):
             step = hand_over(j)
         if not step:
             continue
-        if waits_on_fix(j, turn["fix_at"], epoch):
+        if not j.get("_tap") and waits_on_fix(j, turn["fix_at"], epoch):
             why = f"{j['job']}: a wait on Fix is on record"
             continue
         label, order = step

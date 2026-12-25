@@ -24,6 +24,8 @@ Shared by clipjob.py (`board`, both --check and the stamp; the shot prompt befor
 import re
 import sys
 
+import boardread
+
 # a claim that someone on the team used the product (nobody did: every product comes from its listing / ad)
 PERSONAL = re.compile(r"ใช้มา(?:สัก|หนึ่ง|นาน|ตั้ง|ได้|\s*\d)|ลองใช้มา|ขอยอมรับ|ยอมรับ(?:ตรง|เลย)|บอกตรง\s*ๆ?|"
                       r"บอกเลยว่าติด|ติดใจมาก|ซื้อมาแล้วใช้|ใช้ทุกวันจริง|หยิบมาใส่บ่อย|สั่งซ้ำแล้ว|"
@@ -36,7 +38,6 @@ STOCK = re.compile(r"มีไม่กี่ชิ้น|มีบ่กี่�
                    r"ไม่เคยเหลือ|ของกินเล่นที่ไม่ต้องรู้สึกผิด|เปิดถุงแล้วหยุดไม่ได้|หยิบอันนี้ตลอด|ต้องลองเองถึงจะเข้าใจ|"
                    r"ซื้อแล้วไม่เสียดาย|ต้องมีตัวนี้ติดไป|ลูกชอบ\s*แม่ก็สบาย|ที่อยากให้รู้จัก")
 PROBLEM_LINE = re.compile(r"^\s*😣\s*ปัญหาลูกค้า\s*[:：]\s*(.*)$", re.M)
-VO = re.compile(r'พากย์[^"“\n]*["“]([^"”\n]+)["”]')
 THAI = re.compile(r"[ก-๙]")
 # boards whose opener sells a game / brand film, not a fix for a buyer's problem
 NOT_PRODUCT_ID = re.compile(r"^(?:game|gph|pft)-")
@@ -44,7 +45,7 @@ GAME_PRODUCT = re.compile(r"\b(?:PS[3-5]|PS VITA|Xbox|NSW|Nintendo|Switch[- ]?2|
 
 
 def vo_lines(board):
-    return [m.strip() for m in VO.findall(board or "")]
+    return boardread.voice(board)
 
 
 def opener(line, n=2):

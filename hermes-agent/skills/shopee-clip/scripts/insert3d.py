@@ -135,6 +135,10 @@ HDD_GIFT = re.compile(r"(?:แถม|ฟรี|พร้อม|(?<![A-Za-z])free
 NOT_HDD = re.compile(r"(?<![A-Za-z])ssd(?![A-Za-z])|nvme|enclosure|(?<![A-Za-z])box(?![A-Za-z])|กล่อง|เคส|(?<![A-Za-z])case(?![A-Za-z])|กระเป๋า|ซอง|pouch|(?<![A-Za-z])bag(?![A-Za-z])|dock|ด็อก|"
                      r"adapt[eo]r|อะแด๊?ปเตอร์|ตัวแปลง|convert|สาย|(?<![A-Za-z])cables?(?![A-Za-z])|caddy|ถาด|bracket|(?<![A-Za-z])hub(?![A-Za-z])|ฮับ|เครื่องอ่าน|reader|duplicat|cloner|อะไหล่|"
                      r"(?<![A-Za-z])(?:nas|dvr|nvr|cctv)(?![A-Za-z])|กล้อง|flash\s*drive|แฟลชไดร|(?:รองรับ|สำหรับ|ใช้กับ|ต่อ|(?<![A-Za-z])for)\s*(?:external\s*)?(?:HDD|hard|ฮาร์ด)", re.I)
+# Seagate FireCuda Forge 2026-12: a spinning drive with an empty slot for a cache SSD (seagate.com, STNS8000400). The clause is about the slot, so it
+# goes, but only behind a drive that prints its own capacity: an enclosure prints none before it
+HDD_SLOT = re.compile(r"(?<=[|,(])\s*รองรับ\s*(?:M\.?2\s*)?NVMe(?:\s*SSD)?(?=\s*(?:[|,)]|$))", re.I)
+HDD_SIZED = re.compile(r"\d+\s*TB\s+External\s+(?:HDD|hard\s*(?:disk|drive))", re.I)
 HDD_BEFORE = re.compile(r"โน้?ตบุ๊?[คก]|notebook|laptop|computer|คอมพิวเตอร์|คอมประกอบ|mini\s*pc|(?<![A-Za-z])tv(?![A-Za-z])|ทีวี|playstation|(?<![A-Za-z])ps\s*\d(?![A-Za-z])|เพลย์สเตชัน|xbox|เครื่องเกม|เราเตอร์|router", re.I)
 # electric drills, screwdrivers and wrenches: the machine, not a hand tool, a bit, a socket, a battery or a bag for one. No grinder, saw or nail gun: the
 # scene ends in a chuck. "ไฟฟ้า" counts only right behind the noun (ไขควงช่างไฟฟ้า / ไขควงวัดไฟ are hand tools), "บล็อกไฟฟ้า" alone is a wall box
@@ -212,6 +216,8 @@ def tool_of(title):
 
 def hdd_of(title):
     t = HDD_GIFT.sub(" ", title)
+    if HDD_SIZED.search(t):
+        t = HDD_SLOT.sub(" ", t)
     m = HDD_RE.search(t)
     return bool(m and HDD_EXT.search(t) and not NOT_HDD.search(t) and not HDD_BEFORE.search(t[:m.start()]))
 

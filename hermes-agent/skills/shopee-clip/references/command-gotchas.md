@@ -111,7 +111,8 @@
     The refusal prints the seconds from the VO; copy them. The 1 / 2 / 3 pills move onto the spoken number by themselves. `COUNT_OK=1` = the
     count is not in the voice.
   - The board's Set / Presenter line says what she wears: `presenter` carries it in English with its colour (`wearing a casual white
-    shirt`), or Flow picks the clothes. `OUTFIT_OK=1` only when Fix dropped it.
+    shirt`), or Flow picks the clothes. `OUTFIT_OK=1` only when Fix dropped it. A clip of 2+ shots: EVERY garment
+    carries its colour (`beige lounge pants`), or it changes between the shots (air-mattress-pvc 12-25).
   - `shape` is English: a Thai outline is refused, the reader of the shot cannot compare it.
   - **The board has her walk (`เดินเข้าหากล้อง`): one action says so** (`(0-3s) She walks slowly toward the camera through the bedroom, already
     holding …`). `camera: เดินตาม` alone does not move her (saker 12-24 stood still). `WALK_OK=1` only when Fix dropped the walk.
@@ -187,7 +188,7 @@
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
 - Edit `shots.json` with a small JSON rewrite in the terminal. A strap, lanyard, ring or hinge needs its own `product` line: where
   it joins the body + the pose the ref shows (`attached at the top end, hanging straight down`), or the spec is refused.
-- 🧑: the product beside the cheek at shoulder height, never chest height (sub band). Write it so in the FIRST draft of every action line: each refusal costs a rewrite and a rerun. Exactly ONE `hands` row per `action`.
+- 🧑: the product beside the cheek at shoulder height, never chest height (sub band); shoes are worn or stand by her foot (clip-prompt.md). Write it so in the FIRST draft of every action line: each refusal costs a rewrite and a rerun. Exactly ONE `hands` row per `action`.
 - A packed prompt is refused by plain `pack`: rebuild with `shots`, then `clipjob.py pack <job> --shot K` (never
   hand-edit `shot<K>.txt`). `--shot` re-sends a changed ref itself; a NEW ref file (a crop) goes with `--ref <file>`.
 

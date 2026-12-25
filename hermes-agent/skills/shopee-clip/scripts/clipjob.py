@@ -106,6 +106,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_upscale  # noqa: E402
+import boardread  # noqa: E402
 import hashtags  # noqa: E402
 import showrule  # noqa: E402
 import toolshape  # noqa: E402
@@ -676,7 +677,7 @@ BOARD_SECS_RE = re.compile(r"\[[^\]]*?(\d{1,2})(?:\s*[–-]\s*\d{1,2})?\s*วิ
 def board_vo(text):
     """The talking shots of a 🧑 board against their seconds -> [{shot, seconds, chars, fits, problem}]. A shot line with no
     quoted พากย์ is silent on purpose; `8–10 วิ` counts as 8."""
-    shots = [ln for ln in text.splitlines() if BOARD_SHOT_RE.match(ln)]
+    shots = boardread.shots(text)
     rows = []
     for k, ln in enumerate(shots, 1):
         m, sec = BOARD_VO_RE.search(ln), BOARD_SECS_RE.search(ln)
@@ -722,7 +723,7 @@ def particle_board_check(j):
     if len(names) != 1:
         return
     bad = []
-    for k, ln in enumerate((ln for ln in text.splitlines() if BOARD_SHOT_RE.match(ln)), 1):
+    for k, ln in enumerate(boardread.shots(text), 1):
         m = BOARD_VO_RE.search(ln)
         said = " ".join(re.findall(r'["“]([^"“”]+)["”]', m.group(1))) if m else ""
         if w := said_by_the_wrong_one(said, names[0], j.get("cast")):
@@ -762,7 +763,7 @@ def board_numbers_check(j):
         return
     with open(path, encoding="utf-8") as f:
         said = [" ".join(re.findall(r'["“]([^"“”]+)["”]', m.group(1)))
-                for ln in f.read().splitlines() if BOARD_SHOT_RE.match(ln) and (m := BOARD_VO_RE.search(ln))]
+                for ln in boardread.shots(f.read()) if (m := BOARD_VO_RE.search(ln))]
     why = number_slips(j, said)
     if why:
         raise Refused(f"{path}: {why}")
@@ -961,10 +962,48 @@ def unread_file(j, db=None):
     return None
 
 
+def lost_tap(j, db=None):
+    """{"k", "at"} of his ✅ on a shot that is still in review, when nothing he said after it takes it back; else None. camp-wagon 2026-12-25
+    14:05: he tapped ✅ and sent the next order 10 s later. Hermes dropped the first turn («Your request was not processed»), the job stayed
+    `in_review`, which reads as his move everywhere, and he tapped again 14 minutes later. Only a row that IS the button's text counts: the
+    summary of a compacted chat quotes old taps. A 🔁 is left to him: it spends credits."""
+    waits = {s["k"]: s for s in j.get("shots") or [] if s["state"] == "in_review" and s.get("review_sent") and not s.get("chain_stale")}
+    db = db or HERMES_DB
+    if j.get("status") != "open" or j.get("mode") not in FLOW_MODES or not waits or not os.path.exists(db):
+        return None
+    since = min(_epoch(s["review_sent"]) for s in waits.values())
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT timestamp, content FROM messages WHERE id > (SELECT MAX(id) FROM messages) - ? AND role='user' "
+                             "AND timestamp > ? ORDER BY timestamp DESC, id DESC", (FILE_ROWS, since)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    seen, others = set(), [o for o in open_jobs() if o["job"] != j["job"]]
+    for ts, raw in rows:                                         # newest first
+        txt = fix_text(raw)
+        if by_system(txt):
+            continue
+        tap = parse_decision_text(txt)
+        if tap is None:
+            if (turngate.HOLD_RE.search(txt) or turngate.REVISE_RE.search(txt)) and not BASKET_RE.search(txt) and about_job(raw, j, others):
+                return None
+            continue
+        job, k, dec = tap
+        if job != j["job"] or k in seen or k not in waits:
+            continue
+        seen.add(k)                                              # his newest tap on that shot decides
+        if dec == "approve" and ts > _epoch(waits[k]["review_sent"]):
+            return {"k": k, "at": ts}
+    return None
+
+
 def with_live_state(j, db=None):
-    """The record plus what turngate reads off the disk: a returned file not ingested, shots edited after their pack, the AI
-    upscale."""
-    return {**j, "_file": unread_file(j, db), "_repack": [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)],
+    """The record plus what turngate reads off the disk: a returned file not ingested, a ✅ nobody recorded, shots edited after their
+    pack, the AI upscale."""
+    return {**j, "_file": unread_file(j, db), "_tap": lost_tap(j, db), "_repack": [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)],
             "_ai": {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None}
 
 
@@ -2474,7 +2513,7 @@ def turn_gate(session, t=None, db=None, retry=True):
         # screw-extractor 12-16: 3 nudges in 54 s into a refused-tool window, then "ต่อ" from Fix
         return {"allow": True, "why": "the turn ended on Hermes' plugin-timeout block", "retry": PLUGIN_BLOCK_S}
     jobs = [with_live_state(j, db) for j in older_first(jobs)]
-    jobs.sort(key=lambda j: not j["_file"])             # his file first: taking it in is a minute, and he thinks it arrived
+    jobs.sort(key=lambda j: not (j["_file"] or j["_tap"]))      # his file / his ✅ first: taking it in is a minute, and he thinks it arrived
     for j in jobs:
         others = partners(j, jobs)
         j["_held"] = held(j)
@@ -4626,6 +4665,37 @@ def recipe_board_check(j, rid):
         raise Refused(f"{path}: " + "; ".join(probs) + ". Fix the board (templates/storyboard.md → Recipe), then run board again")
 
 
+def recent_boards(j, n):
+    """[(job, board text)] of the last n clips whose board went out before this job's first one, newest first: not cancelled, not its twin,
+    not the same product (a rerun keeps its own words)."""
+    def product(o):
+        return link_key(o.get("link")) or "n:" + (o.get("product") or o["job"]).lower()
+    first = next((h["at"] for h in (j.get("board") or {}).get("hooks") or [] if h.get("at")), None)
+    rows = sorted((o for o in job_records({j["job"]}) if o.get("mode") in FLOW_MODES and o.get("status") != "cancelled"
+                   and (sent := (o.get("board") or {}).get("sent")) and (not first or _epoch(sent) < _epoch(first))
+                   and o["job"] != j.get("twin") and o.get("twin") != j["job"] and product(o) != product(j)),
+                  key=lambda o: _epoch(o["board"]["sent"]), reverse=True)
+    return [(o["job"], text) for o in rows[:n] if (text := _read(os.path.join(o.get("workdir") or "", "board.txt")))]
+
+
+def words_board_check(j):
+    """Review 12-25: a voice line no gate can read (boardread), shoes held by her face (footrule), a headline or a close the last clips had
+    (repeatrule)."""
+    path = os.path.join(j["workdir"], "board.txt")
+    if j.get("mode") not in FLOW_MODES or not os.path.exists(path):
+        return
+    import footrule
+    import repeatrule
+    text = _read(path)
+    probs = boardread.unread(text, j["mode"])
+    if j["mode"] == "presenter" and not os.environ.get(footrule.OVERRIDE):
+        probs += footrule.board_problems(text, j.get("product"))
+    if not os.environ.get(repeatrule.OVERRIDE):
+        probs += repeatrule.problems(text, recent_boards(j, repeatrule.WINDOW))
+    if probs:
+        raise Refused(f"{path}: " + "; ".join(probs))
+
+
 def hook_board_check(j, hook_id=""):
     """Product hooks open on the buyer's problem (hookrule.py, Fix 2026-12-12): a `😣 ปัญหาลูกค้า:` line on the board,
     no personal-use claim in any พากย์, no retired stock opener. Game / 🎬 footage boards are skipped."""
@@ -5412,6 +5482,40 @@ def headline_note_problems(notes, gfx):
     return out
 
 
+def board_headlines(j):
+    import recipe
+    return [h.strip() for h in recipe.HEADLINE_RE.findall(_read(os.path.join(j.get("workdir") or "", "board.txt")))]
+
+
+def undrawn_headlines(j, report, gfx):
+    """The headlines of a 🧑 board that are nowhere on the clip (a pill with the same words counts)."""
+    import recipe
+    seen = [h.get("text") for h in gfx.get("headlines") or [] if isinstance(h, dict)]
+    seen += [r[2] for r in report.get("pills") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    seen = [str(t or "").replace("\\N", " ") for t in seen]
+    return [h for h in board_headlines(j) if not any(recipe.alike(h, t) >= 0.8 for t in seen)] if j.get("mode") == "presenter" else []
+
+
+def headline_board_problems(j, report, gfx):
+    """🧑: the big letters are the ones Fix passed. Review 12-25: air-mattress-pvc's «นุ่มสบายพกง่าย» was on the board and never drawn,
+    moon-camp-chair got «สายแคมป์ต้องมี», which its board does not have. An English word (`Easy Grip`) is a pill that found no room and moved up: not judged. rc-8 (✋) has its own rule
+    in deliver_problems."""
+    board = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    if j.get("mode") != "presenter" or not board or os.environ.get("HEADLINE_OK"):
+        return []
+    import recipe
+    have = [*boardread.drawn(board), *boardread.voice(board), j.get("product") or "", order_title(j)]
+    flat = lambda t: re.sub(r"[\W_]+", "", str(t or "").replace("\\N", " ").lower())                 # noqa: E731
+    probs = [f"the board's headline «{h}» is not on the clip: `autogfx.py gfx … --headline \"{h}@T0-T1\"`; no free spot = another moment. "
+             "None at all: HEADLINE_OK=1, Fix is told in the delivery message" for h in undrawn_headlines(j, report, gfx)]
+    for h in gfx.get("headlines") or []:
+        t = flat(h.get("text")) if isinstance(h, dict) else ""
+        if t and THAI_RE.search(t) and not any(t in flat(x) or recipe.alike(h["text"], x) >= 0.8 for x in have):
+            probs.append(f"headline «{h['text']}» is not on the board Fix passed: draw the board's own words, or take it out of gfx.json and "
+                         "render again (HEADLINE_OK=1 only when Fix gave these words)")
+    return probs
+
+
 def deliver_problems(j, report, gfx, tags, acks=()):
     probs = []
     if j["status"] != "open":
@@ -5921,7 +6025,10 @@ def cmd_shots(j, spec_path):
     import shotbuild
     spec = shotbuild.load_spec(spec_path)
     n = len(j["shots"])
+    import footrule
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
+    if footrule.is_shoe(j.get("product")):                # "write `beside her cheek`" is the wrong order for a shoe: footrule has its own
+        probs = [p for p in probs if "at chest height" not in p]
     shape = ref_shape(j, shotbuild)
     card = (j.get("photo") or {}).get("verdict") in ("card", "painted")
     written = dict(spec)                          # a `ring` in the read outline is not a part IU has to pose
@@ -5948,13 +6055,14 @@ def cmd_shots(j, spec_path):
     if not os.environ.get("COUNT_OK"):
         import countcue
         probs += countcue.spec_problems(spec, [shot_seconds(s) for s in j["shots"]])
-    probs += outfit_problems(j, spec)
+    probs += outfit_problems(j, spec) + outfit_colour_problems(j, spec)
     can = j["mode"] == "presenter" and not os.environ.get("SPRAY_OK")
     if j["mode"] == "presenter":
         import recipe
         import sprayrule
         probs += recipe.walk_problems(_read(os.path.join(j["workdir"], "board.txt")), spec)
         probs += sprayrule.spec_problems(spec, j.get("product")) if can else []
+        probs += [] if os.environ.get(footrule.OVERRIDE) else footrule.spec_problems(spec, j.get("product"))
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     if "real_size" not in j:
@@ -6005,6 +6113,31 @@ CLOTHES_LINE_RE = re.compile(r"^\W*(?:Set|ฉาก|Presenter|พรีเซน
 # the product IS a garment: the word is not what the thing clips to, irons, dries or stores ("ไมค์หนีบปกเสื้อ" is a microphone)
 CLOTHES_PRODUCT_RE = re.compile(r"(?<!ปก)(?<!หนีบ)(?<!แขวน)(?<!รีด)(?<!ซัก)(?<!ตู้)(?<!พับ)(?<!เก็บ)(?<!อบ)(?<!ตาก)(?<!ราว)"
                                 r"(?:เสื้อ(?!ผ้า)|กางเกง|กระโปรง|เดรส|สูท|แจ็[คก]เก็ต|ฮู้ด|คาร์ดิแกน)|ชุด(?:นอน|เดรส|วอร์ม|กีฬา|ว่ายน้ำ)")
+
+
+# garments of the look line; a phrase = up to the next comma / "and" / "with", and the colour may stand after the noun ("a polo shirt in soft cream")
+GARMENT_RE = re.compile(r"\b(?:t-?shirts?|shirts?|tees?|tops?|blouses?|dress|robe|sweaters?|hoodie|jacket|cardigan|jeans|denim|trousers|pants|shorts|skirt|"
+                        r"suit|apron|polo|camisole|py?jamas?|overalls|vest|leggings|joggers|sweatpants|chinos)\b", re.I)
+WEAR_RE = re.compile(r"\b(?:wear(?:s|ing)|dressed in)\b([^.;\n]*)", re.I)
+COLOUR_RE = re.compile(r"\b(?:white|black|cream|ivory|beige|gr[ae]y|charcoal|navy|blue|red|pink|green|olive|khaki|brown|tan|yellow|orange|purple|lilac|lavender|"
+                       r"mint|teal|mustard|peach|coral|maroon|burgundy|turquoise|gold|silver|sage|camel|sand|oatmeal|mocha|nude|rose|dark|light|pastel|"
+                       r"earth[- ]tones?|denim|jeans)\b|-(?:white|blue|gr[ae]y|green|brown|pink)\b", re.I)
+
+
+def colourless(line):
+    """The garments of a look line that have no colour of their own."""
+    parts = [p for m in WEAR_RE.finditer(str(line or "")) for p in re.split(r",|\band\b|\bwith\b|\bover\b|\bunder\b", m.group(1))]
+    return [" ".join(p.split()) for p in parts if GARMENT_RE.search(p) and not COLOUR_RE.search(p)]
+
+
+def outfit_colour_problems(j, spec):
+    """Two shots, one outfit: a garment without a colour is drawn twice. air-mattress-pvc 2026-12-25: «comfortable lounge pants» came back cream in
+    shot 1 and grey-brown in shot 2."""
+    if j.get("mode") != "presenter" or len(spec.get("shots") or []) < 2 or os.environ.get("OUTFIT_OK"):
+        return []
+    bare = colourless(spec.get("presenter"))
+    return [f"`presenter`: no colour on {' / '.join(f'«{b}»' for b in bare)}. Every garment of a clip with 2+ shots carries its colour (`beige lounge "
+            "pants`), or Flow picks a new one per shot (air-mattress-pvc 12-25: cream, then grey-brown)"] if bare else []
 
 
 def outfit_problems(j, spec):
@@ -6862,6 +6995,7 @@ def cmd_deliver(j, a):
     probs += insert_problems(j, report)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
+    probs += headline_board_problems(j, report, gfx)
     probs += link_problems(j)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
@@ -6959,7 +7093,7 @@ def cmd_deliver(j, a):
     arm_close(j)
     first = (j.get("timing_earlier") or [None])[0]
     ask = needs_account(j)
-    info = report_info(report)
+    info = report_info(report) + [f"ℹ️ คลิปนี้ไม่มีหัวข้อ «{h}» ที่อยู่บนบอร์ด" for h in undrawn_headlines(j, report, gfx)]
     notify(f"ส่งงาน {j['job']} ครบแล้วค่ะ\n{timeline_text(j['timing'])}\n"
            + (f"(รอบแรก {timeline_text(first).removeprefix('⏱ ')})\n" if first else "")
            + "".join(f"{x}\n" for x in info)
@@ -7331,6 +7465,7 @@ def main(argv=None):
                 squat_board_check(j, a.model or (j.get("order") or {}).get("model"))
                 board_hands_check(j)
                 lift_board_check(j)
+                words_board_check(j)
                 hook_board_check(j, a.hook_id)
                 recipe_board_check(j, a.recipe)
                 lite_board_check(j, a.model)
@@ -7373,6 +7508,7 @@ def main(argv=None):
             squat_board_check(j, a.model or (j.get("order") or {}).get("model"))
             board_hands_check(j)
             lift_board_check(j)
+            words_board_check(j)
             hook_board_check(j, a.hook_id)
             recipe_board_check(j, a.recipe)
             lite_board_check(j, a.model)

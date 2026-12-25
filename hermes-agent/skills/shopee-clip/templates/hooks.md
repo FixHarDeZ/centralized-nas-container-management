@@ -238,8 +238,8 @@ Pick with the script instead of by hand:
 - Record stats only with `perf.py add` when Fix supplies numbers; never edit old clip-log rows.
 
 ## Soft CTA — RETIRED 2026-12-04
-Fix: no clip ends on "ลิงก์อยู่ใต้คลิป" any more (`cta-1..3` deleted). End on a selling point or a short closer
-("ของมันต้องมี!"); `clipjob.py` refuses a link line (house-rules → No link CTA).
+Fix: no clip ends on "ลิงก์อยู่ใต้คลิป" any more (`cta-1..3` deleted). End on a selling point; a short closer
+("ของมันต้องมี!") at most once in 10 clips (`repeatrule.py` refuses the next); `clipjob.py` refuses a link line (house-rules → No link CTA).
 
 ## Post hook — the 🪝 copy button (Fix 2026-11-26)
 Fix: "อยากได้ปุ่ม copy คำ hook ของคลิปเพิ่มอีกปุ่ม เป็นคำ hook ใหม่ที่ไม่ใช้คำซ้ำเดิมๆ". `clipjob.py deliver --post-hook
