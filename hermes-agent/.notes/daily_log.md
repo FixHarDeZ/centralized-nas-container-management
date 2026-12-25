@@ -5433,3 +5433,5 @@ Not looked at frame by frame: next review.
 shape reads, IU's move after the next 🔢 tap, a wrong letter-wall refusal.
 **LIVE 12-25 09:45:** synced `8315b09`, 0 open jobs, sync tests 1575 passed / 11 skipped; live skills = repo, live SKILL.md 15,357 B. Checked with the live
 modules: claim and headline-time rules answer as in the replay, the letter wall is found in 16 of 174 prompt files on disk (11 jobs).
+**Session closed 12-25 (Fix: «จบงาน»).** Everything pushed and live, NAS scratch removed. Open: subs still cover the product on close-up openings (only a wider opening
+shot solves it, Fix has not decided); wd-passport-2tb not looked at frame by frame. Next = `/hermes-clip-review` with the Watch items above.
