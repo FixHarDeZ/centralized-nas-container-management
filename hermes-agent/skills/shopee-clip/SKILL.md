@@ -76,12 +76,12 @@ on a face.
    More refs: `<workdir>/ref2.jpg …`.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
-   🧑/✋: `clipjob.py pick-recipe <job>` (story, camera, cut: `templates/storyboard.md` → Recipe).
+   🧑/✋: `clipjob.py pick-recipe <job>` (story, camera, cut: `storyboard.md` → Recipe).
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing; "don't ask me" never waives it): `clipjob.py board <job> --check` (fix what it
    refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone
-   (`S/send_status.py`) → `--check` again **with the same `--recipe`** (a bare re-check refuses `no recipe`) → ONE `clarify` = `approval_question` verbatim
-   (`command-gotchas.md` → Board order, Order sequence).
+   (`S/send_status.py`) → `--check` again with the same `--recipe` → ONE `clarify` = `approval_question` verbatim
+   (`command-gotchas.md` → Board order).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** name it
      BEFORE the board; a swap = a new job (`<job>-2`) + board; Flow refused the face: `face-refused`. `new` refuses others without
