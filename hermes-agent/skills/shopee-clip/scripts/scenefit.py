@@ -9,8 +9,8 @@
 A kind fits when (1) what sells it works where no camera sees it, (2) it can be drawn neutral from what listings say, and (3) listings of the
 kind print a number to count up. Points = different products + different days they came on (eight PC sets in two days are one batch) +
 titles that print the number: "drawable, and it comes back", NOT that a 3D insert sells more, nobody has measured that. A title no rule knows is `unknown` and listed, never counted as unfit: the
-review adds a row for it. 0 AI calls. It advises only: no board waits for a scene, a new scene is built on Fix's word
-(references/insert3d-new-scene.md).
+review adds a row for it. 0 AI calls. It advises only: `clipjob` puts its
+verdict under the 🏁 ปิดงาน message of every clip (close_advice), a new scene is built on Fix's word (references/insert3d-new-scene.md).
 """
 import argparse
 import datetime
@@ -25,9 +25,7 @@ sys.path.insert(0, HERE)
 import insert3d  # noqa: E402
 
 RECENT_DAYS = 14
-TELL_FROM = 3                         # different products of a kind before the board mentions it: a one-off is not worth a scene
-TELL_EVERY = 7                        # days: the same kind is mentioned once, not on every board
-MARK = "💡 3D"                         # never 🧊: on a board that is a promise (insert3d.BOARD_RE), and without a scene a refusal
+WORTH_FROM = 3                        # different products of a kind before a scene is worth building: a one-off is not
 
 
 def R(p):
@@ -80,7 +78,7 @@ KINDS = [dict(zip(("key", "th", "want", "never", "inside", "number", "num_re", "
 )]
 
 # Not for 3D, with the reason. FIRST: a noun that turns the machine in the title into an accessory. LAST: what is left when no kind fits.
-SKIN = "จุดขายอยู่ที่หน้าตา กล้องถ่ายเห็นหมดแล้ว"
+SKIN = "จุดขายอยู่ข้างนอก กล้องถ่ายเห็นหมดแล้ว"
 NOT_FIRST = [
     (R(r"\((?:GAME|R[123][/)]|ASIA)|nintendo\s*switch\s+(?!2\s*pro)|switch-2|sw-?2:|(?:sw-?2|switch|ps5|ps4)\b.*(?:game|edition|r[123]/|pre-?order)|^(?:ลองดู\s*)?(?:ps5|switch)\b.*(?:asia|eng)"),
      "เกม: มีคลิปเกมเพลย์แล้ว"),
@@ -214,24 +212,26 @@ def text(res, days=RECENT_DAYS, top=5):
     return "\n".join([*out, "ทำฉากครั้งเดียว ใช้ได้กับทุกคลิปชนิดนั้น · อันดับ = เจอบ่อยและวาดได้ ยังไม่มีตัวเลขว่าช่วยยอดขาย"])
 
 
-# ---------------------------------------------------------------- one line on the board
-def board_hint(j, now=None):
-    """board --check of a product without a scene: {"line", ...} when its kind keeps coming back and Fix has not read it this week, else None."""
+# ---------------------------------------------------------------- the last word of every clip
+def close_advice(j, now=None):
+    """Fix 2026-12-25 «ช่วยเช็คให้หลังจบงานแต่ละคลิป แบบแนะนำทิ้งท้ายว่าควรทำ 3d ไหม»: the line under 🏁 ปิดงาน. "" for a 🎬 clip whose product has
+    nothing to do with 3D (games)."""
     import clipjob as cj
     v = verdict(cj.order_title(j), j.get("product") or "")
-    if v["fit"] != "fits":
-        return None
-    now = now or datetime.datetime.now().astimezone()
-    jobs = jobs_so_far()
-    week = (now - datetime.timedelta(days=TELL_EVERY)).isoformat()
-    if any((o.get("scene3d_told") or {}).get("kind") == v["kind"] and o["scene3d_told"]["at"] >= week for o in jobs if o["job"] != j["job"]):
-        return None
-    names = titles(jobs)
-    n = next((r["products"] for r in survey(jobs, names, now)["kinds"] if r["kind"] == v["kind"]), 0)
-    if n < TELL_FROM:
-        return None
-    return {"kind": v["kind"], "line": f"{MARK}: {v['th']} เหมาะทำฉากข้างใน ({v['inside']}) แต่ยังไม่มีฉาก · ทำมาแล้ว {n} ตัว · อยากได้ไว้ใช้คลิปหน้า สั่งไอยูหลังจบงานนี้ได้",
-            "do": "paste `line` under ✂️ ตัดต่อ and go on: this clip gets no 3D and waits for nothing"}
+    flow = j.get("mode") in cj.FLOW_MODES
+    if v["fit"] == "scene":
+        used = bool((cj.read_dict(os.path.join(j.get("workdir") or "", "report.json")) or {}).get("insert3d"))
+        return "🧊 3D: คลิปนี้ใส่แล้ว" if used else "🧊 3D: สินค้าชนิดนี้มีฉากพร้อมใช้ แต่คลิปนี้ไม่ได้ใส่" + (" · ทำสินค้านี้อีกใส่ได้เลย" if flow else "")
+    if v["fit"] == "fits":
+        jobs = jobs_so_far()
+        n = max(1, next((r["products"] for r in survey(jobs, titles(jobs), now)["kinds"] if r["kind"] == v["kind"]), 0))
+        if n < WORTH_FROM:
+            return f"🧊 3D: เหมาะ แต่ยังไม่ต้องทำฉาก · {v['th']} เพิ่งเคยทำ {n} ตัว"
+        return (f"🧊 3D: ควรทำฉากเก็บไว้ · {v['th']} ทำมาแล้ว {n} ตัว ยังไม่มีฉาก\nจะเห็น: {v['inside']}"
+                + (f"\n⚠️ {v['care']}" if v.get("care") else "") + f"\nอยากได้ พิมพ์ว่า \"ทำฉาก 3D {re.split(r' [(/]', v['th'])[0]}\"")
+    if not flow:
+        return ""
+    return f"🧊 3D: ไม่ต้องทำ · {v['why']}" if v["fit"] == "no" else "🧊 3D: ระบบยังไม่รู้จักสินค้าชนิดนี้ จะดูให้ตอนตรวจงาน"
 
 
 def main(argv=None):

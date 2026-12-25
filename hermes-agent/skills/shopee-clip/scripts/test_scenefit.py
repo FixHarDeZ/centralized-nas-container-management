@@ -91,47 +91,46 @@ def test_titles_in_one_pass_are_the_titles_of_the_board_gate(tmp_path, monkeypat
     assert sf.titles([]) == {}
 
 
-BOARD = ("🎬 Storyboard: Drill · 6 วิ\n🎨 สูตร: จ่อ ถอย ดัน แล้วตัดฉับ (rc-8)\n1. [H 6 วิ] สองมือจับสว่านจ่อเต็มจอ → กล้องถอยเร็ว → กล้องดันเร็ว — พากย์: \"เจาะผนังทีไรเมื่อยมือ\" — "
-         "มือ: ซ้าย ถือตัวเครื่อง / ขวา จับด้าม · สินค้า อยู่ในมือจนจบ — กราฟิก: pill \"21V\" — กล้อง: ถอยเร็ว → ดันเร็ว\n✂️ ตัดต่อ: ตัดฉับ @6\n")
+def close(tmp_path, monkeypatch, title, mode="hands", others=(), report=None):
+    """The 🏁 message Fix gets for this product."""
+    d = tmp_path / "jobs"; d.mkdir(exist_ok=True)
+    monkeypatch.setattr(cj, "DIR", str(d)); monkeypatch.setattr(cj, "HERMES_DB", str(tmp_path / "none.db"))
+    said = []
+    monkeypatch.setattr(cj, "notify", lambda text, keyboard=None: said.append(text) or True)
+    wd = tmp_path / "w"; wd.mkdir(exist_ok=True)
+    if report is not None:
+        (wd / "report.json").write_text(json.dumps(report), encoding="utf-8")
+    base = {"shots": [], "events": [], "production": "auto", "delivery": {"at": cj.iso()}, "updated": cj.iso()}
+    for j in (*others, {**job("me", "12-25", title, mode), "workdir": str(wd)}):
+        (d / f"{j['job']}.json").write_text(json.dumps({**base, **j}), encoding="utf-8")
+    assert cj.main(["close", "me"]) == 0
+    assert len(said) == 1 and said[0].startswith("🏁 ปิดงาน me") and cj.load("me")["close"]["state"] == "closed"
+    return said[0]
 
 
-def test_board_check_offers_the_line_once_a_week_and_never_stops_a_board(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setattr(cj, "HERMES_DB", str(tmp_path / "none.db"))
-    for gate in ("recipe_board_check", "hook_board_check"):
-        monkeypatch.setattr(cj, gate, lambda *a, **k: None)
-    (tmp_path / "jobs").mkdir()
-    today = cj.iso()
-    for j in drills(2):
-        (tmp_path / "jobs" / f"{j['job']}.json").write_text(json.dumps({**j, "created": today}), encoding="utf-8")
-
-    def new(name):
-        wd = tmp_path / name; wd.mkdir()
-        assert cj.main(["intake", name, "--product", f"สว่านไร้สาย {name} 21V", "--mode", "hands", "--workdir", str(wd)]) == 0
-        (wd / "board.txt").write_text(BOARD, encoding="utf-8")
-        return wd / "board.txt"
-
-    def check(name):
-        capsys.readouterr()
-        assert cj.main(["board", name, "--check"]) == 0, capsys.readouterr().err
-        return json.loads(capsys.readouterr().out)
-
-    board = new("drillq")
-    line = check("drillq")["scene3d_hint"]["line"]
-    assert line.startswith(sf.MARK) and "🧊" not in line and "3 ตัว" in line
-    board.write_text(BOARD + line + "\n", encoding="utf-8")
-    assert "scene3d_hint" not in check("drillq") and cj.load("drillq")["scene3d_told"]["kind"] == "tool"
-    assert cj.insert_problems(cj.load("drillq"), {}) == []                              # deliver: no promise was made
-    new("drillz")
-    assert "scene3d_hint" not in check("drillz")                                        # told this week
-    j = cj.load("drillq"); j["scene3d_told"]["at"] = "2026-01-01T00:00:00+07:00"; cj.save(j)
-    assert "4 ตัว" in check("drillz")["scene3d_hint"]["line"]
-
-    monkeypatch.setattr(sf, "jobs_so_far", lambda: 1 / 0)
-    assert "scene3d_hint" not in check("drillz")                                        # a broken hint is no broken board
+def test_every_clip_ends_with_a_word_on_3d(tmp_path, monkeypatch):
+    say = lambda title, **k: close(tmp_path, monkeypatch, title, **k)          # noqa: E731
+    worth = say("สว่านไร้สาย ME 21V", others=drills(2))
+    assert "ควรทำฉากเก็บไว้" in worth and "ทำมาแล้ว 3 ตัว" in worth and worth.endswith('พิมพ์ว่า "ทำฉาก 3D เครื่องมือช่างไร้สาย"')
+    assert "ยังไม่ต้องทำฉาก · เครื่องโกนหนวดไฟฟ้า เพิ่งเคยทำ 1 ตัว" in say("AirNub Mini Electric Shaver")
+    assert "ไม่ต้องทำ · " + sf.SKIN in say("เสื้อยืด Oversize 100% Heavy Cotton")
+    assert "ยังไม่รู้จัก" in say("พวงกุญแจ Clicker AI")
+    psu = "CORSAIR POWER SUPPLY 750W CX750"
+    assert "มีฉากพร้อมใช้ แต่คลิปนี้ไม่ได้ใส่" in say(psu) and say(psu, report={"insert3d": {"start": 3}}).endswith("🧊 3D: คลิปนี้ใส่แล้ว")
 
 
-def test_a_one_off_kind_is_not_mentioned(tmp_path, monkeypatch):
-    monkeypatch.setattr(cj, "DIR", str(tmp_path)); monkeypatch.setattr(cj, "HERMES_DB", str(tmp_path / "none.db"))
-    for j in drills(2):
-        (tmp_path / f"{j['job']}.json").write_text(json.dumps(j), encoding="utf-8")
-    assert sf.board_hint(drills(1)[0], NOW) is None
+def test_a_game_clip_hears_nothing_of_3d(tmp_path, monkeypatch):
+    assert "3D" not in close(tmp_path, monkeypatch, "Resident Evil Requiem Anniversary Edition (PS5)", mode="gameplay")
+    assert "3D" not in close(tmp_path, monkeypatch, "PS5 GUNDAM ROGUE ORBIT (R3/ASIA) (GAME) (ENG)", mode="gameplay")
+    assert "มีฉากพร้อมใช้" in close(tmp_path, monkeypatch, "CORSAIR POWER SUPPLY 750W CX750", mode="gameplay")
+
+
+def test_broken_advice_still_closes_the_job(tmp_path, monkeypatch):
+    monkeypatch.setattr(sf, "verdict", lambda *a: 1 / 0)
+    assert "3D" not in close(tmp_path, monkeypatch, "สว่านไร้สาย ME 21V")
+
+
+def test_a_watch_says_what_may_not_be_shown(tmp_path, monkeypatch):
+    watches = [job(f"w{'ab'[i]}", "12-20", f"HUAWEI WATCH {'AB'[i]}") for i in range(2)]
+    assert "⚠️ ห้ามโชว์ค่าวัดสุขภาพ" in (said := close(tmp_path, monkeypatch, "HUAWEI Watch D3 (Mocha)", others=watches))
+    assert said.endswith('"ทำฉาก 3D สมาร์ทวอทช์"')

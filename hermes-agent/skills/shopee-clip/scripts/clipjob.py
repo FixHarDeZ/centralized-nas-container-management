@@ -4085,7 +4085,18 @@ def close_text(j):
     how = "อัตโนมัติ (ไม่ได้กดใน 5 นาที)" if c["by"].startswith("auto") else "ตามที่กด"
     kept = (j.get("delivery") or {}).get("kept")
     return (f"🏁 ปิดงาน {j['job']} แล้วค่ะ · {how}\nลบไฟล์ชั่วคราว {len(c['removed'])} ไฟล์ ({c['freed_mb']} MB)"
-            + (f"\nคลิป + ปกเก็บไว้ที่ clips/finals {KEEP_DAYS} วัน" if isinstance(kept, list) else ""))
+            + (f"\nคลิป + ปกเก็บไว้ที่ clips/finals {KEEP_DAYS} วัน" if isinstance(kept, list) else "") + scene_advice(j))
+
+
+def scene_advice(j):
+    """The last word of every clip: is a 3D scene worth it for this product (scenefit.py). Whatever goes wrong here, the job closes."""
+    try:
+        import scenefit
+        line = scenefit.close_advice(j)
+        return f"\n\n{line}" if line else ""
+    except Exception as e:  # noqa: BLE001
+        print(f"(3D advice skipped: {e})", file=sys.stderr)
+        return ""
 
 
 def spawn_closer(j):
@@ -4463,24 +4474,6 @@ def insert_board_check(j):
                       f"`insert3d.py offer {j.get('job')} --fact {n}=<number>` gives the 🧊 line (references/insert3d.md). Not there = Fix decides, "
                       f"add this line under ✂️ ตัดต่อ and go on, the board does not wait for it: {o['ask_line']}")
     return o
-
-
-def scene_hint(j):
-    """board --check: a kind of product that keeps coming back and has no 3D scene yet is worth one line to Fix (scenefit.py). Advice: whatever
-    goes wrong here, the board goes on. The line on board.txt = he has been told, the kind rests for a week."""
-    if j.get("mode") not in FLOW_MODES:
-        return None
-    try:
-        import scenefit
-        if scenefit.MARK in _read(os.path.join(j["workdir"], "board.txt")):
-            kind = scenefit.verdict(order_title(j), j.get("product") or "").get("kind")
-            if kind:
-                j["scene3d_told"] = {"kind": kind, "at": iso()}
-            return None
-        return scenefit.board_hint(j)
-    except Exception as e:  # noqa: BLE001
-        print(f"(3D hint skipped: {e})", file=sys.stderr)
-        return None
 
 
 def insert_problems(j, report):
@@ -7282,8 +7275,6 @@ def main(argv=None):
                 if a.mode:
                     log(j, f"mode={a.mode} (board check)"); save(j)
                 res = {"job": a.job, "mode": j["mode"], "board_ok": True, **({"vo": vo} if vo else {}), **({"insert3d": ins3} if ins3 else {})}
-                if not ins3 and (hint := scene_hint(j)):
-                    res["scene3d_hint"] = hint
                 if j["mode"] in FLOW_MODES:
                     res["credits_line"] = credits_line()
                     res["model_advice"] = model_advice(j)

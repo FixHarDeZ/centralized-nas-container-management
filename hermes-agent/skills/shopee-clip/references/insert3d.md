@@ -22,8 +22,9 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 `scripts/scenefit.py` knows the kinds that could have a scene (what works inside, which number counts up, the nearest scene) and why the rest do not.
 - `scenefit.py job JOB` = the verdict for one product; `scenefit.py survey` = all clips so far, kinds ranked, `text` for Fix as it is. He asks
   «งานไหนเหมาะทำ 3D» / «ควรเตรียมฉากอะไร» = `survey`, no own list.
-- `board --check` prints `scene3d_hint` when the kind has been made 3 times or more and he has not read it this week: paste its `line` (💡 3D, never 🧊)
-  under ✂️ ตัดต่อ and go on. This clip gets no 3D and waits for nothing. Fix orders the scene = `insert3d-new-scene.md`, after this job.
+- **Every clip ends with the verdict:** the 🏁 ปิดงาน message carries it (`clipjob.close_text` → `scenefit.close_advice`, sent by the script, tap or timer):
+  worth a scene (3 products or more) / fits, too rare yet / not for 3D and why / not known. Say nothing of your own about it, and nothing on the board.
+- He answers «ทำฉาก 3D <ชนิด>» = his order for that scene: `insert3d-new-scene.md`, with the steps, number and nearest scene of that row in `survey`.
 - `unknown` = no rule knows the title: say so, never "not suitable". The review adds the row.
 
 ## Order of work

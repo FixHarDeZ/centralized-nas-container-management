@@ -17,7 +17,7 @@ metadata:
 - **Source of truth is the repo** (`hermes-agent/skills/`); a change, or a style clip Fix sends:
   `references/reference-clip-and-skill-change.md`. Runtime data: `/opt/data/clips/` (workdirs in `work/<job>`).
 - **A missed gate is fixed in code (`clipjob.py` + a test), not a paragraph here**.
-- Next 3D scene: `S/scenefit.py survey`, send `text`.
+- «ทำฉาก 3D»: `references/insert3d.md`.
 - File names are unique across the 3 clip skills (not here = flow-driver/gameplay-clips).
 
 ## Hard rules (every mode)

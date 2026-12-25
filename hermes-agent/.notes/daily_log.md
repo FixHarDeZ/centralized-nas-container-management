@@ -5446,15 +5446,17 @@ that would suit one and had none was passed over in silence, and the next scene 
   kind leaves the list the day its scene is built.
 - **Rank** = different products + different days they came on + titles that print the number. Days, because 8 PC sets came in one batch of two days. It says "drawable and it
   comes back", not that 3D sells: nothing measures that yet.
-- **Board:** `board --check` prints `scene3d_hint` for a kind made 3 times or more, once a week per kind (`scene3d_told` on the job). The line starts with 💡 3D, not 🧊 (a
-  🧊 line without a scene is refused, with one it is a promise). Advice only: an error in it is printed and the board goes on.
+- **When Fix hears it:** first built as a line on the board, moved the same day on his word «อยากให้เป็นระบบที่ช่วยเช็คให้หลังจบงานแต่ละคลิป แบบแนะนำทิ้งท้ายว่าควรทำ 3d ไหมมากกว่า»:
+  the 🏁 ปิดงาน message of every clip ends with the verdict (`clipjob.close_text` → `scenefit.close_advice`; tap, 5-minute timer and late sweep all pass there). Worth a
+  scene = 3 products or more; else «ยังไม่ต้องทำ» / «ไม่ต้องทำ» + why / «ยังไม่รู้จัก»; a product with a scene says whether this clip has the insert. 🎬 clips of games
+  say nothing. He types «ทำฉาก 3D <ชนิด>» to order one. An error in it never stops the close. The board line is gone.
 - **Titles:** all listing titles in one pass over the messages: 2 s for 304 jobs (`order_title` job by job = 154 s), same title 304/304. `clipjob.title_in` is the shared cut.
 - **Replay on 304 product clips:** 35 have a scene, 185 not for 3D, 13 unknown clips (11 products), the rest fits. Every title read by eye; wrong groups found and fixed on the
   way: button cells as watches, an inverter as a fan, a camera and a milk frother as phones.
 - **Top of the list:** PC sets 8 products (2 days, none since 12-15), cordless tools 7 (5 days, last 12-19), fans 5, smart watches 6 (number in 1 of 6 titles),
   notebooks 6 (1 of 6). Against the hand survey of 12-24 (tools 8, PC sets 8, notebooks 5): the nail gun job was named as a wrench, and the mini PC is counted with the notebooks.
 - Router line `Next 3D scene`, `insert3d.md`, `insert3d-new-scene.md`, and a step in the clip review (add a row for each unknown).
-- **Tests:** `test_scenefit.py` 30, also on the NAS; Mac 379 + 189 + 476 + 538 pass. No scene built: Fix picks.
+- **Tests:** `test_scenefit.py` 32; Mac 379 + 189 + 476 + 540 pass; the closing line read on 13 real finished jobs (0.2-1.0 s each). No scene built: Fix picks.
 
-**Watch:** first `scene3d_hint` on a real board (pasted? once a week?), wrong kinds on new titles, whether Fix orders a scene from it.
+**Watch:** the line under the first real 🏁 messages (right kind? too much for every clip?), what IU does with «ทำฉาก 3D …», wrong kinds on new titles.
 - **Deploy:** pushed, NOT synced: seagate-firecuda-forge was open. Next: job status as its own step, then `make hermes-skills`.
