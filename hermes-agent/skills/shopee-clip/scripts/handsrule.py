@@ -16,7 +16,8 @@ checks it before credits or Fix's time are spent (clipjob.py pack / reserve):
 
 Rules: one `Beat N hands:` row per numbered action (1..N); each row names left, right and products; a hand
 that holds something does not also point / touch / stroke something else; a product said to be in a hand
-needs that hand holding; every product has a place (worn / in left / in right / in both / on <surface>);
+needs that hand holding; a left / right row speaks of its own hand only (never `both hands`); every product has a
+place (worn / in left / in right / in both / on <surface>);
 a product listed in one beat is listed in every later beat (nothing vanishes mid-clip). Stdlib only.
 
   handsrule.py shot1.txt        # exit 1 + the reasons, or "ok"
@@ -45,6 +46,9 @@ SURFACE = re.compile(r"\b(on|inside|in|into|under|against|hangs? on|hanging on|s
                      r"(the|a|an|its|her|his)?\s*\w+|บน|ใน|แขวน", re.I)
 AIR = re.compile(r"\bmid[- ]?air\b|\bfloat(s|ing)?\b|\bin the air\b|ลอย", re.I)
 NO_SIDE = re.compile(r"\bin (her|his|the|one|a) hand\b|\bin hand\b", re.I)
+# hanze-uv35 2026-12-25: `left = holding the cabinet's left side with both hands already up; right = holding the cabinet's right side` =
+# three hands, and Flow drew three. The only such row of 445.
+BOTH_IN_ROW = re.compile(r"\b(?:both|two)\s+hands\b|สองมือ|มือทั้งสอง", re.I)
 SELF = {"it", "its", "them", "their", "with"}     # "strokes it across her cheek", "points it at the car"
 ARTICLES = re.compile(r"\b(the|a|an|her|his|its|one)\b", re.I)
 
@@ -132,6 +136,9 @@ def problems(text):
             continue
         side = {"left": _side(f["left"]), "right": _side(f["right"])}
         for s in ("left", "right"):
+            if m := BOTH_IN_ROW.search(f[s]):
+                why.append(f"beat {n}: the {s} row says '{m.group(0)}' — with the other row that is three hands, and Flow draws three; the row "
+                           f"is the {s} hand alone ('{s} = holds the <product> by its {s} side')")
             g = _aimed_elsewhere(f[s]) if side[s] == "holds" else ""
             if g:
                 why.append(f"beat {n}: the {s} hand holds something AND {g} at something else — a busy hand "

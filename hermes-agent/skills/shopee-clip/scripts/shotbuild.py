@@ -240,6 +240,14 @@ def spec_problems(spec, mode, n_shots):
     return probs
 
 
+# the cut is made in post; in the prompt it contradicts "continues from the previous shot" and the start frame (hanze-uv35 2026-12-25)
+HARD_CUT_RE = re.compile(r"\bhard[- ]cut\b\s*(?:to\b)?\s*[:,.—–-]?\s*", re.I)
+
+
+def no_cut(action):
+    return re.sub(r"\s{2,}", " ", HARD_CUT_RE.sub("", action)).strip()
+
+
 def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     """-> the text of shot k (1-based) of n."""
     b = blocks or fixed_blocks()
@@ -267,7 +275,7 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
         head.append(ATTACHED[0].upper() + ATTACHED[1:] + ".")
     seq = ["Sequence of actions (do them IN ORDER — every numbered action must actually happen on camera"
            + ("; start from the attached start-frame image, the previous shot's last frame" if later else "") + "):"]
-    seq += [f"{i}. {a.strip()}" for i, a in enumerate(s["actions"], 1)]
+    seq += [f"{i}. {no_cut(a) if later else a.strip()}" for i, a in enumerate(s["actions"], 1)]
     hands = []
     if mode in ("presenter", "hands"):
         hands = [HANDS_HEADER_FAMILY if cast == "family" else HANDS_HEADER]

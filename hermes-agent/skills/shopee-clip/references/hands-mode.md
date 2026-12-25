@@ -12,13 +12,21 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 - **Shot 1:** (0-1.5 s) the product fills the frame from frame 1, both hands on its sides → (1.5-4 s) snappy pull-back,
   high angle, the hands set it down in a richly dressed set → (4-6 s) snappy push-in to the selling point, one finger
   beside it.
-- **Shot 2:** hard cut, same set, both hands already hold it, a small tilt. No turn to the back.
+- **Shot 2 (hand-sized product):** the cut is made in post, never written as `hard cut`. Same set, both hands already hold it, a small tilt.
+  No turn to the back.
+- **Shot 2 (big product: ≥45 cm, or countertop / waist-high / standing on the floor):** nobody can tilt it, and shot 2 starts from shot 1's last
+  frame. Its first `hands` row = shot 1's last row, word for word, and the first action says `the same two hands stay where they are: the left
+  still on …, the right still on …`. The camera does the move; one hand may slide / open / point in a later beat. `shots` checks it.
+  Why (12-25): rolling-cart-4tier ended shot 1 with a hand on the rim, shot 2 said `both hands already hold the top handles`; Flow kept the
+  hand on the rim and drew a new one on the handle, three hands for 2.8 of 4 s. Not yet proven on a render.
+- **A `left =` / `right =` row speaks of that one hand.** `left = … with both hands already up` + a right row = three hands, and Flow drew three
+  (hanze-uv35 12-25). Refused.
 - **The set is dressed for the product** (RGB desk + tools for PC parts, a full counter for kitchen things), never a bare
   table; another set and props than the last ✋ clip.
 - **Wide with hands is allowed in this pull-back only:** high angle, `both hands enter from the BOTTOM edge, only hands and
   forearms are visible`. `scan` still reads every tile for a person.
 - **In code since 12-23:** `board` wants the headline's words (`headline "<ไทย>"` on a shot line), a dressed set and one unlike the
-  last 3 ✋ boards; `shots` wants shot 2 to open with `both hands already hold …`; `deliver` wants the Thai headline in gfx.json.
+  last 3 ✋ boards; `shots` wants shot 2 to open as above; `deliver` wants the Thai headline in gfx.json.
 - Post: `product_build` cuts hard by itself (`xfade` 0.04). One big Thai headline in the voice gap (`autogfx gfx --headline`,
   then raise `size` in gfx.json as far as `--check` passes), pills one by one, stickers off the product.
 - VO: phrase 1 over the pull-back, phrase 2 so that it runs across the cut; `gap_after` ≤ ~1 s (1.6 s read as a hole).

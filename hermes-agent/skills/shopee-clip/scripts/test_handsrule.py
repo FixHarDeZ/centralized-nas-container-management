@@ -114,3 +114,11 @@ def test_in_her_hand_without_a_side_is_unplaced():
 Beat 1 hands: left = holds the bottle; right = free, points at it; products = bottle in her hand
 """
     assert any("which one" in w for w in handsrule.problems(text))
+
+
+def test_a_row_that_says_both_hands_makes_three():
+    """hanze-uv35 shot 2, 2026-12-25: Flow drew three hands."""
+    bad = HEAD + ("1. Both hands hold it.\nBeat 1 hands: left = holding the cabinet's left side with both hands already up at the first frame; "
+                  "right = holding the cabinet's right side; products = UV cabinet in both hands\n")
+    assert any("three hands" in w for w in handsrule.problems(bad))
+    assert handsrule.problems(bad.replace(" with both hands already up at the first frame", "")) == []

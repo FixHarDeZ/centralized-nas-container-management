@@ -5026,6 +5026,12 @@ def order_title(j):
     return j.get("product") or ""
 
 
+def search_words(j, given=None):
+    """What Fix types into Shopee to find more shops / similar things for the basket (searchword.py) -> str, "" = no message."""
+    import searchword
+    return " ".join((given or "").split())[:100] or searchword.keyword(j.get("product")) or searchword.keyword(order_title(j))
+
+
 def title_in(txt, key):
     """The title in his message `txt`, which holds the link with `key`."""
     lines = re.split(r"ในราคา|฿|https?://", txt[:txt.index(key)])[0].strip().splitlines()
@@ -5767,6 +5773,40 @@ def opus_look(sheet, refs):
         return {"error": type(e).__name__}
 
 
+def hand_count(j, k, raw):
+    """Opus 5.6 counts the hands in one frame per 0.5 s -> {"tiles", "over"} | {"error"} | None (a child is in it too, or no person). A note,
+    never a stop. IU's own frame read has BODY_Q's question and passed rolling-cart-4tier's three hands (12-25)."""
+    if j.get("mode") not in HANDS_MODES or j.get("cast"):
+        return None
+    try:
+        sheets = scan_sheets(raw, os.path.join(j["workdir"], f"shot{k}_hands"))
+        if not sheets:
+            return {"error": "no sheet"}
+        p = subprocess.run([sys.executable, OPUSREAD, "hands", *sheets], capture_output=True, text=True, timeout=100)
+        return json.loads(p.stdout.strip().splitlines()[-1])
+    except (OSError, subprocess.SubprocessError, ValueError, IndexError) as e:
+        return {"error": type(e).__name__}
+
+
+def spans(times, step=0.5):
+    """[0.0, 0.5, 2.0] -> "0-1, 2-2.5" (each time stands for the half second after it)."""
+    out = []
+    for t in sorted(times):
+        if out and t - out[-1][1] < 0.01:
+            out[-1][1] = t + step
+        else:
+            out.append([t, t + step])
+    return ", ".join(f"{a:g}-{b:g}" for a, b in out)
+
+
+def hands_gate(hc):
+    over = (hc or {}).get("over") or []
+    if not over:
+        return None
+    where = next((o["where"] for o in sorted(over, key=lambda o: -o["hands"]) if o.get("where")), "")
+    return {"ok": True, "warn": True, "note": f"เห็นมือเกิน 2 ข้าง วินาทีที่ {spans([o['s'] for o in over])}" + (f" ({where})" if where else "")}
+
+
 def pixel_summary(px):
     return {"verdict": (px or {}).get("verdict"), "flags": pixel_flags(px), **({"sheet": px["sheet"]} if
                                                                                 (px or {}).get("sheet") else {})}
@@ -5784,23 +5824,27 @@ def cmd_idcheck(j, k, raw):
     sheet, times = id_sheet(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_id.jpg"), info["dur"])
     if not sheet:
         raise Refused(f"ffmpeg made no identity sheet from {raw}")
-    with ThreadPoolExecutor(4) as ex:             # side by side: Hermes' terminal kills a command at 180 s
+    with ThreadPoolExecutor(5) as ex:             # side by side: Hermes' terminal kills a command at 180 s
         px = ex.submit(prod_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg"))
         parts = ex.submit(parts_check, raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_parts.jpg"))
         shape = ex.submit(shape_check, j, raw)
         look = ex.submit(opus_look, sheet, min(len(j["refs"]), 2))
+        count = ex.submit(hand_count, j, k, raw)
         px, parts, shape, look = pixel_summary(px.result()), parts.result(), shape.result(), look.result()
+        count = count.result()
     soft = toolshape.is_soft(j.get("product"))
     if soft and parts["verdict"] == "change":     # a fold reads as another part (ergolab-duvet 12-20): kept as a reading, asks nothing
         parts = {**parts, "verdict": "soft"}
     sig = file_sig(raw)
     if parts["verdict"] == "change" and sig not in j.setdefault("parts_flagged", []):
         j["parts_flagged"].append(sig)
-    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts, "look": look, **({"shape": shape} if shape else {})}
+    shot(j, k)["idcheck"] = {"sig": file_sig(raw), "sheet": sheet, "pixel": px, "parts": parts, "look": look, **({"shape": shape} if shape else {}),
+                             **({"hands": count} if count else {})}
     log(j, f"idcheck shot {k}" + (f" pixel: {'; '.join(px['flags'])}" if px["flags"] else "")
         + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}")
         + (f" shape: {'; '.join(shape['flags']) or shape['verdict']}" if shape else "")
-        + f" look: {look.get('error') or '; '.join([look['verdict'], *look['differences']])}")
+        + f" look: {look.get('error') or '; '.join([look['verdict'], *look['differences']])}"
+        + (f" hands: {count.get('error') or (hands_gate(count) or {}).get('note') or 'ok'}" if count else ""))
     q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES) + (seen := showrule.look_for({**j, "must_show": [
         r for r in j.get("must_show") or [] if r.get("shot") == k]}))
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
@@ -5827,8 +5871,11 @@ def cmd_idcheck(j, k, raw):
     if look.get("verdict") == "wrong":
         nxt += (f" — LOOK CHECK (Opus): {'; '.join(look['differences'])}. A note for Fix, `ready` puts it under the shot. By itself it is no "
                 "reason for drift or another gen")
-    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {}), "look": look, "ask_vision": q,
-            "next": nxt}
+    if over := hands_gate(count):
+        nxt += (f" — HAND COUNT (Opus): {over['note']}. Look at those seconds yourself; you see it too = --frame flag:limbs:<seconds>. `ready` tells "
+                "Fix either way: never say the shot passed everything")
+    return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {}), "look": look,
+            **({"hands": count} if count else {}), "ask_vision": q, "next": nxt}
 
 
 def parse_identity(arg):
@@ -5887,7 +5934,7 @@ def cmd_shots(j, spec_path):
                   for k, sh in enumerate(spec.get("shots") or [], 1) if not str(sh.get("camera") or "").strip()]
     if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
         import recipe
-        probs += recipe.standing_spec_problems(spec)
+        probs += recipe.standing_spec_problems(spec, j.get("real_size"))
     if not os.environ.get("COUNT_OK"):
         import countcue
         probs += countcue.spec_problems(spec, [shot_seconds(s) for s in j["shots"]])
@@ -6199,7 +6246,9 @@ def send_review(j, k):
     count = (gates.get("identity") or {}).get("kind") == "count"
     if count:
         lines += ["", "❌ จำนวนชิ้น/ช่องไม่ตรงสินค้าจริง — แก้ใน post ไม่ได้ ไอยูแนะนำ 🔁 gen ใหม่"]
-    lines += ["", "ผ่านทุกข้อ" if gates_passed(gates) else "⚠️ มีข้อไม่ผ่าน ไอยูแนะนำ gen ใหม่",
+    if gates.get("hands"):
+        lines += ["", "⚠️ คลิปนี้เห็นมือเกิน ดูวินาทีข้างบนก่อนกดผ่านนะคะ"]
+    lines += ["", ("ผ่านข้ออื่นครบ" if gates.get("hands") else "ผ่านทุกข้อ") if gates_passed(gates) else "⚠️ มีข้อไม่ผ่าน ไอยูแนะนำ gen ใหม่",
               "ผ่าน = ล็อกช็อตนี้ · gen ใหม่ = " + ("เสียเครดิต" if j["production"] == "auto" else "ฟิกทำใน Flow ใหม่")]
     if s.get("chain_stale"):
         lines += ["", f"⚠️ ช็อตนี้เริ่มจากเฟรมท้ายของช็อต {k - 1} ชุดเดิม (ช็อต {k - 1} กำลัง gen ใหม่) รอยต่ออาจไม่ต่อเนื่อง"]
@@ -6266,6 +6315,8 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
         gates["shape"] = shape
     if look := look_gate(j, k):
         gates["look"] = look
+    if over := hands_gate((shot(j, k).get("idcheck") or {}).get("hands")):
+        gates["hands"] = over
     mark_ready(j, k, file, gates)
     res = {"shot": k, "pass": gates_passed(gates), "file": os.path.abspath(file), "gates": gates}
     if not no_send:
@@ -6353,6 +6404,8 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
         px = prod_check(file, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg"))
         if px.get("verdict") == "change":
             gates["pixel"] = {"ok": True, "note": "; ".join(pixel_flags(px, thai=True)) + " — ดูก่อนโพสต์"}
+    if over := hands_gate(hand_count(j, k, file)):
+        gates["hands"] = {**over, "note": over["note"] + " — ดูก่อนโพสต์"}
     mark_ready(j, k, file, gates)
     decide(j, k, "approve")
     log(j, f"shot {k} approved: {FIX_REVIEWED}")
@@ -6562,6 +6615,8 @@ def send_mirror(job):
     if m.get("cover"):                              # Fix 2026-11-17: the cover goes to the Secretary chat too
         steps.append(("cover", via + [os.path.join(HERE, "send_photo.py"), m["cover"], "ปกคลิป", chat,
                                       m["label"] + "_cover_secretary"]))
+    if m.get("keyword"):
+        steps.append(("keyword", via + [os.path.join(HERE, "send_copy_buttons.py"), "--keyword", m["keyword"], chat, m["product"]]))
     sent = m.setdefault("sent", {})
     for name, cmd in steps:
         if sent.get(name) == "ok":
@@ -6847,6 +6902,9 @@ def cmd_deliver(j, a):
              ("copy_buttons", ["python3", os.path.join(HERE, "send_copy_buttons.py"), a.hashtags, j["link"], CHAT, j["product"],
                                a.post_hook.strip(), a.comment.strip()]),
              ("cover", ["python3", os.path.join(HERE, "send_photo.py"), a.cover, "ปกคลิป", CHAT, f"{label}_cover"])]
+    word = search_words(j, a.keyword)
+    if word:
+        steps.append(("keyword", ["python3", os.path.join(HERE, "send_copy_buttons.py"), "--keyword", word, CHAT, j["product"]]))
     for name, cmd in steps:
         if done.get(name) == "ok":
             continue
@@ -6887,7 +6945,7 @@ def cmd_deliver(j, a):
                                "cover": kept[1] if isinstance(kept, list) and len(kept) > 1 else a.cover,
                                "caption": a.caption[:1000], "hashtags": a.hashtags,
                                "link": j["link"], "product": j["product"], "label": label,
-                               "post_hook": a.post_hook.strip(), "comment": a.comment.strip()}
+                               "post_hook": a.post_hook.strip(), "comment": a.comment.strip(), **({"keyword": word} if word else {})}
     arm_close(j)
     first = (j.get("timing_earlier") or [None])[0]
     ask = needs_account(j)
@@ -7065,6 +7123,7 @@ def main(argv=None):
     for k in ("--final", "--hashtags", "--cover", "--caption"):
         s.add_argument(k, required=True)
     s.add_argument("--post-hook", default=""); s.add_argument("--comment", default="")
+    s.add_argument("--keyword", help="the Shopee search words sent with the clip; left out = made from the product name (searchword.py)")
     s.add_argument("--report"); s.add_argument("--style"); s.add_argument("--gfx"); s.add_argument("--hook-id"); s.add_argument("--category")
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s.add_argument("--identity", help="📝 Flow job with refs: match | drift:<what>@<s> from the post sheet read")

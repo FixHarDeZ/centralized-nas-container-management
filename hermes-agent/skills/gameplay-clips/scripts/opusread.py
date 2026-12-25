@@ -10,6 +10,10 @@ Usage:
     -> {"verdict": "same|minor|wrong", "differences": ["<Thai, short>", ...]}
   opusread.py subs <sheet.jpg> [<sheet.jpg> ...]    tiles labelled `#<n>`
     -> {"tiles": [{"n": 12, "text": "...", "kind": "sub|title|logo|hud|scene"}]}
+  opusread.py hands <scan sheet> [<scan sheet> ...]  clipjob.py scan_sheets: 10 unlabelled tiles a sheet, one per 0.5 s, one person at most
+    -> {"tiles": 12, "over": [{"s": 1.5, "hands": 3, "where": "<Thai, short>"}]}
+    Why (2026-12-25): a third hand in rolling-cart-4tier (2.8 of 4 s) and hanze-uv35 went to Fix as "ผ่านครบ". Replay over 98 ✋ / 🧑 shots:
+    4 flagged, all four true by eye (also fingertips at the frame edge in ergonoz-shaver-2 and screw-extractor-13pcs).
   Any failure (no login, no quota, timeout, no JSON) -> {"error": "..."}, exit 0: the caller goes on without it.
 
 Runs the `claude` CLI on Fix's Claude subscription (CLAUDE_CODE_OAUTH_TOKEN, which Hermes leaves in the terminal's environment on purpose).
@@ -47,6 +51,15 @@ ASK_SUBS = (
     "date, rating, legal or marketing line, \"logo\" = a studio / game / platform logo, \"hud\" = the game's own interface, \"scene\" = "
     "lettering that belongs to the world (a sign, a shirt). Do not guess at text in a texture. Answer JSON only: "
     "{\"tiles\": [{\"n\": 12, \"text\": \"...\", \"kind\": \"sub\"}]}, an empty list when there is none.")
+
+ASK_HANDS = (
+    "Frames of ONE AI-made product video in time order, left to right, then the next row: tile 1, 2, 3 ... At most one person is in it, so a "
+    "frame can show at most TWO hands. Look at every tile on its own and list each separate hand or forearm you can really see, also half "
+    "hidden behind the product, cut by the frame edge, small or blurred: where it is and which way its arm comes from. Then count them. Do "
+    "not count a reflection or a picture printed on the product. A black tile is empty: leave it out. When a tile has more than two, "
+    "\"extra\" = in plain Thai, at most 40 characters, where the hand that does not belong is. Answer JSON only: "
+    "{\"tiles\": [{\"n\": 1, \"hands\": [\"left edge, on the handle\", \"...\"], \"count\": 2, \"extra\": \"\"}]}")
+TILES_PER_SHEET, TILE_S = 10, 0.5
 
 
 def left_of(refs):
@@ -129,14 +142,33 @@ def subs(sheets, ask=ask):
     return {"tiles": tiles, **({"failed": failed} if failed else {})}
 
 
+def hands(sheets, ask=ask):
+    """Tiles with more than two hands -> {"tiles": read, "over": [{"s", "hands", "where"}]}. A sheet that cannot be read is an error: a
+    half-read shot must not look clean."""
+    with ThreadPoolExecutor(4) as ex:
+        got = list(ex.map(lambda s: ask(s, ASK_HANDS).get("tiles") or [], sheets))
+    over, read = [], 0
+    for i, tiles in enumerate(got):
+        for t in tiles:
+            if not isinstance(t, dict) or not str(t.get("n", "")).isdigit() or not str(t.get("count", "")).isdigit():
+                continue
+            read += 1
+            if int(t["count"]) > 2:
+                over.append({"s": (i * TILES_PER_SHEET + int(t["n"]) - 1) * TILE_S, "hands": int(t["count"]),
+                             "where": " ".join(str(t.get("extra") or "").split())[:60]})
+    if not read:
+        raise RuntimeError("no tile was read")
+    return {"tiles": read, "over": over}
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("what", choices=("product", "subs"))
+    ap.add_argument("what", choices=("product", "subs", "hands"))
     ap.add_argument("sheets", nargs="+")
     ap.add_argument("--refs", type=int, default=1)
     a = ap.parse_args(argv)
     try:
-        res = product(a.sheets[0], a.refs) if a.what == "product" else subs(a.sheets)
+        res = product(a.sheets[0], a.refs) if a.what == "product" else {"subs": subs, "hands": hands}[a.what](a.sheets)
     except Exception as e:                       # never a block
         res = {"error": f"{type(e).__name__}: {e}"[:200]}
     print(json.dumps(res, ensure_ascii=False))

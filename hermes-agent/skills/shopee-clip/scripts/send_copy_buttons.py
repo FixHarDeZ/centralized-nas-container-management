@@ -20,7 +20,11 @@ order (no hook / no comment = that row is skipped). It replaces his 12-12 order 
 Fix (2026-12-20): five fixed tags on every clip and a set close to 150 characters -> hashtags.py completes whatever is
 passed here too, so the close-out without a clip (no `deliver`) gets the same set.
 
+Fix (2026-12-25): "ตอนส่งคลิปมียิงข้อความ keyword สำหรับเอาไป search หาของเพิ่มเข้าตะกร้าให้ด้วย" -> its own message with one copy button
+(searchword.py makes the words). The four buttons above keep their order.
+
 Usage:
+  send_copy_buttons.py --keyword "<search words>" [chat_id] [product label]
   send_copy_buttons.py "<hashtags>" "<basket link>" [chat_id] [product label] [post hook] [comment]
 Exit 0 only when Telegram answers ok:true with a message_id and every button is echoed back.
 copy_text is limited to 256 chars; hashtags are capped at 150 by house rule anyway.
@@ -54,9 +58,22 @@ def build(tags, link, chat, label="", hook="", comment=""):
     return body, [c for _, c in rows]
 
 
+def build_keyword(words, chat, label=""):
+    words = " ".join((words or "").split())
+    if not words or len(words) > 256:
+        raise ValueError("keyword: 1-256 characters")
+    return ({"chat_id": chat, "text": (f"📋 {label}\n\n" if label else "") + f"🔎 คำค้นหาของเพิ่มเข้าตะกร้า:\n{words}",
+             "reply_markup": {"inline_keyboard": [[{"text": "🔎 Copy คำค้น", "copy_text": {"text": words}}]]}}, [words])
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
+    if sys.argv[1] == "--keyword":
+        try:
+            return send(*build_keyword(sys.argv[2], *(sys.argv[3:5] or ["8663614341"])))
+        except ValueError as e:
+            sys.exit(str(e))
     chat = sys.argv[3] if len(sys.argv) > 3 else "8663614341"
     label = sys.argv[4] if len(sys.argv) > 4 else ""
     hook = sys.argv[5] if len(sys.argv) > 5 else ""
@@ -65,6 +82,10 @@ def main():
         body, want = build(hashtags.complete(sys.argv[1]), sys.argv[2], chat, label, hook, comment)
     except ValueError as e:
         sys.exit(str(e))
+    return send(body, want)
+
+
+def send(body, want):
     req = urllib.request.Request(f"https://api.telegram.org/bot{sc.read_token()}/sendMessage",
                                  data=json.dumps(body).encode(), headers={"Content-Type": "application/json"})
     try:

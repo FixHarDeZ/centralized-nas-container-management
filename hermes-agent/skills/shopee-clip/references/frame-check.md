@@ -33,6 +33,10 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   subscription, ~5 s) and asks what a buyer would notice after opening the parcel. `ready` puts it under the shot as `look`: ⚠️ with two
   differences (`wrong`), ℹ️ with one (`minor`). It is a note for Fix's ✅ / 🔁. By itself it is no reason for `drift`, for another gen or
   for a question to him: he took many such shots as they were. `look: {"error"}` (quota, timeout) = go on without it, never retry by hand.
+- **Hand count (2026-12-25, Fix «เหมือนมีมือมาเกิน 2 รอบละ»): `idcheck` also has Opus count the hands in one frame per 0.5 s** (✋ / 🧑, no child;
+  ~10 s, 📝 files too). More than two = `HAND COUNT` in `next` and ⚠️ `hands` with the seconds on Fix's review. Look at those seconds yourself; you
+  see it too = `--frame flag:limbs:<seconds>`. Never tell him the shot passed everything under that line. IU's own read passed three hands
+  lasting 2.8 s (rolling-cart-4tier). `hands: {"error"}` = not counted, no retry by hand.
 - **ℹ️ on the review = not measured:** `parts` could not read the shot, or the product is cloth (folds read as parts, a folded duvet as a
   wrong size). Look at that point yourself before `ready`.
 - **Parts check (2026-12-13; `idcheck` takes ~1 min, run it with `timeout 180`): `idcheck` also runs `scripts/partcheck.py`.** Flow drew

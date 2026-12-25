@@ -56,3 +56,11 @@ def test_main_completes_the_tags(monkeypatch):
     monkeypatch.setattr(scb.sys, "argv", ["x", "#REMAX #PowerBank", LINK])
     assert scb.main() == 1
     assert "#ShopeeVideo #HappyNewYear #ของดีบอกต่อ #ของมันต้องมี" in sent["text"]
+
+
+def test_the_search_words_are_their_own_message_with_one_button():
+    body, want = scb.build_keyword(" WD 2 TB  EXT HDD ", "1", "WD")
+    assert want == ["WD 2 TB EXT HDD"] and body["text"].endswith("WD 2 TB EXT HDD") and body["text"].startswith("📋 WD")
+    assert body["reply_markup"]["inline_keyboard"] == [[{"text": "🔎 Copy คำค้น", "copy_text": {"text": "WD 2 TB EXT HDD"}}]]
+    with pytest.raises(ValueError):
+        scb.build_keyword("  ", "1")

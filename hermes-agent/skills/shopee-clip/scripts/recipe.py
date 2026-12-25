@@ -75,7 +75,8 @@ RECIPES = {
     # Fix 2026-12-23, on corsair-cx750-hands (built after a clip he sent): «ชอบครับ บันทึกได้เลย» = the standing ✋ recipe
     "rc-8": {"th": "จ่อ ถอย ดัน แล้วตัดฉับ", "modes": ("hands",), "default": True,
              "beats": "2 ช็อต (10 วิ = 6+4): ช็อต 1 สินค้าจ่อเต็มจอตั้งแต่เฟรมแรก → ถอยเร็วเห็นฉากแต่งเต็มตามธีมสินค้า วางลง → "
-                      "ดันเร็วเข้าจุดขาย · ช็อต 2 ตัดฉับ ฉากเดิม สองมือถือเอียงโชว์เล็กน้อย",
+                      "ดันเร็วเข้าจุดขาย · ช็อต 2 ตัดฉับ ฉากเดิม สองมือถือเอียงโชว์เล็กน้อย "
+                      "(ของใหญ่/ตั้งพื้น: ไม่ยกไม่เอียง มือค้างที่เดิมจากท้ายช็อต 1 กล้องดันเข้าแทน)",
              "camera": "ช็อต 1: ถอยเร็ว → ดันเร็ว · ช็อต 2: ดันเร็ว",
              "cut": "ตัดฉับเข้าช็อต 2 · ข้อความไทยตัวใหญ่ · pill จุดขายทีละอัน"},
 }
@@ -189,11 +190,46 @@ def standing_board_problems(text, sets=()):
     return probs
 
 
-def standing_spec_problems(spec):
-    """rc-8 shots.json: a dressed set, and shot 2 opens with the product already in both hands (the hard cut's other half)."""
+# Too big to be picked up and tilted by its sides. rolling-cart-4tier (103 cm) and hanze-uv35 (a countertop cabinet) 2026-12-25: shot 2
+# starts from shot 1's last frame, the hand in that frame stayed where it was and Flow drew a new one on the far grip = three hands. The
+# five hand-sized ✋ jobs with the same change of hands between the shots stayed clean.
+BIG_CM = 45
+BIG_RE = re.compile(r"\b(?:counter-?top[- ]sized|(?:ankle|knee|thigh|hip|waist|chest|shoulder|head)[- ]high|floor[- ]standing|"
+                    r"(?:standing|stands)\s+(?:\w+\s+)?on\s+(?:the|all)\s+(?:\w+\s+){0,2}(?:floor|wheels|grass|ground)|outstretched\s+(?:fore)?arms)\b", re.I)
+MOVED_RE = re.compile(r"\bboth\s+hands\b[^.;]*?\b((?:tilt|lift|rais|pick)(?:s|es|ed|ing|e)?)\b", re.I)      # one hand may tilt a handle
+
+
+def is_big(spec, real_size=None):
+    return ((real_size or {}).get("max_cm") or 0) >= BIG_CM or bool(BIG_RE.search(str(spec.get("size") or "")))
+
+
+def _row(shot, i):
+    rows = (shot or {}).get("hands") or [""]
+    return " ".join(str(rows[i]).split())
+
+
+def big_problems(shots):
+    """rc-8 with a big product: shot 2 goes on with the hands where shot 1 left them, and the product stays standing."""
+    if len(shots) < 2:
+        return []
+    probs, last, first = [], _row(shots[0], -1), _row(shots[1], 0)
+    if last.lower() != first.lower():
+        probs.append(f"a big product: shot 2 starts from shot 1's last frame, so its first hands row is shot 1's last one, word for word: `{last}`, "
+                     "and its first action says the same (`the same two hands stay where they are: the left still on …, the right still on …`). "
+                     "One hand may move in a later beat. New hands on another grip = three hands on screen (rolling-cart-4tier 12-25)")
+    if m := next((m for a in shots[1].get("actions") or [] if (m := MOVED_RE.search(str(a)))), None):
+        probs.append(f"a big product stays standing in shot 2 (both hands `{m.group(1)}` it): the camera moves, or one hand opens / slides / points at a part")
+    return probs
+
+
+def standing_spec_problems(spec, real_size=None):
+    """rc-8 shots.json: a dressed set, and shot 2 opens with the product already in both hands (the hard cut's other half); a big product
+    has its own shot 2 (big_problems)."""
     probs = []
     if m := BARE_EN_RE.search(str(spec.get("set") or "")):
         probs.append(f"`set` is bare ({m.group(0)!r}): {PROPS}")
+    if is_big(spec, real_size):
+        return probs + big_problems(spec.get("shots") or [])
     acts = ((spec.get("shots") or [{}, {}])[1:2] or [{}])[0].get("actions") or [""]
     if not re.search(r"\balready\b[^.]{0,40}\b(?:hold|held|in)", str(acts[0]), re.I) or LIFT_RE.search(str(acts[0])):
         probs.append("shot 2 opens after the hard cut with `both hands already hold the <product> …`, no lift / pick up from the "

@@ -274,3 +274,9 @@ Fix: "เพิ่มปุ่ม copy อีกปุ่มสำหรับ�
 - `deliver` refuses: selling words (price, ลิงก์, ตะกร้า, พิกัด, โค้ด, a URL — the post sells, the comment chats),
   no talk marker (ไหม / ใคร / บ้าง / มั่ง / กัน / เพื่อน / นะ / ยัง / ?), the same line as this clip's post hook,
   or one that repeats an earlier clip's comment (same bigram rule as the post hook).
+
+## Search words — the 🔎 message (Fix 2026-12-25)
+Fix: "อยากให้ตอนส่งคลิปมียิงข้อความ keyword สำหรับเอาไป search หาของเพิ่มเข้าตะกร้าให้ด้วย เช่น งาน HDD ก็ยิงว่า WD 2 TB EXT HDD 2.5 My Passport".
+`deliver` sends it by itself in every mode, as the last message with a copy button, to his chat and the Secretary copy. `searchword.py` makes it from
+the job's product name (brand + model + size + kind; no code, bracket, option list or selling words). Only when that name is not what
+people type (a kind without its Thai word, a nickname): `--keyword "<words>"`, same shape. Never type it into the chat yourself.

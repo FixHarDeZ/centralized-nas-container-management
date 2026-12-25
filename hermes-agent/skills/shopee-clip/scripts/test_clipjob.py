@@ -1183,16 +1183,27 @@ def _mirror_calls(calls):
 def test_secretary_copy_sends_clip_and_buttons_as_the_secretary_bot(mirroring):
     assert cj.main(mirroring["args"]) == 0
     mc = _mirror_calls(mirroring["calls"])
-    assert [os.path.basename(c[3]) for c in mc] == ["send_clip.py", "send_copy_buttons.py", "send_photo.py"]
+    assert [os.path.basename(c[3]) for c in mc] == ["send_clip.py", "send_copy_buttons.py", "send_photo.py", "send_copy_buttons.py"]
     assert mc[2][4].endswith("finals/g-1_cover.jpg")            # the kept cover
     assert all(c[1] == f"TG_TOKEN_ENV={cj.MIRROR_TOKEN_ENV}" and "555" in c for c in mc)
     assert mc[0][4].endswith("finals/g-1.mp4")                  # the kept copy, which cleanup never deletes
     assert mc[1][4:6] == [cj.hashtags.complete(TAGS), "https://s.shopee.co.th/x"]
     assert mc[1][-2:] == ["ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "เล่นจบกันมั่งยังเพื่อนๆ"]   # 🪝 + 💬 buttons
+    assert mc[3][4:] == ["--keyword", "Game", "555", "Game"]    # Fix 2026-12-25: the search words, last, in both chats
+    assert [c[2:] for c in mirroring["calls"] if c[0] == "python3" and c[1].endswith("send_copy_buttons.py")][-1] == ["--keyword", "Game", cj.CHAT, "Game"]
     assert not any("SECRET-TOKEN-VALUE" in x for c in mirroring["calls"] for x in c)   # token never on argv
     j = cj.load("g-1")
     assert j["status"] == "delivered" and j["delivery"]["mirror"]["state"] == "ok"
     assert j["close"]["state"] == "pending"                     # the copy does not disturb the 🏁 timer
+
+
+def test_the_search_words_can_be_given_and_an_older_delivery_has_none(mirroring):
+    assert cj.main([*mirroring["args"], "--keyword", " WD My  Passport "]) == 0
+    j = cj.load("g-1")
+    assert j["delivery"]["mirror"]["keyword"] == "WD My Passport"
+    m = j["delivery"]["mirror"]; m.pop("keyword"); m.pop("sent"); m["state"] = "failed"; cj.save(j); mirroring["calls"].clear()
+    assert cj.main(["mirror", "g-1"]) == 0
+    assert [os.path.basename(c[3]) for c in _mirror_calls(mirroring["calls"])] == ["send_clip.py", "send_copy_buttons.py"] + ["send_photo.py"]
 
 
 def test_secretary_copy_off_without_env(mirroring):
@@ -1204,7 +1215,7 @@ def test_secretary_copy_off_without_env(mirroring):
     mirroring["monkeypatch"].setenv(cj.MIRROR_TOKEN_ENV, "123:SECRET-TOKEN-VALUE")
     assert cj.main(["mirror", "g-1"]) == 0
     assert [os.path.basename(c[3]) for c in _mirror_calls(mirroring["calls"])] == ["send_clip.py", "send_copy_buttons.py",
-                                                                                   "send_photo.py"]
+                                                                                   "send_photo.py", "send_copy_buttons.py"]
     assert cj.load("g-1")["delivery"]["mirror"]["state"] == "ok"
 
 
@@ -1219,7 +1230,7 @@ def test_scrubbed_deliver_adopts_secretary_env_from_the_gateway(mirroring, tmp_p
     mp.setattr(cj, "PROC", str(proc)); mp.setattr(cj, "GATEWAY_PID", str(pidf))
     assert cj.main(mirroring["args"]) == 0
     mc = _mirror_calls(mirroring["calls"])
-    assert [os.path.basename(c[3]) for c in mc] == ["send_clip.py", "send_copy_buttons.py", "send_photo.py"]
+    assert [os.path.basename(c[3]) for c in mc] == ["send_clip.py", "send_copy_buttons.py", "send_photo.py", "send_copy_buttons.py"]
     assert all("777" in c for c in mc)
     assert not any("GW-TOKEN" in x for c in mirroring["calls"] for x in c)   # token never on argv
     assert os.environ[cj.MIRROR_TOKEN_ENV] == "9:GW-TOKEN"                  # children inherit it
@@ -1244,7 +1255,7 @@ def test_secretary_copy_failure_never_blocks_delivery_and_mirror_resends(mirrori
     mirroring["calls"].clear(); mirroring["fail"].clear()
     assert cj.main(["mirror", "g-1"]) == 0
     assert [os.path.basename(c[3]) for c in _mirror_calls(mirroring["calls"])] == ["send_clip.py", "send_copy_buttons.py",
-                                                                                   "send_photo.py"]
+                                                                                   "send_photo.py", "send_copy_buttons.py"]
     assert cj.load("g-1")["delivery"]["mirror"]["state"] == "ok"
     mirroring["calls"].clear()
     assert cj.main(["mirror", "g-1"]) == 0                      # already sent: nothing re-posted
@@ -1256,7 +1267,7 @@ def test_secretary_copy_rerun_skips_the_clip_already_sent(mirroring):
     assert cj.main(mirroring["args"]) == 0
     mirroring["calls"].clear(); mirroring["fail"].clear()
     assert cj.main(["mirror", "g-1"]) == 0
-    assert [os.path.basename(c[3]) for c in _mirror_calls(mirroring["calls"])] == ["send_copy_buttons.py", "send_photo.py"]
+    assert [os.path.basename(c[3]) for c in _mirror_calls(mirroring["calls"])] == ["send_copy_buttons.py", "send_photo.py", "send_copy_buttons.py"]
 
 
 def test_secretary_copy_auto_failure_tells_fix_and_keeps_the_close_button(mirroring):

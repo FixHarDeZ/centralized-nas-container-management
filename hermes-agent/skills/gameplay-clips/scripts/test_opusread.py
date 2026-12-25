@@ -73,3 +73,13 @@ def test_subs_joins_the_sheets_and_names_one_that_failed():
     got = o.subs(["a.jpg", "b.jpg"], ask=ask)
     assert got["tiles"] == [{"n": 3, "text": "マジかよ", "kind": "sub"}]
     assert got["failed"] == ["b.jpg: RuntimeError: no answer"]
+
+
+def test_hands_over_two_come_back_with_their_second():
+    """The second sheet goes on at tile 11 = 5 s; a row that is no count is skipped; nothing read at all is an error, never a clean shot."""
+    sheets = {"a": {"tiles": [{"n": 1, "count": 2}, {"n": 4, "count": 3, "extra": " ขอบ  ขวา "}, {"n": "x", "count": 9}]},
+              "b": {"tiles": [{"n": "2", "count": "4"}]}}
+    assert o.hands(["a", "b"], ask=lambda s, q: sheets[s]) == {"tiles": 3, "over": [{"s": 1.5, "hands": 3, "where": "ขอบ ขวา"},
+                                                                                {"s": 5.5, "hands": 4, "where": ""}]}
+    with pytest.raises(RuntimeError):
+        o.hands(["a"], ask=lambda s, q: {"tiles": []})

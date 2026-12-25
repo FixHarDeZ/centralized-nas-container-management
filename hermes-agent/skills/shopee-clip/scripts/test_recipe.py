@@ -202,3 +202,27 @@ def test_a_fast_camera_is_not_a_size_jump(tmp_path, monkeypatch):
     import scalecheck as sc
     rows = [{"t": t, "side": s, "face": None} for t, s in enumerate((300, 310, 320, 430, 440, 445, 450))]
     assert sc.verdict(rows)["ok"] is False and sc.verdict(rows, no_jump=True)["ok"] is True
+
+
+CART = {"set": "A warm, richly dressed living room corner", "size": "a waist-high four-tier rolling cart standing on the wood floor", "shots": [
+    {"actions": ["a"], "hands": ["left = x", "left = holds the left top handle steady; right = pats the rim of the tray; products = cart on the floor"]},
+    {"actions": ["(0-2 s) A new closer angle: both hands already hold the cart by its two top handles", "(2-4 s) Both hands tilt the cart"],
+     "hands": ["left = grips the left handle; right = grips the right handle; products = cart on the floor"]}]}
+
+
+def test_a_big_product_keeps_the_hands_where_shot_one_left_them():
+    """rolling-cart-4tier 2026-12-25: a new hand on the far handle, the old one still on the rim = three hands for 2.8 s."""
+    p = recipe.standing_spec_problems(CART)
+    assert len(p) == 2 and CART["shots"][0]["hands"][-1] in p[0] and "stays standing" in p[1]
+    good = {**CART, "shots": [CART["shots"][0], {"actions": ["The same two hands stay where they are.", "The right hand tilts the handle."],
+                                                 "hands": [CART["shots"][0]["hands"][-1].upper()]}]}
+    assert recipe.standing_spec_problems(good) == []
+
+
+def test_what_counts_as_big():
+    """The size words / cm of real ✋ jobs."""
+    big = ["countertop-sized: about as wide as two hands held side by side", "a low folding camp table as wide as two outstretched forearms",
+           "a large four-wheeled wagon, standing firmly on all four black wheels on the gravel"]
+    small = ["compact tabletop cleaner", "a long heavy slab about as long as an adult forearm", "hand-sized: the sharpener rests steadily on the counter"]
+    assert all(recipe.is_big({"size": s}) for s in big) and not any(recipe.is_big({"size": s}, {"max_cm": 33.2}) for s in small)
+    assert recipe.is_big({}, {"max_cm": 103.0}) and not recipe.is_big({}, {"max_cm": None}) and not recipe.is_big({}, None)
