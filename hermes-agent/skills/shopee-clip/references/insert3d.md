@@ -3,8 +3,9 @@
 Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย». For products whose selling point is inside, where no camera can go: a **CPU**
 (the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**, an **M.2 NVMe SSD** (not a 2.5" SATA one), an
 **LCD monitor** (not OLED, portable or a TV), a **USB charger** (wall or desktop; not wireless or car), a **graphics card** (the card itself, not a PC, a notebook or a bracket),
-an **external hard drive** (the drive itself, not an internal one, a box/dock/cable/bag for one, or a drive named as another device's accessory). 0 credits, 0 Gemini requests beyond the clip's own voice,
-drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the eight scenes are fixed,
+an **external hard drive** (the drive itself, not an internal one, a box/dock/cable/bag for one, or a drive named as another device's accessory),
+an **electric drill, screwdriver or wrench** (the machine; not a hand tool, a bit, a socket, a battery or bag for one, a grinder or a saw). 0 credits, 0 Gemini requests beyond the clip's own voice,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the nine scenes are fixed,
 you give `insert.json`. Only when Fix orders a scene for a new kind of product: `references/insert3d-new-scene.md`.
 
 | scene | what it shows | steps |
@@ -17,6 +18,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 | `charger` | shell off, power runs chip → transformer → front, watts count up, ports light up | `power`, `ports` (when `usb_c` / `usb_a` are given) |
 | `gpu` | cooler with the fans lifts off, graphics chip and memory light up, GB count up; the cooler closes, air runs through the fans | `memory`, `cool` |
 | `hdd` | case and steel lid lift off, the platter spins up and its tracks fill while the capacity counts up, the head jumps between tracks, data runs out through the USB socket | `store`, `seek` |
+| `tool` | the near half of the body lifts off, power runs up the grip and the motor turns, volts count up; the gear stage slides apart, the tip turns, N.m count up | `motor`, `drive` (must be there when `nm` is known) |
 
 ## A product without a scene: is it worth one?
 `scripts/scenefit.py` knows the kinds that could have a scene (what works inside, which number counts up, the nearest scene) and why the rest do not.
@@ -39,7 +41,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    `ข้างในหกคอร์ สิบสองเธรด` / `ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก`; monitor `แสงวิ่งผ่านผลึกเหลวแบบไอพีเอส` / `ภาพลื่น ร้อยห้าสิบห้าเฮิรตซ์`;
    charger `ข้างในใช้ชิปแกน จ่ายไฟร้อยวัตต์` / `ยูเอสบีซีสี่ช่อง เอสองช่อง`;
    graphics card `แรมการ์ดจอสิบหกกิ๊ก` / `สามพัดลมช่วยระบายความร้อน`;
-   external hard drive `จานหมุนเก็บข้อมูลจนเต็มสองเทราไบต์` / `หัวอ่านวิ่งหาข้อมูลส่งผ่านยูเอสบี`. A phrase comes before them (the clip opens on the product) and one after
+   external hard drive `จานหมุนเก็บข้อมูลจนเต็มสองเทราไบต์` / `หัวอ่านวิ่งหาข้อมูลส่งผ่านยูเอสบี`;
+   electric tool `ไฟวิ่งเข้ามอเตอร์ไร้แปรงถ่าน` / `ส่งแรงผ่านเฟือง ร้านระบุสี่พันห้าร้อยแปดสิบนิวตันเมตร`. A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.
    ✋ / 📦: the insert opens 1 s before its first step and the shot before it is cut there, so the voice before it must last about as long as
    that shot. A 6 s shot 1 needs TWO phrases (hook + a bridge such as `ถึงเวลาเปลี่ยนการ์ดจอแล้ว`), else its last beat (the push-in, the finger)
@@ -51,7 +54,12 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    `facts` only for what the title does not say: psu `watts, eff, modular ("full"|"semi"), fan_mm, colour`; powerbank
    `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; ssd `gb (1 TB = 1000), pcie ("4.0"), read_mbs`; monitor `hz, inch,
    panel ("IPS"|"VA")`; charger `out_w, gan (true), usb_c, usb_a (how many of each), desk (true = a desktop block), colour`; chip `model`;
-   gpu `model ("RTX 5070 Ti"), vram_gb, mem ("GDDR7"), fans, colour`; hdd `gb (1 TB = 1000), usb ("3.0" | "3.2" as the listing prints it), colour`.
+   gpu `model ("RTX 5070 Ti"), vram_gb, mem ("GDDR7"), fans, colour`; hdd `gb (1 TB = 1000), usb ("3.0" | "3.2" as the listing prints it), colour`;
+   tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`.
+   **`body` and `tip` are needed by `make`: look at `ref1.jpg`.** `body` = `"pistol"` (grip at an angle) | `"straight"` (a stick) | `"ratchet"` (a stick with a
+   round head across it, always `"socket"`); `tip` = `"chuck"` (three jaws) | `"bit"` (hex holder) | `"socket"` (square drive); `colour` = the body on that picture
+   (`blue`, `red`, `yellow`, `green`, `orange`, `black`, `gray`, `white` …). No battery is drawn: many listings sell the bare tool. The torque is shown as
+   «แรงบิดตามสเปกร้าน»; say it the same way (`ร้านระบุ…`), never as a measured force.
    **`fans` (1-3) is needed by `make`: count the big fans on `ref1.jpg`**, the card is
    drawn with that many and says so; two sizes in the title (8GB / 16GB) = the 🧊❓ question.
    `usb_c` / `usb_a` only when the title or a photo prints them ("4 USB-C", "2C1A", sockets marked C1 … C4), never counted by eye; without

@@ -5460,3 +5460,20 @@ that would suit one and had none was passed over in silence, and the next scene 
 
 **Watch:** the line under the first real 🏁 messages (right kind? too much for every clip?), what IU does with «ทำฉาก 3D …», wrong kinds on new titles.
 - **Deploy:** pushed, NOT synced: seagate-firecuda-forge was open. Next: job status as its own step, then `make hermes-skills`.
+
+## 2026-12-25 (5) 🛠 3D insert scene `tool`: electric drill, screwdriver, wrench
+Fix «ระหว่างรอ ทำฉาก 3D เครื่องมือช่างไร้สาย». Ninth scene, built on the Mac (stills + two full renders there, nothing on the NAS: jobs were open).
+- **What it shows:** the near half of the body lifts off, power runs up the grip, the motor turns (`motor`, volts count up); the gear stage slides apart, camera swings to
+  the nose, the tip turns (`drive`, N.m count up). Three bodies (`pistol` / `straight` / `ratchet`), three tips (`chuck` / `bit` / `socket`), read off `ref1.jpg` by IU like the
+  fans of a card: `make` refuses without them. The gears really mesh (12 / 12 / 36, carrier at a quarter of the motor), the ratio is never named. No battery is drawn
+  (matikaili-wrench sells «เฉพาะตัวเครื่อง»). Torque is titled «แรงบิดตามสเปกร้าน»: 4,580 N.m is what the shop prints, no hand tool does it. Volts above 60 the same way.
+- **Number:** `nm` or `volt`, one is enough. «21V/48V 4580N.m» = torque only, no question. No number = 🧊❓ «แรงบิดหรือโวลต์».
+- **Which titles:** noun สว่าน / ไขควง / ประแจ / บล็อก + an electric or cordless sign; no hand tool, VDE, voltage tester, torque wrench, bit, socket, battery or bag for one, saw, grinder.
+  Replay of 304 titles against HEAD: only the 8 tools changed scene. 4 of the 8 print a number (matikaili x2, ratchet38, deli-cs36), the other 4 would get the question.
+- **Fixed on the way:** `COLOURS` read «ฟ้า» out of «ไฟฟ้า» and «แดง» out of «ทองแดง» (all scenes, `NOT_COLOUR`); a drill with a spare แบตสำรอง was a power bank;
+  `offer --fact` refused every number of a graphics card (it asked for `model` / `fans` there) and every decimal; `ask_line` rounded 3.6 V to 4.
+- `scenefit.py`: the `tool` row became `cutter` (saws, grinders); tools now read as "has a scene".
+- Tests: clipjob 379, skills + gameplay + flow 189 (1 skip), a-l 503 (9 skip), m-z 540 (24 skip). Samples for Fix: `~/Downloads/hermes-demo/tool3d-*`.
+- Container check: Python 3.14 parses it, 8 stills 13.9 s against 12.4 s for `hdd` (same render time).
+- **Watch:** first tool clip with a 🧊 line: does IU read `body` / `tip` / `colour` right; the scene against the real product next to it.
+- **Deploy: pushed, NOT synced** (jobs open, same sync as (4)).

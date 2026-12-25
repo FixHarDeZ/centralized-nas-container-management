@@ -66,7 +66,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("TP-Link USB WiFi Adapter for Desktop PC", None), ("DELL Desktop Monitor 24 นิ้ว IPS 100Hz with Adapter", "monitor"), ("ที่ชาร์จ USB ตั้งโต๊ะ 65W", "charger"),
     ("LG Monitor 27 นิ้ว IPS 144Hz + GaN Adapter 65W", "monitor"), ("USB Wall Adapter", None), ("Anker 65W GaN Wall Charger", "charger"),
     ("2026 3‑In‑1 TEC Cooling Magnetic Wireless Charger Stand for iPhone, Apple Watch SE 2‑8, Airpods", None), ("หัวชาร์จในรถ GaN 65W", None), ("Car Charger GaN 100W", None),
-    ("สายชาร์จ Type-C 100W ใช้กับหัวชาร์จ GaN", None), ("พัดลมตั้งโต๊ะ ชาร์จ USB แถมหัวชาร์จ", None), ("สว่านไร้สาย 21V พร้อมหัวชาร์จ", None), ("ปลั๊กพ่วง GaN 65W หัวชาร์จในตัว", None),
+    ("สายชาร์จ Type-C 100W ใช้กับหัวชาร์จ GaN", None), ("พัดลมตั้งโต๊ะ ชาร์จ USB แถมหัวชาร์จ", None), ("สว่านไร้สาย 21V พร้อมหัวชาร์จ", "tool"), ("ปลั๊กพ่วง GaN 65W หัวชาร์จในตัว", None),
     ("โคมไฟ (ไม่รวมหัวชาร์จ)", None), ("แท่นชาร์จไร้สาย GaN 15W", None), ("แท่นชาร์จแบตสว่าน Makita", None), ("ที่ชาร์จถ่าน AA ตั้งโต๊ะ", None),
     ("Lenovo Notebook IPS 144Hz USB-C Adapter GaN 65W", None),
     (STRIX, "gpu"), ("VGA (การ์ดแสดงผล) ASUS DUAL GEFORCE RTX 5060 TI O8G - 8GB GDDR7", "gpu"), ("การ์ดจอ MSI RTX 4060 VENTUS 2X BLACK 8G OC", "gpu"),
@@ -235,9 +235,65 @@ def test_an_external_drive_shows_only_what_the_listing_prints():
     assert i3.scene_spec("hdd", {"gb": 2000, "usb": "", "colour": "black"}, {"store": 1.0, "seek": 3.1}, 0, 5.4, 30)["theme"] == "blue"
 
 
+MATI = "ลองดู 【รับประกัน10ปี】Matikaili บล็อกไฟฟ้า ประแจไฟฟ้าไร้สาย 21V/48V 4580N.m มอเตอร์ไร้แปรงถ่าน แบต2ก้อน บล็อกไฟฟ้าไร้สาย"
+RATCHET = "ลองดู ประแจไฟฟ้าไร้สาย 3/8 นิ้ว มุมขวา 320N.M ชุด 12 ชิ้น พร้อมไฟLED มอเตอร์ทองแดง ประแจวงล้อไฟฟ้า"
+DELI = "Deli ไขควงไฟฟ้า สว่านไขควงไร้สาย 3.6V มีไฟ LED ใช้งานเอนกประสงค์ Cordless Screwdriver"
+DECKER = "ลองดู Decker สว่านไร้สาย สว่าน 2/3 ระบบ แบตเตอรี่ 2 ก้อน รองรับงานหนัก เจาะเหล็ก เจาะคอนกรีต"
+
+
+@pytest.mark.parametrize("title,scene", [
+    (MATI, "tool"), (RATCHET, "tool"), (DELI, "tool"), (DECKER, "tool"), ("AirNub ไขควงไฟฟ้าพกพา ไร้สาย 47pcs", "tool"),
+    ("【ใช้ 5 ปีไม่เสีย】 ไขควงไฟ้ฟ้า แรงบิดใหญ่ สว่านไฟฟ้า ชุดไขควง 47PCS", "tool"), ("Makita Cordless Drill 12V", "tool"), ("Impact wrench 1/2 cordless 21V", "tool"),
+    ("สว่านไร้สาย 20V แถมแบตสำรอง", "tool"),                                # a spare battery makes no power bank
+    ("มอเตอร์ไร้แปรงถ่าน สว่านไร้สาย 21V แถมดอกสว่าน กล่อง", "tool"),
+    ("1000 โวลต์ VDE 13 ชิ้น ฉนวนไขควงช่างไฟฟ้า (HP302)", None), ("ไขควงวัดไฟฟ้า", None), ("ชุดไขควง ซ่อมเครื่องใช้ไฟฟ้า", None),
+    ("ประแจเลื่อน 6/8/10/12 นิ้ว ด้ามจับกันลื่น", None), ("ประแจปอนด์ 200N.m", None), ("12 ชิ้น ชุดบล็อกเครื่องมือช่าง ชุดประแจ ขนาด 1/2 นิ้ว", None),
+    ("HYUNDAI ตลับเมตรเหล็ก ระบบล็อกอัตโนมัติ", None), ("บล็อกไฟฟ้า ฝังผนัง 2x4", None),
+    ("ดอกสว่านไร้สาย 21V", None), ("ลูกบล็อกไฟฟ้า ไร้สาย", None), ("แบตเตอรี่สว่านไร้สาย 21V", None), ("แบตเตอรี่ 21V สำหรับสว่านไร้สาย", None),
+    ("กล่องใส่สว่านไร้สาย", None), ("แปรงขัดพื้นติดสว่านไฟฟ้า", None), ("เครื่องพ่นยาไร้สาย 21V ใช้แบตสว่าน", None), ("เลื่อยไร้สาย 21V", None)])
+def test_an_electric_tool_is_read_off_its_title(title, scene):
+    assert i3.scene_of(title) == scene
+
+
+def test_a_tool_shows_the_torque_or_the_volts_of_its_listing(tmp_path, monkeypatch, capsys):
+    f = lambda t: {k: v for k, v in i3.facts_from("tool", t).items() if v}
+    assert f(MATI) == {"nm": 4580, "brushless": True}                       # 21V/48V = two: not shown, and no question while the torque is there
+    assert f(RATCHET) == {"nm": 320} and f(DELI) == {"volt": 3.6}            # ทองแดง / ไฟฟ้า are no colours
+    assert f("ไขควงไฟฟ้า 4.5N.m สีดำ") == {"nm": 4.5, "colour": "black"} and f("สว่านไฟฟ้า 220V 13มม") == {}
+    assert i3.facts_from("charger", "หัวชาร์จไฟฟ้า GaN 65W")["colour"] == ""
+    o = i3.offer(MATI, "hands")
+    assert o["ready"] and "4,580 N.m ตามสเปกร้าน" in o["board_line"] and "แบต" not in o["board_line"]
+    assert "ไฟ 3.6V เข้ามอเตอร์" in i3.offer(DELI, "hands")["board_line"]
+    ask = lambda t: i3.offer(t, "hands")["ask_line"]
+    assert "แรงบิดหรือโวลต์ (N.m / V)" in ask(DECKER) and "(21 / 48 V)" in ask("สว่านไร้สาย 21V/48V") and "(280 / 320 N.m)" in ask("บล็อกกระแทกไร้สาย 280/320 N.m")
+    assert "(3.6 / 4.2 V)" in ask("ไขควงไฟฟ้า 3.6V หรือ 4.2V") and "(48 / 88 V)" in ask("สว่านไร้สาย 48V 88V")
+    good = {"nm": 320, "body": "ratchet", "tip": "socket"}
+    assert not i3.shape_problem("tool", good) and not i3.shape_problem("tool", {"volt": 3.6, "body": "straight", "tip": "bit", "nm": None})
+    for bad in ({"tip": None}, {"body": ""}, {"tip": "bit"}, {"nm": None}, {"nm": "320"}, {"volt": 220}, {"rpm": 1}):
+        assert i3.shape_problem("tool", {**good, **bad}), bad
+    with pytest.raises(i3.Stop, match="ไร้แปรงถ่าน"):
+        i3.check_facts("tool", {**good, "brushless": True}, [RATCHET])
+    with pytest.raises(i3.Stop, match="21V"):
+        i3.check_facts("tool", {**good, "volt": 21}, [RATCHET])
+    talk = [(0, 2), (2.2, 4), (4.3, 6.5), (7, 8)]
+    with pytest.raises(i3.Stop, match="drive is missing"):                    # the torque counts up there
+        i3.window("tool", good, {"motor": 1}, talk)
+    assert i3.window("tool", {"volt": 21}, {"motor": 1}, talk)
+    assert i3.texts_of("tool", {**good, "volt": 88})[2:4] == ["แรงดันไฟตามสเปกร้าน 88V", "แรงบิดตามสเปกร้าน 320 N.m"]
+    j = {"job": "t", "mode": "hands", "workdir": str(tmp_path), "product": DECKER}
+    monkeypatch.setattr(clipjob, "load", lambda n: j); monkeypatch.setattr(clipjob, "order_title", lambda j: j["product"])
+    monkeypatch.setattr(i3, "sources", lambda j, wd: ([DECKER, "แรงดัน 3.6V"], []))
+    assert i3.main(["offer", "t", "--fact", "volt=3.6"]) == 0 and "3.6V" in capsys.readouterr().out       # the shape is asked by make, not here
+    assert i3.main(["offer", "t", "--fact", "volt=12"]) == 2 and i3.main(["offer", "t", "--fact", "gb=1"]) == 2
+    j["product"] = "การ์ดจอ ASUS DUAL RTX 5060 GDDR7"                       # the same for the fans of a card
+    monkeypatch.setattr(i3, "sources", lambda j, wd: ([j["product"], "8GB"], []))
+    assert i3.main(["offer", "t", "--fact", "vram_gb=8"]) == 0
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
-             "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"}}
+             "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
+             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -314,7 +370,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

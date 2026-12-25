@@ -13,8 +13,7 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
 
 
 @pytest.mark.parametrize("title,kind", [
-    ("Deli ไขควงไฟฟ้า สว่านไขควงไร้สาย 3.6V มีไฟ LED ใช้งานเอนกประสงค์ Cordless Screwdriver", "tool"),
-    ("ประแจไฟฟ้าไร้สาย 3/8 นิ้ว มุมขวา 320N.M ชุด 12 ชิ้น พร้อมไฟLED", "tool"),
+    ("เลื่อยไฟฟ้าไร้สาย 21V แบต 2 ก้อน", "cutter"), ("เครื่องเจียรไร้สาย 4 นิ้ว", "cutter"),
     ("คอมประกอบ Advice : Computer Set intel #i441 i7 14700 NO VGA - A0184385", "pcset"),
     ("ACER Notebook Aspire Lite 15 AL15-44P-R4S1/T001 (Lunar Grey)", "notebook"),
     ("พัดลมไฟฟ้า 16 นิ้ว ตั้งโต๊ะและ ใบพัด 5 ใบ ปรับแรงลม 3 ระดับ", "fan"),
@@ -43,10 +42,11 @@ def test_what_only_names_a_machine_or_has_nothing_inside(title):
 
 def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
     assert sf.verdict("LENOVO จอคอมพิวเตอร์ MONITOR 27'' LOQ 27Q-10 (IPS, HDMI, DP) 180Hz") == {"fit": "scene", "scene": "monitor"}
+    assert sf.verdict("ลองดู Decker สว่านไร้สาย สว่าน 2/3 ระบบ แบตเตอรี่ 2 ก้อน") == {"fit": "scene", "scene": "tool"}
     assert sf.verdict("พวงกุญแจ Clicker AI") == {"fit": "unknown"} == sf.verdict("")
     # his message was a picture: Hermes' description stands where the title should be
     assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "fan"
-    assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili ประแจกระแทกไร้สาย")["fit"] == "unknown"          # the listing wins over a wrong job name
+    assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili เครื่องเจียรไร้สาย")["fit"] == "unknown"          # the listing wins over a wrong job name
 
 
 def test_every_kind_is_complete():
@@ -60,20 +60,20 @@ def job(name, day, title, mode="hands", link=None):
             "workdir": "", "status": "delivered"}
 
 
-def drills(n=3):
-    return [job(f"drill{'abcdef'[i]}", f"12-{10 + i}", f"สว่านไร้สาย {'ABCDEF'[i]} 21V") for i in range(n)]
+def saws(n=3):
+    return [job(f"saw{'abcdef'[i]}", f"12-{10 + i}", f"เลื่อยไร้สาย {'ABCDEF'[i]} 21V") for i in range(n)]
 
 
 def test_the_survey_counts_products_not_clips_and_days_not_batches():
-    rows = drills() + [job("drilla-2", "12-20", "สว่านไร้สาย A2 21V"), job("drilla-again", "12-21", "สว่านไร้สาย อื่น", link="https://s.shopee.co.th/drilla")]
+    rows = saws() + [job("sawa-2", "12-20", "เลื่อยไร้สาย A2 21V"), job("sawa-again", "12-21", "เลื่อยไร้สาย อื่น", link="https://s.shopee.co.th/sawa")]
     rows += [job(f"pc{'abcd'[i]}", "12-14", f"คอมประกอบ {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "พวงกุญแจ Clicker"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
     res = sf.survey(rows, {j["job"]: j["product"] for j in rows}, NOW)
-    tool, pc = res["kinds"]
-    assert (tool["kind"], tool["products"], tool["clips"], tool["days"], tool["recent"]) == ("tool", 3, 5, 5, 2)          # drill b came on 12-11 10:00, 14 days and two hours ago
-    assert (pc["kind"], pc["products"], pc["days"], pc["printed"]) == ("pcset", 4, 1, 0) and pc["points"] < tool["points"]
+    saw, pc = res["kinds"]
+    assert (saw["kind"], saw["products"], saw["clips"], saw["days"], saw["recent"]) == ("cutter", 3, 5, 5, 2)          # saw b came on 12-11 10:00, 14 days and two hours ago
+    assert (pc["kind"], pc["products"], pc["days"], pc["printed"]) == ("pcset", 4, 1, 0) and pc["points"] < saw["points"]
     assert res["scenes"] == {"monitor": 1} and len(res["unknown"]) == 1 and res["clips"] == 11
     said = sf.text(res)
-    assert said.index("เครื่องมือช่าง") < said.index("คอมประกอบ") and "ต้องถามฟิกบ่อย" in said and "ยังไม่มีตัวเลขว่าช่วยยอดขาย" in said
+    assert said.index("เครื่องเจียร") < said.index("คอมประกอบ") and "ต้องถามฟิกบ่อย" in said and "ยังไม่มีตัวเลขว่าช่วยยอดขาย" in said
 
 
 def test_titles_in_one_pass_are_the_titles_of_the_board_gate(tmp_path, monkeypatch):
@@ -81,12 +81,12 @@ def test_titles_in_one_pass_are_the_titles_of_the_board_gate(tmp_path, monkeypat
     c = sqlite3.connect(db); c.execute("CREATE TABLE messages (role, content, timestamp, tool_name)")
     t0 = cj._epoch("2026-12-10T10:00:00+07:00")
     c.executemany("INSERT INTO messages VALUES ('user', ?, ?, NULL)", [
-        ("ลองดู สว่านไร้สาย A 21V ในราคา ฿990 https://s.shopee.co.th/drilla", t0 - 60), ("https://s.shopee.co.th/drillb", t0 + 86000), ("ผ่าน", t0 + 5)])
+        ("ลองดู เลื่อยไร้สาย A 21V ในราคา ฿990 https://s.shopee.co.th/sawa", t0 - 60), ("https://s.shopee.co.th/sawb", t0 + 86000), ("ผ่าน", t0 + 5)])
     c.commit(); c.close()
     monkeypatch.setattr(cj, "HERMES_DB", str(db))
-    rows = drills()
+    rows = saws()
     got = sf.titles(rows)
-    assert got == {"drilla": "ลองดู สว่านไร้สาย A 21V", "drillb": "สว่านไร้สาย B 21V", "drillc": "สว่านไร้สาย C 21V"}
+    assert got == {"sawa": "ลองดู เลื่อยไร้สาย A 21V", "sawb": "เลื่อยไร้สาย B 21V", "sawc": "เลื่อยไร้สาย C 21V"}
     assert got == {j["job"]: cj.order_title(j) for j in rows}
     assert sf.titles([]) == {}
 
@@ -110,8 +110,8 @@ def close(tmp_path, monkeypatch, title, mode="hands", others=(), report=None):
 
 def test_every_clip_ends_with_a_word_on_3d(tmp_path, monkeypatch):
     say = lambda title, **k: close(tmp_path, monkeypatch, title, **k)          # noqa: E731
-    worth = say("สว่านไร้สาย ME 21V", others=drills(2))
-    assert "ควรทำฉากเก็บไว้" in worth and "ทำมาแล้ว 3 ตัว" in worth and worth.endswith('พิมพ์ว่า "ทำฉาก 3D เครื่องมือช่างไร้สาย"')
+    worth = say("เลื่อยไร้สาย ME 21V", others=saws(2))
+    assert "ควรทำฉากเก็บไว้" in worth and "ทำมาแล้ว 3 ตัว" in worth and worth.endswith('พิมพ์ว่า "ทำฉาก 3D เครื่องเจียร"')
     assert "ยังไม่ต้องทำฉาก · เครื่องโกนหนวดไฟฟ้า เพิ่งเคยทำ 1 ตัว" in say("AirNub Mini Electric Shaver")
     assert "ไม่ต้องทำ · " + sf.SKIN in say("เสื้อยืด Oversize 100% Heavy Cotton")
     assert "ยังไม่รู้จัก" in say("พวงกุญแจ Clicker AI")
@@ -127,7 +127,7 @@ def test_a_game_clip_hears_nothing_of_3d(tmp_path, monkeypatch):
 
 def test_broken_advice_still_closes_the_job(tmp_path, monkeypatch):
     monkeypatch.setattr(sf, "verdict", lambda *a: 1 / 0)
-    assert "3D" not in close(tmp_path, monkeypatch, "สว่านไร้สาย ME 21V")
+    assert "3D" not in close(tmp_path, monkeypatch, "เลื่อยไร้สาย ME 21V")
 
 
 def test_a_watch_says_what_may_not_be_shown(tmp_path, monkeypatch):
