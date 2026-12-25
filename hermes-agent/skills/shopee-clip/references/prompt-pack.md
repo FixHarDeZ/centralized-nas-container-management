@@ -157,6 +157,12 @@ named was lost. An upscale sharpens a wrong detail, it does not repair it.
   `clipjob.py model <job> omni720|lite --shot K` before `ingest`, or the credit estimate is wrong. Never ask which he used.
 
 ## Flow refuses a generation (`สร้างไม่สำเร็จ`)
+- **Before the model or the wording, read the ARTIFACT you sent: `cat <workdir>/shot<K>.txt`.** A prompt Fix reports as
+  `รันไม่ผ่าน` is usually a broken file, not a policy hit: a `shots.json` field written as a bare STRING instead of a list is
+  joined one CHARACTER per line into the prompt, and the model will not run that (`shotbuild.load_spec` normalises the field
+  now, but a file written before the fix — or by hand — still carries it). Fix the spec → `shots` → `pack <job> --shot K`,
+  which sends a NEW message: name that id and tell him the older prompts are not to be used, because every earlier copy stays
+  in his chat and he runs the one nearest the top.
 - **Read the error dialog yourself with a vision call before telling Fix anything about credits.** The gateway's
   auto-description of a Thai screenshot inverted `คุณจะได้รับเครดิตคืน` into "will NOT receive a refund" once,
   and the wrong number then went out as a status line that had to be retracted. A policy refusal

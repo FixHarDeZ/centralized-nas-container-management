@@ -57,6 +57,10 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑). Then
    `autogfx.py` and `graphics_layer.py` as always. Pills, headlines and stickers stay out of the window (`report.json` `insert3d`); the
    scripts refuse one inside it.
+   **A read that names on-screen text no scene draws is a hallucination, not a defect:** the only strings a frame carries are the
+   scene's own `k.title(...)` / `k.label(...)` calls plus the fixed `ภาพจำลองภายใน`, so settle a claimed label with
+   `grep -n '<string>' assets/insert3d/<scene>.js assets/insert3d/index.html` (0 vision) before hunting for it in the render — the
+   read budget is small and a second full-frame read to disprove the first one spends it.
 
 ✋ / 📦: the insert is an extra shot, the clip gets about 6 s longer; one-shot clips are split and go on after it. 🧑: the picture lies
 over her own voice, the clip keeps its length.
