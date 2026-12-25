@@ -66,6 +66,8 @@ nothing to attach in Ingredients (a job never packed whole has no record of what
   (0/5, 12-10): the 📝 'รับแล้ว' note carries `🔢 1/2/3/4+ รอบ` buttons (removed and restored 12-12 on Fix's word);
   a tap → `clipjob.py tries <job> --tap "<text>"`, Fix saying a count → `clipjob.py tries <job> N`. `clipjob.py genrate
   [--since D]` = gens per approved shot by model (🤖 attempts + 📝 tries) — the Lite vs Omni measure (2026-12-10).
+  The tap is only a count: no shot changes state, nothing is packed again, he is not asked for a file. When he does re-gen a 📝 shot
+  he runs the same prompt and sends the new file: `ingest` puts it in place of the approved one.
 - **`ingest` refuses the quote** (cut tag, other job): read K and the job off the `[ช็อต K · job]` tag and rerun with `--shot K`, one-shot jobs too. No tag = ask, never guess.
 - **A prompt changed after `pack`** = `clipjob.py pack <job> --shot K`; plain `pack` refuses a packed shot.
 - **`ready --raw` takes the path `ingest` printed** (`<workdir>/shotK_a1.mp4`), never the cache path Fix sent:

@@ -170,6 +170,13 @@ def test_a_long_line_is_folded_at_spaces_into_even_rows():
     assert sc.fold("a" * 30, 100, wide) == ["a" * 30]                         # Thai with no space: libass cannot break it either
 
 
+def test_a_model_number_keeps_its_ti():
+    """msi-rtx5070ti-ventus-hands 2026-12-25: libass had one line, the burner's fold wrote "MSI RTX 5070 / Ti สามพัดลมครบ"."""
+    def width(t):
+        return 12 * len(t)
+    assert sc.fold("MSI RTX 5070 Ti สามพัดลมครบ", 280, width) == ["MSI RTX 5070 Ti", "สามพัดลมครบ"]
+
+
 def test_libass_size_is_the_font_cell_not_the_em():
     """Measured on rendered frames 12-23: Itim 48 = 412 px ink 413; the em-based box said 524."""
     import os

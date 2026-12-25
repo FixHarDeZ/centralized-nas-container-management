@@ -118,6 +118,14 @@ def close_up(b, face, faces=()):
             or any(inter(b, pad(f)) > 0 for f in (face, *(faces or ()))))
 
 
+def left_out(rect_, prods, face=None, faces=()):
+    """The close-up moments choose() does not count although the sub sits on the product there -> [(index, share of the frame)].
+    rc-8 opens on them: hanze-uv35, ryzen-5500x3d-hands and deli-dl240006-hands 2026-12-24 / 25 had the product at 0.51-0.63 of the frame
+    for 1.5-2 s, wider and taller than the whole safe box, the sub on it, and the note said 0%."""
+    return [(i, round(area(b) / (W * H), 2)) for i, b in enumerate(prods or [])
+            if b and close_up(b, face, faces) and covered(rect_, [b]) > COVER_MAX]
+
+
 def choose(w, h, prods, face, mv=465, ml=60, mr=140, faces=(), faceless=False):
     """prods = the product box at each sampled moment (None = not found), face = her head, faces = every other
     head to keep clear of (mother + child cast) -> {"how": kept|moved|stuck, "cx", "yb", "cover", "cover0",

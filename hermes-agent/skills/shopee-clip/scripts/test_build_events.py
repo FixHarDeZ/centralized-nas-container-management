@@ -150,8 +150,10 @@ def test_a_scene_that_ends_on_its_line_or_a_guessed_line_keeps_its_length():
 def test_a_count_a_negation_and_a_version_stay_on_one_line():
     """akam-4g-solar-cam 2026-12-24 shipped "…นอกบ้านแต่ไม่ / อยากเดินสายไฟ" and "…4G 2 / เลนส์ 3 จอ"; wireless-mic-amp "บลูทูธ" / "5.4 …"."""
     import thainum
-    bad = [("แต่ไม่", "อยากเดินสายไฟ"), ("กล้องโซล่าเซลล์ 4G 2", "เลนส์ 3 จอ"), ("ไร้สาย บลูทูธ", "5.4 เสียงดังใส"), ("ไอออนลบ 200", "ล้าน")]
-    fine = [("ใช่หรือไม่", "ลองดู"), ("ซ็อกเก็ต LGA 1700", "กล่องนี้เลย"), ("PlayStation 5", "เลยค่ะ"), ("คุณแม่", "ใช้ได้"), ("", "จอ"), ("สีขาว", "750 วัตต์")]
+    bad = [("แต่ไม่", "อยากเดินสายไฟ"), ("กล้องโซล่าเซลล์ 4G 2", "เลนส์ 3 จอ"), ("ไร้สาย บลูทูธ", "5.4 เสียงดังใส"), ("ไอออนลบ 200", "ล้าน"),
+           ("MSI RTX 5070", "Ti สามพัดลมครบ"), ("RTX 5070", "Tiครบ"), ("จัดเซตนี้จบเลย i5", "14400F การ์ดจอ"), ("Ryzen 5", "5500GT"), ("RTX", "5070 Ti")]
+    fine = [("คอมประกอบ AMD", "Ryzen 5 5500GT"), ("Asus", "Mini PC"), ("ของแท้", "Pro 2"), ("Switch", "Pro Controller"), ("Nintendo", "Project X"),
+            ("ใช่หรือไม่", "ลองดู"), ("ซ็อกเก็ต LGA 1700", "กล่องนี้เลย"), ("PlayStation 5", "เลยค่ะ"), ("คุณแม่", "ใช้ได้"), ("", "จอ"), ("สีขาว", "750 วัตต์")]
     assert all(thainum.keep_together(*p) for p in bad) and not any(thainum.keep_together(*p) for p in fine)
     out = pp.glue_kept(phr([("ลองชุดลำโพง", 0.0, 1.0), ("บลูทูธ", 1.0, 1.5), ("5.4 เสียงดังใส", 1.6, 2.4)]))
     assert [p["text"] for p in out] == ["ลองชุดลำโพง", "บลูทูธ 5.4 เสียงดังใส"] and out[1]["t1"] == 2.4

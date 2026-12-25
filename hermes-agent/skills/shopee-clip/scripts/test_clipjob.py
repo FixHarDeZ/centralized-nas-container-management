@@ -4031,6 +4031,22 @@ def test_tries_tap_sets_the_count_and_the_credit_estimate(tmp_path):
     assert r["tries"] == 3 and r["credits"] == 30 and j["shots"][0]["attempts"][-1]["tries"] == 3
 
 
+def test_a_tries_tap_says_it_is_a_count_and_what_comes_next(tmp_path):
+    """wd-passport-2tb 2026-12-25: `🔢 1 รอบ · ช็อต 2` was read as a 🔁 while both shots were approved."""
+    j = pinned_lite(2); j["workdir"] = str(tmp_path)
+    cj.ingest(j, 1, str(tmp_path / "a.mp4"))
+    j["shots"][0]["state"] = "approved"
+    r = cj.set_tries(j, 1, 1)
+    assert "no 🔁: shot 1 stays approved" in r["note"] and "shot 2 p" in r["next"]
+    j["shots"][1]["state"] = "approved"
+    r = cj.set_tries(j, 1, 1)
+    assert "assemble-check l-1" in r["next"] and [s["state"] for s in j["shots"]] == ["approved", "approved"]
+    with pytest.raises(cj.Refused, match="shot 2 is approved; it needs Fix's 🔁"):
+        cj.pack_targets(j, 2)
+    j["status"] = "delivered"
+    assert "next" not in cj.set_tries(j, 1, 2)
+
+
 # ---------------------------------------------------------------- 2026-12-13 tunes: cover, parts, thickness, chest height
 PARTS = {"verdict": "change", "sheet": "/w/shot1_parts.jpg", "ask_vision": "Each tile is the same product …",
          "flags": ["camera lenses: as sold = a horizontal row; in the shot = a vertical column (at 0.4 s)"]}

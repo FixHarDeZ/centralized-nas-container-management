@@ -3188,6 +3188,7 @@ def reserve(j, k, last_reserve, t=None, chips=None):
     lite_action_check(j, k)
     plate_check(j, k)
     squat_model_check(j, k)
+    letter_wall_check(j, k)
     shots_gate_check(j, k)
     if k > 1:
         prev = shot(j, k - 1)
@@ -3600,7 +3601,17 @@ def set_tries(j, k, n):
         at["credits"], at["credits_est"] = est_credits(s) * n, True
     log(j, f"shot {k}: Fix's tries = {n}")
     return {"shot": k, "tries": n, "credits": at.get("credits"),
-            **({"note": "already delivered: the clip-log row keeps its old credits"} if j["status"] != "open" else {})}
+            **({"note": "already delivered: the clip-log row keeps its old credits"} if j["status"] != "open" else
+               {"note": f"a count only, no 🔁: shot {k} stays {s['state']} and nothing is generated again", "next": tries_next(j)})}
+
+
+def tries_next(j):
+    """What the job waits for after a 🔢 tap. wd-passport-2tb 2026-12-25: both shots approved, IU read `1 รอบ · ช็อต 2` as a 🔁, told
+    Fix to gen shot 2 again and the job stood still."""
+    left = [s["k"] for s in j["shots"] if s["state"] != "approved"]
+    if not left:
+        return f"every shot is approved: clipjob.py assemble-check {j['job']}, then the post, now"
+    return "still open: " + ", ".join(f"shot {k} {shot(j, k)['state']}" for k in left) + ". The tap changes nothing there"
 
 
 SIZE_UNITS = {"mm": 0.1, "มม": 0.1, "มิลลิเมตร": 0.1, "cm": 1.0, "ซม": 1.0, "เซนติเมตร": 1.0, "เซน": 1.0,
@@ -5026,6 +5037,38 @@ def listing_problems(j, a):
     return out
 
 
+def cover_words(path):
+    """The poster's own words, read from the spec its mark names -> str, "" when there is none (cover_problem says that). A mark of
+    before 2026-12-25 names the folder: then its newest cover spec."""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(8192)
+    except OSError:
+        return ""
+    made = re.search(rb"poster-cover v\d+ spec=([^\x00\xff|]*)", head)
+    src = made.group(1).decode("utf-8", "replace") if made else ""
+    if os.path.isdir(src):
+        src = max(glob.glob(os.path.join(src, "cover*.json")), key=os.path.getmtime, default="")
+    spec = read_dict(src)
+    rows = [spec.get("title"), spec.get("sub"), spec.get("chips")]
+    return " ".join(str(x) for r in rows for x in (r if isinstance(r, list) else [r]) if x)
+
+
+def claim_deliver_problems(j, a, report, gfx):
+    """claimrule: what the headline and the cover promise is in the title, on the board Fix passed or in the voice."""
+    import claimrule
+    board = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    if j.get("mode") not in FLOW_MODES or not board or os.environ.get(claimrule.OVERRIDE):
+        return []
+    texts = [("headline", h.get("text")) for h in gfx.get("headlines") or [] if isinstance(h, dict)] + [("cover", cover_words(a.cover))]
+    if not any(claimrule.unbacked(t, [board]) for _, t in texts):
+        return []
+    said = [r[2] for r in report.get("subs") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    said += [x.get("vo") for x in (read_dict(os.path.join(j["workdir"], "shots.json")).get("shots") or []) if isinstance(x, dict)]
+    said += [_read(os.path.join(j["workdir"], "vo_plan.json"))]
+    return claimrule.claim_problems(texts, [board, order_title(j), j.get("product"), *said])
+
+
 def cta_hits(text):
     import ctarule
     return [label for label, rx in CTA_PATTERNS if rx.search(ctarule.mask_brands(text))]
@@ -5833,6 +5876,12 @@ def cmd_shots(j, spec_path):
         import countcue
         probs += countcue.spec_problems(spec, [shot_seconds(s) for s in j["shots"]])
     probs += outfit_problems(j, spec)
+    can = j["mode"] == "presenter" and not os.environ.get("SPRAY_OK")
+    if j["mode"] == "presenter":
+        import recipe
+        import sprayrule
+        probs += recipe.walk_problems(_read(os.path.join(j["workdir"], "board.txt")), spec)
+        probs += sprayrule.spec_problems(spec, j.get("product")) if can else []
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     if "real_size" not in j:
@@ -5848,12 +5897,14 @@ def cmd_shots(j, spec_path):
         raise Refused("no shot takes a new prompt: each one is submitted, in review or approved, and its shot<K>.txt "
                       "is the prompt Flow rendered (a regen Fix approves reopens that shot)")
     j["must_show"] = [r for r in spec.get("must_show") or [] if isinstance(r, dict)]
+    if can:
+        sprayrule.hold(spec, j.get("product"))
     hits = shotbuild.write_all(spec, j["workdir"], j["mode"], n, j.get("cast"), j.get("kid"), ks, card=card)
     gates = {}
     for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
         for chk in (cta_order_check, name_check, look_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check,
-                    lite_action_check):
+                    lite_action_check, letter_wall_check):
             try:
                 chk(j, k)
             except Refused as e:
@@ -5903,6 +5954,19 @@ def outfit_problems(j, spec):
         return []
     return [f"the board Fix passed dresses her in «{said}» and no field says it: add `wearing <that, in English, with its colour>` to "
             "`presenter` (akam 12-23: left out, Flow drew a camisole). OUTFIT_OK=1 only when Fix dropped it"]
+
+
+def letter_wall_check(j, k):
+    """A field written letter by letter never reaches Flow again (pack / reserve: a file written before the fix or by hand)."""
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if not os.path.exists(path):
+        return
+    sys.path.insert(0, HERE)
+    import shotbuild
+    with open(path, encoding="utf-8") as f:
+        why = shotbuild.letter_wall(f.read())
+    if why:
+        raise Refused(f"shot {k} ({path}): {why}")
 
 
 def shots_gate_check(j, k):
@@ -6017,6 +6081,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
         hands_check(j, k)
         lite_action_check(j, k)
         squat_model_check(j, k)
+        letter_wall_check(j, k)
         shots_gate_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
             asks_frame = START_FRAME_RX.search(f.read())
@@ -6712,6 +6777,7 @@ def cmd_deliver(j, a):
         probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += listing_problems(j, a)
+    probs += claim_deliver_problems(j, a, report, gfx)
     probs += insert_problems(j, report)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)

@@ -76,7 +76,7 @@ on a face.
    More refs: `<workdir>/ref2.jpg …`.
    **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).
 6. **Storyboard** (`templates/storyboard.md`): N shots (Lite 8 s, Omni ≤10) shot 1 opens on `😣 ปัญหาลูกค้า` (`S/perf.py pick-hook --category <cat>`, hooks.md), last shot ends on the product.
-   🧑/✋: `clipjob.py pick-recipe <job>` (story, camera, cut: `storyboard.md` → Recipe).
+   🧑/✋: `clipjob.py pick-recipe <job>` (camera, cut: `templates/storyboard.md` → Recipe).
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing; "don't ask me" never waives it): `clipjob.py board <job> --check` (fix what it
    refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone

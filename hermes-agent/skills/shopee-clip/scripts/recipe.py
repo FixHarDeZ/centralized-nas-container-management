@@ -14,6 +14,7 @@ contact move on Lite); what changes is the story, the camera and the acting, pic
 A camera move never circles a hand-held product (an orbit shows its back: the flip that tumbled acer-predator-atlas 12-17)
 and never leaves the SET (shots chain from the last frame).
 """
+import os
 import re
 
 OVERRIDE = "RECIPE_OK"        # Fix asked for this very recipe again / a static board
@@ -198,6 +199,29 @@ def standing_spec_problems(spec):
         probs.append("shot 2 opens after the hard cut with `both hands already hold the <product> …`, no lift / pick up from the "
                      "table (Flow then opens on the product lying there, and the cut is lost)")
     return probs
+
+
+# ทางเดิน = a corridor, เดินทาง = to travel, เดินสาย = wiring, หยุดเดิน = she stops
+WALK_TH_RE = re.compile(r"(?<!ทาง)(?<!หยุด)เดิน(?!ทาง|สาย|เครื่อง)")
+WALK_EN_RE = re.compile(r"\b(?:walk(?:s|ing)?(?!-)|stroll(?:s|ing)?|steps?\s+(?:toward|forward|into|through|out)\w*)\b", re.I)
+
+
+def walk_problems(board, spec):
+    """The walk Fix passed on the board stands in an action, not only in the Camera line. saker-eucalyptus-spray 2026-12-24: the board
+    said «เดินเข้าหากล้อง … แล้วหยุดเดินข้างเตียง», the Camera line `as she walks toward it`, the action `stands beside the cream bed`, and
+    she stood. Replay: 8 other boards with a walk, all 8 have it in an action."""
+    lines, shots = [ln for ln in (board or "").splitlines() if SHOT_RE.match(ln)], spec.get("shots") or []
+    if os.environ.get("WALK_OK") or len(lines) != len(shots):
+        return []
+    out = []
+    for k, (ln, s) in enumerate(zip(lines, shots), 1):
+        act = CAMERA_RE.sub(" ", re.split("—", ln, maxsplit=1)[0])
+        m = WALK_TH_RE.search(act)
+        if m and not any(WALK_EN_RE.search(str(a)) for a in s.get("actions") or []):
+            out.append(f"shot {k}: the board Fix passed has her walk («{act[m.start():m.start() + 24].strip()}…») and no action does. Flow follows the "
+                       "actions, the Camera line alone is not enough: `(0-3s) She walks slowly toward the camera through the <set>, already "
+                       "holding …`, then the stop. WALK_OK=1 only when Fix dropped the walk")
+    return out
 
 
 FAST = ("ถอยเร็ว", "ดันเร็ว")

@@ -36,7 +36,7 @@ forehead): the face is found on the hero (facecheck.py), the crop keeps the whol
 insets in the hero's bottom corners (max 2) so the hero stays tall. A hero_box that cuts the head is refused.
 "hero_face": "none" in the spec switches this off - only when the hit is not a face (the JSON prints `head`).
 
-The JPG carries a comment (`poster-cover v1 spec=<folder>`): clipjob.py deliver takes no cover without it.
+The JPG carries a comment (`poster-cover v1 spec=<file>`; the folder alone until 2026-12-25): clipjob.py deliver takes no cover without it.
 
 Every text shrinks to fit down to a floor size
 one that still does not fit stops the run and names the
@@ -541,7 +541,7 @@ def main(argv=None):
         return 1
     here = os.path.dirname(os.path.abspath(a.spec))
     hero = hero_source(os.path.join(here, spec["hero"]))
-    img.save(a.out, quality=92, comment=f"{MARK}{here}|hero={hero}".encode())
+    img.save(a.out, quality=92, comment=f"{MARK}{os.path.abspath(a.spec)}|hero={hero}".encode())
     sheet, q = check_sheet(img, pics, os.path.splitext(a.out)[0] + "_sheet.jpg")
     labels = [c.get("label") for c in spec.get("circles") or []]
     print(json.dumps({"ok": True, "out": os.path.abspath(a.out), "size": list(img.size), "head": img.info.get("head"),

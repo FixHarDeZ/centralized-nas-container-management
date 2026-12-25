@@ -21,7 +21,8 @@ Only on Fix's order. Using a scene that exists: `insert3d.md`. Work in the repo 
 
 ## Stills instead of a full render
 `node insert3d_render.mjs <chrome> ../assets/insert3d ../../gameplay-clips/fonts spec.json <dir> 0.1,1.6,2.8,4.8` draws only those seconds, in a few
-seconds (`<chrome>` = `insert3d.chrome()`). Clear the output dir after each edit: existing frames are skipped. The text layout gate runs on stills too.
+seconds (`<chrome>` = `insert3d.chrome()`). Existing frames are skipped, so after each edit
+run it with `--fresh`: it takes its own frames out of `<dir>` first. Never `rm -rf` the dir: that asks Fix for a button (wd-passport-2tb 12-25, 5 hours). The text layout gate runs on stills too.
 
 **The vision gate allows few re-reads.** Put all variants (part counts, colours, longest name) and all key moments on ONE sheet before the
 first read, and ask about margins, hidden parts and labels literally. A variant nobody looked at is reported to Fix as not looked at.

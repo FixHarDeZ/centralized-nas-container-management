@@ -99,15 +99,20 @@ COUNTED = (*UNITS, "เลนส์", "จอ", "ล้าน", "แสน", "�
 COUNTED_RE = re.compile("(?:" + "|".join(sorted(map(re.escape, COUNTED), key=len, reverse=True)) + r")(?!\s*(?:นี้|นั้น|ไหน))")   # LGA 1700 / กล่องนี้
 NOT_RE = re.compile(r"(?:^|[^\u0e40-\u0e44])(?:(?<!หรือ)ไม่|อย่า|ห้าม)$")
 VERSION_RE = re.compile(r"(?:บลูทูธ|เวอร์ชัน|เวอร์ชั่น|รุ่น|ไวไฟ|เจน)$")
+# msi-rtx5070ti-ventus-hands 2026-12-25: "MSI RTX 5070 / Ti สามพัดลมครบ"; advice-pc-i439: "… i5 / 14400F". Thai letters count as \w, so no \b
+MODEL_TAIL_RE = re.compile(r"(?:Ti|SUPER|Pro|Max|Plus|Ultra|XTX?|Lite)(?![A-Za-z0-9])(?!\s+(?:PC|Controller)(?![A-Za-z]))", re.I)
+SERIES_RE = re.compile(r"(?:^|[^A-Za-z])(?:RTX|GTX|RX|Ryzen(?:\s?[3579])?|i[3579])$", re.I)
 
 
 def keep_together(left, right):
     """True when a line (or subtitle) must not end with `left` and go on with `right`: a count and what it counts, a negation and its
-    verb, a version number and its name."""
+    verb, a version number and its name, a model number and its Ti / Pro / Max."""
     a, b = (left or "").rstrip(), (right or "").lstrip()
     if not a or not b:
         return False
-    if a[-1].isdigit() and COUNTED_RE.match(b) or b[0].isdigit() and VERSION_RE.search(a):
+    if a[-1].isdigit() and COUNTED_RE.match(b) or b[0].isdigit() and (VERSION_RE.search(a) or SERIES_RE.search(a)):
+        return True
+    if a[-1].isascii() and a[-1].isalnum() and MODEL_TAIL_RE.match(b):
         return True
     return bool(NOT_RE.search(a)) and not b[0].isascii()
 

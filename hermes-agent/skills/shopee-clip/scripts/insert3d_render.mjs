@@ -1,9 +1,12 @@
 // Frames of a 3D insert: headless Chrome over plain CDP (node's own WebSocket, nothing to install).
-//   node insert3d_render.mjs <chrome> <assets/insert3d> <fonts dir> <spec.json> <frames dir> [t,t,… = only these seconds, to look at]
-// Writes f00000.jpg … and skips the ones already there, so a killed run goes on where it stopped. A text box outside the safe box
+//   node insert3d_render.mjs [--fresh] <chrome> <assets/insert3d> <fonts dir> <spec.json> <frames dir> [t,t,… = only these seconds, to look at]
+// Writes f00000.jpg … and skips the ones already there, so a killed run goes on where it stopped. --fresh = take this renderer's own
+// frames (f00000.jpg, t1.60.jpg) out of <frames dir> first: after an edit of the scene, no rm by hand. A text box outside the safe box
 // or in the subtitle band, or a page error, ends it with exit 3 / 4 before the frames are used.
 import { spawn } from 'node:child_process'; import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
-const [chrome, assets, fonts, specFile, dir, only] = process.argv.slice(2), spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
+const args = process.argv.slice(2), fresh = args.includes('--fresh');
+const [chrome, assets, fonts, specFile, dir, only] = args.filter(a => a !== '--fresh'), spec = JSON.parse(fs.readFileSync(specFile, 'utf8'));
+if (fresh && fs.existsSync(dir)) for (const f of fs.readdirSync(dir)) if (/^(?:f\d{5}|t\d+\.\d\d)\.jpg(?:\.tmp)?$/.test(f)) fs.unlinkSync(path.join(dir, f));
 const mime = { '.js': 'text/javascript', '.html': 'text/html; charset=utf-8', '.ttf': 'font/ttf', '.json': 'application/json' };
 const srv = http.createServer((q, s) => { const p = path.basename(q.url.split('?')[0]) || 'index.html', f = q.url.startsWith('/spec.json') ? specFile : path.join(q.url.startsWith('/fonts/') ? fonts : assets, p);
   if (!fs.existsSync(f)) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'content-type': mime[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(s); }).listen(0, '127.0.0.1');

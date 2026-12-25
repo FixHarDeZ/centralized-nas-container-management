@@ -154,6 +154,26 @@ def test_clear_subs_moves_a_sub_off_the_wrench(monkeypatch):
     assert int(moved[7]) > 465                             # climbed above the band: no face in a ✋ shot
 
 
+RYZEN_OPEN = [7, 245, 711, 965]          # measured on ryzen-5500x3d-hands at 0.15-1.2 s: 0.55 of the frame
+
+
+def test_a_sub_on_the_opening_close_up_is_said(monkeypatch):
+    """ryzen-5500x3d-hands 2026-12-24: the sub sat on the box at 0-1 s, the only note was about later moments."""
+    import clipjob
+    import post_presenter as pp
+    monkeypatch.setattr(pp, "product_boxes", lambda video, ref, times: ([RYZEN_OPEN if t < 1.6 else [269, 550, 492, 640] for t in times], None))
+    notes = []
+    out, rects = pb.clear_subs(NEXTOOL_ASS, ["s1.mp4"], [10.0], 0.25, "ref1.jpg", notes)
+    said = [n for n in notes if "close-up" in n]
+    assert len(said) == 1 and "at 0.2, 1.5 s" in said[0] and "55% of the frame" in said[0]
+    assert clipjob.report_info({"notes": said}) == []                                 # the recipe's own opening: not a line for Fix
+    # the second shot's sub keeps its own seconds when the first shot could not be measured
+    monkeypatch.setattr(pp, "product_boxes", lambda video, ref, times: (None, "no hue") if video == "s1.mp4" else ([RYZEN_OPEN] * len(times), None))
+    notes = []
+    pb.clear_subs(NEXTOOL_ASS, ["s1.mp4", "s2.mp4"], [3.0, 8.0], 0.25, "ref1.jpg", notes)
+    assert "at 3.1, 3.9, 4.8 s" in [n for n in notes if "close-up" in n][0]
+
+
 def test_speech_segments_keep_real_words_and_drop_ambient():
     segs = [("你好，这个纸巾盒很可爱", 0.1), ("...", 0.05), ("ฮืม", 0.2), ("Thank you.", 0.9), ("hello there", 0.3)]
     assert pb.speech_segments(segs) == ["你好，这个纸巾盒很可爱", "hello there"]

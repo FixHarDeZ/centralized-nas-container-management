@@ -19,12 +19,15 @@
 Skill sync rules: `house-rules.md` → Skill sync. Make it the default in code (recipe + gate + test) and in the mode's reference, not only in prose. In
 `/opt/data/centralized-nas-container-management`:
 1. `git pull --ff-only`, then `bash hermes-agent/skills/sync.sh --pull` BEFORE editing: live edits come into the clone first,
-   else the sync refuses or your edit collides with them. Read `git diff`.
+   else the sync refuses or your edit collides with them. Read `git diff`: a pull also overwrites a fix in the clone that was
+   never synced, so put your own change back before the commit.
 2. Edit. Pulled notes often push a SKILL.md over its byte budget (`tests/test_hermes_skills.py`): move the detail to a
    reference file.
 3. Test from `terminal`, not `execute_code` (its PYTHONPATH shadows Pillow), with
    `export TMPDIR=/tmp/hs; mkdir -p $TMPDIR; unset PYTHONPATH`: a TMPDIR under `cache/scratch` fails the workdir and vision-gate
    tests. The full run takes ~200 s, so `timeout 590`.
+   Run one test by its full node id (a `-k` that matches nothing deselects it and still prints `passed`). Build the dates of a
+   fixture from `now()`: a fixed date fails once `ACTIVE_FRESH_H` has passed.
 4. `set -o pipefail` before `pytest … | tail && git commit && git push`: without it `tail` hides the failure and a red
    commit goes out.
 5. `sync.sh` (runs the tests again), then prove it live: import the changed function from `/opt/data/skills/…` and print it.

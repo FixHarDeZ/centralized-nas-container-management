@@ -823,6 +823,8 @@ def cmd_gfx(a):
             t0, t1, _ = parse_span(span)
             if (w3 := report.get("insert3d")) and t0 < w3["end"] and w3["start"] < t1:
                 sys.exit(f"--headline '{text}' {t0}-{t1} falls in the 3D insert ({w3['start']}-{w3['end']} s, it has its own text): another moment")
+            if a.headline and spec in a.headline and (why := gl.claimrule.placed_why(text, t0, t1, report.get("v_dur"))):
+                sys.exit(f"--{why}")
             for why in gl.echo_problems({"headlines": [{"text": text, "start": t0, "end": t1}]}, report):
                 sys.exit(f"--headline {why}")
             entry, note = place_headline(text, t0, t1, faces, report.get("pills") or [], report.get("subs") or [],

@@ -88,3 +88,6 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
   in the container (12-25: a pull during IU's sync put an old SKILL.md back live).
 - State DB = `/opt/data/state.db` (`messages`: role, content, timestamp); jobs `/opt/data/clips/jobs/*.json`;
   workdirs `/opt/data/clips/work/<job>`; finals `/opt/data/clips/finals/<job>.mp4`.
+- Copying a tree to the NAS from the Mac: `COPYFILE_DISABLE=1 tar --no-xattrs …`, else hundreds of xattr warnings hide the result.
+- The Mac has no Raqm: poster / graphics tests skip there. Run them in the container with `uv run --with pytest,numpy,pillow,pyyaml,opencv-python-headless,pythainlp`,
+  `TMPDIR=/tmp/hs`, `PYTHONPATH` unset, and read the `-rs` reasons: a skip can hide a broken test (12-25).

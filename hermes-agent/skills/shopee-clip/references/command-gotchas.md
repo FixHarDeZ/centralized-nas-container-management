@@ -88,6 +88,8 @@
   (`scripts/shaperead.py`, 0 of your vision budget). cm-atmos2-pro-gold: the spec said `a round pump block`, `three black fans`; the shop's
   is octagonal with gold blades; Flow drew the words, and the idcheck read said MATCH.
   - Board: paste `shape_line` (🔎 ทรงจากรูปจริง …) word for word. Compare it with the picture first.
+  - It names the state the picture shows (`lid closed`) and colours by row, left to right (12-25: bibistori's closed lid was read as `hinged`,
+    Flow drew it standing open). State or a colour wrong in the line = `photo <job> --shape "…"`.
   - `shots` puts the outline in the prompt as SHAPE by itself (a tool keeps the `shape` you wrote) and refuses `product` lines that
     contradict the picture: reword them. Never describe a product from memory or from its category.
   - The picture shows another colour, a pack of two, or an option he did not order: `clipjob.py photo <job> --shape "<outline of the ordered
@@ -111,8 +113,19 @@
   - The board's Set / Presenter line says what she wears: `presenter` carries it in English with its colour (`wearing a casual white
     shirt`), or Flow picks the clothes. `OUTFIT_OK=1` only when Fix dropped it.
   - `shape` is English: a Thai outline is refused, the reader of the shot cannot compare it.
+  - **The board has her walk (`เดินเข้าหากล้อง`): one action says so** (`(0-3s) She walks slowly toward the camera through the bedroom, already
+    holding …`). `camera: เดินตาม` alone does not move her (saker 12-24 stood still). `WALK_OK=1` only when Fix dropped the walk.
+  - **A spray can (สเปรย์, aerosol) in her hand:** `shots` adds "the can is only held, its top stays closed" to the prompt by itself. She has to
+    spray = the action says where: `… away from her face, onto the bed`; without it `shots` refuses. `SPRAY_OK=1` = as Fix wants it.
+  - **Every list field may be one string** (`product`, `actions`, `hands`, `extra`); 5+ lines of one single character in a prompt are refused at
+    `shots`, `pack` and `reserve`: a field was read letter by letter (17 prompts up to 12-25).
 - **`deliver` of a game (12-24):** the listing title says PRE-ORDER (date not past) or GAME KEY CARD = the caption, post hook or comment
   says it (`พรีออเดอร์ได้แล้ว`, `เป็น Game Key Card`), no date, no countdown. `LISTING_OK=1` only when it is on sale now.
+- **`deliver` of a Flow clip (12-25, `scripts/claimrule.py`):** a property on the headline or the cover (เงียบ, กันน้ำ, กันกระแทก, ทน, ประกัน …)
+  is in the listing title, on the board Fix passed or in the voice. Take the board's own headline words. `CLAIM_OK=1` only when the listing's
+  picture or page says it; name where in `--notes`.
+- **A `🔢 N รอบ · ช็อต K` tap is a count, never a 🔁.** `tries` prints `note` (the shot's state stays) and `next`: do that `next` in the same turn
+  (wd-passport-2tb 12-25 waited for a gen nobody asked for).
 - **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run

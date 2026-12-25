@@ -55,6 +55,9 @@ Output: FB-safe High/yuv420p/L4.0 bt709 faststart; audio re-encoded aac 48k ster
 """
 import argparse, json, math, os, re, subprocess, sys, tempfile
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import claimrule  # noqa: E402
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 FONTS = os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips", "fonts"))
 W, H = 720, 1280
@@ -469,6 +472,9 @@ def main():
         sys.exit(f"PLAN ERROR: {err}")
     probs = (list(layout_check(plan, report, a.fonts)) + list(echo_problems(plan, report))
              + list(product_problems(plan, a.fonts)) + list(insert_problems(plan, report)))
+    if report:                            # a review clip; one handed over by post_presenter keeps the pill's own time
+        handed = {h.get("text") for h in report.get("headlines") or []}
+        probs += [w for h in hs if h["text"] not in handed and (w := claimrule.placed_why(h["text"], h["start"], h["end"], report.get("v_dur")))]
     if report and "scenes" in report and not os.environ.get("FACE_OK"):   # presenter clips (post_presenter report)
         faces = face_problems(a.src, plan, a.fonts, all_faces=report.get("cast") == "family")
         if faces is None:

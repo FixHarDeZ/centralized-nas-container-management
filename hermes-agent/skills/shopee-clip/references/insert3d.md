@@ -54,7 +54,9 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
      `insert3d.py make plan.json insert.json`. It returns `rendering` with `left_s`: run the same command again until `done`.
    - 🧑: `post_presenter.py plan.json` once (its report has the time of every phrase), then `make`.
 5. **Look at `insert3d/sheet.jpg` and `insert3d/ring.jpg` once** (the ring starts on the product: if not, `ring_at` and `make` again, seconds),
-   then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑). Then
+   then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑).
+   `make` copies the `pills` of plan.json as they are; a plan.json without any gives a clip without any (wd-passport-2tb 12-25, one
+   more build). ✋ / 📦: put the board's pill lines into plan_3d.json now (final-timeline seconds, outside the window), before the build. Then
    `autogfx.py` and `graphics_layer.py` as always. Pills, headlines and stickers stay out of the window (`report.json` `insert3d`); the
    scripts refuse one inside it.
    **A read that names on-screen text no scene draws is a hallucination, not a defect:** the only strings a frame carries are the

@@ -283,11 +283,15 @@ def dialogues(ass_text):
     return out
 
 
+def event_moments(t0, t1):
+    return t0 + 0.15, (t0 + t1) / 2, max(t0 + 0.15, t1 - 0.15)
+
+
 def moments(events, durs, xf):
     """Each event's 3 moments (start+0.15, middle, end-0.15) -> {shot k: [(event i, seconds into shot k)]}."""
     out = {}
     for i, (_, t0, t1, _) in enumerate(events):
-        for t in (t0 + 0.15, (t0 + t1) / 2, max(t0 + 0.15, t1 - 0.15)):
+        for t in event_moments(t0, t1):
             k, local = shot_at(durs, xf, t)
             out.setdefault(k, []).append((i, round(local, 3)))
     return out
@@ -332,7 +336,7 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes, skip=None):
     import subclear
     events = dialogues(ass_text)
     boxes = [[None] * 3 for _ in events]
-    seen = {}
+    seen, measured = {}, set()
     for k, pts in moments(events, durs, xf).items():
         if k == skip:                                  # the 3D insert keeps its subtitle band free
             continue
@@ -342,6 +346,7 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes, skip=None):
             continue
         if why:
             notes.append(f"shot {k + 1}: product located by {why}")
+        measured.add(k)
         for (i, _), b in zip(pts, got):
             boxes[i][seen.setdefault(i, 0)] = b
             seen[i] += 1
@@ -373,6 +378,10 @@ def clear_subs(ass_text, shots, durs, xf, ref, notes, skip=None):
         elif ch["how"] == "stuck":
             notes.append(f"{label} overlaps the product ({ch['cover0']:.0%}) and no spot is clear of it - left in "
                          "the band (a close-up the product fills)")
+        if out := subclear.left_out(ch["rect"], bx):   # said, never moved: the product is larger than the whole safe box
+            at = [t for t in event_moments(t0, t1) if shot_at(durs, xf, t)[0] in measured]
+            notes.append(f"{label} is on the product at {', '.join(f'{at[i]:.1f}' for i, _ in out)} s: a close-up of "
+                         f"{max(s for _, s in out):.0%} of the frame, no place misses it - these moments are not in any % above")
         if n not in rows and drawn != lines:
             rows[n] = (0, 0, 0, "", "\\N".join(drawn))
     return (with_margins(ass_text, rows) if rows else ass_text), rects

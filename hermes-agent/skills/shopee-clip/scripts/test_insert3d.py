@@ -1,6 +1,8 @@
 """insert3d.py: the 5-6 s 3D look inside a CPU / power supply / power bank, cut into the review clip (Fix 2026-12-24)."""
 import json
 import os
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -551,3 +553,21 @@ def test_ring_point_is_the_middle_of_the_product_and_cached(tmp_path, monkeypatc
     assert i3.ring_point(str(v), 3.0, str(ref), str(tmp_path)) == (i3.RING_MID, "product not located")
     box[0] = [[0, 0, 60, 60]]
     assert i3.ring_point(str(v), 4.0, str(ref), str(tmp_path))[0] == (120, 200)                      # never in a corner
+
+
+def test_fresh_clears_its_own_frames_only(tmp_path):
+    """wd-passport-2tb 2026-12-25: a test render came with `rm -rf <frames>`, that asks Fix for a button, 5 hours passed."""
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("no node")
+    (tmp_path / "spec.json").write_text('{"dur": 1, "fps": 2}', encoding="utf-8")
+    d = tmp_path / "frames"; d.mkdir()
+    mine, other = ("f00000.jpg", "f00012.jpg.tmp", "t1.60.jpg"), ("ref1.jpg", "t1.60_look.jpg", "final.mp4")
+    for n in (*mine, *other):
+        (d / n).write_text("x")
+    cmd = [node, os.path.join(os.path.dirname(os.path.abspath(__file__)), "insert3d_render.mjs"), "/nowhere/chrome", str(tmp_path), str(tmp_path),
+           str(tmp_path / "spec.json"), str(d)]
+    subprocess.run(cmd, capture_output=True, timeout=60)
+    assert sorted(os.listdir(d)) == sorted((*mine, *other))                  # without the flag a stopped run goes on
+    subprocess.run([*cmd[:2], "--fresh", *cmd[2:], "0.1"], capture_output=True, timeout=60)
+    assert sorted(os.listdir(d)) == sorted(other)

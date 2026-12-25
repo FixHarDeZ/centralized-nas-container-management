@@ -47,7 +47,14 @@ LOOK = ("for somebody who must draw it without seeing it: at most 60 words, part
         "repeated part. Several copies or colour variants of the same thing: describe one. Do not name the kind of product, the "
         "brand or what it is for. Leave out every word, number, badge and graphic on the picture, hands, people and the background. "
         "Write numbers as words.")
-ASK_REF = ("Describe only the OUTLINE of the ONE product in this picture " + LOOK + " Then say the same in one short Thai line (at most "
+# the reference only: bibistori-b8 2026-12-24 was read as `transparent case with a hinged lid` off a closed case and Flow drew the lid
+# standing open; deli-dl240006's six cap colours came without their rows and the lower row was drawn in other colours
+LOOK_REF = (LOOK.replace("at most 60 words", "at most 75 words") + " STATE: a part that can move or come off (a lid, cap, cover, door, stand, "
+            "handle) is named with the state this picture shows, in positive words (`clear dome, closed, flush on the body`, `stand folded "
+            "flat`). `hinged`, `opening`, `foldable` or `removable` only when the picture shows it standing open. COLOURS: parts of one kind "
+            "in different colours are listed in their order: which row (upper / lower) and from left to right (`upper row, left to right: "
+            "yellow, red`).")
+ASK_REF = ("Describe only the OUTLINE of the ONE product in this picture " + LOOK_REF + " Then say the same in one short Thai line (at most "
            "110 characters, plain words, no product name). Answer JSON only: {\"en\": \"...\", \"th\": \"...\"}")
 ASK_SHOT = "Every tile shows the same product, cut out of one video at different moments. Describe only its OUTLINE " + LOOK
 ASK_DIFF = (
@@ -225,9 +232,21 @@ def picks(img, rows, ask):
     return [v.pop() if len(v := {x, y} - {None}) == 1 and v <= {"a", "b"} else None for x, y in zip(*seen)]
 
 
+SHUT_RE = re.compile(r"\b(?:closed|shut)\b", re.I)
+AJAR_RE = re.compile(r"\b(?:open(?:ed)?|ajar|raised)\b", re.I)
+HINGE_RE = re.compile(r"\b(?:hinged|foldable|openable|removable|flip-?(?:up|top))\s+(?=\w)", re.I)
+IN_ORDER_RE = re.compile(r"\b(?:left to right|right to left|top to bottom|bottom to top|(?:upper|lower|top|bottom) row)\b", re.I)
+
+
+def as_seen(text):
+    """A part read as closed is not called hinged in the same breath: Flow draws the hinge at work."""
+    return HINGE_RE.sub("", text) if SHUT_RE.search(text) and not AJAR_RE.search(text) else text
+
+
 def read_ref(img, ask=call):
     got = [pc.parse_json(ask(img, ASK_REF)) or {} for _ in range(READS)]
-    en = [t for g in got if is_outline(t := " ".join(str(g.get("en") or "").split()))]
+    en = [as_seen(t) for g in got if is_outline(t := " ".join(str(g.get("en") or "").split()))]
+    en.sort(key=lambda t: not IN_ORDER_RE.search(t))             # the first one goes into the prompt: the one that says which colour is where
     th = next((" ".join(str(g["th"]).split()) for g in got if g.get("th")), "")
     return {"en": en, "th": th} if en else {"error": "no outline in the answer"}
 

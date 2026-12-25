@@ -5404,3 +5404,30 @@ finger counts, pre-order gate: no case. Outfit gate: ✅ caught saker's missing 
 8. Spray products: prompt says the can is only held, or sprays away from her; a walk on the board must be in the `actions` lines, the Camera line alone does not count (saker).
 
 **Deploy status:** notes only. NOT synced, nothing restarted (wd-passport-2tb open).
+
+## 2026-12-25 (3) 🛠 — proposals 1-8 of (2) built (Fix: «ทำทุกข้อเสนอได้เลย แล้ว push รวม ai-deck ด้วย»)
+
+| # | Built | Replay on real jobs |
+| --- | --- | --- |
+| 1 letter wall | `shotbuild.load_spec`: `product` goes through `_seq`, a bare-dict `must_show` becomes a list. `clipjob.letter_wall_check` refuses a prompt with ≥5 one-letter lines in `shots`, `pack`, `reserve` (never at ingest / deliver) | 16 old prompt files in 10+ jobs caught, 0 normal files |
+| 2 🔢 = a count | `clipjob tries` returns `note` («a count only, no 🔁») + `next` (all approved → `assemble-check`, the post) | the pack / reserve refusal for an approved shot **was already there**; only pinned with a test |
+| 3 sub on a close-up | `product_build.py` note: the seconds where a sub lies on the product and no place misses it (they were in no % before) | **the overlap itself stays**: see below |
+| 4 shape read | `shaperead.LOOK_REF`: state (closed / open) and colours by row; «closed» drops `hinged / foldable`; the read with ordered colours goes first | 10 refs × 2 reads: bibistori closed 2/2, deli order right 1/2, no new refusal in 20/20 |
+| 5 claims + headline time | new `claimrule.py`: a property on the headline or cover (เงียบ, กันน้ำ, ทน …) needs the title, board or voice; checked at `deliver`. A headline stays ≥1.2 s and does not start in the last 1.5 s (`autogfx`, `graphics_layer --check`) | claims: only msi of 49 headlines + 72 covers; time: caspace-music, cear-leather, msi, nobuckle, sony (0.8-0.9 s) |
+| 6 title break | `thainum`: «5070 Ti», «RX 7800», «Ryzen 7», «i5 14400F» stay on one line | 1 of 463 shipped breaks changes (advice-pc-i439) |
+| 7 `--fresh` | `insert3d_render.mjs` removes only its own frame files | test |
+| 8 spray + walk | new `sprayrule.py`: a 🧑 job with a spray can gets a HOLD line, a spec without the nozzle direction is refused. `recipe.walk_problems`: a board that walks needs the walk in the shots | spray: anttermite, saker; walk: saker only of 112 presenter jobs |
+
+**Differs from what was proposed:** #3 the "least covered place" does nothing (the opening product box of deli / ryzen / hanze is larger than the whole
+safe area) and "wait for the pull-back" does not fit (first sub 0.1-2.4 s, clear at ~1.9-2.3 s), so only the note was built. #5 is 1.2 s, not 1.5 s: Fix's own
+standing-recipe clip (corsair-cx750) has 1.35 s, adata 1.2 s.
+**Found on the way:** the cover's mark named the folder, not the spec file; the claim gate would have read no cover words. `make_poster_cover.py` now writes the
+file, old marks are still read.
+**Overrides:** `CLAIM_OK`, `HEADLINE_TIME_OK`, `SPRAY_OK`, `WALK_OK`.
+**Pulled again:** IU's three notes of 09:36 (after wd-passport-2tb) ported short. One was wrong and is corrected: `insert3d.py make` does carry `pills`; the
+job's plan.json had none.
+**wd-passport-2tb:** delivered 09:27, closed by Fix 09:30. After IU's misread of 🔢 (08:53) it went on by itself with the old approved file, no extra gen.
+Not looked at frame by frame: next review.
+**Tests:** Mac 379 + 189 + 476 + 508 pass (34 skipped: no Raqm / cv2 there); the font, graphics and build suites also on the NAS with Raqm, cv2 and pythainlp, no skips.
+**Watch:** first claim refusal and first `HEADLINE_TIME_OK` use (too strict?), first spray / walk job, the close-up note on the first rc-8 clip, `state` / colour order in
+shape reads, IU's move after the next 🔢 tap, a wrong letter-wall refusal.

@@ -122,7 +122,8 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   Itim house style from the VO timeline (known text, no ASR timing). Pills are drawn at y=210. A sub over the
   product moves off it (`subclear`, like 🧑; no person in frame, so it may climb above the band) when the plan has
   `"product"` or `ref1.jpg` sits beside it: `NOTE: sub … moved off the product` (nextool-w20-pro 2026-12-08: subs
-  across the wrench and the hands). `NO_SUB_CLEAR=1` = the fixed band.
+  across the wrench and the hands). `NO_SUB_CLEAR=1` = the fixed band. `NOTE: sub … is on the product at 0.2, 1.5 s: a close-up of 55% of the
+  frame` = the rc-8 opening: the product is larger than the whole sub area, nothing to move; tell Fix only when it hides the selling point.
 - An edge fallback applies the warm EQ automatically and adds a `notes` line. Tell Fix that voice A was used.
 - **Ring at a press** (Fix 2026-12-24): a shot where a finger presses something and a light, a screen or water comes on gets a ring that opens
   from the finger, by itself; length and sound stay. The `ring at …` note names the moment: look at `ring.jpg` once. Wrong moment or point:

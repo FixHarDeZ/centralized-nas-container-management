@@ -486,10 +486,21 @@ def write_all(spec, workdir, mode, n, cast=None, kid=None, only=None, card=False
     return hits
 
 
+LETTER_LINES = 5
+
+
+def letter_wall(text):
+    """A prompt with a field written one character per line, whatever the cause -> the reason, or "". 17 prompts of 11 jobs up to
+    2026-12-25 had 67-180 such lines, the other 200 on disk have none."""
+    n = sum(len(ln.strip()) == 1 for ln in (text or "").splitlines())
+    return (f"{n} lines hold a single character: a field of shots.json was read letter by letter. Write it as a list of lines "
+            '(`["…", "…"]`) and run `shots` again') if n >= LETTER_LINES else ""
+
+
 def _seq(v):
-    """`actions` / `hands` / `extra` of one shot is a list of lines; a bare STRING written in shots.json is one line —
-    iterating it put one character per line into the prompt (msi-rtx5070ti-ventus-hands 12-25: a 163-line wall of single
-    letters after the product block, and wd-passport-2tb shot 2 would not generate at all)."""
+    """`product` of the spec and `actions` / `hands` / `extra` of one shot are lists of lines; a bare STRING written in shots.json is
+    one line. Iterating it put one character per line into the prompt (msi-rtx5070ti-ventus-hands 12-25: a 163-line wall of single
+    letters after the product block, and wd-passport-2tb shot 2 would not generate at all; `product` did it on 5 more jobs)."""
     if v is None:
         return []
     return [v] if isinstance(v, str) else [str(x) for x in v]
@@ -498,6 +509,10 @@ def _seq(v):
 def load_spec(path):
     with open(path, encoding="utf-8") as f:
         spec = json.load(f)
+    if "product" in spec:
+        spec["product"] = _seq(spec["product"])
+    if isinstance(spec.get("must_show"), dict):          # one row without its list: iterated, it was dropped without a word
+        spec["must_show"] = [spec["must_show"]]
     for s in spec.get("shots") or []:
         if isinstance(s, dict):
             for k in ("actions", "hands", "extra"):
