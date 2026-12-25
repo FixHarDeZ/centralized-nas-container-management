@@ -71,8 +71,11 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - `sub_rects` in `report.json` are ≈1.28× wider than the drawn sub; judge a cut-off sub on the frame, not on x0 < 0.
 - Read every `vo_plan.json` for keys other than say / sub / gap_after (`show`, `gap` are ignored silently), and `report.json`
   notes for "Flow audio not checked for speech": run whisper on those raws yourself.
+- Scan every `shot*.txt` for one-letter lines (a string where shots.json wants a list): the gates and Flow both let them through (12-25, 11 jobs).
+- `report.json` "moved off the product (… -> 0%)" leaves out moments where the product fills the frame: look at 0-1.5 s of every rc-8 clip.
 
 ## Gotchas
+- zsh does not split `$J`: pass job names as an array (`J=(a b)`).
 - macOS has no `timeout`; `cut` dies on Thai bytes (`LC_ALL=C cut` or none); `rtk` may hide `git diff`
   output → `rtk proxy git diff`.
 - Commit messages: no Co-Authored-By trailer (nas-rails hook refuses the commit).
@@ -81,6 +84,7 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
   (an ffmpeg with libass: `uv run --with imageio-ffmpeg`), only `insert3d.py make` on the NAS.
 - Size claims: the cm figure is an estimate (Haar face ≈15 cm, depth); call a product N× too big only when its
   real size is known (listing title/infographic), else say "visibly oversized".
-- Never `make hermes-skills` (sync) or restart while a job is open; `--pull` is always safe.
+- Never `make hermes-skills` (sync) or restart while a job is open. `--pull` writes into the clone IU syncs from: first check that no `sync.sh` runs
+  in the container (12-25: a pull during IU's sync put an old SKILL.md back live).
 - State DB = `/opt/data/state.db` (`messages`: role, content, timestamp); jobs `/opt/data/clips/jobs/*.json`;
   workdirs `/opt/data/clips/work/<job>`; finals `/opt/data/clips/finals/<job>.mp4`.
