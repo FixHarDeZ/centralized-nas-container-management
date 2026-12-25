@@ -3091,7 +3091,8 @@ def test_a_spec_line_written_as_one_string_is_one_line(tmp_path):
     single-letter lines after the product block; wd-passport-2tb shot 2 would not generate in Flow at all)."""
     import shotbuild
     p = tmp_path / "shots.json"
-    p.write_text(json.dumps({**SPEC, "shots": [{**SPEC["shots"][0], "extra": "Camera pace: one quick push-in."}]},
+    p.write_text(json.dumps({**SPEC, "shots": [{**SPEC["shots"][0], "extra": "Camera pace: one quick push-in."},
+                                               *SPEC["shots"][1:]]},
                             ensure_ascii=False), encoding="utf-8")
     spec = shotbuild.load_spec(str(p))
     assert spec["shots"][0]["extra"] == ["Camera pace: one quick push-in."]
