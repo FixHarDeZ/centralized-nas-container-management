@@ -27,6 +27,11 @@ seconds (`<chrome>` = `insert3d.chrome()`). Clear the output dir after each edit
 first read, and ask about margins, hidden parts and labels literally. A variant nobody looked at is reported to Fix as not looked at.
 
 ## Geometry that costs a rerun
+- **The bundled `three.min.js` ships a fixed set of constructors** — Box, Buffer, Circle, Cylinder, Extrude, Plane, Ring,
+  RoundedBox, Torus, Tube (`grep -oE '[A-Za-z]+Geometry' assets/insert3d/three.min.js`). A `SphereGeometry` or any other
+  constructor outside it throws `X is not a constructor` at `renderAt` and the run produces ZERO frames, which reads like a
+  broken renderer rather than a missing constructor: for a ball use `RoundedBoxGeometry(d, d, d, 2, d / 2)`. Check the
+  constructor exists in that grep BEFORE writing it into a scene.
 - The frame is narrow: visible half-width ≈ 0.167 × camera distance, about 144 px per unit at distance 15. A 4.4-unit product turned ~0.45 rad
   needs distance ~15. Work this out before the first still.
 - Lift a part in WORLD space (its own group in the scene, yaw copied from the body). Moved along the body's own z it slides out sideways once

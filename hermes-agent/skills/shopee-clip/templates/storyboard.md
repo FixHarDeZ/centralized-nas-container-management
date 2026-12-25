@@ -18,8 +18,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   and never a bare hands-at-her-sides ending. yuedpao-cardigan-2026's board had one cardigan per hand, then "ชี้แล้วลูบ
   กระดุม" (a third arm) and a point-down ending with the garments in no hand (they float); Fix caught it, the beats
   were rebuilt (both hangers in the left hand from beat 2, right hand free). **Order: write `board.txt` →
-  `clipjob.py board <job> --check --mode <mode>` (validates only, stamps nothing; `--mode` matters only while the
-  job has none — `intake --mode …` sets it there) → send the board → `clipjob.py board <job> --hook-id <id>`.** A 🧑/✋
+  `clipjob.py board <job> --check --mode <mode> [--recipe rc-N]` (validates only, stamps nothing; `--mode` matters only while the
+  job has none — `intake --mode …` sets it there) → `clipjob.py board <job> --hook-id <id> [--recipe rc-N]` — the stamp goes BEFORE
+  the send: a stamp refused after it leaves Fix holding a board that was never checked → send the board → `board --check` again with
+  the SAME flags → ONE `clarify`.** A 🧑/✋
   shot line without `มือ:` is refused there, before Fix sees the board — and `มือ:` must sit ON the shot line
   itself (the same physical line as `1. [P …]`, the only one `BOARD_SHOT_RE` matches): a hand plan written as
   its own line underneath is invisible to the check and the row still refuses.  The shot prompt then carries the same plan

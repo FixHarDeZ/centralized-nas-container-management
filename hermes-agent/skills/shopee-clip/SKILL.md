@@ -80,7 +80,7 @@ on a face.
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing; "don't ask me" never waives it): `clipjob.py board <job> --check` (fix what it
    refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone
-   (`S/send_status.py`) → `--check` again → ONE `clarify` = `approval_question` verbatim
+   (`S/send_status.py`) → `--check` again **with the same `--recipe`** (a bare re-check refuses `no recipe`) → ONE `clarify` = `approval_question` verbatim
    (`command-gotchas.md` → Board order, Order sequence).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
    - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** name it
