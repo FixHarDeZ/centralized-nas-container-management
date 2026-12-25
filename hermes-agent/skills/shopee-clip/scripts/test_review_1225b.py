@@ -203,7 +203,9 @@ def test_the_clip_has_the_headline_he_passed(tmp_path, monkeypatch):
     assert cj.headline_board_problems(j, {}, H("นุ่มสบาย\\Nพกง่าย")) == [] == cj.headline_board_problems(j, {"pills": [[0, 1, "นุ่มสบายพกง่าย"]]}, {})
     extra = cj.headline_board_problems(j, {}, H("นุ่มสบายพกง่าย", "ของแรงประจำบ้าน", "Easy Pack"))
     assert len(extra) == 1 and "«ของแรงประจำบ้าน» is not on the board" in extra[0]
-    assert cj.headline_board_problems({**j, "mode": "hands"}, {}, {}) == []
+    hands = {**j, "mode": "hands"}                                                            # ✋ by the same rule, 📦 / 🎬 not
+    assert "is not on the clip" in cj.headline_board_problems(hands, {}, {})[0] and "ของแรง" in cj.headline_board_problems(hands, {}, H("นุ่มสบายพกง่าย", "ของแรงประจำบ้าน"))[0]
+    assert cj.headline_board_problems(hands, {}, H("นุ่มสบายพกง่าย")) == [] == cj.headline_board_problems({**j, "mode": "product"}, {}, {})
     monkeypatch.setenv("HEADLINE_OK", "1")
     assert cj.headline_board_problems(j, {}, {}) == [] and cj.undrawn_headlines(j, {}, {})             # Fix still hears of it
 

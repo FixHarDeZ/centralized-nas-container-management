@@ -5566,3 +5566,9 @@ Tests: `test_review_1225b.py` + all suites green (1711 passed on the Mac, 33 ski
 **LIVE** 12-25 16:47 at `b0fea77` (0 open jobs, 0 live edits to pull, container tests 1737 passed / 11 skipped, live = repo). `sync.sh` sometimes prints `EXTRA (not in repo)` for a file that IS in the repo
 (`printf | grep -q` under pipefail): a wrong label only, the copy is right.
 **Watch next review:** first shoe clip by the new rule; first real lost ✅ picked up; how often `board` is refused for repeats and whether the rewritten headline is better; `HEADLINE_OK` use. Open question to Fix: board headline = clip headline for ✋ too?
+
+## 2026-12-25 (9) 🛠 ✋ headline = board headline · Fix: «คุมหัวข้อคลิป ✋ ให้ตรงบอร์ดด้วย แล้ว push»
+
+`headline_board_problems` / `undrawn_headlines` now cover 🧑 and ✋ (📦 / 🎬 not): a board headline that is not on the clip, or a Thai headline that is not on the board = `deliver` refused; `HEADLINE_OK=1` = no free spot, Fix is told.
+Replay on 33 delivered ✋ clips: 8 refused: ventus-hands (other words than the board) and 7 of 12-21 / 12-22 where IU added a Thai headline to a board that had none. Since 12-24 every rc-8 board carries one.
+Tests: 1711 passed on the Mac.

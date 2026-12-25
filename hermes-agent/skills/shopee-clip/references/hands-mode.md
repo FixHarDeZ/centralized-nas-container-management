@@ -9,6 +9,7 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 ## Standing recipe: rc-8 จ่อ ถอย ดัน แล้วตัดฉับ (Fix 2026-12-23 «ชอบครับ บันทึกได้เลย»)
 `pick-recipe` returns it for every ✋ job; another recipe only when Fix names one (`RECIPE_OK=1`). Model on
 `work/corsair-cx750-hands` (board, shots.json) while it exists. 10 s = Omni 6+4 (`new --model omni --seconds 6,4`).
+The board's headline is drawn word for word (`deliver` refuses other words, presenter-graphics.md).
 - **Shot 1:** (0-1.5 s) the product fills the frame from frame 1, both hands on its sides → (1.5-4 s) snappy pull-back,
   high angle, the hands set it down in a richly dressed set → (4-6 s) snappy push-in to the selling point, one finger
   beside it.

@@ -5494,20 +5494,21 @@ def board_headlines(j):
 
 
 def undrawn_headlines(j, report, gfx):
-    """The headlines of a 🧑 board that are nowhere on the clip (a pill with the same words counts)."""
+    """The headlines of a 🧑 / ✋ board that are nowhere on the clip (a pill with the same words counts)."""
     import recipe
     seen = [h.get("text") for h in gfx.get("headlines") or [] if isinstance(h, dict)]
     seen += [r[2] for r in report.get("pills") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
     seen = [str(t or "").replace("\\N", " ") for t in seen]
-    return [h for h in board_headlines(j) if not any(recipe.alike(h, t) >= 0.8 for t in seen)] if j.get("mode") == "presenter" else []
+    return [h for h in board_headlines(j) if not any(recipe.alike(h, t) >= 0.8 for t in seen)] if j.get("mode") in HANDS_MODES else []
 
 
 def headline_board_problems(j, report, gfx):
-    """🧑: the big letters are the ones Fix passed. Review 12-25: air-mattress-pvc's «นุ่มสบายพกง่าย» was on the board and never drawn,
-    moon-camp-chair got «สายแคมป์ต้องมี», which its board does not have. An English word (`Easy Grip`) is a pill that found no room and moved up: not judged. rc-8 (✋) has its own rule
-    in deliver_problems."""
+    """🧑 / ✋: the big letters are the ones Fix passed (✋ since his «คุมหัวข้อคลิป ✋ ให้ตรงบอร์ดด้วย», 12-25: msi-rtx5070ti-ventus-hands
+    had «แรงเย็นเงียบ 3 พัดลม» for «สายเกมเฟรมลื่นต้องใบนี้»). Review 12-25: air-mattress-pvc's «นุ่มสบายพกง่าย» was on the board and never drawn,
+    moon-camp-chair got «สายแคมป์ต้องมี», which its board does not have. An English word (`Easy Grip`) is a pill that found no room and moved up: not judged.
+    That an rc-8 clip has a headline at all is checked in deliver_problems."""
     board = _read(os.path.join(j.get("workdir") or "", "board.txt"))
-    if j.get("mode") != "presenter" or not board or os.environ.get("HEADLINE_OK"):
+    if j.get("mode") not in HANDS_MODES or not board or os.environ.get("HEADLINE_OK"):
         return []
     import recipe
     have = [*boardread.drawn(board), *boardread.voice(board), j.get("product") or "", order_title(j)]
