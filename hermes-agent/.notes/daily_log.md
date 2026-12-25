@@ -5426,8 +5426,10 @@ file, old marks are still read.
 **Overrides:** `CLAIM_OK`, `HEADLINE_TIME_OK`, `SPRAY_OK`, `WALK_OK`.
 **Pulled again:** IU's three notes of 09:36 (after wd-passport-2tb) ported short. One was wrong and is corrected: `insert3d.py make` does carry `pills`; the
 job's plan.json had none.
-**wd-passport-2tb:** delivered 09:27, closed by Fix 09:30. After IU's misread of 🔢 (08:53) it went on by itself with the old approved file, no extra gen.
+**wd-passport-2tb:** delivered 09:30:48, closed by Fix right after (the automatic continue of 09:27 started the post). After IU's misread of 🔢 (08:53) it went on by itself with the old approved file, no extra gen.
 Not looked at frame by frame: next review.
 **Tests:** Mac 379 + 189 + 476 + 508 pass (34 skipped: no Raqm / cv2 there); the font, graphics and build suites also on the NAS with Raqm, cv2 and pythainlp, no skips.
 **Watch:** first claim refusal and first `HEADLINE_TIME_OK` use (too strict?), first spray / walk job, the close-up note on the first rc-8 clip, `state` / colour order in
 shape reads, IU's move after the next 🔢 tap, a wrong letter-wall refusal.
+**LIVE 12-25 09:45:** synced `8315b09`, 0 open jobs, sync tests 1575 passed / 11 skipped; live skills = repo, live SKILL.md 15,357 B. Checked with the live
+modules: claim and headline-time rules answer as in the replay, the letter wall is found in 16 of 174 prompt files on disk (11 jobs).
