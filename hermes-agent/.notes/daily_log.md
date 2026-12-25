@@ -5500,4 +5500,40 @@ Fix: «เช็คเรื่อง prompt ให้หน่อยเหม�
 - **Seen, not touched:** camp-wagon (open, 150 cm): shot 1 ends with the right hand on the fabric side, shot 2's text says both hands hold the frame edge and the D handle: the same
   setup as the cart, not generated yet at 14:07. Fix told in the closing reply, with a line for IU.
 - **Watch:** first big ✋ product after the sync (hands, and does shot 2 still have punch without the tilt); a false ⚠️ `hands`; the words on odd names.
-- **Deploy:** NOT LIVE, open jobs 12-25 14:10: camp-wagon, air-mattress-pvc, msi-spatium-m461. Sync when all are closed.
+- **Deploy: LIVE 12-25 16:17 at `a7e8f3c`** (0 open jobs, container tests 1659 passed / 11 skipped, live files = repo).
+
+## 2026-12-25 (7) 🔎 review of 12-25 09:08 → 16:12 (8 delivered, 1 cancelled) · (6) synced live · proposals NOT built
+**Pull:** 0 live edits. (6) went live at 16:17 in this review; every clip below was made before it.
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| wd-passport-2tb | ✋📝 🧊 hdd | 455 (5 h waiting) | ✅ scene fine; WD badge grey and slanted, without the bars; Fix approved |
+| seagate-firecuda-forge | ✋📝 | 75 | ✅ front badge missing (small) |
+| rolling-cart-4tier | ✋🤖 | 58 | ❌ third hand (see (6)); 3 tiers, picture has 4 (listing sells 3 / 4; the note was recorded, Fix approved) |
+| folding-camp-table | ✋🤖 | 42 | ⚠ in the close-ups the X legs sit on the long side; hands clean. Opus also called the slat direction wrong: it is right |
+| moon-camp-chair | 🧑🤖 | 102 (queued) | ⚠ pillow logo garbled; headline on the chair, not on the board |
+| camp-wagon | ✋🤖 | 124 (queued) | ❌ third hand 6.5-7.5 s of the clip, as predicted in (6) |
+| air-mattress-pvc | 🧑🤖 | 141 (queued) | ⚠ trousers cream in shot 1, grey-brown in shot 2; approved headline «นุ่มสบายพกง่าย» never drawn |
+| msi-spatium-m461 | ✋🤖 🧊 ssd | 118 (queued) | ⚠ prints «SPATUM M161» for «SPATIUM M461» |
+| shu-gummies-moncheri | 🧑🤖 | cancelled | ❌ Fix: «ยกเลิกงานนี้ รองเท้าคู่ใหญ่มากเท่าตัวคนเลย» |
+
+**Findings**
+1. **Third hand, third time, same cause.** camp-wagon shot 2 was generated 14:22 by the old code with `both hands already hold … top frame edge and D-shaped handle`. The live counter now flags it at
+   0.5-1.5 s of the shot and is quiet on the other 14 shots of the day (wd, seagate, table, chair, wagon 1, mattress, msi, shoe): 1 true, 0 false. The big-product prompt rule still has no render.
+2. **Shoe:** IU wrote chest level; `shots` refused it and told it to write `beside her cheek, at shoulder height or higher`. So a chunky clog stands next to her face. By measure it is only a little big (≈23-31 cm by face / head
+   against 24 cm on the job), so the scale gate has nothing to catch: the pose is the fault. First shoe job on record; no rule for things worn on the feet. She never wears it and one shoe is seen.
+3. **Voice line not read on the last 5 boards.** IU writes `พูด: "…"` since 12:32; `BOARD_VO_RE`, `hookrule.VO` and the scene splits know `พากย์` only, so length, personal claim and voice gender were not checked, in silence
+   (153 older boards: none). Replayed with the word changed: all 5 pass length and hook rules, no harm yet.
+4. **Same words again:** headline «สายแคมป์ต้องมี» on 3 clips in a row (table, chair, wagon), «ต้อง…» in 8 of the last 10 headlines, «…ตัวนี้จบเลย» in table, wagon, msi, «ไปแคมป์…» opens 3. Nothing compares with earlier clips. Fix 12-12: «hook ซ้ำซากมาก».
+5. **10 s booked for 6 s and 4 s shots** (hanze, mattress, msi): `new --shots 2 --seconds 10` puts 10 on each although board.txt says 6 / 4 → 20 credits booked, 10 spent (`credit_read.drift` -10 on mattress).
+6. **Headline of a 🧑 board is not compared with the clip:** mattress lost it, chair got one nobody approved. Only rc-8 is checked at `deliver`.
+7. **Trousers:** prompt says `comfortable lounge pants`, no colour. 3 two-shot 🧑 jobs had a garment without a colour, this one changed visibly.
+8. `scenefit`: air mattress read as a blower («เป่าลม»), folding table unknown, seagate as (5).
+
+**Watch items:** claim refusal, `HEADLINE_TIME_OK`, spray / walk: no case, no `*_OK` override used at all. 🧊: ssd scene again delivered (msi). 🔢 tap on seagate: read right, shot 2 followed. Letter wall: none new (wd's shot 1 is the old one).
+Gens 17 for 17 = 1.0. Still unproven: big-product shot 2, 🔎 message on a real delivery, first tool clip.
+**Checked, no proposal:** speech up to the last frame in chair and mattress: 53 of 106 presenter clips do that and Fix never complained.
+
+**Proposals (not built):** 1 `พูด:` = `พากย์`, and a board with a quoted line no gate can read is refused. 2 Footwear: on her feet or on the floor / bench by her foot, never by the face; the cheek rule lets it through.
+3 Headline and closing phrase compared with the last 10 clips. 4 `new` takes shot lengths from board.txt. 5 Board headline = clip headline for 🧑 too. 6 A colour on every garment when there are 2 shots.
+7 `scenefit` rows: air mattress, camp furniture; seagate into `hdd`. Extra: regen camp-wagon shot 2 (4 credits) = first proof of the new rule.
