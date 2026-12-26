@@ -132,7 +132,9 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
 - `report.json` has `flags`, and `deliver` refuses while any flag stands.
 - The VO pause gate scales with length (`vo_gates.gap_need`: one gap >0.25 s per 5 s of VO, so 2 on a 10 s
   clip, 4 on 20 s). `VO GATE WARN: N gaps > 0.25s, need M …` is therefore real: widen a `gap_after` to ≥0.30
-  via `--from-take` (0 requests) before asking Fix. Never re-cut a verified VO just to silence it.
+  via `--from-take` (0 requests) before asking Fix. Never re-cut a verified VO just to silence it. Set the gaps in the
+  FIRST take (≥0.5 s between phrases on a 10 s clip): `--from-take` can only re-time gaps, so a gap written too short
+  costs a new take, and changing the phrase count or wording always needs a new take.
 - The boundary flag `VO GATE WARN: boundary … likely INSIDE a word` is NOT Fix's call — clear it yourself with
   evidence (gameplay's product-footage.md says the same for 🎬): print a 10 ms RMS envelope of the raw take
   around the cut — digital silence straddling it = a real pause, keep the take — ASR the VO phrase-by-phrase,

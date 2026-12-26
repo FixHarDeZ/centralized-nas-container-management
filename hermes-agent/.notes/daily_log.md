@@ -5638,5 +5638,7 @@ big-product shot 2: no third hand seen on pumpkin / kaiser · `tool` scene: no c
 **Compression limit** · Fix «ขยายเพดานย่อความจำได้เลย แล้ว sync ให้ live ด้วย»: `hygiene_hard_message_limit` 400 → **800** in `/opt/data/config.yaml` at 14:41 (backup `config.yaml.bak-20261226-hygiene`).
 No restart: the gateway reads the file again on every turn. 800 and not the 5000 default: 554 messages were already 363k tokens. The token limits stay (85 % = 391k of the 460k context).
 Second port: IU's live edits of 14:22 / 14:25 (gameplay SKILL, short-clip-ffmpeg.md), condensed.
+Third port (16:00): IU's edits made during samsung-odyssey-g3 (command-gotchas, insert3d, product-mode, storyboard, cover-sticker, pitfalls); the router and flow-driver SKILL additions went to references (budget).
+Still NOT LIVE at 16:00: samsung was delivered 15:49, but `tixx-carpet-17000` (queued behind it, board answered, nothing generated) is open.
 **Proposed, not built:** doc diet (move dated case stories out of the references), one clip per session.
 **Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own picture` / `voice + subs` refusal, any use of `SAME_PRODUCT=`; status is ~1 s slower while a 🎬 job is open.

@@ -131,6 +131,13 @@
   (wd-passport-2tb 12-25 waited for a gen nobody asked for).
 - **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
+- **Order of the board step (12-26):** `clipjob.py pick-recipe <job>` first (a board without a recipe is refused) → `board <job> --check --mode <mode> --recipe rc-N` → `board <job> --hook-id <id>` with the
+  same flags, before the send. The hook id is a `hooks.md` id from `perf.py pick-hook --category <section>`, not an invented one. Send with `S/send_status.py "$(cat board.txt)"`: the whole file is one argument.
+- **`shots.json` gates, in order:** `pitch` (one Thai line); `screen` (`lit: <shapes/colours>` or `off: <why>`) when the product has a screen; `camera` on every shot (the board's `กล้อง`); `set`; `size`; hands with `holds`.
+- **Graphics of the post:** `autogfx.py gfx --product-sticker <packshot>` plus the board's headline (`--headline "<board words>@T0-T1"`), run with `--with "opencv-python-headless<4.11"` (else no face cascade, exit 2).
+  A packshot comes from this job's product, title read on the picture; never from another job, never an ad card with headline text.
+- **Settle the 🧊 line before the board goes out:** a 3D insert that the board promises and nobody builds blocks `deliver`.
+- **Board must carry the recipe's own lines:** `board --check` and the stamp take `--recipe <id>` (the id `pick-recipe` printed). The board holds the recipe's `board_line` as is, `กล้อง: <move>` on every shot line, and a `กราฟิก: headline` on a shot line when the recipe has one (a refusal names which). An LCD monitor (or another scene product) gets a 🧊 insert line under ✂️ ตัดต่อ: take its wording from `scripts/insert3d.py` (the scene branch), never invent it.
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run
   `perf.py pick-hook` before writing the opener, not after.
 - **`size` words in body terms:** convert a rigid product's listing figure to a body reference of the right length (forearm,
@@ -186,8 +193,9 @@
 - **Hands ledger:** every `hands` entry carries the literal `products = <item>` (same string every beat) plus each holder;
   without it = `missing product`. Fields are split on `;` only: write `left = …; right = …; products = …` with semicolons. A `·`
   or `/` between the fields swallows `products`, and `shots` reports `missing product` for a row that looks complete. A hand holding the product in every beat is written as holding it (`holds the <item>
-  raised toward the camera`); a bare movement verb (pulling, lifting, raised, up, points, tucks, strokes) reads as a free hand = `floats`. Two
+  raised toward the camera`); a bare movement verb (pulling, lifting, raised, up, points, tucks, strokes, resting, rests, rest on) reads as a free hand = `floats`; a hand that keeps the product on a surface is still `holds`. Two
   items: `products = <item> in both hands` / `in left` / `in right`, or `has no place`.
+- **Hands continuity:** shot K+1's first `hands` row must equal shot K's last row exactly (the frame `startframe` makes is shot K's last frame); two different rows = `shots` refuses with the hand names. `size` takes the figure from the title or listing (`clipjob.py size <job> "<figure>"`) — a title figure is refused if you skip it; `--unknown` only when neither has one. `set` names 3+ objects of the product's world.
 - Edit `shots.json` with a small JSON rewrite in the terminal. A strap, lanyard, ring or hinge needs its own `product` line: where
   it joins the body + the pose the ref shows (`attached at the top end, hanging straight down`), or the spec is refused.
 - 🧑: the product beside the cheek at shoulder height, never chest height (sub band); shoes are worn or stand by her foot (clip-prompt.md). Write it so in the FIRST draft of every action line: each refusal costs a rewrite and a rerun. Exactly ONE `hands` row per `action`.

@@ -47,6 +47,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    electric tool `ไฟวิ่งเข้ามอเตอร์ไร้แปรงถ่าน` / `ส่งแรงผ่านเฟือง ร้านระบุสี่พันห้าร้อยแปดสิบนิวตันเมตร`;
    fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`. A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.
+   **The two phrases must be short:** each runs about 1.5-2.5 s (≤ ~22 Thai characters). A phrase that runs 3 s+ pushes the insert past 7 s and `make` refuses it, and shortening after a Gemini take costs another take; write them short on the board. `steps` are 0-based phrase indices of the whole VO, so with a hook first, the layers step is index 1, refresh index 2.
    ✋ / 📦: the insert opens 1 s before its first step and the shot before it is cut there, so the voice before it must last about as long as
    that shot. A 6 s shot 1 needs TWO phrases (hook + a bridge such as `ถึงเวลาเปลี่ยนการ์ดจอแล้ว`), else its last beat (the push-in, the finger)
    is cut away. Write both on the board: a phrase added after his approval is a line he never saw. Say the real total there too
@@ -99,5 +100,6 @@ over her own voice, the clip keeps its length.
 - **Another voice take, another cut of the shots or other `gap_after` values = `make` again**, `product_build.py` refuses the old one.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
+- **A pill or headline must end before the insert window opens** (`make` prints the window, e.g. 2.39-7.52 s): give the pill a time ending before its start, or it is refused at `product_build`. Set the pill in plan.json BEFORE `make`, and set `plan_3d.json`'s pill again after `make` copies it.
 - `failed` twice, or no Chrome: build plan.json without the insert, deliver with `INSERT_OK=1` and one line in `--notes` that says it was
   left out and why. The clip never waits for it.
