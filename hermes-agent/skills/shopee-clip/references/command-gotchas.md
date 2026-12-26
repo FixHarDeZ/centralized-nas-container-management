@@ -13,8 +13,9 @@
 - **Never cut a helper's output with `head -c` (`pick-character`, 12-26):** `look` sits past the first ~800 bytes. A look written from memory
   (or another girl's: nextool-gemini-s30e) is refused by `shots`; the printed `look` and the one `shots` wants are the same line of female.txt.
 - **Board draft:** paste `photo_line`, `shape_line` and the 💳 `credits_line` of `board --check` into board.txt before the stamp.
-- **Basket words are a link CTA** (`ปักตะกร้า`, `ใส่ตะกร้า`, `กดลิงก์`): `board --check` lets them through and `shots` refuses them after Fix
-  approved (kirby-switch2-2 12-26: the voice changed behind his tap). Keep them out of the board's พากย์.
+- **Basket words are a link CTA** (`ปักตะกร้า`, `ใส่ตะกร้า`, `กดลิงก์`): `board --check` and the stamp refuse them in the board's พากย์
+  (kirby-switch2-2 12-26: `shots` refused them after his tap, the voice changed behind it). They also refuse a price that is not seconds × rate next to a
+  model name (hwaoc-1226: 30 เครดิต for 10 s of Omni 360p).
 - **A new slug has no picture:** `intake_images.py <image> <workdir>` first; `photo --use` refuses until the workdir holds `img1.jpg`.
 - **`photo --shape`:** English words, part by part, no digits (a Thai outline with สาม was refused as a digit).
 - **`decide --text`** takes the button text as it came in, with its `· <job>` part.
@@ -26,7 +27,9 @@
   («ทำอันนี้ ยกเลิกงานเก่า» = `cancel <old job> --reason …`), never by IU deciding alone.
 - **🧑 `presenter` field (IU 12-21):** paste the character's recorded look word for word from the `shots` gate message (a
   generic look is refused: it draws a stranger). A listing that gives only a volume (4 ลิตร) = `size --unknown "<why>"`.
-- **`production <job> prompt|auto`** never takes `fallback`: that locks out `auto` for the job.
+- **`production <job> prompt|auto`** never takes `fallback`: that locks out `auto` for the job. 🤖 → 📝 needs Fix's words (read by itself; another form = `--fix "<his words>"`)
+  or a failed step on record (`trouble <job> --step attach --reason "<what Flow showed>"`). A `reserve` refusal is a to-do list, not a failure (tixx-carpet-17000 12-26).
+- **`remode <job> hands|product|presenter --fix "<his words>"`** = the same order as another kind of clip, in place (run-mode-gates.md → Mode change).
 - **`S/send_status.py`** posts its FIRST argument as is (no flags, never `--help`).
 - **Intake sheet:** the vision pass on `intake_images.py`'s `sheet` key takes `question=` only (`prompt=` is ignored); a
   guessed path burns a slot.

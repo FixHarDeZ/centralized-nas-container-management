@@ -5,6 +5,8 @@ import sqlite3
 import sys
 import time
 
+import autogfx as ag
+import graphics_layer as gl
 import post_presenter as pp
 import product_build as pb
 import proportion
@@ -257,3 +259,140 @@ def test_what_is_no_count():
     assert thainum.many_unit("เป็นร้อยๆ", "ตัวต้องมาดู") == "ตัว" and thainum.keep_together("4", "มีนาคม 2027")
     for a, b in (("เล็กๆ", "ตัวนี้"), ("สวยๆ", "ชุดนี้"), ("หลายๆ", "ตัวนี้"), ("มีนาคม", "ลด 50"), ("ร้อยๆ", "เลยค่ะ")):
         assert not thainum.many_unit(a, b) and not thainum.keep_together(a, b), (a, b)
+
+
+# ---------------------------------------------------------------- 7. the board: no basket line, the price it says is the price
+def board(home, mode="presenter", secs=10, voice="ฉากใหญ่สะใจ ตะลุยได้เต็มที่เลยค่ะ", cost="≈ 10 เครดิต (Omni 360p)", more=""):
+    (home / "board.txt").write_text(f'1. [P {secs} วิ] ถือกล่องเกม — พากย์: "{voice}"\n📊 สรุป: 1 ช็อต\n- ช็อต 1: {secs} วิ {cost}\n{more}'
+                                    "💳 เครดิตที่เหลือจากบัญชี Flow: ≈404 เครดิต (Omni 360p)\n", encoding="utf-8")
+    return {"job": "k", "mode": mode, "workdir": str(home)}
+
+
+def test_the_basket_word_stops_the_board(home):
+    with pytest.raises(cj.Refused, match="ตะกร้า"):
+        cj.cta_board_check(board(home, voice="พรีออเดอร์ ปักตะกร้าไว้ได้เลย"))
+    cj.cta_board_check(board(home))
+    cj.cta_board_check(board(home, mode="gameplay", voice="ปักตะกร้าไว้"))
+
+
+def test_thirty_credits_for_a_ten_credit_shot(home):
+    with pytest.raises(cj.Refused, match="= 10 เครดิต, not 30"):
+        cj.credits_board_check(board(home, cost="≈ 30 เครดิต (Omni 360p)"))
+    for cost in ("≈ 10 เครดิต (Omni 360p)", "≈ 30 เครดิต (Omni 720p)", "≈ 10 เครดิต (Lite) หรือ ≈ 10 เครดิต (Omni 360p)", "≈ 30 เครดิต", "(ถ้าต้อง gen ใหม่ +20 เครดิต (Omni 360p))",
+                 "≈ 24 เครดิต (Omni 1.2)"):
+        cj.credits_board_check(board(home, cost=cost))
+    with pytest.raises(cj.Refused):
+        cj.credits_board_check(board(home, more="รวม 10 วิ (Omni 360p: 6+4 วิ ≈20 เครดิต)\n"))
+
+
+@pytest.mark.parametrize("extra", [["--check"], ["--hook-id", "gadget-2"]])
+def test_both_board_steps_run_them(home, monkeypatch, capsys, extra):
+    monkeypatch.setenv("CLIPJOB_HOOK_OK", "1")
+    monkeypatch.setattr(cj, "vo_board_check", lambda j: [])
+    monkeypatch.setattr(cj, "board_hands_check", lambda j: None)
+    j = {**cj.intake_job("k", "Kirby", mode="product", workdir=str(home)), "photo": {"file": "r.jpg"}}
+    cj.save(j)
+    monkeypatch.setattr(cj, "showcase_board_check", lambda j: None)
+    board(home, cost="≈ 30 เครดิต (Omni 360p)")
+    assert cj.main(["board", "k", *extra]) == 1 and "not 30" in capsys.readouterr().err
+
+
+# ---------------------------------------------------------------- 8. a headline looks for a place before it is dropped
+def rect_fn(text, size, y):
+    w = len(text) * size * 0.5
+    return (360 - w / 2, y, 360 + w / 2, y + size * 1.3 + 12)
+
+
+def find(blocked, t0=0.5, t1=2.0, end=10.0, measured=((0.1, 9.5),), allowed=lambda a, b: ""):
+    place = lambda a, b, sizes, chin: ag.place_headline("ภาพลื่น", a, b, blocked, [], [], rect_fn, sizes=sizes, chin=chin)      # noqa: E731
+    return ag.find_headline("ภาพลื่น", t0, t1, end, measured, allowed, place)
+
+
+FULL = [80, 192, 592, 832]
+
+
+def test_the_next_free_moment_is_taken_and_said():
+    entry, note = find([(0, 3.0, FULL)])
+    assert (entry["start"], entry["end"]) == (3.0, 4.5) and "moved from 0.5-2.0 s" in note
+    entry, note = find([])
+    assert entry["start"] == 0.5 and "moved" not in note
+    entry, note = find([(0, 10, FULL)])
+    assert entry is None and "left out" in note
+
+
+def test_an_unmeasured_moment_is_no_free_place_and_a_reason_moves_it():
+    assert find([(0, 3.0, FULL)], measured=((0.1, 2.9), (6.0, 9.5)))[0]["start"] >= 5.7
+    entry, note = find([], allowed=lambda a, b: "the 3D insert is on" if a < 4 else "")
+    assert entry["start"] == 4.0 and "the 3D insert is on" in note
+
+
+def test_a_smaller_letter_before_the_chin():
+    band = [(0, 10, [80, 192, 592, 500]), (0, 10, [80, 578, 592, 832])]                                 # 78 px free: size 46 needs 71.8 + step
+    assert find(band)[0]["size"] in (46, 42)
+
+
+def test_nearly_the_same_words_are_an_echo():
+    assert gl.near_same("ภาพลื่นทุกเฟรม", "ภาพลื่นมาก") and not gl.near_same("ภาพลื่นทุกเฟรม", "ฉากเร็วไม่เบลอ")
+    assert not gl.near_same("Samsung Odyssey จอเกม", "Samsung Odyssey สีสวย")
+    report = {"subs": [[0.3, 2.89, "ภาพลื่นมาก"]], "sub_rects": [[219, 312, 411, 372]]}
+    assert list(gl.echo_problems({"headlines": [{"text": "ภาพลื่นทุกเฟรม", "start": 0.5, "end": 2.0}]}, report))
+
+
+# ---------------------------------------------------------------- 9. another kind of clip, the same job
+def nextool(home, rows, **kw):
+    wd = home / "work" / "nextool"
+    wd.mkdir(parents=True)
+    for f in ("board.txt", "shots.json", "shot1.txt", "img1.jpg", "ref1.jpg"):
+        (wd / f).write_text("old", encoding="utf-8")
+    j = {**cj.intake_job("nextool", "NexTool Gemini S30E flashlight", mode="presenter"), "stage": None, "production": "prompt", "character": "น้องมุก",
+         "photo": {"file": "ref1.jpg"}, "real_size": {"text": "13 cm", "max_cm": 13}, "board": {"sent": cj.iso(time.time() - 60), "hook_id": "g-1"},
+         "queued_behind": ["a"], "shots": cj.fresh_shots([8], "omni360"), **kw}
+    j["shots"][0]["state"] = "packed"
+    cj.save(j)
+    db(home / "state.db", [(time.time() + dt, *r) for dt, *r in rows])
+    return wd
+
+
+def test_remode_keeps_the_job_and_asks_once(home, capsys):
+    wd = nextool(home, [(5, "user", "เปลี่ยนเป็นคลิปมือ", None)])
+    assert cj.main(["remode", "nextool", "hands", "--fix", "เปลี่ยนเป็นคลิปมือ"]) == 0
+    res = json.loads(capsys.readouterr().out)
+    j = cj.load("nextool")
+    assert (j["mode"], j["stage"], j["status"], j["shots"], j["production"], j["character"]) == ("hands", "intake", "open", [], None, None)
+    assert not j.get("board") and j["photo"] and j["real_size"]["max_cm"] == 13 and j["queued_behind"] == ["a"] and j["order"]["mode"] == "hands"
+    assert sorted(os.listdir(wd)) == ["before-hands", "img1.jpg", "ref1.jpg"] and "ONE clarify" in res["next"]
+    q = cj.approval_question(j)["question"]
+    assert "🧑" in q and "✋" in q and "ตามที่บอก" in q
+    new = {**cj.new_job("nextool", "hands", "x", shots=1, refs=("r",)), "job": "nextool"}
+    assert cj.promote_intake(j, new)["photo"] == j["photo"]                                              # `new` opens it: no other slug
+
+
+def test_remode_is_his_word_and_never_throws_a_render_away(home, capsys):
+    nextool(home, [(5, "user", "สวยดี", None)])
+    assert cj.main(["remode", "nextool", "hands", "--fix", "เปลี่ยนเป็นคลิปมือ"]) == 1 and "not found in Fix" in capsys.readouterr().err
+    j = cj.load("nextool")
+    j["shots"][0]["attempts"] = [{"via": "prompt"}]
+    with pytest.raises(cj.Refused, match="second clip"):
+        cj.remode(j, "hands", "สวยดี")
+    with pytest.raises(cj.Refused, match="twin"):
+        cj.remode({**j, "mode": "gameplay", "twin": "x"}, "hands", "สวยดี")
+
+
+@pytest.mark.parametrize("row", [("user", "เปลี่ยนเป็นคลิปมือ", None), ("tool", tap("บอร์ด NexTool ผ่านไหมคะ", "มือ"), "clarify"),
+                                 ("tool", tap("บอร์ด NexTool ผ่านไหมคะ", "เอาแบบมือแทน"), "clarify")])
+def test_another_kind_in_the_answer_is_no_go_and_names_the_command(home, row):
+    nextool(home, [(5, *row)])
+    with pytest.raises(cj.Refused, match="remode nextool hands"):
+        cj.board_gate(cj.load("nextool"), "presenter")
+
+
+@pytest.mark.parametrize("text", ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈8 เครดิต)", "ผ่าน แต่มือขวาถือให้มั่นๆ", "ผ่าน มือสวยดี", "เปลี่ยนฉากเป็นห้องครัว"])
+def test_a_hand_in_his_words_is_not_a_mode(text):
+    assert cj.mode_said("clarify: " + text, "presenter") is None
+
+
+def test_a_film_that_cannot_be_used_offers_hands_too(home):
+    j = {**cj.intake_job("n", "NexTool", mode="presenter", workdir=str(home)), "switched": {"from": "gameplay", "why": "คลีนรวม 1.0 วิ"}}
+    q = cj.approval_question(j)
+    assert "✋" in q["question"] and "มือ" in q["question"] and len(q["choices"]) <= 4
+    assert cj.mode_said("clarify: มือ", "presenter") == "hands"

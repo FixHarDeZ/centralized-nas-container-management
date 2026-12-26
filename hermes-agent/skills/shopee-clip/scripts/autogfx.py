@@ -331,7 +331,8 @@ def neck(f):
     return (f[0] + 0.15 * w, f[3], f[2] - 0.15 * w, f[3] + NECK * h)
 
 
-def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products=(), sub_rects=None):
+def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products=(), sub_rects=None,
+                   sizes=(58, 52, 46), chin=True):
     """faces = [(t0, t1, rect)], pills/subs = report rows, taken = [(t0, t1, rect)] of elements already placed,
     products = [(t0, t1, rect)] of the product she holds, sub_rects = report `sub_rects` (one per sub row; the
     fixed band when absent) -> (headline entry, note). Tries sizes 58/52/46 and every y from the top of the safe
@@ -347,8 +348,8 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
     rects = sub_rects if sub_rects and len(sub_rects) == len(subs) else [(0, SUB_TOP, W, 835)] * len(subs)
     blk += [r for s, r in zip(subs, rects) if s[0] < t1 and t0 < s[1]]
     necks = [neck(f[2]) for f in live(faces)]
-    for extra, why in ((necks, ""), ([], " - under the chin: no y clear of the neck, check the frame")):
-        for size in (58, 52, 46):
+    for extra, why in ((necks, ""), ([], " - under the chin: no y clear of the neck, check the frame"))[:2 if chin else 1]:
+        for size in sizes:
             for y in range(192, 832, 10):
                 r = rect_fn(text, size, y)
                 if r[0] < 80 or r[2] > 592 or r[1] < 192 or r[3] > 832:
@@ -358,6 +359,34 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
                              "size": size}, f"headline '{text}' {t0}-{t1}s y {y} size {size}{why}")
     return None, (f"headline '{text}' {t0}-{t1}s: no y clear of her face, the product and the pill/sub bands — "
                   "left out (a shorter text, or another beat)")
+
+
+HEADLINE_STEP, SMALL = 0.25, 42
+
+
+def find_headline(text, t0, t1, end, measured, allowed, place):
+    """The headline at its own moment, else the nearest other one of the same length, a smaller letter after that, under the chin last. Review
+    2026-12-26: kirby-switch2-2 and hwaoc-1226 went out with no headline at all, because one window had no free place and nobody tried the next.
+    measured = [(t0, t1)] where the face and the product were looked at (elsewhere nobody knows what is there); allowed(t0, t1) = "" or why
+    not; place(t0, t1, sizes, chin) -> (entry, note). -> (entry | None, note)."""
+    span, runs = round(t1 - t0, 2), []
+    for m0, m1 in sorted(measured):                         # the probe leaves 0.3 s free on both sides of a seam: one run
+        if runs and m0 - runs[-1][1] <= 0.7:
+            runs[-1][1] = max(runs[-1][1], m1)
+        else:
+            runs.append([m0, m1])
+    seen = lambda a, b: any(m0 - 0.3 <= a and b <= m1 + 0.3 for m0, m1 in runs)                        # noqa: E731
+    starts = [round(k * HEADLINE_STEP, 2) for k in range(int(max(0.0, end - span) / HEADLINE_STEP) + 1)]
+    others = [(s, round(s + span, 2)) for s in sorted(starts, key=lambda s: abs(s - t0)) if seen(s, s + span)]
+    why = allowed(t0, t1)
+    spots = [(a, b) for a, b in [(t0, t1), *others] if not allowed(a, b)]
+    note = ""
+    for sizes, chin in (((58, 52, 46), False), ((SMALL,), False), ((58, 52, 46), True)):
+        for a, b in spots:
+            entry, note = place(a, b, sizes, chin)
+            if entry:
+                return entry, note + (f" - moved from {t0}-{t1} s ({why or 'no free place there'}): does it still fit what she says?" if a != t0 else "")
+    return None, f"headline '{text}' {t0}-{t1}s: " + (f"{why}; " if why else "") + f"no free place in any of {len(spots)} windows — left out (fewer words)"
 
 
 # ---------------------------------------------------------------- product box (OpenCV): hue of the ref
@@ -821,18 +850,27 @@ def cmd_gfx(a):
             if not text:
                 sys.exit(f"--headline needs TEXT@T0-T1, got {spec!r}")
             t0, t1, _ = parse_span(span)
-            if (w3 := report.get("insert3d")) and t0 < w3["end"] and w3["start"] < t1:
-                sys.exit(f"--headline '{text}' {t0}-{t1} falls in the 3D insert ({w3['start']}-{w3['end']} s, it has its own text): another moment")
-            if a.headline and spec in a.headline and (why := gl.claimrule.placed_why(text, t0, t1, report.get("v_dur"))):
+            dur = float(report.get("v_dur") or 0)
+            if a.headline and spec in a.headline and t1 - t0 < gl.claimrule.MIN_S and (why := gl.claimrule.placed_why(text, t0, t1, dur)):
                 sys.exit(f"--{why}")
-            for why in gl.echo_problems({"headlines": [{"text": text, "start": t0, "end": t1}]}, report):
-                sys.exit(f"--headline {why}")
-            entry, note = place_headline(text, t0, t1, faces, report.get("pills") or [], report.get("subs") or [],
-                                         rect_fn, placed, held, report.get("sub_rects"))
+
+            def allowed(x0, x1, text=text):
+                w3 = report.get("insert3d")
+                if w3 and x0 < w3["end"] and w3["start"] < x1:
+                    return f"the 3D insert is on {w3['start']}-{w3['end']} s"
+                if any(x0 < h["end"] and h["start"] < x1 for h in plan.get("headlines") or []):
+                    return "another headline is on"
+                return next(iter(gl.echo_problems({"headlines": [{"text": text, "start": x0, "end": x1}]}, report)), "") \
+                    or gl.claimrule.placed_why(text, x0, x1, dur)
+
+            def place(x0, x1, sizes, chin, text=text):
+                return place_headline(text, x0, x1, faces, report.get("pills") or [], report.get("subs") or [], rect_fn, placed, held,
+                                      report.get("sub_rects"), sizes, chin)
+            entry, note = find_headline(text, t0, t1, dur, [(w["t0"], w["t1"]) for w in wins], allowed, place)
             skipped.append(note)
             if entry:
                 plan.setdefault("headlines", []).append(entry)
-                placed.append((t0, t1, rect_fn(text, entry["size"], entry["y"])))
+                placed.append((entry["start"], entry["end"], rect_fn(text, entry["size"], entry["y"])))
     if not (plan["stickers"] or plan.get("image_stickers") or plan.get("headlines")):
         st, note = forced_sticker(wins, hook, moved)
         skipped.append(note)

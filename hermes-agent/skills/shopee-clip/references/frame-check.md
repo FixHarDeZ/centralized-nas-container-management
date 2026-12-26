@@ -97,8 +97,10 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
 - **Build every sheet with `scripts/postsheet.py`** (`--out <sheet.jpg>` is REQUIRED — the script dies on `the following arguments are required: --out`; plus `--at T=label`, `--zoom T=x0,y0,x1,y1`; labels in a gutter, vision-sized JPEG, prints the ASK line below) — never a scratch sheet script.
 
 ## Product identity (📝 post sheet, deli-cs36 2026-12-06)
-- `--identity drift:<what>@<s>` names the difference you saw and when. `drift:ref-is-ad-card` says nothing: samsung-odyssey-g3 (a 16:9 screen drawn
-  almost square) and tixx-carpet-17000 (a long low machine drawn as an upright drum) both went out with it on 12-26, and Fix was not told.
+- `--identity drift:<what>@<s>` names the difference you saw and when. A line that only says what the reference is (`drift:ref-is-ad-card`) is
+  refused: samsung-odyssey-g3 (a 16:9 screen drawn almost square) and tixx-carpet-17000 (a long low machine drawn as an upright drum) went out with it on 12-26.
+- `ready` on Fix's own 📝 file compares it with the reference by itself (Opus, `gates.look`) and tells him in the "รับแล้ว" message; it never stops the job. What
+  it saw belongs in `--identity drift:…` too, unless your own read of the sheet says it is wrong.
 - A vision read of the printing on an ad card is no proof (it made up a title, IU 12-26): ask about structure only, parts, colours, proportions.
 - 📝 shots skip idcheck (Fix's file is his review), so the ONE post-sheet read also compares the product with its photo:
   `postsheet.py <final> --ref <workdir>/ref1.jpg --every 1.5 --out <sheet.jpg> [--at …]` puts REF first and samples the whole clip (the

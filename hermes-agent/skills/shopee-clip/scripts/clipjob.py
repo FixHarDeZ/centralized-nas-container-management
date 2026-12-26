@@ -643,6 +643,8 @@ def board_gate(old, mode):
                       "not an answer to it (scotchbrite-mop 2026-11-29: 'ยังทำอยู่เนอะ' was taken as approval). Answer "
                       "him in one line and ask the board again; zero spend meanwhile")
     ts, txt = answers[-1]
+    if to := remode_hint(old, txt, mode):
+        raise Refused(f"Fix's last answer to the board was {txt.removeprefix('clarify: ')!r}, no go for this one{to}")
     if txt.startswith("clarify: ") and REVISE_RE.search(txt):
         raise Refused(f"Fix's last answer to the board was {txt[9:]!r}: revise / cancel, not approval. A revised board "
                       "goes out with a new `clipjob.py board <job>`, then ask again")
@@ -796,6 +798,55 @@ def board_numbers_check(j):
     why = number_slips(j, said)
     if why:
         raise Refused(f"{path}: {why}")
+
+
+def cta_board_check(j):
+    """No basket / link line in the voice he approves: `shots` refused it one step too late (kirby-switch2-2 2026-12-26: «ในตะกร้า» on the board he had
+    tapped, so the voice he got was not the voice he passed)."""
+    import ctarule
+    text = _read(os.path.join(j["workdir"], "board.txt"))
+    if j.get("mode") not in FLOW_MODES or not text or os.environ.get("CTA_OK"):
+        return
+    why = [w for line in boardread.voice(text) if (w := ctarule.problem(line))]
+    if why:
+        raise Refused(f"{os.path.join(j['workdir'], 'board.txt')}: {'; '.join(why)}. Fix it before the board goes out: after his tap the voice is his script "
+                      "(CTA_OK=1 only when Fix asked for that line)")
+
+
+# a figure is judged only when one model stands right next to it: «≈ 30 เครดิต (Omni 360p)», «Omni 360p: 6+4 วิ ≈10 เครดิต»
+CR_AFTER_RE = re.compile(r"(?<![+\d])(\d{1,3})\s*เครดิต\s*\(\s*([^)\n/|]{3,40}?)\s*\)")
+CR_BEFORE_RE = re.compile(r"((?:omni|veo|lite)[^≈/|\n+]{0,45}?)(?:\d+(?:\s*\+\s*\d+)*\s*วิ[^≈/|\n]{0,12})≈\s*(\d{1,3})\s*เครดิต", re.I)
+
+
+def board_model(words):
+    t = (words or "").lower()
+    lite, omni = "lite" in t, "omni" in t
+    if lite == omni:
+        return None
+    return "lite" if lite else "omni360" if "360" in t else "omni" if "720" in t else None
+
+
+def credits_board_check(j):
+    """The cost on the board = seconds x the model's rate. hwaoc-1226 2026-12-26: «ช็อต 1: 10 วิ ≈ 30 เครดิต (Omni 360p)», a 10-credit shot, and the
+    button under it said ≈10."""
+    text = _read(os.path.join(j["workdir"], "board.txt"))
+    secs = board_seconds(j)
+    if j.get("mode") not in FLOW_MODES or not secs or os.environ.get("BOARD_CREDITS_OK"):
+        return
+    bad = []
+    for ln in text.splitlines():
+        if "เครดิต" not in ln or "💳" in ln or "บัญชี" in ln:
+            continue
+        for words, n in [(m[1], m[0]) for m in CR_AFTER_RE.findall(ln)] + CR_BEFORE_RE.findall(ln):
+            model = board_model(words)
+            each = [gen_credits(model, s) for s in secs] if model else []
+            if each and int(n) not in {0, sum(each), *each}:
+                name = {"lite": "Lite", "omni": "Omni 720p", "omni360": "Omni 360p"}[model]
+                bad.append(f"«{ln.strip()[:70]}»: {name} for {'+'.join(map(str, secs))} s = " + (f"{'+'.join(map(str, each))} = " if len(each) > 1 else "")
+                           + f"{sum(each)} เครดิต, not {n}")
+    if bad:
+        raise Refused(f"{os.path.join(j['workdir'], 'board.txt')}: " + "; ".join(dict.fromkeys(bad))
+                      + f". Omni 360p = 1 a second, Omni 720p = 3 a second, Lite = {LITE_CREDITS} a shot (BOARD_CREDITS_OK=1: Fix gave the figure)")
 
 
 def vo_board_check(j):
@@ -1532,6 +1583,59 @@ def to_presenter(j, why, unique=None, fix=None):
     j["order"] = {**(j.get("order") or {}), "mode": "presenter"}
     log(j, f"🎬 -> 🧑: {why.strip()[:200]}")
     return j["switched"]
+
+
+# «เปลี่ยนเป็นคลิปมือ» / «มือ» on the board question
+MODE_SAID = (("hands", re.compile(r"✋|(?<!ถือใน)(?:คลิป|แบบ|เป็น|เอา|โหมด|^)\s*มือ(?!ถือ|ซ้าย|ขวา)|เห็นแต่มือ|ไม่(?:เห็น|เอา)หน้า|\bhands?\b", re.I)),
+             ("product", re.compile(r"📦|graphic\s*ล้วน|(?:คลิป|แบบ|เป็น|เอา|โหมด)\s*(?:graphic|กราฟิก|product|โปรดัก)|ไม่มีคน", re.I)),
+             ("presenter", re.compile(r"🧑|presenter|พรีเซ|(?:คลิป|แบบ|เป็น|เอา|โหมด)\s*(?:คน|ตัวละคร)", re.I)))
+SWITCH_RE = re.compile(r"เปลี่ยน|แทน|ขอเป็น|เอาเป็น|เอาแบบ", re.I)
+
+
+def mode_said(text, now_mode):
+    """The other Flow mode his answer to a board asks for, or None. Not a go for this board that happens to name a mode."""
+    t = (text or "").removeprefix("clarify: ").strip()
+    if not SWITCH_RE.search(t) and (len(t) > 25 or BOARD_GO_RE.search(t)):
+        return None
+    return next((m for m, rx in MODE_SAID if m != now_mode and rx.search(t)), None)
+
+
+def remode_hint(j, text, mode):
+    to = mode_said(text, mode)
+    return (f". He wants another kind of clip: `clipjob.py remode {j['job']} {to} --fix \"<his words>\"` (same job, photo and size stay), then ITS board"
+            if to else "")
+
+
+def remode(j, mode, fix):
+    """The same order as another kind of clip: back to intake in place, so his next tap on the board is the one approval. nextool-gemini-s30e
+    2026-12-26: «เปลี่ยนเป็นคลิปมือ» a minute after the 🧑 board cost a new slug, a second photo and size, two more approvals, and the old job stayed
+    open, `packed`, in front of three orders."""
+    need_open(j)
+    was = j.get("mode")
+    if mode == was:
+        raise Refused(f"job {j['job']} is {mode} already")
+    if mode not in FLOW_MODES:
+        raise Refused(f"remode goes to {' / '.join(FLOW_MODES)}; a 🎬 clip needs its footage first: `intake` it as its own job")
+    if was == "gameplay" and j.get("twin"):
+        raise Refused(f"{j['job']} is the 🎬 twin of {j['twin']}: `remode {j['twin']} {mode}` when he means that clip, `cancel {j['job']}` when there is no footage")
+    if spent_shots(j) or any(s.get("attempts") for s in j.get("shots") or []):
+        raise Refused(f"job {j['job']} has a shot that is rendered or sent to Flow: the other kind is a second clip. `intake` it as its own job; "
+                      f"`cancel {j['job']}` only when he calls this one off")
+    said = board_replies(_epoch(j["created"]) - 1, cut=4000)
+    key = re.sub(r"\s+", "", fix or "")
+    if said is not None and (len(key) < 2 or not any(key in re.sub(r"\s+", "", x.removeprefix("clarify: ")) for _, x in said)):
+        raise Refused(f"--fix {fix!r}: not found in Fix's messages since this job started. The kind of clip is his choice")
+    new = intake_job(j["job"], j.get("product"), j.get("link") or "", mode, j.get("workdir"))
+    new.update({k: j[k] for k in ("created", "started", "events", *INTAKE_KEEPS) if j.get(k) is not None})
+    new["order"] = {**(j.get("order") or {}), "mode": mode}
+    new["switched"] = {"at": iso(), "from": was, "to": mode, "why": fix.strip()[:200]}
+    aside = os.path.join(j["workdir"], f"before-{mode}")          # the old board and prompts: `pack` must not find them
+    for f in sorted(os.listdir(j["workdir"])) if os.path.isdir(j["workdir"]) else []:
+        if re.fullmatch(r"board\.txt|shots\.json|shot\d+\.txt|vo_plan\.json|plan\.json", f):
+            os.makedirs(aside, exist_ok=True)
+            os.replace(os.path.join(j["workdir"], f), os.path.join(aside, f))
+    log(new, f"{MODE_TH.get(was, was)} -> {MODE_TH[mode]}: Fix {fix.strip()[:120]!r}")
+    return new
 
 
 # "ขนาดสินค้าเปลี่ยนในช็อต ×2.46: รับได้ หรือให้ regen" — never a question what the real size is
@@ -2767,7 +2871,7 @@ def need_flow(j):
         raise Refused(f"mode {j['mode']} has no Flow shots")
 
 
-INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin", "pick-recipe")
+INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin", "pick-recipe", "remode")
 
 
 def intake_job(job, product, link="", mode=None, workdir=None):
@@ -4525,8 +4629,12 @@ def approval_question(j, model=None, adv=None):
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
     if squat:
         warn = " (เคสทรงป้อม ถือในมือได้เฉพาะ Lite · อยากได้ Omni = แบบ graphic ล้วน ไม่มีคนถือ)"
-    if (j.get("switched") or {}).get("from") == "gameplay":
-        warn += f"\n(เดิมสั่ง 🎬 · ใช้ฟุตเทจทางการไม่ได้: {j['switched']['why'][:90]} เลยเปลี่ยนเป็นพรีเซนเตอร์)"
+    sw = j.get("switched") or {}
+    if sw.get("to"):
+        warn += f"\n(เปลี่ยนจาก {MODE_TH.get(sw['from'], sw['from'])} เป็น {MODE_TH[sw['to']]} ตามที่บอกค่ะ)"
+    elif sw.get("from") == "gameplay":
+        warn += (f"\n(เดิมสั่ง 🎬 · ใช้ฟุตเทจทางการไม่ได้: {sw['why'][:90]} เลยเปลี่ยนเป็นพรีเซนเตอร์ · "
+                 "อยากได้แบบมือ+สินค้า ✋ แทน: กด ✏️ Other แล้วพิมพ์ \"มือ\")")
     title = j["job"] if CJK_RE.search(j.get("product") or "") else (j.get("product") or j["job"])[:60]
     line = credit_question_line([(name[m], cr(m)) for m in both])[0]
     return {"question": f"บอร์ด {title} · {n} ช็อต {sum(secs)} วิ ผ่านไหมคะ{warn}\n" + (line + "\n" if line else "") +
@@ -7598,6 +7706,8 @@ def main(argv=None):
     s.add_argument("--mode", choices=("presenter", "hands"))
     s = sub.add_parser("twin", help="Fix tapped 🎬+🧑 (or typed both): this intake job = 🧑, <job>-ft = its 🎬 twin, queued behind it")
     s.add_argument("job")
+    s = sub.add_parser("remode"); s.add_argument("job"); s.add_argument("mode", choices=["presenter", "hands", "product"])
+    s.add_argument("--fix", required=True, help="a phrase from Fix's own message that asks for the other kind of clip")
     s = sub.add_parser("to-presenter"); s.add_argument("job")
     s.add_argument("--why", required=True, help="Thai, short: goes on the board question (ฟุตเทจทางการ …)")
     s.add_argument("--unique", type=float, help="unique clean seconds when windows.py counted one film twice")
@@ -7796,6 +7906,8 @@ def main(argv=None):
                 cast_board_check(j)
                 vo = vo_board_check(j)
                 board_numbers_check(j)
+                cta_board_check(j)
+                credits_board_check(j)
                 particle_board_check(j)
                 sh_next = shade_board_check(j)
                 if a.mode:
@@ -7839,6 +7951,8 @@ def main(argv=None):
             cast_board_check(j)
             vo_board_check(j)
             board_numbers_check(j)
+            cta_board_check(j)
+            credits_board_check(j)
             particle_board_check(j)
             shade_board_check(j)
             adv = model_advice(j).get("recommend") if j["mode"] in FLOW_MODES else None
@@ -8378,6 +8492,15 @@ def main(argv=None):
                         "next": (f"one short line to Fix, then {q}. No cleanup" if (q := queue_next(j["job"])) else
                                  "one short line to Fix, then end the turn. No cleanup")
                                 + f": Fix's {CLOSE_BTN} tap or the timer runs clipjob.py close in {CLOSE_S // 60} min"})
+        if a.cmd == "remode":
+            j = remode(j, a.mode, a.fix); save(j)
+            pic = "" if j.get("photo") else f"`clipjob.py photo {a.job} --use <the picture that shows it best>`, "
+            who = "`clipjob.py pick-character`, " if a.mode == "presenter" else ""
+            rec = "" if a.mode == "product" else f"`clipjob.py pick-recipe {a.job}`, "
+            return out({**summary(j), "switched": j["switched"],
+                        "next": f"no question to Fix, go on in this turn: {pic}{who}{rec}board.txt anew for {MODE_TH[a.mode]} (templates/storyboard.md; the old board "
+                                f"and prompts are in before-{a.mode}/), `clipjob.py board {a.job} --check`, stamp it, send it, then ONE clarify = its "
+                                "`approval_question`: that tap is the only approval. A prompt he already has for the old kind is void: say so in one line"})
         if a.cmd == "to-presenter":
             sw = to_presenter(j, a.why, a.unique, a.fix); save(j)
             pic = "" if j.get("photo") else f"`clipjob.py photo {a.job} --use <the picture that shows it best>`, "

@@ -83,7 +83,7 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   ceiling of the 8.4 window, so there is no headroom above 65; when `vo_end`
   overshoots by more than ~1.5 s, cut phrases and take a NEW take — re-timing cannot fix it.
 - **VO must fit the footage, both ways (tixx-carpet-17000 12-26).** Too long: the last frame freezes (flagged from 2 s). Too short: `fit()` cuts
-  the footage to the voice and says nothing below 4 s. Its first take ran 12.0 s on 10 s of footage; cut to two phrases, `vo_end` was 5.6 s and the
+  the footage to the voice; a shot shown for under half its seconds is a FLAG that names the board phrase nobody says. Its first take ran 12.0 s on 10 s of footage; cut to two phrases, `vo_end` was 5.6 s and the
   clip 7.3 s: shot 2 showed 1.3 of its 4 s and the dual tank, the board's selling point, was gone. Target `vo_end` = footage − 1 to − 2 s; to
   shorten, drop words, not the phrase that carries a shot.
 - **Undershoot is fixed by re-timing, not a new take:** a 10 s script that lands `vo_end` under DUR−3 (4 phrases,

@@ -48,9 +48,12 @@ asked for.
 - Flow `new` refuses when the job has no intake/board record, and when `state.db` holds no reply from Fix AFTER
   the stamp (his message, or an answered `clarify`). A last answer meaning แก้/ยกเลิก/เลิกทำ/พักงาน/ไม่ผ่าน is
   refused too. An unreadable db is recorded as `board.unverified`, not refused.
-- **An answer belongs to the job its question named.** 12-26 15:49 the turn gate read «ทำแทรก 3D ด้วย», Fix's answer about samsung-odyssey-g3, as
-  the approval of tixx-carpet-17000's board and ordered `new`. When the gate quotes an answer that does not fit the board, ask that board's question again.
-- **Mode change after a stamped board (🧑 → ✋, 🧑 → 📦):** `new` refuses a slug that already exists, so the switch is a fresh slug (`<job>-hands`) with its own intake (`intake_images.py` into that workdir first: `photo` refuses until an `img1.jpg` sits there), its own `board` stamp, and ONE confirmation clarify before `new` (the old answer predates the new stamp). The old job's 📝 prompts stay in its workdir; say so to Fix in one line and `cancel` the old job: an open `packed` job holds the queue (nextool-gemini-s30e 12-26 stood in front of three orders). `board --check`'s printed `approval_question` can carry the OLD mode and length text: check it against the board header and write the clarify from the header when they differ.
+- **An answer belongs to the job its question named**, by slug, title or two words of its name, also when that job was delivered a minute ago (12-26 15:49:
+  «ทำแทรก 3D ด้วย» about samsung-odyssey-g3 read as the go for tixx-carpet-17000). Words after a board that hold no go are no `new`: the turn gate says so.
+- **Mode change (🧑 → ✋, 🎬 → ✋, 🧑 → 📦):** `clipjob.py remode <job> <mode> --fix "<his words>"`, before anything is rendered. Same slug, queue place, photo and
+  size; the old board and prompts move to `before-<mode>/`; the new board goes out and his tap on it is the one approval. The 📝 prompt he already has is void: one
+  line. No fresh slug, no `cancel` (nextool-gemini-s30e 12-26: two more approvals, and the old `packed` job stood in front of three orders). A rendered shot = a
+  second clip with its own `intake`.
 - **An approval `clarify` that timed out is not approval, and a later bare "ต่อ" is not approval of the board either:**
   ask the same approval again and wait for the pick before `new`. (After the approval "ต่อ" means go on: Turn gate.)
 - The board's 💳 and 📊 figures are copied from `board <job> --check --mode <m>` (`credits_line`), never worked out by hand: paste the line as printed, then run the check again.

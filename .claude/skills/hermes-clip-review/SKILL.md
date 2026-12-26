@@ -78,7 +78,7 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
   review started: rerun `msgs.py` for the last hour before the reply (12-26: Kirby's case on the Zelda clip came in at the end).
 - A forgotten step: first ask whether `clipjob.py todo <job>` names it. If not, the fix is a row in `clipjob.kit_items`, not a paragraph.
 - `report.json` "moved off the product (… -> 0%)" leaves out moments where the product fills the frame: look at 0-1.5 s of every rc-8 clip.
-- A 📝 clip delivered with `drift:ref-is-ad-card` = nobody compared the product. Measure a screen's w/h on the raw shots (16:9 = 1.78).
+- A 📝 clip delivered with `drift:ref-is-ad-card` = nobody compared the product (refused since 12-26 (3); `gates.look` on a 📝 shot is what Fix was told). Measure a screen's w/h on the raw shots (16:9 = 1.78).
 - `auto` → `production=prompt` within seconds of `reserve` = no attach was tried; read IU's calls before you believe «แนบรูปไม่ได้».
 - Clip shorter than ordered: `report.json` `footage_s` − `duration_target` = seconds of the last shot nobody sees; look at the raw shot for what was lost.
 

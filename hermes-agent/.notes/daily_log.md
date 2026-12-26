@@ -5693,3 +5693,23 @@ Survey: PC set (8 products), smartwatch (6), notebook (6). Voices of samsung / t
 7. `board --check`: basket words, credits that differ from the plan. Catches kirby, hwaoc.
 8. `autogfx`: try every window and a smaller size by itself before it drops a headline; no headline next to a sub with nearly the same words. Catches kirby, samsung.
 9. `clipjob.py remode <job> hands`: one approval, the old job closes itself; an unusable 🎬 film offers ✋ next to 🧑. Catches nextool.
+
+## 2026-12-26 (3) 🛠 proposals 1-9 of the review built (Fix: «ทำทุกข้อเสนอได้เลย แล้ว push ด้วย») · pushed, NOT synced (4 jobs open)
+
+| # | gate | where | must fire / must not |
+|---|---|---|---|
+| 1 | a monitor is 16:9 (21:9) in words, an uneven thing over 20 cm says its proportion, a boxed game is a case | `proportion.py` ← `cmd_shots` | samsung, tixx, kirby. Replay over 187 old `shots.json`: 5 refused before the 20 cm floor, all with no proportion in them |
+| 2 | Opus looks at Fix's own 📝 file, the difference goes in the "รับแล้ว" message, never a stop; `drift:` that only describes the reference is refused | `look_at` / `look_note` / `ready_reviewed`, `identity_problems` | samsung, tixx |
+| 3 | an answer about another job, by two words of its name, open **or delivered a minute ago**; words with no go order no `new` | `loosely_other`, `turn_gate` (+ `ahead_closed`), `turngate.intake_step` | cause: samsung was delivered 21 s before the gate ran, so it was not among the open jobs any more. Replay of 222 answers of 3 weeks: 1 changed, that one |
+| 4 | `production prompt` on a 🤖 job needs his words, `--fix`, or a recorded `trouble` | `hand_over_problem` | tixx; replay of 9 switches: 3 refused (tixx, samsung = two real tries without a `trouble`, cuktech-bp01), 6 with his words pass |
+| 5 | a shot on screen under half its seconds = FLAG with the board phrase nobody says; a lost phrase alone = a note (IU rewords about half of the voices) | `product_build.shown_flags`, `unsaid` | tixx 1.3 of 4 s, «ถังน้ำคู่» |
+| 6 | «ร้อยๆ ตัว», «4 มีนาคม 2027» stay whole | `thainum.many_unit` / `month_year`, `glue_kept`, `glue_numbers` | hwaoc, kirby; «เล็กๆ ตัวนี้» is left alone |
+| 7 | board check + stamp: basket words, price ≠ seconds × rate next to a model name | `cta_board_check`, `credits_board_check` | kirby, hwaoc. Replay over 267 boards: credits 2 refused, both wrong |
+| 8 | the headline tries every measured moment, a 42 px letter, the chin last; nearly the same words as the sub = an echo | `autogfx.find_headline`, `graphics_layer.near_same` | samsung's pair; an insert or an echo at his moment now moves it (it was an exit) |
+| 9 | `remode <job> <mode> --fix`: in place, same photo / size / queue, old board aside, one approval; the 🎬 → 🧑 board offers ✋; another kind in the board answer = no go | `remode`, `mode_said`, `board_gate` | nextool |
+
+**Tests:** `test_review_1226.py`, shopee-clip 1661 passed (Mac, 33 skipped: no cv2 / Raqm), gameplay 139, flow-driver 40, repo skill tests 11. In the container (cv2, Raqm, fonts): the picture tests pass.
+`test_prompt_reply_is_fix_review…` no longer forbids an identity sheet on 📝: that is proposal 2.
+**Unproven:** 8 on a real 🧑 clip (the three clips' source is cleaned) · 2 adds a vision call per 📝 shot, side by side with the hand count · 1 whether the words move Flow.
+**Sync pending:** open at 21:20: `nextool-gemini-s30e` (stale, Fix's call), `tixx-stand-fan-16`, `tixx-water-dispenser-10`, `tixx-desk-fan-35w`. When none is open: `--pull` and port what is new, `git checkout -- hermes-agent/skills` in
+the NAS clone, `make hermes-skills`.

@@ -54,6 +54,7 @@ Rules enforced (exit 2 on violation):
 Output: FB-safe High/yuv420p/L4.0 bt709 faststart; audio re-encoded aac 48k stereo with a -4 dB limiter (AAC overshoots ~0.1 dB).
 """
 import argparse, json, math, os, re, subprocess, sys, tempfile
+from difflib import SequenceMatcher
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import claimrule  # noqa: E402
@@ -383,9 +384,19 @@ def _norm(t):
     return re.sub(r"[\s.,!?'\"“”‘’…~\-/]+", "", t.replace("\\N", "")).lower()
 
 
+def near_same(a, b):
+    """Two lines with most of the shorter one in common: «ภาพลื่นทุกเฟรม» right above «ภาพลื่นมาก» (samsung-odyssey-g3 2026-12-26). Thai letters
+    only: a brand or a number in both is no echo."""
+    a, b = (re.sub(r"[^\u0e00-\u0e7f]", "", t) for t in (a, b))
+    if min(len(a), len(b)) < 6:
+        return False
+    n = SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b)).size
+    return n >= 6 and n >= 0.6 * min(len(a), len(b))
+
+
 def echo_problems(plan, report):
     """A headline that repeats the sub showing at the same time says the line twice on screen (Fix review
-    2026-12-08: clip-coppexton-disc headline `ตัดเนียนไม่แตก` over the same sub). Contained either way."""
+    2026-12-08: clip-coppexton-disc headline `ตัดเนียนไม่แตก` over the same sub). Contained either way, or nearly the same words."""
     if not report:
         return
     for h in plan.get("headlines", []):
@@ -394,7 +405,7 @@ def echo_problems(plan, report):
             continue
         for s0, s1, txt, band in sub_spans(report):
             st = _norm(txt)
-            if float(h["start"]) < s1 and s0 < float(h["end"]) and len(st) >= 3 and (ht in st or st in ht):
+            if float(h["start"]) < s1 and s0 < float(h["end"]) and len(st) >= 3 and (ht in st or st in ht or near_same(ht, st)):
                 yield (f"headline '{h['text'][:14]}' repeats the sub '{txt[:16]}' showing with it ({s0}-{s1}) - "
                        f"a headline adds a point the voice does not say, or a keyword the sub does not show")
                 break

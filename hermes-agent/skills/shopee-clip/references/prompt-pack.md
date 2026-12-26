@@ -38,8 +38,8 @@ and put the failure in the job's `note` so the next session knows why no offer b
   for ANY shot not yet in review, reserved or submitted in your Flow included: `ingest` it at once, then `ready`
   (his review, no vision). His file wins; your attempt stays on record with its credits.
 - `takeover: false` + `why` = nothing changed (closed job, already auto, fallback, no shot left): end the turn.
-- **A 🤖 takeover that cannot finish in the same turn** (Chrome, chips and settings not ready, a shot left half-reserved): `flow_chrome.py down`, `clipjob.py production <job> prompt`, then a bare `pack <job>`. The reserved shot goes back to `pending` and the bare pack sends it with the header, refs and character. A reservation left open blocks the next `reserve`.
-- **The first 🤖 step is the setup, not the render.** Opening the project, switching to Omni 360p and attaching the ref and character chips take several browser calls: plan the whole run before `flow_chrome.py up`, or switch to 📝 at once.
+- **A 🤖 takeover that cannot finish in the same turn** (Chrome, chips and settings not ready, a shot left half-reserved): `flow_chrome.py down`, `clipjob.py trouble <job> --step <attach|settings|chrome> --reason "<what Flow showed>"`, `clipjob.py production <job> prompt` (refused without a failed step or Fix's words), then a bare `pack <job>`. The reserved shot goes back to `pending` and the bare pack sends it with the header, refs and character. A reservation left open blocks the next `reserve`.
+- **The first 🤖 step is the setup, not the render.** Opening the project, switching to Omni 360p and attaching the ref and character chips take several browser calls: plan the whole run before `flow_chrome.py up`. Long is no reason for 📝: he gave it to you.
 
 ## Fix changes his mind: he runs Flow himself (🤖 → 📝)
 "ขอเปลี่ยนเป็นส่ง prompt มาเดี๋ยวผม gen เอง", "ขอ prompt", "credit ไม่พอ" on a 🤖 job, at ANY state, a render already sent included:
