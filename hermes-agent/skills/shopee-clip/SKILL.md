@@ -60,7 +60,7 @@ on a face.
    Kids' product with a child: `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` for 🎬, 📦 for 🎬+🧑 (`references/kids-mode.md`).
    Never guess from the product type (`references/run-mode-gates.md` → Mode cues).
 3. **Length and model are never asked.** Length = the order's, else 8 s. Model = his board tap; not named: 📝 = Omni 360p,
-   🤖 = Veo 3.1 Lite (~8 s shots, N = round(length / 8)); one his order names = `new --model …`, first button.
+   🤖 = Veo 3.1 Lite (8 s shots), over 8 s = Omni; one his order names = `new --model …`, first button.
    Costs: `house-rules.md` → Credits; `prompt-pack.md` → Omni 360p.
 4. **🎬 → `clipjob.py new <job> --mode gameplay --product "…" --link <url>`, then load skill
    `gameplay-clips` and follow it.** No shots; `note` at each stage;

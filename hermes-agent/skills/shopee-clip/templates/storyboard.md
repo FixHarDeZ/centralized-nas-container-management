@@ -59,6 +59,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   Omni 1.2 (every 📝 job at 360p, or an order word) = 3–10 s per shot sized to the speech
   (6–8 s normal; ~4 Thai syllables/s), 1 credit/s, `new --model omni --seconds 8,6` = 360p + a free upscale (`references/prompt-pack.md` → Omni 360p),
   never 11–15 s (double rate). Native 720p = `omni720`, 3 credits/s, only when Fix says 720p.
+  **The shot lines add up to the seconds he ordered** (10 วิ = one 10 s Omni shot, ✋ 6+4): `board` refuses another total since 12-27 (two 10 วิ orders
+  went out as 8 วิ boards); only an order naming Lite, or a squat case in a hand, takes the nearest multiple of 8.
   The clip length is the sum of the shots (post adds none): show that total on the board, and mark which option
   fits what is left in the account (`house-rules.md` → Credits).
 - **Lite boards show what Lite renders (2026-12-10).** Veo 3.1 Lite drew every contact move wrong on 12-09/10 — plug

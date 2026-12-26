@@ -4579,6 +4579,43 @@ def board_seconds(j):
     return [int(m.group(1)) for m in found] if found and all(found) else []
 
 
+def named_seconds(j):
+    """Every clip length Fix wrote for this job: the order's, then any he typed later («เปลี่ยนเป็นแบบคลิปมือ 15 วินาทีให้หน่อย»)."""
+    import orderread
+    first = (j.get("order") or {}).get("seconds")
+    said = [t for _, t in job_words(j, _epoch(j["created"]))] if j.get("created") else []
+    said.append(orderread.tail(order_text(j.get("link"))))
+    return [*([int(first)] if first else []), *(int(n) for t in said for n in orderread.SECS_RE.findall(t))]
+
+
+def length_gap(j, total):
+    """The ordered seconds when a clip of `total` s is a length he never named, else None. An odd order may land 1 s off (Flow's
+    buttons are even)."""
+    first = (j.get("order") or {}).get("seconds")
+    if not first or any(total == n or (n % 2 and abs(total - n) == 1) for n in named_seconds(j)):
+        return None
+    return int(first)
+
+
+def length_board_check(j):
+    """The shot lines add up to the length he ordered. tiger-balm-plaster and moft-movas 2026-12-27: `intake` printed «10 s — do NOT ask»,
+    both boards said 8 วิ and both passed (Fix: «บอกทำคลิป 10 วิ ทำไม storyboard ออกมา 8 วิ»). Lite renders 8 s a shot, so an order that
+    names Lite, or a squat case in a hand, gets the nearest multiple of 8."""
+    secs = board_seconds(j)
+    if j.get("mode") not in FLOW_MODES or not secs or os.environ.get("ORDER_LEN_OK"):
+        return
+    total = sum(secs)
+    want = length_gap(j, total)
+    if want is None:
+        return
+    if total % LITE_SECONDS == 0 and abs(total - want) < LITE_SECONDS and (
+            (j.get("order") or {}).get("model") == "lite" or squat_hold(j)):
+        return
+    raise Refused(f"{os.path.join(j['workdir'], 'board.txt')}: the shot lines add up to {total} s, Fix ordered {want} s. Write the board for {want} s "
+                  "(10 s = one 10 s Omni shot, or 6+4 for ✋), refit the พากย์ with `vofit --seconds`, and put the same total on the title and 📊 lines. "
+                  "A shorter clip is his call, never yours (ORDER_LEN_OK=1 only when he asked for this length in words the job cannot see)")
+
+
 def plan_seconds(j, n):
     """Per-shot seconds the board question prices: the job's shots, else board.txt's shot lines, else the order's
     length on every shot, else 8 each."""
@@ -4631,6 +4668,8 @@ def approval_question(j, model=None, adv=None):
         warn = " (ของทรงแข็ง/ชิ้นเล็ก Lite อาจวาดเพี้ยน)"
     if squat:
         warn = " (เคสทรงป้อม ถือในมือได้เฉพาะ Lite · อยากได้ Omni = แบบ graphic ล้วน ไม่มีคนถือ)"
+    if ordered := length_gap(j, sum(secs)):
+        warn += f" (สั่ง {ordered} วิ · บอร์ดนี้ {sum(secs)} วิ)"
     sw = j.get("switched") or {}
     if sw.get("to"):
         warn += f"\n(เปลี่ยนจาก {MODE_TH.get(sw['from'], sw['from'])} เป็น {MODE_TH[sw['to']]} ตามที่บอกค่ะ)"
@@ -7923,6 +7962,7 @@ def main(argv=None):
                               "board is where the hand plan is checked (🧑/✋), so the mode Q1 settled goes on here")
             if a.check:
                 squat_board_check(j, a.model or (j.get("order") or {}).get("model"))
+                length_board_check(j)
                 board_hands_check(j)
                 lift_board_check(j)
                 words_board_check(j)
@@ -7968,6 +8008,7 @@ def main(argv=None):
                               "use: game-2 went on 3 boards in 12 days because Fix's rewrite logged a custom id and "
                               "the template never aged (Fix 2026-11-26: hooks all sound the same)")
             squat_board_check(j, a.model or (j.get("order") or {}).get("model"))
+            length_board_check(j)
             board_hands_check(j)
             lift_board_check(j)
             words_board_check(j)
