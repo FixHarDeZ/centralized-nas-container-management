@@ -38,6 +38,8 @@ import subprocess
 import sys
 import unicodedata
 
+import boardread
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 GP = os.environ.get("GAMEPLAY_SKILL", os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips")))
 FONTS = os.path.join(GP, "fonts")
@@ -261,6 +263,51 @@ def fit(footage_s, vo_end, tail):
         flags.append(f"footage {footage_s:.1f}s runs {footage_s - total:.1f}s past the VO — "
                      "the last shot is mostly cut; add VO or drop a shot")
     return total, hold, flags
+
+
+HALF = 0.5                # a shot shown for less than this share of what the board gave it was paid for and thrown away
+BOARD_SECS_RE = re.compile(r"\[[^\]]*?(\d{1,2})(?:\s*[–-]\s*\d{1,2})?\s*วิ")
+
+
+def board_of(base):
+    try:
+        with open(os.path.join(base, "board.txt"), encoding="utf-8") as f:
+            return f.read()
+    except OSError:
+        return ""
+
+
+def unsaid(board, timeline):
+    """Selling points of the board's voice that are nowhere in the clip's voice, in other words either: Thai phrases that share next to no
+    letters with it."""
+    letters = lambda t: re.sub(r"[^\u0e00-\u0e7f]", "", str(t or ""))                                # noqa: E731
+    said = letters(" ".join(f"{e.get('say') or ''} {e.get('sub') or ''}" for e in timeline))
+    out = []
+    for line in boardread.voice(board):
+        for ph in re.split(r"[\s,.!?…]+", line):
+            t = letters(ph)
+            tri = {t[i:i + 3] for i in range(len(t) - 2)}
+            if len(t) >= 6 and sum(x in said for x in tri) < 0.1 * len(tri):
+                out.append(ph)
+    return out
+
+
+def shown_flags(durs, xf, total, board="", missing=(), skip=None):
+    """A shot the voice is too short for. tixx-carpet-17000 2026-12-26: 5.6 s of voice on 6 + 4 s, shot 2 (the dual tank, the point of the machine)
+    was on screen for 1.3 s and `fit` said nothing (it speaks up from 4 s cut). A Lite file is always ~8 s, so the board's seconds count when shorter."""
+    secs = [int(m.group(1)) if (m := BOARD_SECS_RE.search(ln)) else None for ln in boardread.shots(board)]
+    real = [k for k in range(len(durs)) if k != skip]
+    plan = dict(zip(real, secs)) if len(secs) == len(real) else {}
+    out, at = [], 0.0
+    for k, d in enumerate(durs):
+        shown = max(0.0, min(d, total - at))
+        want = min(d, plan.get(k) or d)
+        if k != skip and shown < HALF * want:
+            out.append(f"shot {k + 1} is on screen {shown:.1f} s of its {want:.1f} s: the voice ends too early. Give the voice a phrase for it"
+                       + (f", the board has {', '.join('«' + m + '»' for m in missing[:3])} and nobody says it" if missing else "")
+                       + ", or trim the shots before it")
+        at += d - xf
+    return out
 
 
 # ---------------------------------------------------------------- subs off the product (✋ / 📦)
@@ -606,7 +653,14 @@ def main():
     durs = [ffdur(s) for s in shots]
     footage = sum(durs) - xf * (len(shots) - 1)
     total, hold, fit_flags = fit(footage, vo_end, float(plan.get("tail", 1.6)))
-    flags += fit_flags
+    board = board_of(base)
+    missing = unsaid(board, timeline)
+    ins_at = (plan.get("insert3d") or {}).get("index")
+    shown = shown_flags(durs, xf, total, board, missing, ins_at)
+    flags += shown or fit_flags                              # the same cut, named by shot
+    if missing and not shown:
+        notes.append(f"the board's voice has {', '.join('«' + m + '»' for m in missing[:3])} and this voice says nothing like it: a selling point Fix passed? "
+                     "Put it back when there is room, else leave it")
     flags += film_problems(marks, shots, durs, xf, timeline)
     pills = sorted(plan.get("pills", []), key=lambda p: p["start"])
     flags += check_pills(pills, total)

@@ -1505,7 +1505,7 @@ def test_prompt_reply_is_fix_review_and_approves_at_once(tmp_path, monkeypatch, 
     """Fix 2026-11-22: "gen prompt แล้วผม reply กลับ ถือว่ารีวิวแล้ว ตีผ่านหมด ไม่ต้องให้ผม confirm"."""
     sent = []
     monkeypatch.setattr(cj, "tg", lambda method, payload=None, files=None: sent.append((method, payload)) or {})
-    monkeypatch.setattr(cj, "id_sheet", lambda *a: (_ for _ in ()).throw(AssertionError("no idcheck in 📝")))
+    monkeypatch.setattr(cj, "id_sheet", lambda *a: (None, []))    # looked at since 12-26 for a line to Fix (test_review_1226), never a question
     j, dst = reviewed_shot(tmp_path, monkeypatch)
     assert cj.main(["ready", "t-1", "1", "--raw", dst]) == 0      # no --frame, no --identity, no idcheck
     res = json.loads(capsys.readouterr().out)

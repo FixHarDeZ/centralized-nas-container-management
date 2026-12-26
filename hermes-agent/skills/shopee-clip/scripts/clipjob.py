@@ -539,13 +539,42 @@ def needs_his_word(j):
     return last.startswith("wait:") or any(s["state"] in ("in_review", "failed") for s in j.get("shots") or [])
 
 
+# not a name: the platform, a plain number ("11.11"), a capacity or a rate every other listing has too
+COMMON_TOKEN_RE = re.compile(r"[\d.]+|\d+(?:\.\d+)?(?:w|v|a|cm|mm|m|gb|tb|mah|hz|nm|kg|g|ml|l|in|inch|pcs|pa|k|p)|shopee|sale|new|hot|official|original|pro|max|mini|"
+                             r"plus|set|the|and|for|with|usb|led|rgb|type-?c|black|white|inch|monitor|clip|flow|omni|lite|omni360|prompt", re.I)
+
+
+def name_tokens(j):
+    """The words that tell one product from another: the Latin ones of its title (`samsung`, `odyssey`, `g3`), else its Thai words."""
+    title = j.get("product") or ""
+    out = {t.lower() for t in re.findall(r"[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]", title) if not COMMON_TOKEN_RE.fullmatch(t)}
+    return out if len(out) >= 2 else out | {w for w in re.findall(r"[\u0e00-\u0e7f]{6,}", title)}
+
+
+def token_hits(raw, tokens):
+    low = (raw or "").lower()
+    return sum(bool(re.search(rf"(?<![a-z0-9]){re.escape(t)}(?![a-z0-9])", low)) if t.isascii() else t in low for t in tokens)
+
+
+def loosely_other(raw, j, others):
+    """The row names another job by its short name. samsung-odyssey-g3 2026-12-26 15:49: «คลิป Samsung Odyssey G3 พร้อมแล้ว…» is not the
+    first 40 letters of its title, so «ทำแทรก 3D ด้วย» was read as the go for tixx-carpet-17000's board. Two words of the other title that this
+    one does not have, and more of them than of its own."""
+    mine = name_tokens(j)
+    for o in others:
+        his = name_tokens(o)
+        if (n := token_hits(raw, his - mine)) >= 2 and n > token_hits(raw, mine - his):
+            return True
+    return False
+
+
 def about_job(raw, j, others, tapped=False):
     """With two jobs open, is this row about `j`? It names one of them, or it is bare: then yes, unless another job also
     waits on his word (a tapped answer sits under its own question)."""
     here = named_at(raw, j)
     if here is not None:                    # a question that mentions the job in the queue is about the one it names first
         return not tapped or not any((o_at := named_at(raw, o)) is not None and o_at < here for o in others)
-    if any(names_job(raw, o) for o in others):
+    if any(names_job(raw, o) for o in others) or loosely_other(raw, j, others):
         return False
     return tapped or not any(needs_his_word(o) for o in others if o.get("status", "open") == "open")
 
@@ -586,8 +615,7 @@ HOOK_ID_RE = re.compile(r"^(?:[a-z]+-\d+|custom-[a-z0-9-]+-\d+)$")   # hooks.md 
 REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")   # board answers that are not a go
 # words that approve a board. ✏️ Other is his only way to revise since the 4 buttons are driver x model (2026-12-14), so a
 # typed answer without one of these ("เปลี่ยน hook เป็น …") is a change, not a go
-BOARD_GO_RE = re.compile(r"(?<!ไม่)ผ่าน|อนุมัติ|ลุย|เริ่ม|ทำเลย|เอาเลย|โอเค|(?<![a-z])ok(?![a-z])|ได้เลย|จัดไป|📝|🤖|^\W*ต่อ|"
-                         r"(?:gen|เจน|กด)\s*เอง|ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)", re.I)
+BOARD_GO_RE = turngate.BOARD_GO_RE
 
 
 def board_gate(old, mode):
@@ -2522,7 +2550,7 @@ def turn_gate(session, t=None, db=None, retry=True):
     jobs = [with_live_state(j, db) for j in older_first(jobs)]
     jobs.sort(key=lambda j: not (j["_file"] or j["_tap"]))      # his file / his ✅ first: taking it in is a minute, and he thinks it arrived
     for j in jobs:
-        others = partners(j, jobs)
+        others = [*partners(j, jobs), *ahead_closed(j)]         # delivered a minute ago: his answer about it is still about it
         j["_held"] = held(j)
         j["_said"] = [x for x, (raw, tapped) in zip(turn["said"], turn["src"]) if not others or about_job(raw, j, others, tapped)]
         rest = [o for o in jobs if o is not j]                  # two packed jobs and a bare «ไม่ผ่าน»: nobody guesses which one
@@ -2991,6 +3019,34 @@ def set_production(j, prod):
     j["production"] = prod
     follow_driver(j, prod)
     log(j, f"production={prod}")
+
+
+NO_CREDIT_RE = re.compile(r"(?:เครดิต|credit)[^\n]{0,12}(?:ไม่พอ|หมด|ไม่เหลือ|เกิน)", re.I)
+
+
+def hand_over_problem(j, fix=None, db=None):
+    """`production <job> prompt` on a job he gave to 🤖: his words, or a step of Flow that failed on record. tixx-carpet-17000 2026-12-26: `reserve`
+    refused for the missing chip check, 7 s later the job was 📝, and Fix read «ขั้นแนบรูปใน Flow ทำงานไม่ได้» about a picture nobody had tried to
+    attach. He ran both shots himself. -> why not, or None."""
+    if j.get("production") != "auto" or j.get("trouble") or j.get("fallback") or os.environ.get("HAND_OVER_OK"):
+        return None
+    if any(a.get("failed") for s in j.get("shots") or [] for a in s.get("attempts") or []):
+        return None
+    since = max([_epoch(e["ts"]) for e in j.get("events") or [] if e["msg"].startswith("production=auto")], default=_epoch(j["created"]))
+    said = board_replies(since - 1, db=db, cut=4000, j=j)
+    if said is None:
+        return None                                       # unreadable db: fail open like every gate
+    said = [own_words(x.removeprefix("clarify: ")) for _, x in said]
+    flat = lambda x: re.sub(r"\s+", "", x or "")                                                    # noqa: E731
+    if any("📝" in x or turngate.TAKE_RE.search(x) or NO_CREDIT_RE.search(x) for x in said):
+        return None
+    if len(flat(fix)) >= 2 and any(flat(fix) in flat(x) for x in said):
+        return None
+    return (f"Fix gave {j['job']} to 🤖 and nothing on record says otherwise" + (f" (--fix {fix!r} is in none of his messages since)" if fix else "") +
+            ": no word from him, no failed step. A refusal of `reserve` is a list of what is still to do (project, model, ref and character chips: "
+            "flow-driver, run order), not a broken Flow. Do those steps now. A step that really fails after a second try: `clipjob.py trouble "
+            f"{j['job']} --step attach --reason \"<what Flow showed>\"`, then this again, and tell him what failed. His own words in another form: "
+            f"`clipjob.py production {j['job']} prompt --fix \"<a phrase from his message>\"`")
 
 
 def hand_to_fix(j):
@@ -5776,6 +5832,9 @@ def deliver_problems(j, report, gfx, tags, acks=(), footage=False):
 # his review (no idcheck on 📝), and the post sheet - pill and sub moments - never compared it with the photo. One
 # answer from the post sheet read (postsheet.py --ref --every) is required; a drift goes to Fix as a note, his call.
 IDENTITY_RE = re.compile(r"^(match|drift:\S.*)$")
+# samsung-odyssey-g3 / tixx-carpet-17000 12-26 shipped with `drift:ref-is-ad-card`: what is left after these words is the difference
+DRIFT_FILLER_RE = re.compile(r"(?:\b(?:the|a|an|is|are|was|only|just|with|has|have|on|in|of|no|not|clean|text|ref\d*|reference|picture|photo|image|pic|ad|ads|advert|card|poster|"
+                             r"listing|shop|packshot|infographic|banner|so|cannot|can't|compare|unclear)\b|รูป|ภาพ|อ้างอิง|เป็น|การ์ด|โฆษณา|ร้าน|มี|ข้อความ|[\W_\d])+", re.I)
 
 
 def identity_problems(j, identity):
@@ -5786,6 +5845,11 @@ def identity_problems(j, identity):
                 "postsheet.py <final> --ref <refN.jpg> --every 1.5 (frame-check.md → Product identity)"]
     if not IDENTITY_RE.match(identity.strip()):
         return [f"--identity {identity!r}: match, or drift:<what>@<s> (e.g. 'drift:pen driver turns into a drill@2-4s')"]
+    if identity.strip() != "match" and not DRIFT_FILLER_RE.sub("", identity.strip()[6:].partition("@")[0]):
+        seen = [d for s in j.get("shots") or [] for d in ((s.get("gates") or {}).get("look") or {}).get("seen") or []]
+        return [f"--identity {identity!r} names no difference: it says what kind of picture the reference is. Fix reads this line, so write what is different on "
+                "the product (`drift:screen squarer than the photo@0-4s`)" + (f". The look at his files saw: {' / '.join(seen[:3])}" if seen else
+                ". Open the post sheet next to the reference once more; nothing different = match")]
     return []
 
 
@@ -6284,6 +6348,9 @@ def cmd_shots(j, spec_path):
         probs += [] if os.environ.get(footrule.OVERRIDE) else footrule.spec_problems(spec, j.get("product"))
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
+    import proportion
+    probs += proportion.problems(spec, f"{j.get('product') or ''} {order_title(j)}", j.get("real_size"), toolshape.is_soft(j.get("product")))
+    probs += proportion.game_problems(spec, j.get("product"))
     if "real_size" not in j:
         probs.append(f"no real size on the job: clipjob.py size {j['job']} \"<listing size, e.g. 4x3x2.5 นิ้ว>\" (title / "
                      "infographic — the photo gate reads it) or --unknown \"<why>\"; the spec's `size` words come from it")
@@ -6738,16 +6805,32 @@ def shape_gate(j, k):
             .replace("the shot = ", "ในคลิป = ").replace("= has it", "= มี").replace("= not there", "= หายไป")}
 
 
-def look_gate(j, k):
+def look_note(lk):
     """opus_look for Fix, before his ✅: ⚠️ with the two biggest differences of a `wrong`, ℹ️ with the biggest one of a `minor` (39 of the
     77 replayed sheets had one: more words there would teach him to skip the line)."""
-    lk = (shot(j, k).get("idcheck") or {}).get("look") or {}
+    lk = lk or {}
     d = lk.get("differences") or []
     if not d or lk.get("verdict") not in ("wrong", "minor"):
         return None
     if lk["verdict"] == "minor":
         return {"ok": True, "info": True, "note": f"ต่างเล็กน้อย: {d[0]}"}
     return {"ok": True, "warn": True, "note": "เทียบรูปร้านแล้วสินค้าอาจไม่ตรง: " + " / ".join(d[:2])}
+
+
+def look_gate(j, k):
+    return look_note((shot(j, k).get("idcheck") or {}).get("look"))
+
+
+def look_at(j, k, raw):
+    """opus_look on a file Fix rendered himself (📝 has no idcheck). samsung-odyssey-g3 and tixx-carpet-17000 2026-12-26 went out with nobody told:
+    a squarer screen, another machine. -> the verdict | None (no reference, nothing readable)."""
+    if not j.get("refs"):
+        return None
+    info = ffprobe(raw)
+    if not info or not info.get("dur"):
+        return None
+    sheet, _ = id_sheet(raw, j["refs"], os.path.join(j["workdir"], f"shot{k}_id.jpg"), info["dur"])
+    return {**opus_look(sheet, len(j["refs"][:2])), "sheet": sheet} if sheet else None
 
 
 def fix_reviewed(j, k):
@@ -6763,11 +6846,17 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
     gates["frame"] = frame
     if identity_arg:
         gates["identity"] = parse_identity(identity_arg)
-    if j["refs"]:              # kiiz / cal-d 2026-11-25: 📝 had no product read at all; this one costs no vision
-        px = prod_check(file, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg"))
-        if px.get("verdict") == "change":
-            gates["pixel"] = {"ok": True, "note": "; ".join(pixel_flags(px, thai=True)) + " — ดูก่อนโพสต์"}
-    if over := hands_gate(hand_count(j, k, file)):
+    with ThreadPoolExecutor(3) as ex:             # side by side: Hermes' terminal kills a command at 180 s
+        # kiiz / cal-d 2026-11-25: 📝 had no product read at all; this one costs no vision
+        px = ex.submit(prod_check, file, j["refs"], os.path.join(j["workdir"], f"shot{k}_prod.jpg")) if j["refs"] else None
+        hc, lk = ex.submit(hand_count, j, k, file), ex.submit(look_at, j, k, file)
+    if px and px.result().get("verdict") == "change":
+        gates["pixel"] = {"ok": True, "note": "; ".join(pixel_flags(px.result(), thai=True)) + " — ดูก่อนโพสต์"}
+    if look := look_note(lk.result()):
+        gates["look"] = {**look, "seen": lk.result().get("differences")}
+        if look.get("warn"):
+            gates["look"]["note"] += " — ดูก่อนโพสต์ อยากได้ใหม่บอกไอยูได้ค่ะ"
+    if over := hands_gate(hc.result()):
         gates["hands"] = {**over, "note": over["note"] + " — ดูก่อนโพสต์"}
     mark_ready(j, k, file, gates)
     decide(j, k, "approve")
@@ -7451,6 +7540,7 @@ def main(argv=None):
     s = sub.add_parser("model"); s.add_argument("job"); s.add_argument("value", choices=sorted(MODEL_ARGS))
     s.add_argument("--shot", type=int); s.add_argument("--seconds")
     s = sub.add_parser("production"); s.add_argument("job"); s.add_argument("value", choices=["auto", "prompt"])
+    s.add_argument("--fix", help="🤖 -> 📝: a phrase from Fix's own message that asks for it")
     s = sub.add_parser("reshape"); s.add_argument("job"); s.add_argument("--shots", type=int, required=True)
     s.add_argument("--seconds")
     s = sub.add_parser("status"); s.add_argument("job", nargs="?")
@@ -8014,6 +8104,8 @@ def main(argv=None):
         if j.get("stage") == "intake" and a.cmd not in INTAKE_CMDS:
             raise Refused(f"job {a.job} is still at intake: run clipjob.py new {a.job} --mode … after Fix approves the board")
         if a.cmd == "production":
+            if a.value == "prompt" and (why := hand_over_problem(j, a.fix)):
+                raise Refused(why)
             set_production(j, a.value); save(j)
             return out({**summary(j), **({"next": f"clipjob.py pack {a.job} NOW: it sends Fix the prompt with the copy block, "
                                                   "the reference photos and the character. Never paste the prompt or send "

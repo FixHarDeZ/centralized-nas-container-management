@@ -53,6 +53,8 @@ FLOW_NO_RE = re.compile(r"(?:prompt|พร[อ้]?ม(?:ป์|พ์|พท์
                         r"ติด(?:นโยบาย|ลิขสิทธิ์)|violate", re.I)
 MEDIA_RE = re.compile(r"MEDIA:\s*(\S+\.mp4)", re.I)
 REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")            # clipjob.REVISE_RE: a board answer that is not a go
+BOARD_GO_RE = re.compile(r"(?<!ไม่)ผ่าน|อนุมัติ|ลุย|เริ่ม|ทำเลย|เอาเลย|โอเค|(?<![a-z])ok(?![a-z])|ได้เลย|จัดไป|📝|🤖|^\W*ต่อ|"
+                         r"(?:gen|เจน|กด)\s*เอง|ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)", re.I)
 
 
 def intake_step(j, said, epoch, open_names=()):
@@ -75,8 +77,14 @@ def intake_step(j, said, epoch, open_names=()):
     said = [t for ts, t in said if ts > epoch(sent)]
     if not said or REVISE_RE.search(said[0]):
         return None
+    go = next((t for t in said if BOARD_GO_RE.search(t) and not REVISE_RE.search(t)), None)
+    if not go:
+        return ("ฟิกเขียนมาหลังส่งบอร์ด ยังไม่ใช่คำอนุมัติ",
+                f"Fix wrote {said[0][:60]!r} since the board of {job} went out, and that is no go for it. A change to this board = put it on, "
+                f"`clipjob.py board {job} --hook-id <id>`, send it, ask again. About something else, or not clear = ask this board's "
+                "question again as ONE `clarify` (its `approval_question`). No `new` before he says go")
     return ("ฟิกตอบบอร์ดแล้ว ยังไม่ได้เริ่มงาน",
-            f"Fix answered the board ({said[0][:60]!r}): `clipjob.py new {job} …` now, then what its `next` says")
+            f"Fix answered the board ({go[:60]!r}): `clipjob.py new {job} …` now, then what its `next` says")
 
 
 def times_refused(said):

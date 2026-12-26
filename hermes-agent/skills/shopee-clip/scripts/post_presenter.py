@@ -464,8 +464,9 @@ def glue_numbers(phr):
             continue
         q["_num"] = thainum.is_number(p["text"])
         if (q["_num"] and prev and q["status"] != "SKIPPED" and prev["status"] != "SKIPPED"
-                and prev["text"][-1:].isascii() and prev["text"][-1:].isalpha()):
-            # a model number after a Latin name: `Switch` `2` -> `Switch 2`, not "2 วางขาย…" (aot3 2026-12-02)
+                and (prev["text"][-1:].isascii() and prev["text"][-1:].isalpha() or thainum.month_year(prev["text"], q["text"]))):
+            # a model number after a Latin name: `Switch` `2` -> `Switch 2`, not "2 วางขาย…" (aot3 2026-12-02); a year after its month, not
+            # «2027 รีบจอง…» (kirby-switch2-2 2026-12-26)
             prev.update(text=prev["text"] + " " + q["text"], t1=q["t1"],
                         status=max(prev["status"], q["status"], key=lambda s: RANK.get(s, 9)))
             continue
@@ -507,6 +508,13 @@ def glue_kept(phr, max_gap=0.6):
     out = []
     for p in phr:
         q, prev = dict(p), out[-1] if out else None
+        if prev and "SKIPPED" not in (q["status"], prev["status"]) and (unit := thainum.many_unit(prev["text"], q["text"])):
+            rest = q["text"].lstrip()[len(unit):].lstrip()             # the unit goes to its count; the rest opens the next line (hwaoc-1226)
+            cut = q["t0"] + (q["t1"] - q["t0"]) * len(unit) / max(1, len(unit) + len(rest))
+            prev.update(text=f"{prev['text'].rstrip()} {unit}", t1=cut if rest else q["t1"])
+            if rest:
+                out.append({**q, "text": rest, "t0": cut})
+            continue
         if (prev and "SKIPPED" not in (q["status"], prev["status"]) and q["t0"] - prev["t1"] <= max_gap
                 and thainum.keep_together(prev["text"], q["text"]) and text_w(prev["text"] + " " + q["text"]) <= 1.8 * SUB_MAXW):
             prev.update(text=prev["text"].rstrip() + " " + q["text"].lstrip(), t1=q["t1"],

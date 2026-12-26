@@ -104,13 +104,34 @@ MODEL_TAIL_RE = re.compile(r"(?:Ti|SUPER|Pro|Max|Plus|Ultra|XTX?|Lite)(?![A-Za-z
 SERIES_RE = re.compile(r"(?:^|[^A-Za-z])(?:RTX|GTX|RX|Ryzen(?:\s?[3579])?|i[3579])$", re.I)
 
 
+# «…ฟันศัตรูเป็นร้อยๆ / ตัวต้องมาดูเกมนี้ค่ะ» (hwaoc-1226 2026-12-26): the count ends in ๆ, not in a digit. «เล็กๆ ตัวนี้» is no count
+MANY_RE = re.compile(r"(?:สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน|หลาย)\s*ๆ$")
+DAY_MONTH_RE = re.compile(r"(?:มกรา|กุมภา|มีนา|เมษา|พฤษภา|มิถุนา|กรกฎา|สิงหา|กันยา|ตุลา|พฤศจิกา|ธันวา)")
+YEAR_RE = re.compile(r"(?:20|25)\d\d(?!\d)")
+MONTH_END_RE = re.compile(r"(?:มกราคม|กุมภาพันธ์|มีนาคม|เมษายน|พฤษภาคม|มิถุนายน|กรกฎาคม|สิงหาคม|กันยายน|ตุลาคม|พฤศจิกายน|ธันวาคม|ม\.ค\.|ก\.พ\.|มี\.ค\.|เม\.ย\.|"
+                          r"พ\.ค\.|มิ\.ย\.|ก\.ค\.|ส\.ค\.|ก\.ย\.|ต\.ค\.|พ\.ย\.|ธ\.ค\.)$")
+
+
+def month_year(left, right):
+    """«4 มีนาคม» + «2027 …»: one date (kirby-switch2-2 2026-12-26: «4 มีนาคม / 2027 รีบจอง»)."""
+    return bool(MONTH_END_RE.search((left or "").rstrip()) and YEAR_RE.match((right or "").lstrip()))
+
+
+def many_unit(left, right):
+    """«…เป็นร้อยๆ» + «ตัวต้องมาดู…» -> «ตัว», the word that belongs to the left side, else ''."""
+    m = MANY_RE.search((left or "").rstrip()) and COUNTED_RE.match((right or "").lstrip())
+    return m.group(0) if m else ""
+
+
 def keep_together(left, right):
     """True when a line (or subtitle) must not end with `left` and go on with `right`: a count and what it counts, a negation and its
     verb, a version number and its name, a model number and its Ti / Pro / Max."""
     a, b = (left or "").rstrip(), (right or "").lstrip()
     if not a or not b:
         return False
-    if a[-1].isdigit() and COUNTED_RE.match(b) or b[0].isdigit() and (VERSION_RE.search(a) or SERIES_RE.search(a)):
+    if month_year(a, b) or many_unit(a, b):
+        return True
+    if a[-1].isdigit() and (COUNTED_RE.match(b) or DAY_MONTH_RE.match(b)) or b[0].isdigit() and (VERSION_RE.search(a) or SERIES_RE.search(a)):
         return True
     if a[-1].isascii() and a[-1].isalnum() and MODEL_TAIL_RE.match(b):
         return True
