@@ -56,6 +56,11 @@ The gate stops once one delivered job used a plate (Fix's verdict decides the re
 - **A single-shot clip has nothing for the plate to protect** — holding set, light and face only pays across shots, and
   a 🧑 plate puts the character's face into an ATTACHED start frame, an image class that has already refused a submission.
   No question: `plate <job> skipped --why "1 shot, no cross-shot continuity to protect"` after `new`, before `reserve`.
+- **Skip the plate when shot 1's approved beat opens on the product itself** (a ✋ close-up filling the frame from
+  frame 1, the board Fix signed): an empty-set start frame contradicts the beat he approved, and shot K≥2 gets its
+  chain from `startframe` anyway, so the plate protects nothing. `plate <job> skipped --why "shot 1 opens on the
+  product close-up the board approved; an empty-set start frame contradicts that beat"` — record the reason rather
+  than attaching a plate that fights the prompt.
 
 ## Report it
 - Clip-log `--notes`: `plate: used|skipped|refused (<why>)`.

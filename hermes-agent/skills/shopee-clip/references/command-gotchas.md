@@ -59,6 +59,8 @@
   `approval_question` + choices (the text changes with the stamp and the model). Gate refuses it → `--check` once more, paste
   the new one, send once more; still refused = send the question as a plain message, end the turn, wait. Never improvise one.
   A `warning` in the check output is a fix to make before the send, not a note.
+  Taking up a job whose `last` says `board sent`: read `board.answer` in the job JSON. Empty = the clarify never went out (that run ended after the
+  send): send the same `approval_question` now, no digging in the session history. Present = he has it, ask nothing.
 - **Contact verbs on a Lite board** (ขันน็อต, เจาะ, เสียบ, ต่อสาย, ประกอบ) are refused: write hold/show beats on the shot line and
   put the contact use on the ⚠️ line as `ถ้าเลือก Omni: …`; an order that named Omni = `--model omni`.
 - **`omni` = 360p + Flow's free upscale, everywhere** (`board`, `new`, `model`, `cost`; since 12-19). Native 720p (3× the

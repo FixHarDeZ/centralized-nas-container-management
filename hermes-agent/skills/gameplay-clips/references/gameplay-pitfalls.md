@@ -181,5 +181,18 @@ frame check: แผ่นเดียว (cold open / seam / hero / ending / loo
 - **`check_delivery` exit 1 naming ANOTHER job's stale row:** read the file it names; not this job's = this delivery is
   clean, report the stale row as a loose end, do not resend.
 
+## Live 12-26 (ported from SKILL.md, budget)
+- `windows.py` is this skill's own copy (`gameplay-clips/scripts/`, not shopee-clip's). It runs 9+ minutes and prints nothing: background terminal
+  job with `notify=true` and `> win.log 2>&1`, never a foreground call.
+- `segplan.py --write` errors on a missing plan.json. The base it fills: dur, master, trailer, bg, vo, subs, vtt, fonts_dir, pill_font, out,
+  window_h, pill_y, sub_style, `segs: []`.
+- Fix DUR before the VO script: `vo_end` must land in DUR−3 … DUR−1.6 (DUR 20 = 17.0–18.4 s); about 5 short Thai phrases = 17 s. It lands
+  short = `--from-take` again with `lead` / `gap_after` up by ~0.05 (0 requests), not a new take.
+- After 🏁 close the workdir keeps only the step-11 set: `out.mp4` / `final.mp4` are gone. A revision rebuilds from `plan.json` (build → master →
+  remux → graphics); the delivered file is `/opt/data/clips/finals/<job>.mp4`.
+- `deliver` refuses a raw frame as `--cover` (write `cover_spec.json`: `hero`, `title`, `sub`, `chips`, `theme`, then `make_poster_cover.py cover_spec.json --out
+  cover.jpg`; `cover_check.py` needs `--with rapidocr-onnxruntime --with numpy`), a caption without the listing's state word (PRE-ORDER / GAME KEY CARD), and a
+  `--comment` that does not talk to the viewers (ไหม / ใคร / บ้าง / ?).
+
 ## Time box
 - `timebox` in `note`/`stage` output (150 work-min): past the box the clip-timebox plugin blocks ONE tool call (`BLOCKED ONCE (clip time box …)`), re-arming after ~60 more work-min — re-run that same call only when it builds from footage already counted (encode/build/gates/deliver qualify; new sources/downloads do not), send Fix one status line at the first block, and name what was cut in `deliver --notes`.

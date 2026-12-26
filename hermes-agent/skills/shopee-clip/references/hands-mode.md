@@ -89,8 +89,9 @@ his review — no scan, see `prompt-pack.md`). It writes
 `shotK_scan1.jpg …` (one frame every 0.5 s, 10 tiles per sheet, tile n of sheet m = second
 `((m−1)·10 + n − 1)/2`).
 
-**Order the reads: identity FIRST.** Run the side-by-side below (`hstack` ref vs the shot's last frame)
-before the sheet pass: one call, and a structural mismatch with the reference kills the shot whatever the
+**Order the reads: identity FIRST.** Run the side-by-side below (`hstack` ref vs a CLEAN frame of the shot,
+never one with a hand over the part) before the sheet pass: one call, and a structural mismatch with the
+reference kills the shot whatever the
 sheets show, so Fix gets that finding the moment it surfaces — never behind a dozen later reads. Structural
 reads that disagree between frames of ONE clip (hook count 2 vs 3, split vs full-width shelves) are
 themselves the drift signal: settle them on that hstack, not on more sheet reads.
@@ -119,10 +120,16 @@ the times you verified in the note. Printed text survives the crop far more ofte
 brand read at full res is a real flag even when the sheet named the wrong brand.
 
 **Judge product identity side by side, never from a description of the reference.** `hstack` the
-reference photo and the shot's last frame scaled to the same height, and ask for the structural diff:
+reference photo and a frame of the shot scaled to the same height, and ask for the structural diff:
 tier count, split top vs full-width shelf, pull-out drawer vs hanging basket, what hangs at the very
-bottom, height:width ratio. A standalone read of a cropped `ref1.jpg` can contradict the original listing
-photo (`img1.jpg` …): when they disagree the listing photo is the product — re-read it before calling
+bottom, height:width ratio. **Pick the frame so NO hand covers the part being compared** — a finger resting
+on a grip makes the read report swapped controls, missing buttons and a changed finish on a product that is
+right, and the shot's last frame is usually the one where a hand is touching it: take the hstack from a
+CLEAN hold beat instead. If two identity reads disagree, re-take the hstack on that clean frame with one
+targeted question (list each panel's controls top-to-bottom) before writing `drift:` — a diff that only one
+read sees and a clean frame does not confirm is not a drift. A standalone read of a cropped `ref1.jpg` can
+contradict the original listing photo (`img1.jpg` …): when they disagree the listing photo is the product —
+re-read it before calling
 Drift.
 
 **The `idcheck` sheet and scan tiles are ~240 px, so every identity or structure verdict from them is a
