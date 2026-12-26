@@ -5644,3 +5644,9 @@ Second port: IU's live edits of 14:22 / 14:25 (gameplay SKILL, short-clip-ffmpeg
 Third port (16:00): IU's edits made during samsung-odyssey-g3 (command-gotchas, insert3d, product-mode, storyboard, cover-sticker, pitfalls); the router and flow-driver SKILL additions went to references (budget).
 **Proposed, not built:** doc diet (move dated case stories out of the references), one clip per session.
 **Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own picture` / `voice + subs` refusal, any use of `SAME_PRODUCT=`; status is ~1 s slower while a 🎬 job is open.
+**Closed (จบงาน) 17:40**, 0 open jobs, everything pushed. `tixx-carpet-17000` (✋, 📝 after the 🤖 attach) = first clip through the new gates: delivered 17:14 with buttons, cover and secretary copy, no refusal by `deliver`;
+`shots` refused once (black hose in the words, grey ribbed in the picture) and IU reworded it. Its frames and its 3D insert were not looked at: next review.
+`todo` was not seen in IU's calls on this clip.
+**To port next session (`make hermes-skills ARGS=--pull` first):** IU edited 3 live docs after the sync: `shopee-clip/SKILL.md` 16:33 (+5 rules: pictures per product, 🎬 sticker, ad cards, a board answer belongs to its own job,
+🤖 attach stall → 📝), `insert3d.md` and `product-mode.md` 17:15. The live router is now 16,539 B, over its 15,360 B budget: move the new rules to references. Two of the five are already code gates (`kit.py`).
+A sync refuses until they are pulled.
