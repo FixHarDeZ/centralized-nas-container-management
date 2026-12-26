@@ -625,6 +625,16 @@ def scene_720(path, wd):
     return up
 
 
+def wrong_builder(wd):
+    """✋ / 📦 shots are silent on purpose: this script makes them a clip with no voice (two on 2026-12-26). None when the job is 🧑 or he wants no voice."""
+    import clipjob
+    import insert3d
+    j = insert3d.job_of(wd)
+    if not j or j.get("mode") not in ("hands", "product"):
+        return None
+    return next((f"{j['job']} is a {j['mode']} job: {p}" for p in clipjob.voice_problems(j, {"subs": []})), None)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -641,11 +651,13 @@ def main():
         import pythainlp  # noqa: F401
     except ImportError:
         sys.exit("REFUSED: pythainlp is missing - subtitle lines would break inside words. Rerun as:\n  " + NLP_RUN)
-    import heavylock
-    heavylock.acquire("post_presenter")
     plan = json.load(open(a.plan, encoding="utf-8"))
     pdir = os.path.dirname(os.path.abspath(a.plan))
     wd = os.path.abspath(a.workdir or pdir)
+    if why := wrong_builder(wd):
+        sys.exit("REFUSED: " + why)
+    import heavylock
+    heavylock.acquire("post_presenter")
     os.makedirs(os.path.join(wd, "fonts"), exist_ok=True)
     for f in ("Itim-Regular.ttf", "Fredoka-SemiBold.ttf"):
         shutil.copy(os.path.join(FONTS, f), os.path.join(wd, "fonts", f))

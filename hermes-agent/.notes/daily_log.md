@@ -5716,3 +5716,22 @@ Survey: PC set (8 products), smartwatch (6), notebook (6). Voices of samsung / t
 **Unproven:** 8 on a real 🧑 clip (the three clips' source is cleaned) · 2 adds a vision call per 📝 shot, side by side with the hand count · 1 whether the words move Flow.
 **Sync pending:** open at 21:20: `nextool-gemini-s30e` (stale, Fix's call), `tixx-stand-fan-16`, `tixx-water-dispenser-10`, `tixx-desk-fan-35w`. When none is open: `--pull` and port what is new, `git checkout -- hermes-agent/skills` in
 the NAS clone, `make hermes-skills`.
+
+## 2026-12-26 (4) 🔎 "did the raised limit stop the switch to Neon?" · no (read-only, nothing changed)
+`hygiene_hard_message_limit` 800 was not involved: the switch at 17:58:22 ran on a new session (history 0, ~16k tokens). `agy` ended the turn with nothing in it (`empty result (status='SUCCESS')`, right after
+`native media attach allowed: read_file` for the Kirby order picture). The plugin's `__init__.py:294` files that text under `context_overflow`, so Hermes compressed 1 message, gave up, auto-reset the session, and the reset
+clears the /model pick: the order was re-run on mimo. First such event in the kept logs (`agent.log` to `.3`). The cause inside agy is unknown; orders with a picture have worked on Neon before, also after agy updated itself to 1.6.4 (binary dated 12-24).
+At 21:25: Neon is in `agy models`, 5 h quota 100 %, weekly 56 %, two direct text calls answered in 4 s each.
+**Proposed, not built:** an empty result on a small session = one retry, then Hydrogen, with the pick kept (plugin patch on the volume clone + gateway restart, only with no job open).
+
+## 2026-12-27 🔎🛠 two ✋ clips went out with no voice (Fix: «2 คลิปล่าสุดไอยูลืมใส่เสียงพาก») · gate + Neon patch built and pushed, NOT live
+**What happened:** `tixx-water-dispenser-10b` (23:22) and `tixx-desk-fan-35w` (23:48), both by Neon in a session opened at 22:30. `ai-wait` said «then the post»; it opened `presenter-post.md`, wrote every scene `"silent": true`
+and ran `post_presenter.py`, the 🧑 builder. `todo` listed graphics, headline, board headline, poster cover and no voice: the voice gate of 12-26 looked at 🎬 only. Of 55 ✋/📦 jobs with a build seen since 12-05 only these two were silent.
+The live `hands-mode.md` still says «even though ✋ has no voiceover» (IU's edit, corrected in the repo in `c16a1039`, not synced); whether Neon acted on it is unknown.
+**Redelivered by IU 23:56** (Fix's order, 0 credits): both `-rev` files checked, whisper hears 3-4 Thai sentences to 8.6 s, subs and headline are drawn.
+**Built:** `clipjob.flow_voice_problems`: a 🧑/✋/📦 report without subs = refused in `todo` and `deliver`, revisions too, only his «ไม่ต้องพากย์» passes · `post_presenter.py` refuses a ✋/📦 job (`wrong_builder`) · «then the post» names the builder (`post_line`).
+**Neon patch** (`plugins/patches/…-empty-short-turn-falls-back.patch`, Fix: «ทำพร้อมรอบ sync เลย»): an empty SUCCESS turn in a conversation under 150k characters goes to the next model (Hydrogen) for that turn: no compression, no reset, the pick stays.
+No second try on Neon: `api_max_retries` is 1 and the next message goes to Neon again anyway. A long conversation is still an overflow. Hermes' own classifier gives `server_error`, fallback; plugin suite 614 passed, 9 failed, the same 9 without the patch.
+**Tests:** shopee-clip 1673 passed (33 skipped), gameplay + flow-driver 179, `test_hermes_skills` 8.
+**At the sync (no job open):** `--pull` + port, clean the NAS clone, `make hermes-skills`; `git apply` the patch in `/opt/data/plugins/antigravity-subscription-directsdk`; restart hermes-gateway; one Neon chat, `model=gemini-4-neon` in agent.log.
+Left open: `nextool-gemini-s30e` (packed, its ✋ twin was delivered 12-26 20:59): Fix's call.

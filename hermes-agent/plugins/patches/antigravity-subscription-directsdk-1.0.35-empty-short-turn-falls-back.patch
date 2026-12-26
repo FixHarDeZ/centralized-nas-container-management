@@ -1,0 +1,106 @@
+--- a/__init__.py
++++ b/__init__.py
+@@ -285,6 +285,15 @@
+             "should_rotate_credential": False,
+             "should_fallback": True,
+         }
++    if getattr(error, "code", None) == "agy_empty_short_turn":
++        # Local patch (centralized-nas hermes-agent, 2026-12-26), see stream._unproven_turn_error.
++        return {
++            "reason": "server_error",
++            "retryable": False,
++            "should_compress": False,
++            "should_rotate_credential": False,
++            "should_fallback": True,
++        }
+     err_str = f"{error} {message}".lower()
+     if any(
+         pattern in err_str
+--- a/stream.py
++++ b/stream.py
+@@ -831,6 +831,32 @@
+             return "no result event, process still alive" + suffix
+         return f"no result event, process exited with return code {process_exit}" + suffix
+ 
++    # Local patch (centralized-nas hermes-agent, 2026-12-26): agy ended a one-message
++    # turn with SUCCESS and nothing in it. The text is filed under context_overflow, so
++    # Hermes compressed one message, gave up and reset the session, which dropped the
++    # user's /model pick. Only a long conversation can be an overflow: on a short one the
++    # error carries a code that classify_api_error sends to the fallback model instead.
++    _SMALL_CONVERSATION_CHARS = 150_000
++
++    def _conversation_chars(self) -> int:
++        """Text of the whole conversation, not of this send: a worker turn is fed the delta only."""
++        total = 0
++        for message in self.messages or []:
++            content = message.get("content") if isinstance(message, dict) else None
++            parts = content if isinstance(content, list) else [content]
++            for part in parts:
++                text = part.get("text") if isinstance(part, dict) else part
++                total += len(text) if isinstance(text, str) else 0
++            total += len(str(message.get("tool_calls") or "")) if isinstance(message, dict) else 0
++        return total
++
++    def _unproven_turn_error(self, detail: str) -> RuntimeError:
++        error = RuntimeError("Antigravity execution failed: " + detail)
++        size = max(self._conversation_chars(), self.prompt_chars)
++        if detail.startswith("empty result (status='SUCCESS')") and self.messages and size < self._SMALL_CONVERSATION_CHARS:
++            error.code = "agy_empty_short_turn"
++        return error
++
+     def _get_stderr_tail(self) -> str:
+         """Retrieve bounded stderr tail from the drainer, or fall back to direct read."""
+         drainer = getattr(self.proc, "_stderr_drainer", None)
+@@ -1605,9 +1631,8 @@
+                 # raises mid-way, so failing the turn is the only honest
+                 # outcome.
+                 if not neutralized_tool_step and not success:
+-                    raise RuntimeError(
+-                        "Antigravity execution failed: "
+-                        + self._empty_result_message(
++                    raise self._unproven_turn_error(
++                        self._empty_result_message(
+                             saw_result=saw_result,
+                             status=status,
+                             process_exit=returncode,
+@@ -1687,9 +1712,8 @@
+                 # raises mid-way -- so the turn fails, and the finally's
+                 # close() terminates the worker that broke it.
+                 if not neutralized_tool_step and not success:
+-                    raise RuntimeError(
+-                        "Antigravity execution failed: "
+-                        + self._empty_result_message(
++                    raise self._unproven_turn_error(
++                        self._empty_result_message(
+                             saw_result=saw_result,
+                             status=status,
+                             process_exit=worker_exit,
+--- a/tests/test_antigravity_plugin.py
++++ b/tests/test_antigravity_plugin.py
+@@ -1236,6 +1236,17 @@
+             self.assertEqual(profile.get_model_context_length("gemini-4-argon"), 460_000)
+             self.assertEqual(profile.get_model_context_length("claude-sonnet-4-6"), 239_000)
+ 
++    def test_an_empty_turn_is_an_overflow_only_in_a_long_conversation(self):
++        from stream import AntigravityStream
++        for chars, code in ((200, "agy_empty_short_turn"), (400_000, None)):
++            stream = object.__new__(AntigravityStream)
++            stream.messages = [{"role": "user", "content": [{"type": "text", "text": "x" * chars}, {"type": "image_url", "image_url": {"url": "d" * 900_000}}]}]
++            stream.prompt_chars = 100                      # a worker turn is fed the delta only
++            error = stream._unproven_turn_error("empty result (status='SUCCESS')")
++            self.assertEqual(getattr(error, "code", None), code)
++            stream._closed = True
++        self.assertIsNone(getattr(stream._unproven_turn_error("no result event, process still alive"), "code", None))
++
+     def test_profile_classify_api_error(self):
+         profile = get_provider_profile("antigravity-subscription-directsdk")
+         hook = profile.classify_api_error
+@@ -1775,6 +1786,8 @@
+         self.assertIn("empty result", str(ctx.exception))
+         self.assertIn("status='SUCCESS'", str(ctx.exception))
+         history_spy.assert_not_called()
++        verdict = get_provider_profile("antigravity-subscription-directsdk").classify_api_error(ctx.exception)
++        self.assertEqual((verdict["reason"], verdict["should_compress"], verdict["should_fallback"]), ("server_error", False, True))
+         self.assertIsNone(client._worker_proc)
+         proc.terminate.assert_called_once()
+         self.assertFalse(client._worker_lock.locked())

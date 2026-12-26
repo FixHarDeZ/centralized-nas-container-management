@@ -3831,7 +3831,7 @@ def tries_next(j):
     Fix to gen shot 2 again and the job stood still."""
     left = [s["k"] for s in j["shots"] if s["state"] != "approved"]
     if not left:
-        return f"every shot is approved: clipjob.py assemble-check {j['job']}, then the post, now"
+        return f"every shot is approved: clipjob.py assemble-check {j['job']}, then {post_line(j)}, now"
     return "still open: " + ", ".join(f"shot {k} {shot(j, k)['state']}" for k in left) + ". The tap changes nothing there"
 
 
@@ -5480,7 +5480,7 @@ def drop_shot(j, k, why):
         notify(f"✂️ {j['product']}: Flow ไม่ยอม gen ช็อต {k} ({refused} รอบ) ไอยูตัดต่อจากช็อตที่ผ่านแล้วให้จบเลยนะคะ\n"
                f"อยากได้ช็อต {k} ด้วย บอกได้เลยค่ะ")
     return {"job": j["job"], "dropped": k, "shots": n - 1,
-            "next": f"clipjob.py assemble-check {j['job']}, then the post with these shots only (a voice line or headline of shot {k} goes with it), "
+            "next": f"clipjob.py assemble-check {j['job']}, then {post_line(j)} with these shots only (a voice line or headline of shot {k} goes with it), "
                     "then `clipjob.py deliver`: never the file by MEDIA, only deliver sends the copy buttons"}
 
 
@@ -5765,9 +5765,31 @@ def sticker_problems(j, gfx, footage=False):
     return [] if kit.said_no_sticker([t for _, t in job_words(j, job_start(j))]) else [p]
 
 
-def voice_problems(j):
+BUILD_VOICE = ("write vo_plan.json from the board's พากย์ (none there = its 😣 line, the selling points, the close), gameplay-clips/scripts/gen_vo_natural.py, then "
+               "product_build.py (references/product-mode.md → Voiceover). post_presenter.py is 🧑 only: it times subs on a voice Flow spoke, and here Flow is silent")
+
+
+def post_line(j):
+    """The builder by name: tixx-water-dispenser-10b read «then the post», opened presenter-post.md and built a ✋ clip with it."""
+    return {"presenter": "the post (post_presenter.py, references/presenter-post.md)",
+            "gameplay": "the post"}.get(j.get("mode"), "the voice + the post (gen_vo_natural.py, then product_build.py: references/product-mode.md → Voiceover)")
+
+
+def flow_voice_problems(j, report):
+    """tixx-water-dispenser-10b + tixx-desk-fan-35w 12-26: two ✋ clips built by post_presenter.py with every scene `silent`, delivered with no voice and no subs
+    («ทำไม 2 คลิปล่าสุดไม่ใส่เสียงพากให้ผม»). Every report lists the subs it burned; the gate was for 🎬 only. A revision hands in a report too."""
+    if report.get("subs") or kit.said_no_voice([t for _, t in job_words(j, job_start(j))]):
+        return []
+    how = BUILD_VOICE if j["mode"] != "presenter" else ("a scene marked `silent` has none: give it its `prompt` / `script` in the post_presenter plan and run it again")
+    return [("no post report yet: " if not report else "the report has no spoken line (`subs` is empty), so the clip has no Thai voice-over and no Thai subtitles: ") + how
+            + ". Only Fix's own words («ไม่ต้องพากย์») leave it out"]
+
+
+def voice_problems(j, report=None):
     """hyrule-aoc-dx 12-26: a 7 s clip built by hand went out as trailer music under one plain text box. IU had written «ขั้นต่อไป … ทำเสียงพากย์»; the voice
     gates sit in build_v5, which a short clip never runs."""
+    if j.get("mode") in FLOW_MODES:
+        return flow_voice_problems(j, report or {})
     wd = j.get("workdir") or ""
     if j.get("mode") != "gameplay" or j.get("revision") or not os.path.isdir(wd) or not (lacks := kit.voice_lacks(wd)):
         return []
@@ -5851,7 +5873,7 @@ def kit_items(j, report, gfx, footage=False):
     out += [("board headline", p) for p in headline_board_problems(j, report, gfx)]
     out += [("product sticker", p) for p in sticker_problems(j, gfx, footage)]
     out += [("own picture", p) for p in borrowed_problems(j, gfx)]
-    out += [("voice + subs", p) for p in voice_problems(j)]
+    out += [("voice + subs", p) for p in voice_problems(j, report)]
     if p := case_cover_problem(j):
         out.append(("game case on the poster", p))
     return out
@@ -8469,14 +8491,14 @@ def main(argv=None):
             ai_wait(j)
             return out({"job": a.job, "ai_upscale": {k: {x: st.get(x) for x in ("state", "took_min", "why") if st.get(x)}
                                                      for k, st in ai_states(j).items()},
-                        "next": (f"clipjob.py assemble-check {a.job}, then the post, through to deliver"
+                        "next": (f"clipjob.py assemble-check {a.job}, then {post_line(j)}, through to deliver"
                                  if all(s["state"] == "approved" for s in j["shots"]) else f"clipjob.py status {a.job}")})
         if a.cmd == "ai-skip":
             need_open(j)
             j["ai_off"] = True
             hit = ai_stop(j, "Fix is in a hurry")
             log(j, f"AI upscale off for this job (stopped on shots {hit or '-'}): the plain 720p is used"); save(j)
-            return out({"job": a.job, "stopped_shots": hit, "next": f"clipjob.py assemble-check {a.job}, then the post"})
+            return out({"job": a.job, "stopped_shots": hit, "next": f"clipjob.py assemble-check {a.job}, then {post_line(j)}"})
         if a.cmd == "deliver":
             d = cmd_deliver(j, a); save(j)
             try:

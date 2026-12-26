@@ -180,7 +180,7 @@ def test_the_standing_gates_run_in_the_board_command_and_at_delivery(tmp_path, m
         cj.recipe_board_check(j, "rc-8")
     assert "headline" in str(e.value) and "one of wd-hdd again" in str(e.value)
     job = {"job": "ssd", "mode": "hands", "status": "open", "shots": [], "board": {"recipe": "rc-8"}, "link": "https://x"}
-    rep = {"flags": [], "xfade": 0.25}
+    rep = {"flags": [], "xfade": 0.25, "subs": [[0.1, 2.0, "คอมขาว"]]}
     got = " ".join(cj.deliver_problems(job, rep, {"stickers": [1]}, ""))
     assert "big Thai headline" in got and "hard cut" in got
     ok = " ".join(cj.deliver_problems(job, {**rep, "xfade": 0.04}, {"headlines": [{"text": "คอมขาวต้องตัวนี้"}]}, ""))

@@ -103,6 +103,46 @@ def test_either_build_path_counts_as_a_voice(tmp_path, says):
     assert cj.voice_problems({**j, "revision": "x"}) == [] and cj.voice_problems({**j, "workdir": str(tmp_path / "gone")}) == []
 
 
+SILENT = {"scenes": [{"video": "shot1_a1.mp4", "silent": True}], "flags": [], "subs": [], "v_dur": 9.917, "a_dur": 9.916}
+SPOKEN = {"flags": [], "engine": "gemini", "vo_end": 8.4, "subs": [[0.15, 1.9, "น้ำเย็นก็อยาก กาแฟร้อนก็เอา"]], "v_dur": 9.9, "a_dur": 9.9}
+
+
+def flow_job(tmp_path, mode="hands", **kw):
+    j = {**cj.new_job("tixx-water-dispenser-10b", "gameplay", "Tixx ตู้ทำน้ำร้อนน้ำเย็น", "https://s.shopee.co.th/x"), "mode": mode}
+    return {**j, "workdir": str(tmp_path), **kw}
+
+
+@pytest.mark.parametrize("mode", ["hands", "product", "presenter"])
+def test_a_flow_clip_without_a_voice_is_refused(tmp_path, says, mode):
+    """The report of the ✋ clip of 12-26 23:22, first delivery and revision alike; a clip that speaks passes."""
+    j = flow_job(tmp_path, mode)
+    for k in (j, {**j, "revision": "add Thai VO + subs"}):
+        assert any("no Thai voice-over" in p for p in cj.deliver_problems(k, SILENT, KIRBY, tc.TAGS))
+        assert not any("voice-over" in p for p in cj.deliver_problems(k, SPOKEN, KIRBY, tc.TAGS))
+    assert ("product_build.py" in cj.voice_problems(j, SILENT)[0]) is (mode != "presenter")
+    says.append((cj.now(), "ทำไม 2 คลิปล่าสุดไม่ใส่เสียงพากให้ผม"))
+    assert cj.voice_problems(j, SILENT)
+    says.append((cj.now(), "คลิปนี้ไม่ต้องพากย์"))
+    assert cj.voice_problems(j, SILENT) == []
+
+
+def test_todo_names_the_voice_before_the_post(tmp_path, says):
+    j = flow_job(tmp_path, shots=[{"k": 1, "state": "approved"}])
+    assert "voice + subs" in cj.todo_names(j)                                        # 23:19 it said: graphics, headline, board headline, poster cover
+    (tmp_path / "report.json").write_text(json.dumps(SPOKEN, ensure_ascii=False))
+    assert "voice + subs" not in cj.todo_names(j)
+    assert "product_build.py" in cj.tries_next(j) and "post_presenter.py" in cj.tries_next({**j, "mode": "presenter"})
+
+
+def test_the_presenter_post_refuses_a_hands_job(tmp_path, says, monkeypatch):
+    import post_presenter as pp
+    for mode, stops in (("hands", True), ("product", True), ("presenter", False)):
+        monkeypatch.setattr(i3, "job_of", lambda wd, m=mode: flow_job(tmp_path, m))
+        assert bool(pp.wrong_builder(str(tmp_path))) is stops
+    monkeypatch.setattr(i3, "job_of", lambda wd: None)
+    assert pp.wrong_builder(str(tmp_path)) is None
+
+
 def test_a_game_poster_shows_the_case(tmp_path, says):
     j = {**game(tmp_path), "product": "Kirby and the World Beyond (Switch 2, game key card)"}
     spec = {"hero": "hero.jpg", "title": ["Kirby", "x"], "chips": ["Game Key Card"]}
