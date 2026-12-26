@@ -38,7 +38,8 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("LEXAR 1 TB SSD M.2 PCIe 4.0 NQ780 NVMe M.2 2280 - A0171452", "ssd"), ("KIOXIA 1 TB SSD M.2 PCIe 4.0 (LSF10Z001TG8) NVMe M.2 2280 - A0178222", "ssd"),
     ("SSDแท้ NVMe 500GB Gen4 สำหรับ Notebook และ PC", "ssd"), ("WD_BLACK SN850X 2TB NVMe SSD with Heatsink for PS5", "ssd"),
     ("SSD M.2 NVMe Gen4 ความเร็วสูง ประกัน 5 ปี", "ssd"),                                          # no size: the board asks
-    ("HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", None), ("SSD M.2 SATA 512GB", None),               # another object
+    ("HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", None), ("SSD SATA 2.5\" M.2 adapter 512GB", None),               # another object
+    ("SSD M.2 SATA 512GB", "ssd"), ("WD 1 TB SSD M.2 SATA BLUE (S100T3B0B)", "ssd"),        # the same stick, another plug (wd-blue 12-25)
     ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", None), ("Samsung T7 External SSD 1TB NVMe", None),
     ("กล่องใส่ SSD M.2 NVMe USB 3.2 Gen 2 10Gbps", None), ("M.2 SSD Heatsink ฮีทซิงค์ NVMe 2280", None), ("ฮีทซิงค์ SSD M.2 NVMe", None),
     ("ACER Notebook Aspire Lite 14 SSD 512GB PCIe NVMe", None), ("ASUS Vivobook 15 Core i5-13420H SSD 512GB NVMe", None),

@@ -119,7 +119,7 @@ on a face.
      A paid failed shot gets its own 🔁 from `submit-failed`; wait for the tap.
 10. **Per-shot review (🤖 only — 📝 ended at step 9):** `references/frame-check.md` → 🤖 per-shot review
     (idcheck → `ready` → ✅/🔁; never hand-edit the job JSON).
-11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order: copy exactly those. AI still running = do what it prints.
+11. **Post-production (graphics always).** `clipjob.py assemble-check <job>` prints the approved files in order: copy those (AI runs = do as it says). **`clipjob.py todo <job>` = what the clip still lacks, the list `deliver` checks: run it before the post.**
     - 🧑 one scene: `references/presenter-single-scene-post.md`, the whole chain. More: `references/presenter-rules.md` + `references/presenter-graphics.md`:
       `autogfx.py fx` → `presenter_fx` → `post_presenter` → `autogfx.py gfx` → `graphics_layer --report … --check`,
       then render. `autogfx` measures every coordinate (never by hand).
@@ -130,11 +130,11 @@ on a face.
       `S/hero_pick.py <raw shot>` + `S/make_poster_cover.py` (`references/poster-cover.md`; a hero cut from the finished clip is refused).
 12. **Deliver — one command, nothing else sends the final clip:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
-    It refuses on a failed gate, black tail or open report flag; `notes` ask nothing. Never copy the final into Downloads first.
+    Flow refuses the last shot twice: `clipjob.py drop-shot <job> K --why …`.
     `--identity` is required with refs; 📝 = one `postsheet.py --ref` read (`references/frame-check.md` → Product identity).
-    `--post-hook` / `--comment`: `templates/hooks.md` → Post hook / Comment (no rephrasing).
+    `--post-hook` / `--comment`: `templates/hooks.md` (no rephrasing).
     Open flag: ask once with its frame time; as-is = `--ack "<flag>=<his call>"` (`references/prompt-pack.md` → Deliver acks). Never edit `report.json`; run in `terminal` (`timeout 560`); failed send = rerun (`references/long-commands.md`, `command-gotchas.md`).
-    No extra MEDIA/hashtag text. Last message has 🏁: no cleanup, end turn (🤖: Chrome down). A 🏁/💳/🆓 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
+    No hashtag text. Last message has 🏁: no cleanup, end turn (🤖: Chrome down). A 🏁/💳/🆓 tap → only `clipjob.py decide --text "<text>"`; no tap = it closes itself in 5 min.
 12b. **Close-out with no clip** (Fix orders the skip) or 12c. **re-send of a delivered
    package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Close-out / Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,

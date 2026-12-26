@@ -3,9 +3,9 @@
 set -e
 O=/opt/data/cache/scratch/review$(date +%m%d); mkdir -p "$O"
 for j in "$@"; do
-  f=/opt/data/clips/finals/$j.mp4; [ -f "$f" ] || f=/opt/data/clips/work/$j/out.mp4
+  f=/opt/data/clips/finals/$j-rev.mp4; [ -f "$f" ] || f=/opt/data/clips/finals/$j.mp4; [ -f "$f" ] || f=/opt/data/clips/work/$j/out.mp4
   [ -f "$f" ] || { echo "$j: no final"; continue; }
   ffmpeg -loglevel error -y -i "$f" -vf "fps=1,scale=240:-1,tile=6x3" -frames:v 1 "$O/$j.jpg"
-  r=/opt/data/clips/work/$j/ref1.jpg; [ -f "$r" ] && ffmpeg -loglevel error -y -i "$r" -vf "scale=320:-1" "$O/${j}_ref.jpg"
+  r=/opt/data/clips/work/$j/ref1.jpg; [ -f "$r" ] || r=$(ls /opt/data/clips/finals/"$j"_ref.* 2>/dev/null | head -1); [ -f "$r" ] && ffmpeg -loglevel error -y -i "$r" -vf "scale=320:-1" "$O/${j}_ref.jpg"
   echo "$O/$j.jpg"
 done

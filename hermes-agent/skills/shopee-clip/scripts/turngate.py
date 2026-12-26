@@ -43,6 +43,15 @@ GO_ON_RE = re.compile(r"(?:ทำ|ไป)ต่อ[^/|]{0,60}?(?:ไหม|ม�
 HIS_RE = re.compile(r"ไม่พอ|(?:gen|เจน)\s*(?:ใหม่|ซ้ำ)|\+\s*\d+\s*เครดิต|นโยบาย|policy|ล็อกอิน|log\s*in|\blite\b|\bomni\b", re.I)
 # his words mean the open job even when they do not name it ("ใช่ทำต่อให้จบเลย" 12-14 was read as another subject)
 ABOUT_RE = re.compile(r"(?:ทำ|ไป|เดินหน้า|งาน)\s*ต่อ|^\s*(?:(?:ใช่|โอเค|ได้|ok|เอา|ครับ|เลย)\s*)*ต่อ|(?:ทำ|เอา)?ให้(?:จบ|เสร็จ)|ลุย", re.I)
+# he asks whether the work stands still: ค้างป่าว (kirby 12-26, 74 min), ยังทำอยู่ไหม (atelier 12-21, 76 min)
+STALL_RE = re.compile(r"ค้าง\s*(?:อยู่)?\s*(?:ป่าว|เปล่า|หรอ|เหรอ|รึ|หรือ|ไหม|มั้ย)|ยังทำ(?:งาน)?(?:อยู่|ต่อ)")
+# a turn a clip command started: its background job ended, or a button of the clip before this one
+CLIP_NOTICE_RE = re.compile(r"Background process.*?(?:clipjob\.py|clips/work/|(?:shopee-clip|gameplay-clips|flow-driver)/scripts/)", re.S)
+CLIP_TAP_RE = re.compile(r"^\s*(?:🏁|💳|🆓)")
+# 📝: Flow did not take the prompt. «ไม่ผ่าน» alone is a review of a shot, not this
+FLOW_NO_RE = re.compile(r"(?:prompt|พร[อ้]?ม(?:ป์|พ์|พท์|ต์)?|สร้าง|(?<![A-Za-z])gen|เจน|flow)[^\n]{0,14}?(?:ไม่ผ่าน|ไม่สำเร็จ|ไม่ยอม|ไม่ได้|ล้มเหลว|error)|error[^\n]{0,6}เหมือนเดิม|"
+                        r"ติด(?:นโยบาย|ลิขสิทธิ์)|violate", re.I)
+MEDIA_RE = re.compile(r"MEDIA:\s*(\S+\.mp4)", re.I)
 REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")            # clipjob.REVISE_RE: a board answer that is not a go
 
 
@@ -70,6 +79,50 @@ def intake_step(j, said, epoch, open_names=()):
             f"Fix answered the board ({said[0][:60]!r}): `clipjob.py new {job} …` now, then what its `next` says")
 
 
+def times_refused(said):
+    """How many times Fix reported it. state.db holds some messages twice (queued, then replayed), a moment apart."""
+    n, seen = 0, {}
+    for ts, t in sorted(said):
+        if FLOW_NO_RE.search(t):
+            n += ts - seen.get(t.strip(), -1e9) > 120
+            seen[t.strip()] = ts
+    return n
+
+
+def refused_prompt(j, said, epoch):
+    """A 📝 shot whose prompt Flow refused, in Fix's words after the pack, with no new pack since: {"k", "text", "n"} or None. gamesir-x3-deadpool
+    2026-12-26 10:03 «Prompt ไม่ผ่าน»: `packed` read as his move, and he had to say it again at 11:35. said: newest first."""
+    if j.get("status") != "open" or j.get("production") != "prompt":
+        return None
+    packed = [s["k"] for s in j.get("shots") or [] if s["state"] == "packed"]
+    if not packed:
+        return None
+    ev = [(epoch(e["ts"]), e["msg"]) for e in j.get("events") or []]
+    since = max([ts for ts, m in ev if m.startswith("packed shots")], default=0)
+    hits = [t for ts, t in said if ts > since and FLOW_NO_RE.search(t)]
+    if not hits or any(ts > since and m.startswith("ingest") for ts, m in ev):
+        return None
+    first = min([ts for ts, m in ev if m.startswith("packed shots")], default=since)
+    return {"k": packed[0], "text": hits[0], "n": times_refused([(ts, t) for ts, t in said if ts > first]),
+            "last": packed[0] == len(j["shots"]) > 1 and all(s["state"] == "approved" for s in j["shots"][:-1])}
+
+
+def raw_final(j, reply):
+    """The turn's answer hands over the finished clip by MEDIA while the job is open: no copy buttons, no log row, no gate."""
+    if j.get("status") != "open":
+        return None
+    for f in MEDIA_RE.findall(reply or ""):
+        name = f.rsplit("/", 1)[-1]
+        if (f"/{j['job']}/" in f or name.startswith(j["job"])) and not re.match(r"shot\d|trailer|insert", name):
+            return f
+    return None
+
+
+def missing_line(j):
+    names = j.get("_todo") or []
+    return f" It still lacks: {', '.join(names)} (`clipjob.py todo {j['job']}` says how)." if names else ""
+
+
 def iu_step(j):
     """(short Thai label, order) when the job is IU's move, else None. Only a Flow job past its board."""
     shots = j.get("shots") or []
@@ -89,6 +142,14 @@ def iu_step(j):
         return (f"แก้ prompt ช็อต {k} แล้ว ยังไม่ได้ส่งให้ฟิก",
                 f"shot{k}.txt changed after the prompt Fix holds went out: `clipjob.py pack {job} --shot {k}` (the copy "
                 "block; never the file or pasted text)")
+    if r := j.get("_refused"):
+        k = r["k"]
+        cut = (f" Refused {r['n']} times and every other shot is approved: `clipjob.py drop-shot {job} {k} --why \"<Flow's reason>\"` finishes the "
+               "clip without it, no question." if r["last"] and r["n"] >= 2 else "")
+        return (f"ฟิกบอกว่า prompt ช็อต {k} ไม่ผ่าน ยังไม่ได้แก้",
+                f"Fix told you Flow refused the prompt of shot {k} ({r['text'][:60]!r}) and no new one went out: take the brand / character "
+                "names out of shots.json and leave out the picture that carries the artwork (flow-driver references/pitfalls.md → prominent people), `clipjob.py "
+                f"shots {job} --spec …`, `clipjob.py pack {job} --shot {k}`.{cut}")
     if any(s["state"] in FIX_STATES for s in shots):
         return None
     s = next((s for s in shots if s["state"] != "approved"), None)
@@ -102,7 +163,7 @@ def iu_step(j):
         return ("เหลือทำ post กับส่งคลิป",
                 f"every shot is approved and nothing is delivered: `clipjob.py status {job}`, then finish the post "
                 "(references/presenter-post.md or product-post.md: subs, graphics, sheet, cover) and "
-                f"`clipjob.py deliver {job} …`")
+                f"`clipjob.py deliver {job} …`.{missing_line(j)}")
     k, st = s["k"], s["state"]
     if st == "submitted" and (s.get("attempts") or [{}])[-1].get("via") == "prompt":
         return (f"ช็อต {k} ได้ไฟล์จากฟิกแล้ว ยังไม่ได้รับเข้างาน",
@@ -143,7 +204,7 @@ def gameplay_step(j):
     return (label,
             f"🎬 job {job} is open and nothing is delivered: `clipjob.py status {job}`, then skill gameplay-clips {where} "
             f"through to `clipjob.py deliver {job} …`, with `clipjob.py note {job} \"<done; next>\"` at each stage. No usable "
-            "footage = the gameplay-clips fallback (`to-presenter`, or `cancel` + one line), never an idle turn")
+            f"footage = the gameplay-clips fallback (`to-presenter`, or `cancel` + one line), never an idle turn.{missing_line(j)}")
 
 
 def parked(j):
@@ -244,9 +305,12 @@ def decide(jobs, turn, told, epoch):
         return {"allow": True, "why": "a clarify went unanswered: Fix's move"}
     if on_hold([t for _, t in turn["said"]]):
         return {"allow": True, "why": "Fix said stop"}
-    last = turn["said"][0][1] if turn["said"] else ""
-    if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last for j in jobs)
-            or ABOUT_RE.search(last) or any(j.get("_file") or j.get("_tap") for j in jobs)):
+    last, start = turn["said"][0][1] if turn["said"] else "", turn.get("from") or ""
+    # `start`: the row that began the turn. kirby-switch2 12-26 11:57: "Background process … ytget.py … completed" and an answer without a tool
+    # call read as another subject, and the clip stood still for 74 min
+    if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last or j["job"] in start for j in jobs)
+            or CLIP_NOTICE_RE.search(start) or CLIP_TAP_RE.search(last) or STALL_RE.search(last)
+            or ABOUT_RE.search(last) or any(j.get("_file") or j.get("_tap") or j.get("_refused") for j in jobs)):
         return {"allow": True, "why": "the turn was not about a clip job"}
     why = "no open Flow job is IU's move"
     for j in jobs:
@@ -255,9 +319,14 @@ def decide(jobs, turn, told, epoch):
                 or gameplay_step(j))
         if j.get("status") == "open" and j.get("mode") in FLOW_MODES and fix_gens(j, said, epoch):
             step = hand_over(j)
+        raw = raw_final(j, turn.get("reply"))
+        if raw:
+            step = ("ส่งคลิปโดยไม่ผ่าน deliver ฟิกยังไม่ได้ปุ่มก๊อป",
+                    f"you handed over {raw} by MEDIA: Fix has no copy buttons, and nothing checked or logged the clip. `clipjob.py deliver {j['job']} "
+                    f"--final {raw} …` now. A shot Flow refuses and you left out: `clipjob.py drop-shot {j['job']} K --why …` first.{missing_line(j)}")
         if not step:
             continue
-        if not j.get("_tap") and waits_on_fix(j, turn["fix_at"], epoch):
+        if not (j.get("_tap") or raw) and waits_on_fix(j, turn["fix_at"], epoch):
             why = f"{j['job']}: a wait on Fix is on record"
             continue
         label, order = step

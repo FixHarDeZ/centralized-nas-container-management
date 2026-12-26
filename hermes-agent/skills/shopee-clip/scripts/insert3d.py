@@ -186,6 +186,18 @@ class Stop(Exception):
     """A refusal: one line that says what to change."""
 
 
+# an M.2 stick with a SATA plug is the same board under the same sticker (wd-blue-sa510 12-25: «เราเคยทำ ssd m.2 ที่เคยเป็น 3d อยู่แล้วไม่ใช่หรอ»); a
+# 2.5" SATA drive is a metal box. The scene names PCIe only when the title does, so nothing false is on screen
+M2_RE = re.compile(r"(?<![A-Za-z0-9])M\.?2(?![0-9])|(?<!\d)22(?:30|42|60|80|110)(?!\d)", re.I)
+SATA_RE = re.compile(r"(?<![A-Za-z])sata(?![A-Za-z])", re.I)
+BOX_SSD = re.compile(r"2\.5\s*(?:''|’’|[\"”″]|-?\s*(?:inch|in(?![A-Za-z])|นิ้ว))", re.I)
+
+
+def ssd_words(t):
+    """The title as scene_of's SSD test reads it: SATA is no reason against a drive that is plainly an M.2 stick."""
+    return SATA_RE.sub(" ", t) if M2_RE.search(t) and not BOX_SSD.search(t) else t
+
+
 def scene_of(title):
     t = title or ""
     if tool_of(t):                               # before the power bank: a drill comes with a แบตสำรอง
@@ -196,7 +208,7 @@ def scene_of(title):
         return "gpu"
     if hdd_of(t):
         return "hdd"
-    if (m := SSD_RE.search(t)) and NVME_RE.search(t) and not (NOT_SSD.search(t) or CPU_WORD.search(t) or PC_RE.search(t[:m.start()])
+    if (m := SSD_RE.search(t)) and (NVME_RE.search(t) or M2_RE.search(t) and not BOX_SSD.search(t)) and not (NOT_SSD.search(ssd_words(t)) or CPU_WORD.search(t) or PC_RE.search(t[:m.start()])
                                                               or HEATSINK.search(t) and not sizes_gb(t)):
         return "ssd"
     if (m := CHG_RE.search(t) or GAN_RE.search(t)) and ("หัวชาร์จ" in t or sizes_out(t) and (GAN_RE.search(t) or CHG_WORD.search(t) and CHG_KIND.search(t))):
@@ -467,14 +479,28 @@ def ask_line(lack, text):
     return f"🧊❓ ใส่ท่อน 3D ดูข้างในได้ (ภาพจำลอง 0 เครดิต) แต่{why}: ส่งเลขมา = ใส่ให้ · ไม่ส่ง = ทำคลิปแบบไม่มี 3D"
 
 
-def offer(title, mode, text="", given=None):
-    """The insert this product can carry, or None. `ready` = every needed fact stands in the title, Fix's order text or `given`
+def named_size(lack, title, says):
+    """The one number of a listing with several that this clip already names (product name, then the board Fix reads). gan-ai-charger-67w 12-26: the title
+    has 67W and 45W, the job is called «หัวชาร์จ 67W …», and the clip lost its insert to a question nobody answered."""
+    find = ASKS[lack][0] if lack in ASKS and lack != "nm" else None
+    listed = find(title) if find else set()
+    for t in says:
+        hit = find(t or "") & listed if len(listed) > 1 else set()
+        if len(hit) == 1:
+            return whole(hit.pop())
+    return None
+
+
+def offer(title, mode, text="", given=None, says=()):
+    """The insert this product can carry, or None. `says` = the clip's own name and board, which settle a listing with two numbers. `ready` = every needed fact stands in the title, Fix's order text or `given`
     (offer --fact: read off a listing photo, or his answer)."""
     scene = scene_of(title)
     if not scene or mode not in ("presenter", "product", "hands"):
         return None
     facts = {**facts_from(scene, f"{title} {text}"), **(given or {})}
     lack = missing(scene, facts)
+    if lack and (n := named_size(lack[0], title, says)) is not None:
+        facts[lack[0]], lack = n, []
     return {"scene": scene, "facts": facts, "ready": not lack, "missing": lack,
             **({"ask_line": ask_line(lack[0], f"{title} {text}")} if lack else {"board_line": board_line(scene, facts, mode)})}
 
@@ -1123,7 +1149,7 @@ def main(argv=None):
                     # with what the title says; what is counted on the picture (fans, the shape of a tool) is asked for by `make`, not here
                     look = {"gpu": {"fans": 1}, "tool": {"body": "pistol", "tip": "chuck"}, "fan": {"blades": 3}}.get(kind, {})
                     check_facts(kind, {**facts_from(kind, title), **given, **look}, texts, photos, ocr_cached(j["workdir"]))
-            res = offer(title, j.get("mode"), j.get("product") or "", given) or {"scene": None, "why": "no 3D scene fits this product"}
+            res = offer(title, j.get("mode"), j.get("product") or "", given, clipjob.insert_says(j)) or {"scene": None, "why": "no 3D scene fits this product"}
             if a.write and res["scene"]:
                 where = {"scene": 1} if j.get("mode") == "presenter" else {"after_shot": 1}
                 dst = os.path.join(j["workdir"], "insert.json")

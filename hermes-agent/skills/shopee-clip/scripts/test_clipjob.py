@@ -50,6 +50,12 @@ BOARD_OK = ("😣 ปัญหาลูกค้า: อากาศเย็น
             " — กล้อง: มุมสูง → ดันเข้า\n")
 
 
+STICKER = {"image_stickers": [{"image": "cover_crop.jpg", "cut": "rect", "x": 540, "y": 1075, "h": 240, "start": 1.9, "end": 19.7}]}    # kirby-switch2
+STICKER_GFX = os.path.join(tempfile.mkdtemp(prefix="clipjob-gfx-"), "gfx.json")               # every 🎬 clip carries its cover (kit.py)
+with open(STICKER_GFX, "w", encoding="utf-8") as _f:
+    json.dump(STICKER, _f)
+
+
 def job(shots=3, mode="presenter", prod=None):
     j = cj.new_job("t-1", mode, "Thing", "https://s.shopee.co.th/x", shots, ["/tmp/ref.jpg"], character="น้องมุก",
                    model="omni")   # the tests before 2026-12-09 were written for Omni; Lite has its own below
@@ -390,8 +396,8 @@ def test_hashtags_gate():
 
 def test_gameplay_skips_shot_gates_but_not_hashtags():
     j = cj.new_job("g-1", "gameplay", "Game", "https://s.shopee.co.th/x")
-    assert cj.deliver_problems(j, {"flags": []}, {}, TAGS) == []
-    assert cj.deliver_problems(j, {"flags": []}, {}, TAGS + " #好")
+    assert cj.deliver_problems(j, {"flags": []}, STICKER, TAGS) == []
+    assert cj.deliver_problems(j, {"flags": []}, STICKER, TAGS + " #好")
 
 
 # ---------------------------------------------------------------- CLI smoke (state on disk)
@@ -551,7 +557,7 @@ def test_cli_gameplay_job_note_deliver_reopen(tmp_path, monkeypatch, capsys):
     final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 0
     row = json.loads(log.read_text(encoding="utf-8").splitlines()[-1])
@@ -583,7 +589,7 @@ def test_a_revision_keeps_the_first_delivery_timing(tmp_path, monkeypatch):
     final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 0
     first = cj.load("g-1")["timing"]
@@ -1030,7 +1036,7 @@ def closing(tmp_path, monkeypatch):
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(wd)]) == 0
     final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(POSTER)
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover), "--caption", "c",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     sent.clear()
     assert cj.main(args) == 0
@@ -1171,7 +1177,7 @@ def mirroring(tmp_path, monkeypatch):
     assert cj.main(["new", "g-1", "--mode", "gameplay", "--product", "Game", "--link", "https://s.shopee.co.th/x",
                     "--workdir", str(wd)]) == 0
     final = wd / "final.mp4"; final.write_bytes(b"FINAL"); cover = wd / "thumb.jpg"; cover.write_bytes(POSTER)
-    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "cap",
+    args = ["deliver", "g-1", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover), "--caption", "cap",
             "--hook-id", "gph-1", "--category", "game", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     return {"args": args, "calls": calls, "fail": fail, "sent": sent, "monkeypatch": monkeypatch}
 
@@ -1677,7 +1683,7 @@ def test_gameplay_deliver_refuses_a_cut_end_card(tmp_path, monkeypatch, capsys):
     cut = {"ok": False, "hits": [{"t": 24.6, "text": "IPER ELITE", "side": "right"}]}
     monkeypatch.setattr(cj, "run", lambda cmd: (1, json.dumps(cut), "") if cmd[-2].endswith("endcard_check.py")
                         else (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-2", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
+    args = ["deliver", "g-2", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover), "--caption", "c", "--post-hook", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main(args) == 1 and "IPER ELITE" in capsys.readouterr().err
     monkeypatch.setenv("ENDCARD_OK", "1")
     assert cj.main(args) == 0
@@ -2037,7 +2043,7 @@ def test_deliver_refuses_without_a_post_hook_and_logs_it(tmp_path, monkeypatch, 
     final = tmp_path / "f.mp4"; final.write_bytes(b"a"); cover = tmp_path / "c.jpg"; cover.write_bytes(POSTER)
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
-    args = ["deliver", "g-9", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover), "--caption", "c"]
+    args = ["deliver", "g-9", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover), "--caption", "c"]
     monkeypatch.setattr(cj, "CREDITS_FILE", str(tmp_path / "cr" / "credits.json")); (tmp_path / "cr").mkdir()
     cj.credits_set(700, src="Fix")
     sent = []
@@ -2252,14 +2258,14 @@ def test_deliver_refuses_a_conflicting_number_in_caption_graphics_and_subs(tmp_p
     monkeypatch.setattr(cj, "av_durations", lambda p: (20.0, 20.0))
     monkeypatch.setattr(cj, "run", lambda cmd: (0, json.dumps({"ok": True}), ""))
     gfx = tmp_path / "gfx.json"; gfx.write_text(json.dumps({"headlines": [{"text": "800A", "start": 1, "end": 2}],
-                                                           "image_stickers": [{"image": "keem-800a/ref1.jpg"}]}))
-    base = ["deliver", "g-8", "--final", str(final), "--hashtags", TAGS, "--cover", str(cover),
+                                                           "image_stickers": [{"image": "keem-800a/ref1.jpg", "start": 2, "end": 18}]}))
+    base = ["deliver", "g-8", "--final", str(final), "--hashtags", TAGS, "--gfx", STICKER_GFX, "--cover", str(cover),
             "--post-hook", "งานเชื่อมทั้งวันด้ามจับก็ยังเย็น", "--comment", "เล่นจบกันมั่งยังเพื่อนๆ"]
     assert cj.main([*base, "--caption", "คีมเชื่อมลวด 800A ด้ามจับถนัดมือ", "--gfx", str(gfx)]) == 1
     err = capsys.readouterr().err
     assert "caption says 800A" in err and "graphics says 800A" in err and "listing says 800A" in err
     gfx.write_text(json.dumps({"headlines": [{"text": "COOL GRIP", "start": 1, "end": 2}],
-                               "image_stickers": [{"image": "keem-800a/ref1.jpg"}]}))   # a path is not text
+                               "image_stickers": [{"image": "keem-800a/ref1.jpg", "start": 2, "end": 18}]}))   # a path is not text
     assert cj.main([*base, "--caption", "คีมเชื่อมลวด ด้ามจับถนัดมือ", "--gfx", str(gfx)]) == 0
 
 

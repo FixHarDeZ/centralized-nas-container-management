@@ -110,6 +110,7 @@ import boardread  # noqa: E402
 import hashtags  # noqa: E402
 import showrule  # noqa: E402
 import toolshape  # noqa: E402
+import kit  # noqa: E402
 import turngate  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -1010,7 +1011,7 @@ def with_live_state(j, db=None):
     """The record plus what turngate reads off the disk: a returned file not ingested, a ✅ nobody recorded, shots edited after their
     pack, the AI upscale."""
     return {**j, "_file": unread_file(j, db), "_tap": lost_tap(j, db), "_repack": [s["k"] for s in j.get("shots") or [] if edited_since_pack(j, s)],
-            "_ai": {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None}
+            "_ai": {"left": left, "waiter": ai_waiter(j)} if (left := ai_left(j)) else None, "_todo": todo_names(j)}
 
 
 def parked(j):
@@ -1623,7 +1624,7 @@ def credit_rows(t_from, t_to=None):
         try:
             with open(os.path.join(DIR, f), encoding="utf-8") as fh:
                 jj = json.load(fh)
-            for sh in jj.get("shots") or []:
+            for sh in all_shots(jj):
                 for at in sh.get("attempts") or []:
                     if not at.get("submitted_at") or (at.get("failed") and not at.get("credits_spent")):
                         continue
@@ -1957,7 +1958,7 @@ def daily_credit_text(t=None):
 def needs_account(j):
     """A 📝 job whose files Fix generated (billed attempts not rendered by 🤖) and that has no account answer yet."""
     return not j.get("account") and any(at.get("submitted_at") and attempt_account(j, at) == "unknown"
-                                        for sh in j.get("shots") or [] for at in sh.get("attempts") or [])
+                                        for sh in all_shots(j) for at in sh.get("attempts") or [])
 
 
 def account_row(job):
@@ -2451,7 +2452,7 @@ def turn_state(session, db=None):
     if not rows:
         return None
     turn = {"ended": rows[0][0] == "assistant" and not json.loads(rows[0][2] or "[]"), "calls": "", "nudged": False,
-            "unanswered": False, "said": [], "src": [], "fix_at": 0}
+            "unanswered": False, "said": [], "src": [], "fix_at": 0, "from": "", "reply": rows[0][1] or "" if rows[0][0] == "assistant" else ""}
     inside, asked, tool_seen = True, False, False
     for role, content, calls, tool, ts in rows:                 # newest first
         text, src = None, content
@@ -2472,7 +2473,7 @@ def turn_state(session, db=None):
             if text.startswith(MAX_CALLS):                      # Hermes' own row, in the middle of a turn
                 continue
             if inside:
-                inside, turn["nudged"] = False, turngate.MARK in text
+                inside, turn["nudged"], turn["from"] = False, turngate.MARK in text, text
             if by_system(text):
                 text = None
         if text and text.strip():
@@ -2524,6 +2525,9 @@ def turn_gate(session, t=None, db=None, retry=True):
         others = partners(j, jobs)
         j["_held"] = held(j)
         j["_said"] = [x for x, (raw, tapped) in zip(turn["said"], turn["src"]) if not others or about_job(raw, j, others, tapped)]
+        rest = [o for o in jobs if o is not j]                  # two packed jobs and a bare «ไม่ผ่าน»: nobody guesses which one
+        j["_refused"] = turngate.refused_prompt(j, [x for x, (raw, tapped) in zip(turn["said"], turn["src"])
+                                                    if not rest or about_job(raw, j, rest, tapped)], _epoch)
     return turngate.decide(jobs, turn, turn_log(), _epoch)
 
 
@@ -3131,7 +3135,7 @@ def chips_gate(j, k, chips=None):
     rows = read_chips(chips)
     if rows is None:
         raise Refused(f"--chips {chips}: not an output of chipcheck.py; {tail}")
-    last = max((_epoch(a["reserved_at"]) for s in j["shots"] for a in s.get("attempts") or [] if a.get("reserved_at")), default=0)
+    last = max((_epoch(a["reserved_at"]) for s in all_shots(j) for a in s.get("attempts") or [] if a.get("reserved_at")), default=0)
     if os.path.getmtime(chips) + 1 < last:
         raise Refused(f"--chips {chips} is older than the last submit: check the box as it is now; {tail}")
     seen = ", ".join(f"{r.get('best')} ({r.get('verdict')})" for r in rows) or "nothing"
@@ -3455,7 +3459,7 @@ def submitted(j, k, edit_id=None, credits=None):
 
 def billed_credits(j):
     """Credits per submitted attempt; a failed card that Flow refunded (no --credits-spent) is not billed."""
-    return [at.get("credits") for s in j["shots"] for at in s["attempts"]
+    return [at.get("credits") for s in all_shots(j) for at in s["attempts"]
             if at.get("submitted_at") and not (at.get("failed") and not at.get("credits_spent"))]
 
 
@@ -3971,6 +3975,14 @@ def keep_final(label, final, cover, t=None):
     for src, name in ((final, label + ".mp4"), (cover, f"{label}_cover{os.path.splitext(cover)[1] or '.jpg'}")):
         kept.append(shutil.copyfile(src, os.path.join(FINALS_DIR, name)))
     return kept
+
+
+def keep_ref(j):
+    """The listing picture next to the kept final: the close empties the workdir 5 minutes later, and a review had nothing left to
+    compare the clip with (12-26: look.py skipped all 10 jobs)."""
+    ref = next((r for r in j.get("refs") or [] if os.path.exists(r)), None)
+    if ref:
+        shutil.copyfile(ref, os.path.join(FINALS_DIR, f"{j['job']}_ref{os.path.splitext(ref)[1] or '.jpg'}"))
 
 
 # ---------------------------------------------------------------- close (🏁 tap or 5 min after deliver)
@@ -4498,9 +4510,15 @@ def showcase_board_check(j):
                       f"{showcase.OVERRIDE}=1 only when his order asks for a plain / calm look)")
 
 
+def insert_says(j):
+    """What this clip calls the product itself: the job's product name, then the board's own words."""
+    board = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    return j.get("product"), "\n".join([*boardread.drawn(board), *boardread.voice(board)])
+
+
 def insert_offer(j):
     import insert3d
-    return insert3d.offer(order_title(j), j.get("mode"), j.get("product") or "")
+    return insert3d.offer(order_title(j), j.get("mode"), j.get("product") or "", says=insert_says(j))
 
 
 def insert_board_check(j):
@@ -4535,7 +4553,7 @@ def insert_problems(j, report):
     """deliver: he approved a board with the 🧊 line, so the clip has the insert, or he hears why not."""
     import insert3d
     try:
-        with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
+        with open(os.path.join(j.get("workdir") or "", "board.txt"), encoding="utf-8") as f:
             said = insert3d.BOARD_RE.search(f.read())
     except OSError:
         return []
@@ -5250,6 +5268,56 @@ def mark_chain_stale(j, k):
     return None
 
 
+def all_shots(j):
+    """The shots of the clip and the ones `drop-shot` took out: for what was spent and submitted."""
+    return [*(j.get("shots") or []), *(j.get("dropped") or [])]
+
+
+def flow_refusals(j, k):
+    """How often Flow refused shot k: failed cards of a 🤖 run, and Fix's «prompt ไม่ผ่าน» / «สร้างไม่ผ่าน» on a 📝 one."""
+    s = shot(j, k)
+    n = sum(1 for at in s.get("attempts") or [] if at.get("failed") and CARD_RE.search(at["failed"]))       # "no tile after 18 min" is no refusal
+    first = min([_epoch(e["ts"]) for e in j["events"] if e["msg"].startswith("packed shots") and str(k) in re.findall(r"\d+", e["msg"])], default=None)
+    return n + (turngate.times_refused(job_words(j, first)) if first is not None else 0)
+
+
+def drop_shot(j, k, why):
+    """gamesir-x3-deadpool 2026-12-26: Flow refused shot 2 three times, no command could finish with shot 1 alone, so the clip went out by
+    hand: no copy buttons, no log row, no gate («ลืมทำปุ่มหลังส่งคลิปให้ผมป่าว»). Only the last shot: an earlier one is the start frame
+    of the next. The record keeps it under `dropped`, with what it spent."""
+    need_open(j); need_flow(j)
+    s, n = shot(j, k), len(j["shots"])
+    if k != n:
+        raise Refused(f"shot {k} is not the last one (1..{n}): shot {k + 1} starts on its last frame. Drop from the end, or change its prompt")
+    if n < 2 or any(x["state"] != "approved" for x in j["shots"][:-1]):
+        raise Refused("drop-shot finishes a clip with the shots Fix already has: every shot before this one must be approved")
+    if s["state"] in ("submitting", "submitted", "in_review", "approved"):
+        raise Refused(f"shot {k} is {s['state']}: a render in flight, in his review or passed is not dropped")
+    since = [job_start(j), *(_epoch(e["ts"]) for e in j["events"] if e["msg"].startswith("packed shots"))]
+    # from the last pack too: job_words ends at his next order, and he sends the next one while this shot is out
+    cut, refused = kit.cut_words([t for a in (since[0], since[-1]) for _, t in job_words(j, a)]), flow_refusals(j, k)
+    if not cut and refused < 2:
+        raise Refused(f"Flow refused shot {k} {refused} time(s) and Fix did not cut it: rewrite its prompt first (brand and character names out, the "
+                      "picture with the artwork out; flow-driver references/pitfalls.md → prominent people) and send it again. Dropped after 2 "
+                      "refusals, or on his own words («เอาแค่ช็อต 1»)")
+    ai_stop({**j, "shots": [s]}, "shot dropped")
+    j["shots"].pop()
+    s.update(state="dropped", dropped={"at": iso(), "why": why, "fix": cut, "refusals": refused})
+    j.setdefault("dropped", []).append(s)
+    spec_file = os.path.join(j["workdir"], "shots.json")
+    spec = read_dict(spec_file)
+    if len(spec.get("shots") or []) == n:                     # deliver reads the voice of the shots off it
+        shutil.copyfile(spec_file, os.path.join(j["workdir"], "shots.full.json"))
+        write_json(spec_file, {**spec, "shots": spec["shots"][:-1]})
+    log(j, f"dropped shot {k}: {why}")
+    if not cut:
+        notify(f"✂️ {j['product']}: Flow ไม่ยอม gen ช็อต {k} ({refused} รอบ) ไอยูตัดต่อจากช็อตที่ผ่านแล้วให้จบเลยนะคะ\n"
+               f"อยากได้ช็อต {k} ด้วย บอกได้เลยค่ะ")
+    return {"job": j["job"], "dropped": k, "shots": n - 1,
+            "next": f"clipjob.py assemble-check {j['job']}, then the post with these shots only (a voice line or headline of shot {k} goes with it), "
+                    "then `clipjob.py deliver`: never the file by MEDIA, only deliver sends the copy buttons"}
+
+
 def assemble_files(j):
     need_flow(j)
     bad = [f"{s['k']}:{s['state']}" for s in j["shots"] if s["state"] != "approved"]
@@ -5523,7 +5591,92 @@ def headline_board_problems(j, report, gfx):
     return probs
 
 
-def deliver_problems(j, report, gfx, tags, acks=()):
+def sticker_problems(j, gfx, footage=False):
+    if j.get("mode") != "gameplay" or not (p := kit.sticker_problem(gfx, footage)):
+        return []
+    return [] if kit.said_no_sticker([t for _, t in job_words(j, job_start(j))]) else [p]
+
+
+def kit_items(j, report, gfx, footage=False):
+    """[(short name, what is missing and how)] of what every clip of this mode carries. `deliver` and `todo` read the same list."""
+    out = []
+    if j["mode"] in FLOW_MODES and gfx_elements(gfx) == 0:
+        out.append(("graphics", "graphics plan is empty — graphics are mandatory on Flow-mode clips: rerun `autogfx.py gfx` "
+                                "(it forces one sticker over the frame when no wall is free) — no free spot is NOT a "
+                                "question for Fix: overlap is fine there (Fix 2026-12-15)"))
+    if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
+        if not any(re.search(r"[\u0e01-\u0e59]", h.get("text") or "") for h in gfx.get("headlines") or []):
+            out.append(("headline", "recipe rc-8 without its big Thai headline (0 of the first 3 clips had it): `autogfx.py gfx … --headline "
+                                    "\"<the board's words>@T0-T1\"` in a voice gap; no free spot there = another gap or a shorter text, else add "
+                                    "it to gfx.json by hand and run graphics_layer --check. RECIPE_OK=1 only when Fix said to leave it out"))
+        if (report.get("xfade") or 0) > 0.05:
+            out.append(("hard cut", f"recipe rc-8 is a hard cut, the build dissolves over {report['xfade']} s: rebuild with xfade 0.04"))
+    if j.get("cast") == "family" and report.get("cast") != "family":
+        out.append(("family cast", "family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
+                                   "plan and rerun post (pills and subs must stay off the child's face too)"))
+    out += [("3D insert", p) for p in insert_problems(j, report)]
+    out += [("board headline", p) for p in headline_board_problems(j, report, gfx)]
+    out += [("product sticker", p) for p in sticker_problems(j, gfx, footage)]
+    return out
+
+
+def newest_json(wd, pat):
+    """The newest <pat>*.json under the workdir as a dict, {} when there is none or it cannot be read."""
+    found = [os.path.join(d, f) for d, _, fs in os.walk(wd or "") for f in fs if re.match(rf"{pat}.*\.json$", f)]
+    return read_dict(max(found, key=os.path.getmtime)) if found else {}
+
+
+def in_post(j):
+    """Is the clip itself what is left to make? 🎬 from its start, a Flow job once every shot is approved."""
+    if j.get("status") != "open":
+        return False
+    if j.get("mode") == "gameplay":
+        return True
+    return j.get("mode") in FLOW_MODES and bool(j.get("shots")) and all(s["state"] == "approved" for s in j["shots"])
+
+
+def todo_items(j):
+    """What the clip on disk still lacks for `deliver`, [(short name, how)]. [] when the job is not at that stage."""
+    if not in_post(j):
+        return []
+    wd = j.get("workdir") or ""
+    out = kit_items(j, newest_json(wd, "report"), newest_json(wd, "gfx"), kit_footage(j))
+    cover = os.path.join(wd, "cover.jpg")
+    why = cover_problem(j, cover) if os.path.exists(cover) else ("no cover.jpg yet: cover_spec.json, then make_poster_cover.py "
+                                                                 "(references/poster-cover.md); a frame of the clip is refused")
+    return out + ([("poster cover", why)] if why else [])
+
+
+def kit_footage(j):
+    """A 🎬 job about a product, not a game: its sticker is the product cutout."""
+    return bool(j.get("twin") or (j.get("order") or {}).get("footage"))
+
+
+def todo_names(j):
+    """The short names only (status, note, the turn gate's order). Never raises: it rides on commands that must not fail for it."""
+    try:
+        return [k for k, _ in todo_items(j)]
+    except (OSError, ValueError, KeyError, TypeError, AttributeError, Refused):
+        return []
+
+
+DELIVER_WRITES = ("--post-hook (a new line, templates/hooks.md → Post hook)", "--comment (talks to the viewers: ไหม / ใคร / บ้าง / ?; hooks.md → Comment)",
+                  "--hashtags", "--caption (PRE-ORDER / GAME KEY CARD said when the listing says it)", "--hook-id", "--category")
+
+
+def cmd_todo(j):
+    items = todo_items(j)
+    if not in_post(j):
+        left = [f"shot {s['k']} {s['state']}" for s in j.get("shots") or [] if s["state"] != "approved"]
+        return {"job": j["job"], "status": j["status"], "note": "not at the post yet: " + (", ".join(left) or j.get("stage") or j["status"])}
+    flags = [f for f in DELIVER_WRITES] + (["--report report.json", "--gfx gfx.json"] if j["mode"] != "gameplay" else ["--gfx gfx.json"])
+    if identity_problems(j, None):
+        flags.append("--identity match | drift:<what>@<s>")
+    return {"job": j["job"], "missing": [{"what": k, "how": how} for k, how in items], "deliver_needs": flags,
+            "next": "make what is missing, then `clipjob.py deliver`: it checks this same list" if items else "nothing is missing: `clipjob.py deliver` now"}
+
+
+def deliver_problems(j, report, gfx, tags, acks=(), footage=False):
     probs = []
     if j["status"] != "open":
         probs.append(f"job is {j['status']}")
@@ -5535,20 +5688,7 @@ def deliver_problems(j, report, gfx, tags, acks=()):
         if stale:
             probs.append("shot(s) " + ", ".join(stale) + " start on a frame that was regenerated — Fix has not "
                          "chosen keep/regen for them yet")
-        if gfx_elements(gfx) == 0:
-            probs.append("graphics plan is empty — graphics are mandatory on Flow-mode clips: rerun `autogfx.py gfx` "
-                         "(it forces one sticker over the frame when no wall is free) — no free spot is NOT a "
-                         "question for Fix: overlap is fine there (Fix 2026-12-15)")
-    if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
-        if not any(re.search(r"[\u0e01-\u0e59]", h.get("text") or "") for h in gfx.get("headlines") or []):
-            probs.append("recipe rc-8 without its big Thai headline (0 of the first 3 clips had it): `autogfx.py gfx … --headline "
-                         "\"<the board's words>@T0-T1\"` in a voice gap; no free spot there = another gap or a shorter text, else add "
-                         "it to gfx.json by hand and run graphics_layer --check. RECIPE_OK=1 only when Fix said to leave it out")
-        if (report.get("xfade") or 0) > 0.05:
-            probs.append(f"recipe rc-8 is a hard cut, the build dissolves over {report['xfade']} s: rebuild with xfade 0.04")
-    if j.get("cast") == "family" and report.get("cast") != "family":
-        probs.append("family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
-                     "plan and rerun post (pills and subs must stay off the child's face too)")
+    probs += [p for _, p in kit_items(j, report, gfx, footage)]
     flags = open_flags(report.get("flags") or [], acks)
     if flags:
         probs.append(f"report has {len(flags)} FLAG(s) Fix has not decided on (tell him, then --ack '<flag>=<his call>'): "
@@ -6966,6 +7106,7 @@ def hero_problem(j, path, hero):
 
 def cmd_deliver(j, a):
     job_paths(j, a)
+    lack = [f"missing --{k}" for k in ("final", "hashtags", "cover", "caption") if not (getattr(a, k) or "").strip()]
     if a.report:
         report = json.load(open(a.report, encoding="utf-8"))
     elif j["mode"] == "gameplay" and os.path.exists(a.final):
@@ -6974,20 +7115,22 @@ def cmd_deliver(j, a):
             raise Refused(f"deliver refused: {a.final} has no {'video' if v is None else 'audio'} stream")
         report = {"v_dur": round(v, 2), "a_dur": round(au, 2), "flags": []}
     else:
-        raise Refused("deliver needs --report report.json (only 🎬 gameplay may omit it)")
+        report = {}
+        if j["mode"] != "gameplay":                  # one refusal names it all (12-20..26: 424 refusals, many a flag at a time)
+            lack.append("deliver needs --report report.json (only 🎬 gameplay may omit it)")
     gfx = json.load(open(a.gfx, encoding="utf-8")) if a.gfx else {}
     acks = parse_acks(a.ack)
-    probs = deliver_problems(j, report, gfx, a.hashtags, acks)
+    probs = lack + deliver_problems(j, report, gfx, a.hashtags, acks, a.style == "footage")
     a.hashtags = hashtags.complete(a.hashtags)       # this set goes to the buttons, the log row and the Reel
     fdigest = sha256(a.final) if os.path.exists(a.final) else None
     probs += [f"post hook: {p}" for p in post_hook_problems(a.post_hook, j, fdigest)]
     probs += [f"comment: {p}" for p in comment_problems(a.comment, j, a.post_hook, fdigest)]
     if a.style and not (j["mode"] == "gameplay" and a.style in ("gameplay", "footage")):
         probs.append("--style is only for 🎬 jobs: gameplay (a game) or footage (a brand product film)")
-    if not os.path.exists(a.final):
+    if a.final and not os.path.exists(a.final):
         probs.append(f"no final file {a.final}")
     if not os.path.exists(a.cover):
-        probs.append(f"no cover {a.cover}")
+        probs += [f"no cover {a.cover}"] if a.cover else []
     elif cover_problem(j, a.cover):
         probs.append("cover: " + cover_problem(j, a.cover))
     if j["mode"] in FLOW_MODES and os.path.exists(a.final):
@@ -7001,10 +7144,8 @@ def cmd_deliver(j, a):
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += listing_problems(j, a)
     probs += claim_deliver_problems(j, a, report, gfx)
-    probs += insert_problems(j, report)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
-    probs += headline_board_problems(j, report, gfx)
     probs += link_problems(j)
     if probs:
         raise Refused("deliver refused:\n- " + "\n- ".join(probs))
@@ -7043,7 +7184,7 @@ def cmd_deliver(j, a):
                "duration_s": round(float(report.get("v_dur") or 0), 2),
                "credits": (0 if j["mode"] == "gameplay" else
                            sum(c for c in credits if c) if credits and all(c is not None for c in credits) else None),
-               **({"credits_est": True} if any(at.get("credits_est") for s in j["shots"] for at in s["attempts"]) else {}),
+               **({"credits_est": True} if any(at.get("credits_est") for s in all_shots(j) for at in s["attempts"]) else {}),
                "notes": notes.strip(" |"), "timing": timeline(j, now(), job_asks(j, now()), queue_gate(j)),
                "vision": job_vision(j), **({"plate": j["plate"]["state"]} if j.get("plate") else {})}
         os.makedirs(os.path.dirname(CLIP_LOG), exist_ok=True)
@@ -7078,9 +7219,10 @@ def cmd_deliver(j, a):
         notify(drift_text(j, a.identity))
     j["status"] = "delivered"
     j.pop("revision", None)
-    j["delivery"] = {"at": iso(), "sha256": digest, "file": final, "sent": done, "logged": True}
+    j["delivery"] = {"at": iso(), "sha256": digest, "file": final, "sent": done, "logged": True, "kit": kit.counts(report, gfx)}
     try:
         j["delivery"]["kept"] = keep_final(label, final, a.cover)
+        keep_ref(j)
     except OSError as e:                                # a full disk never blocks a delivery that already went out
         j["delivery"]["kept"] = f"not kept: {e}"
     log(j, "delivered")
@@ -7121,7 +7263,7 @@ def delivery_credit_text(j, ask):
     Never raises."""
     lines = []
     try:
-        main = [_epoch(at["submitted_at"]) for sh in j.get("shots") or [] for at in sh.get("attempts") or []
+        main = [_epoch(at["submitted_at"]) for sh in all_shots(j) for at in sh.get("attempts") or []
                 if at.get("submitted_at") and attempt_account(j, at) == "main"]
         if main:
             c = credits_load() or {}             # flow_chrome.py down read it when the post build closed Chrome
@@ -7177,6 +7319,8 @@ def summary(j):
         out["model"] = {s["k"]: MODELS[shot_model(s)] for s in j["shots"]}
     if j.get("stage"):
         out["stage"] = j["stage"]
+    if names := todo_names(j):
+        out["still_missing"] = ", ".join(names) + f" (clipjob.py todo {j['job']} says how)"
     if j.get("twin"):
         out["twin"] = j["twin"]
     if left := ai_left(j):
@@ -7274,13 +7418,16 @@ def main(argv=None):
     s = sub.add_parser("ai-skip"); s.add_argument("job")
     s = sub.add_parser("deliver"); s.add_argument("job")
     for k in ("--final", "--hashtags", "--cover", "--caption"):
-        s.add_argument(k, required=True)
+        s.add_argument(k, default="")               # a missing one is refused by cmd_deliver, together with everything else
     s.add_argument("--post-hook", default=""); s.add_argument("--comment", default="")
     s.add_argument("--keyword", help="the Shopee search words sent with the clip; left out = made from the product name (searchword.py)")
     s.add_argument("--report"); s.add_argument("--style"); s.add_argument("--gfx"); s.add_argument("--hook-id"); s.add_argument("--category")
     s.add_argument("--notes"); s.add_argument("--ack", action="append", default=[])
     s.add_argument("--identity", help="📝 Flow job with refs: match | drift:<what>@<s> from the post sheet read")
     s = sub.add_parser("cancel"); s.add_argument("job"); s.add_argument("--reason", required=True)
+    s = sub.add_parser("todo", help="what the clip still lacks for deliver: the list deliver checks, before the work"); s.add_argument("job")
+    s = sub.add_parser("drop-shot", help="finish with fewer shots: Flow keeps refusing the last one, or Fix cut it"); s.add_argument("job")
+    s.add_argument("shot", type=int); s.add_argument("--why", required=True)
     s = sub.add_parser("pick-recipe", help="🧑/✋: the story recipe for this board (IU picks, Fix 12-21)"); s.add_argument("job")
     s.add_argument("--mode", choices=("presenter", "hands"))
     s = sub.add_parser("twin", help="Fix tapped 🎬+🧑 (or typed both): this intake job = 🧑, <job>-ft = its 🎬 twin, queued behind it")
@@ -7714,7 +7861,7 @@ def main(argv=None):
         if a.cmd == "status":
             if a.job:
                 j = load(a.job)
-                return out({**j, "vision": job_vision(j)} if j["status"] == "open" else j)
+                return out({**j, "vision": job_vision(j), "todo": cmd_todo(j)} if j["status"] == "open" else j)
             rows = []
             for f in sorted(os.listdir(DIR)) if os.path.isdir(DIR) else []:
                 if f.endswith(".json") and f != "pacing.json":
@@ -8022,7 +8169,14 @@ def main(argv=None):
             assemble_files(j)
             ai_settle(j); save(j)
             print("\n".join(assemble_files(j)))
+            if names := todo_names(j):                    # stderr: stdout is the file list and nothing else
+                print(f"TODO on this clip: {', '.join(names)}. How: clipjob.py todo {j['job']}", file=sys.stderr)
             return 0
+        if a.cmd == "todo":
+            return out(cmd_todo(j))
+        if a.cmd == "drop-shot":
+            res = drop_shot(j, a.shot, a.why); save(j)
+            return out(res)
         if a.cmd == "ai-wait":
             ai_wait(j)
             return out({"job": a.job, "ai_upscale": {k: {x: st.get(x) for x in ("state", "took_min", "why") if st.get(x)}

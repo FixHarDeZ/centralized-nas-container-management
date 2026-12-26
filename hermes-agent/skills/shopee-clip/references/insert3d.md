@@ -1,7 +1,7 @@
 # 🧊 3D insert: 5-6 s inside the product, in the middle of a review clip
 
 Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย». For products whose selling point is inside, where no camera can go: a **CPU**
-(the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**, an **M.2 NVMe SSD** (not a 2.5" SATA one), an
+(the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**, an **M.2 SSD** (NVMe or SATA; not a 2.5" one), an
 **LCD monitor** (not OLED, portable or a TV), a **USB charger** (wall or desktop; not wireless or car), a **graphics card** (the card itself, not a PC, a notebook or a bracket),
 an **external hard drive** (the drive itself, not an internal one, a box/dock/cable/bag for one, or a drive named as another device's accessory),
 an **electric drill, screwdriver or wrench** (the machine; not a hand tool, a bit, a socket, a battery or bag for one, a grinder or a saw),
@@ -65,7 +65,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    (`blue`, `red`, `yellow`, `green`, `orange`, `black`, `gray`, `white` …). No battery is drawn: many listings sell the bare tool. The torque is shown as
    «แรงบิดตามสเปกร้าน»; say it the same way (`ร้านระบุ…`), never as a measured force.
    **`fans` (1-3) is needed by `make`: count the big fans on `ref1.jpg`**, the card is
-   drawn with that many and says so; two sizes in the title (8GB / 16GB) = the 🧊❓ question.
+   drawn with that many and says so; two sizes in the title (8GB / 16GB) = the 🧊❓ question,
+   unless the job's product name or the board already says which one (gan-ai-charger-67w 12-26: `offer` takes that number itself).
    `usb_c` / `usb_a` only when the title or a photo prints them ("4 USB-C", "2C1A", sockets marked C1 … C4), never counted by eye; without
    them no sockets are drawn and there is no `ports` step.
    The insert opens as a **ring from the middle of the product** (`make` finds it, the clip keeps its length). `"ring_at": [x, y]` (720x1280
