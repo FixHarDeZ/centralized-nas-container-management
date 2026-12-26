@@ -625,6 +625,9 @@ def scene_720(path, wd):
     return up
 
 
+SEAM_PAD = "tpad=stop_mode=clone:stop_duration=0.2,"      # product_build.SEAM_PAD: a one-frame xfade loses a shot that ends a hair early
+
+
 def wrong_builder(wd):
     """✋ / 📦 shots are silent on purpose: this script makes them a clip with no voice (two on 2026-12-26). None when the job is 🧑 or he wants no voice."""
     import clipjob
@@ -1029,7 +1032,7 @@ def main():
     for k, sc in enumerate(scenes):
         ins += ["-i", P(sc["video"])]
         fv.append(f"[{k}:v]trim=start={sc['_T']}:duration={sc['_D']},setpts=PTS-STARTPTS,"
-                  f"fps=24,format=yuv420p,settb=AVTB[v{k}]")
+                  f"fps=24,{SEAM_PAD if xf > 0 and k < len(scenes) - 1 else ''}format=yuv420p,settb=AVTB[v{k}]")
         fa.append(f"[{k}:a]atrim=start={sc['_T']}:duration={sc['_D']},asetpts=PTS-STARTPTS,"
                   f"aresample=48000,aformat=channel_layouts=stereo[a{k}]")
     n = len(scenes)
@@ -1080,6 +1083,8 @@ def main():
     report["duration_target"] = total
     report["v_dur"] = ffdur(out, "v:0")
     report["a_dur"] = ffdur(out, "a:0")
+    if abs(report["v_dur"] - total) > 0.2:
+        report["flags"].append(f"the clip is {report['v_dur']:.2f} s, the plan {total:.2f} s: a scene is missing from the build, look at the file before anything else")
     report["pills"] = [(round(p["t0"], 2), round(p["t1"], 2), p["text"]) for p in pills]
     # pills that slid beside her head (x = box left edge, same band y): the rows above stay [t0, t1, text]
     report["pill_slots"] = [{"text": p["text"], "start": round(p["t0"], 2), "end": round(p["t1"], 2), "x": p["x"],

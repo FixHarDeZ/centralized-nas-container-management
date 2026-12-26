@@ -70,6 +70,11 @@ def sh(cmd, **kw):
     return r
 
 
+# A cut of 0.04 s is one frame. After fps=30 the last frame of a shot can stand before the cut's offset (97 or 101 frames of 24 fps): xfade then never starts and
+# a shot is gone (tixx-stand-fan-16 2026-12-26: 6.7 s of 16, no flag). A few copies of the last frame cost nothing, xfade drops what follows the cut.
+SEAM_PAD = "tpad=stop_mode=clone:stop_duration=0.2,"
+
+
 def ffdur(path, stream="v:0"):
     out = sh(["ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "stream=duration",
               "-of", "csv=p=0", path]).stdout.strip()
@@ -728,7 +733,7 @@ def main():
     for k, s in enumerate(shots):
         ins += ["-i", ring3["file"] if ring3 and ring3["shot"] == k else s]
         fv.append(f"[{k}:v]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,setsar=1,"
-                  f"fps=30,format=yuv420p,settb=AVTB[v{k}]")
+                  f"fps=30,{SEAM_PAD if k < len(shots) - 1 else ''}format=yuv420p,settb=AVTB[v{k}]")
         if has_audio(s):
             fa.append(f"[{k}:a]aresample=48000,aformat=channel_layouts=stereo,atrim=0:{durs[k]:.3f}[a{k}]")
         else:
@@ -797,6 +802,8 @@ def main():
     elif sub_rects:
         report["flags"].append(f"subs.ass has {len(sub_rects)} Dialogue rows, the timeline {len(report['subs'])}: "
                                "moved subs cannot be handed to the graphics check - rebuild the VO files")
+    if abs(report["v_dur"] - total) > 0.2:
+        report["flags"].append(f"the clip is {report['v_dur']:.2f} s, the plan {total:.2f} s: a shot is missing from the build, look at out.mp4 before anything else")
     if abs(report["v_dur"] - report["a_dur"]) > 0.1:
         report["flags"].append(f"audio {report['a_dur']:.2f}s != video {report['v_dur']:.2f}s")
     json.dump(report, open(os.path.join(wd, "report.json"), "w"), ensure_ascii=False, indent=1)

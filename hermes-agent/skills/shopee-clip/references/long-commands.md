@@ -9,6 +9,8 @@
   never `pgrep -f <name>` / `ps | grep` (the shell running the check matches itself: honma-gt6-gp 2026-11-18 polled
   a `build_v5` that had died in 2 s for 17 min), never a sleep loop inside `execute_code` (its cell dies at 300 s).
   `build_v5` ≈ 70 s, `windows.py` 0.5–5 min, `post_presenter` 2–15 min.
+- **Work that can outlast 600 s** (`ingest` sharpening, `product_build`, `ai-wait`): `terminal(background=true, notify_on_complete=true)`, never a shell `&` (refused), and never
+  a second run while the first is alive.
 - **An interrupted turn ran further than its error says — inspect, never re-run blind.** After a cut, refused or
   "orphan" call, read `heavy-log.jsonl` for a `start` with no `end`, list the workdir for that stage's output files and
   check `ps` for the pid before launching anything: the job may have finished (output on disk), or been killed

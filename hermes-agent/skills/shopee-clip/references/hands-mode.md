@@ -15,6 +15,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   beside it.
 - **Shot 2 (hand-sized product):** the cut is made in post, never written as `hard cut`. Same set, both hands already hold it, a small tilt.
   No turn to the back. Shot 2's first beat must match shot 1's last frame: if shot 1 ends with the product on the table, shot 2 cannot open on it lying there and say `both hands already hold` (`shots` refuses that mismatch). Keep the hold through the cut, or write a lift as its first action.
+- **Product in a holding hand on every beat:** a row that says `right = points …` with `products = … in right hand` is a floating product. Put the product in the hand
+  that holds it, and name the pointing hand on its own row.
 - **rc-8 board checklist (what `board --check` refuses):** shot 1's camera is written exactly `กล้อง: ถอยเร็ว → ดันเร็ว`; the board carries a `😣 ปัญหาลูกค้า:` line, and the พากย์ (added in post, Flow itself stays silent) opens on it; a 3D ask line (`🧊❓…`) goes under a ✂️ line when the listing gives no torque/voltage figure.
 - **Shot 2 (big product: ≥45 cm, or countertop / waist-high / standing on the floor):** nobody can tilt it, and shot 2 starts from shot 1's last
   frame. So its first `hands` row and first action hold only what that frame shows: a hand keeps shot 1's last words (`the left hand is still
@@ -84,6 +86,21 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   the hand"). Scale drift is the common fault of this style (zentor 12-11: the box grew ~20 % when lifted).
 - A rigid product (rack, shelf, device) has the same redraw risk as 🧑 (2 of 2 jobs, 2026-11-10/11): say it in
   the storyboard message so Fix can still switch to 📦 or 🎬 at zero spend.
+
+## 10 s hands post (VO, build, cover)
+1. **VO = 3 short phrases, not 4.** On a 10 s ✋ clip (two Omni shots, 6+4 s) 4 phrases ran `vo_end` 12.1 s, over DUR−1.6; 3 phrases of ~27 chars with gaps 0.55 landed 7.8 s. Window: `DUR−3 … DUR−1.6` (7.0–8.4 s) and `vo_end ≤ footage − 1 s`. Re-time with `gen_vo_natural.py vo_plan.json --from-take take.wav` (0 requests) before any new take.
+   Gen: `uv run --with edge-tts --with faster-whisper --with numpy python <gameplay-clips>/scripts/gen_vo_natural.py vo_plan.json --take-out take.wav`. Check words with `<gameplay-clips>/scripts/asr_th.py vo.mp3` (not under shopee-clip).
+2. **Build with prebuilt keys:** copy the outputs to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`) and each approved shot to `shotK_raw.mp4`. Plan: `{"shots": [...], "vo_mp3": "vo_src.mp3", "vo_ass": "subs_src.ass", "tail": DUR − vo_end, "xfade": 0.04, "pills": []}`. `v_dur` on stdout must equal DUR.
+3. **Headline:** `autogfx.py gfx out.mp4 --report report.json --out gfx.json --headline "<board words>@T0-T1"` (`report.json` comes from the build). Then `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json --check`, then the same command without `--check`.
+4. **Cover:** `hero_pick.py <approved shotK_a1.mp4> --times …` (the sharpened approved file; `todo` refuses a `_raw` hero), then `make_poster_cover.py cover_spec.json --out cover.jpg`. `cover_check.py` needs `--with rapidocr-onnxruntime`.
+5. **Audio:** `ffmpeg -hide_banner -i final.mp4 -af volumedetect -vn -f null -` (without `-v error`: volumedetect prints at info level). max_volume must stay below −3 dB.
+6. **Deliver notes:** when `gfx.json` draws the board headline, `--notes` must not say it is missing (deliver refuses). Name a gap only when it is real, e.g. no sticker because the only picture is an ad card.
+7. **3D insert on a fan / desk-fan / floor-fan board:** the gate adds a 🧊 line (5–6 s, 2 พากย์ phrases). Ask Fix whether to include it before the board; the clip length grows by that many seconds. Each insert phrase must be ≤ ~22 Thai characters (`insert3d.md` → Order of work 2); write the 🧊 phrases short on the board, because a long approved phrase forces a re-approval.
+   Sequence: `insert3d.py offer JOB --write`, write `insert.json` (`after_shot`, `steps`, `facts`: fan = `inch`, `blades`, `colour`), `insert3d.py make plan.json insert.json` (needs a `plan.json` with the shot list first), then build `plan_3d.json`.
+   A build that comes out much shorter than planned (tixx-stand-fan-16 12-26: 6.7 of 16 s, shots lost at the one-frame cut) is fixed in the script since 12-27, and a wrong
+   length is a FLAG. No re-encoding of shots by hand.
+8. **Mode switch on an existing job:** `clipjob.py remode <job> hands --fix "<his words>"`, in place (`run-mode-gates.md`). No `<job>-hands` slug.
+9. **Photo gate order:** `photo --use <img>` refuses with "no picture on the job yet" until `intake_images.py <image> <workdir>` has written `img1.jpg` into the workdir. Run that first. A `photo --none` entry does not block a later `--use` once the picture is in.
 
 ## Frame check, per shot (in addition to `frame-check.md`)
 **🤖: `clipjob.py scan <job> K --raw <file>` first; `ready` refuses a ✋ shot without it** (📝: Fix's reply is

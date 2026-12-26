@@ -1,7 +1,9 @@
 """Gates of the 2026-12-26 review: whose answer it is, who runs Flow, how big and what shape, subs, credits, headlines, a mode change in place."""
 import json
 import os
+import shutil
 import sqlite3
+import subprocess
 import sys
 import time
 
@@ -439,3 +441,24 @@ def test_a_film_that_cannot_be_used_offers_hands_too(home):
     q = cj.approval_question(j)
     assert "✋" in q["question"] and "มือ" in q["question"] and len(q["choices"]) <= 4
     assert cj.mode_said("clarify: มือ", "presenter") == "hands"
+
+
+# ---------------------------------------------------------------- a shot lost at a one-frame cut (tixx-stand-fan-16, 12-26 22:01)
+@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="no ffmpeg")
+@pytest.mark.parametrize("frames", [97, 101])
+def test_a_one_frame_cut_keeps_the_shot(tmp_path, frames):
+    """fps=30 leaves the last frame of a 97-frame shot before the offset: xfade never starts and the next shot is lost."""
+    a, b = str(tmp_path / "a.mp4"), str(tmp_path / "b.mp4")
+    for path, n in ((a, frames), (b, 48)):
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=90x160:r=24", "-frames:v", str(n), "-c:v", "libx264", "-preset", "ultrafast", path], check=True)
+    d = pb.ffdur(a)
+
+    def seam(pad):
+        out = str(tmp_path / "o.mp4")
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", a, "-i", b, "-filter_complex", f"[0:v]fps=30,{pad}format=yuv420p,settb=AVTB[v0];[1:v]fps=30,format=yuv420p,settb=AVTB[v1];"
+                        f"[v0][v1]xfade=transition=fade:duration=0.04:offset={d - 0.04:.3f}[o]", "-map", "[o]", "-c:v", "libx264", "-preset", "ultrafast", out], check=True)
+        return pb.ffdur(out)
+    assert seam("") < d + 0.5 and abs(seam(pb.SEAM_PAD) - (d + 2 - 0.04)) < 0.1
+    assert pp.SEAM_PAD == pb.SEAM_PAD
+    for f in ("product_build.py", "post_presenter.py"):
+        assert "{SEAM_PAD if " in open(os.path.join(HERE, f), encoding="utf-8").read()

@@ -5735,3 +5735,10 @@ No second try on Neon: `api_max_retries` is 1 and the next message goes to Neon 
 **Tests:** shopee-clip 1673 passed (33 skipped), gameplay + flow-driver 179, `test_hermes_skills` 8.
 **At the sync (no job open):** `--pull` + port, clean the NAS clone, `make hermes-skills`; `git apply` the patch in `/opt/data/plugins/antigravity-subscription-directsdk`; restart hermes-gateway; one Neon chat, `model=gemini-4-neon` in agent.log.
 Left open: `nextool-gemini-s30e` (packed, its ✋ twin was delivered 12-26 20:59): Fix's call.
+
+## 2026-12-27 (2) 🔄 sync round (Fix: «ยกเลิก nextool แล้ว sync พร้อมรีสตาร์ตเลย»)
+`nextool-gemini-s30e` cancelled 00:02, no job open. Live edits newer than the port of `c16a1039`: 4 files (router, hands-mode, no-photo-sourcing, product-mode). Ported: «10 s hands post», the product stays in the holding hand,
+3 phrases of ~25 characters, Shopee 403 = ask, background commands (→ `long-commands.md`). Not taken: a `-hands` slug for a mode switch (= `remode`), «a bare ต่อ is not a pick» (already in `run-mode-gates.md`), the ✋ «no voiceover» line (wrong),
+and router lines the gates already say (the router is full).
+**Bug behind IU's «open issue»** (tixx-stand-fan-16: 6.7 of 16 s, no flag, 7 minutes of ffmpeg by hand): at a cut of 0.04 s xfade never starts when the shot's last 30 fps frame stands before the offset (97 or 101 frames of 24 fps), and a shot
+is lost. Reproduced on ffmpeg 7.1 and 9.1. `SEAM_PAD` in `product_build.py` and `post_presenter.py`, plus a FLAG when the clip is not as long as planned.

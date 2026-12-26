@@ -14,5 +14,8 @@ Stop at the first source that shows the EXACT ordered product.
 4. **Read every candidate before attaching it** (0 vision budget):
    `uv run --with "opencv-python-headless<5" --with numpy --with pillow python S/shaperead.py ref <file>`. A listing also holds
    other products, infographics and lifestyle scenes; an infographic panel is no ref. Prefer a plain packshot to an ad card.
-5. `clipjob.py photo <job> --use <file>`, then compare the printed `shape` with the ordered product; wrong object = another
+   Both Shopee endpoints often answer 403 or an empty shell through the reader; when they do, the ladder is over: go to the
+   one question below, not to more URLs.
+5. A picture the ORDER brings later can be another brand's ad card for the same product type (a store's sister brand). Check the printed store/brand against the listing name; a match is usable as a ref, a mismatch goes to Fix.
+   `clipjob.py photo <job> --use <file>`, then compare the printed `shape` with the ordered product; wrong object = another
    candidate. Never attach an unread image: Flow copies whatever the chip shows.

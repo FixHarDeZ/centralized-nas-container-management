@@ -80,7 +80,7 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   Gemini's real rate runs under the char-rate estimate (the first phrase often lands ~7–9 ch/s), so a 5–6
   phrase script overshoots by seconds and `--from-take` cannot buy it back (tempo ≤1.07 +
   `max_inner_pause` save under 1 s). Keep a 10 s script to ~4 phrases ≈ 60–65 Thai chars — 74 chars in 4 phrases measured vo_end 8.38 s, the
-  ceiling of the 8.4 window, so there is no headroom above 65; when `vo_end`
+  ceiling of the 8.4 window, so there is no headroom above 65; or 3 phrases of ~25 with gaps 0.55, 0.55, 0.30 (tixx-stand-fan-16 12-26: 7.77 s; 4 phrases of ~30 ran 12.1 s). When `vo_end`
   overshoots by more than ~1.5 s, cut phrases and take a NEW take — re-timing cannot fix it.
 - **VO must fit the footage, both ways (tixx-carpet-17000 12-26).** Too long: the last frame freezes (flagged from 2 s). Too short: `fit()` cuts
   the footage to the voice; a shot shown for under half its seconds is a FLAG that names the board phrase nobody says. Its first take ran 12.0 s on 10 s of footage; cut to two phrases, `vo_end` was 5.6 s and the
@@ -115,6 +115,14 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   python /opt/data/skills/shopee-clip/scripts/product_build.py plan.json --workdir <workdir>
 ```
 `plan.json`: `{"shots": [<assemble-check files>], "vo": "vo_plan.json", "pills": [...], "xfade": 0.25}`.
+- **Post order that passed on a 10 s hands clip:** (1) ASR the take with `uv run --with faster-whisper --with numpy python
+  /opt/data/skills/gameplay-clips/scripts/asr_th.py vo.mp3` (the shopee-clip copy does not exist); (2) copy the verified
+  files to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`, and each approved shot to `shotK_raw.mp4`)
+  and build with `vo_mp3`/`vo_ass` keys; (3) `tail` = DUR − vo_end, build reports `v_dur`; (4) `autogfx.py gfx out.mp4
+  --report report.json --out gfx.json --headline "<board words>@T0-T1"` (headline window inside a voice gap); (5)
+  `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json` after `--check`; (6) loudness with
+  `ffmpeg -hide_banner -i final.mp4 -af volumedetect -vn -f null -` (no `-v error`: it hides the stats line; max must be below −3 dB).
+  No product sticker when the only ref is an ad card.
 - **`tail` sets the shipped length: the clip ends at `vo_end + tail` (capped by the stitched footage), so set it
   to `<ordered seconds> − vo_end`, never a default.** A default 1.6 s under-shoots any order whose VO ends early
   (7.8 + 1.6 = 9.4 s shipped against a 10 วิ order): read `v_dur` off the build stdout and rebuild with a bigger
@@ -213,7 +221,7 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   with that padding and fails on the few px an eyeballed rect misses.
 - **Cover hero must be a raw shot frame from `hero_pick.py`, never an ffmpeg grab:** `deliver` refuses a frame of the
   finished clip, and a plain `ffmpeg -ss … -frames:v 1` frame is of unknown origin to it. Run
-  `hero_pick.py <shotK_raw.mp4> --times <t1,t2,t3> --out hero.jpg` (needs `numpy` and `pillow`) and point the cover spec's `hero` at it.
+  `hero_pick.py <the approved shotK_a1.mp4 that assemble-check lists> --times <t1,t2,t3> --out hero.jpg` (needs `numpy` and `pillow`) and point the cover spec's `hero` at it.
 - Proven end-to-end through deliver on the first real hands run (build → 2 headlines placed by the method
   above → cover) and on a pure 📦 clip with no hands (VO → build → sticker + headline → poster cover →
   deliver).
