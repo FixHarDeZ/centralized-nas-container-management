@@ -5597,6 +5597,43 @@ def sticker_problems(j, gfx, footage=False):
     return [] if kit.said_no_sticker([t for _, t in job_words(j, job_start(j))]) else [p]
 
 
+PICTURE_RE = re.compile(r"\.(?:jpe?g|png|webp)$", re.I)
+BORROW_DAYS = 45
+
+
+def other_pictures(j):
+    """(job, product, print) of the pictures other clips use: stickers of delivered clips, then what lies in the workdirs still on disk."""
+    others = {}
+    for f in os.listdir(DIR) if os.path.isdir(DIR) else []:
+        p = os.path.join(DIR, f)
+        if f.endswith(".json") and f != f"{j['job']}.json" and time.time() - os.path.getmtime(p) < BORROW_DAYS * 86400:
+            o = read_dict(p)
+            if o.get("job") and o.get("link") != j.get("link") and not kit.same_title(o.get("product"), j.get("product")):
+                others[o["job"]] = o
+    for name, o in others.items():
+        for h in (o.get("delivery") or {}).get("sticker_prints") or []:
+            yield name, o.get("product"), h
+    for name, o in others.items():
+        wd = o.get("workdir") or ""
+        for f in os.listdir(wd) if os.path.isdir(wd) else []:
+            if PICTURE_RE.search(f):
+                yield name, o.get("product"), kit.picture_print(os.path.join(wd, f))
+
+
+def borrowed_problems(j, gfx):
+    """hyrule-aoc-dx 12-26: `cp work/kirby-switch2/boxart.jpg cover_crop.jpg`, and the Zelda clip went out with Kirby's case («เอาปกเกม kerby มาใส่คลิปเกม hyrule เฉยเลยไอยู»)."""
+    mine = [(os.path.basename(f), h) for f in kit.sticker_files(gfx, j.get("workdir")) if (h := kit.picture_print(f))]
+    if not mine or j.get("mode") != "gameplay":
+        return []
+    for name, product, h in other_pictures(j):
+        for f, m in mine:
+            if kit.same_picture(m, h) and os.environ.get("SAME_PRODUCT") != name:
+                return [f"sticker {f} is the picture of job {name} ({product}), this clip sells {j.get('product')}: take the cover from THIS job's order "
+                        "picture or the game's own box art, read its title with OCR, rerun graphics_layer and look at one frame. "
+                        f"SAME_PRODUCT={name} only when both jobs sell the very same thing"]
+    return []
+
+
 def kit_items(j, report, gfx, footage=False):
     """[(short name, what is missing and how)] of what every clip of this mode carries. `deliver` and `todo` read the same list."""
     out = []
@@ -5617,6 +5654,7 @@ def kit_items(j, report, gfx, footage=False):
     out += [("3D insert", p) for p in insert_problems(j, report)]
     out += [("board headline", p) for p in headline_board_problems(j, report, gfx)]
     out += [("product sticker", p) for p in sticker_problems(j, gfx, footage)]
+    out += [("own sticker picture", p) for p in borrowed_problems(j, gfx)]
     return out
 
 
@@ -7220,6 +7258,8 @@ def cmd_deliver(j, a):
     j["status"] = "delivered"
     j.pop("revision", None)
     j["delivery"] = {"at": iso(), "sha256": digest, "file": final, "sent": done, "logged": True, "kit": kit.counts(report, gfx)}
+    if j["mode"] == "gameplay":
+        j["delivery"]["sticker_prints"] = sorted({h for f in kit.sticker_files(gfx, j.get("workdir")) if (h := kit.picture_print(f))})
     try:
         j["delivery"]["kept"] = keep_final(label, final, a.cover)
         keep_ref(j)

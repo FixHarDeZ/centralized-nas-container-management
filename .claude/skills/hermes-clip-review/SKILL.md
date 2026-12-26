@@ -74,6 +74,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - Read every `vo_plan.json` for keys other than say / sub / gap_after (`show`, `gap` are ignored silently), and `report.json`
   notes for "Flow audio not checked for speech": run whisper on those raws yourself.
 - Scan every `shot*.txt` for one-letter lines (a string where shots.json wants a list): the gates and Flow both let them through (12-25, 11 jobs).
+- Workdirs go about 5 minutes after `deliver`: `look.py` then uses `finals/<job>[-rev].mp4` and the order's picture. Fix's complaints about a clip can land after the
+  review started: rerun `msgs.py` for the last hour before the reply (12-26: Kirby's case on the Zelda clip came in at the end).
+- A forgotten step: first ask whether `clipjob.py todo <job>` names it. If not, the fix is a row in `clipjob.kit_items`, not a paragraph.
 - `report.json` "moved off the product (… -> 0%)" leaves out moments where the product fills the frame: look at 0-1.5 s of every rc-8 clip.
 
 ## Gotchas

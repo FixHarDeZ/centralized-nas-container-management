@@ -1,6 +1,7 @@
 """What a clip carries is checked by code, not remembered (review 2026-12-26 «ลืมนู่นลืมนี่บ่อยมาก»): kit.py, todo, drop-shot, the turn gate's new cases."""
 import json
 import os
+import random
 import sys
 
 import pytest
@@ -46,6 +47,69 @@ def test_only_his_own_words_leave_the_sticker_out(tmp_path, says, text, off, mon
     says.append((cj.now(), text))
     monkeypatch.setenv("STICKER_OK", "1")                    # no switch IU can turn herself
     assert (cj.sticker_problems(j, {}) == []) is off
+
+
+def art(path, seed, size=(360, 590)):
+    Image = pytest.importorskip("PIL.Image")
+    rnd = random.Random(seed)
+    im = Image.new("RGB", (6, 10))
+    im.putdata([tuple(rnd.randrange(256) for _ in range(3)) for _ in range(60)])
+    im.resize(size, Image.BICUBIC).save(path)
+
+
+@pytest.fixture
+def two_games(tmp_path, monkeypatch, says):
+    """kirby-switch2 with its case on disk, hyrule-aoc-dx being built."""
+    monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs"))
+    out = []
+    for name, product, link in (("kirby-switch2", "Kirby and the World Beyond (Switch 2)", "a"),
+                                ("hyrule-aoc-dx", "Hyrule Warriors: Age of Calamity DX (Switch 2, game key card)", "b")):
+        wd = tmp_path / name
+        wd.mkdir()
+        out.append({**cj.new_job(name, "gameplay", product, f"https://s.shopee.co.th/{link}"), "workdir": str(wd)})
+        cj.save(out[-1])
+    art(tmp_path / "kirby-switch2" / "boxart.jpg", 1)
+    return out
+
+
+def test_the_case_of_another_game_is_refused(two_games, tmp_path):
+    kirby, j = two_games
+    mine = tmp_path / "hyrule-aoc-dx" / "cover_crop.jpg"
+    art(mine, 1, (300, 492))                                                        # Kirby's case, saved again at another size
+    assert "job kirby-switch2" in " ".join(cj.deliver_problems(j, {"flags": []}, KIRBY, tc.TAGS))
+    (tmp_path / "hyrule-aoc-dx" / "gfx.json").write_text(json.dumps(KIRBY))
+    assert "own sticker picture" in cj.todo_names(j)
+    art(mine, 2)
+    assert cj.borrowed_problems(j, KIRBY) == []
+
+
+def test_the_case_is_known_after_the_workdir_is_gone(two_games, tmp_path):
+    kirby, j = two_games
+    box = tmp_path / "kirby-switch2" / "boxart.jpg"
+    kirby["delivery"] = {"sticker_prints": [kit.picture_print(box)]}
+    cj.save(kirby)
+    os.rename(box, tmp_path / "hyrule-aoc-dx" / "cover_crop.jpg")
+    assert "job kirby-switch2" in " ".join(cj.borrowed_problems(j, KIRBY))
+
+
+def test_the_same_game_may_use_its_case_again(two_games, tmp_path, monkeypatch):
+    kirby, j = two_games
+    art(tmp_path / "hyrule-aoc-dx" / "cover_crop.jpg", 1)
+    assert cj.borrowed_problems({**j, "product": "KIRBY and the World Beyond [ENG] Nintendo Switch 2"}, KIRBY) == []
+    monkeypatch.setenv("SAME_PRODUCT", "kirby-switch2")
+    assert cj.borrowed_problems(j, KIRBY) == []
+
+
+@pytest.mark.parametrize("a,b,same", [("Hyrule Warriors: Age of Calamity DX (Switch 2)", "Hyrule Warriors Age of Imprisonment", False),
+                                      ("Resident Evil 4 PS5", "Resident Evil Requiem PS5", False), ("Zelda Echoes of Wisdom", "แผ่นเกม Zelda Echoes of Wisdom มือ 1", True),
+                                      ("", "Kirby", False)])
+def test_same_title(a, b, same):
+    assert kit.same_title(a, b) is same
+
+
+def test_an_unreadable_picture_never_stops_a_clip(tmp_path):
+    (tmp_path / "cover_crop.jpg").write_bytes(b"x")
+    assert kit.picture_print(tmp_path / "cover_crop.jpg") is None and cj.borrowed_problems(game(tmp_path), KIRBY) == []
 
 
 def test_flow_clips_do_not_need_the_case_sticker():

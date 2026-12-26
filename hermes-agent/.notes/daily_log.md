@@ -5586,3 +5586,51 @@ Fix «ทำฉาก 3d พัดลม แล้วแทรกฉากใน
 - **Which titles:** พัดลม + ตั้งพื้น / ตั้งโต๊ะ / อุตสาหกรรม / สไลด์ / ติดผนัง / โคจร. Not hand-held, rechargeable, turbo, tower, ceiling, mist, PC, parts, covers.
 - `scenefit.py`: the `fan` row became `handfan` (hand-held / turbo).
 - Tests: 1755 passed, 11 skipped. Only 3 blades in black was rendered and looked at: other blade counts and colours are not.
+
+## 2026-12-26 🔎🛠 why IU forgets things, and the checklist in code · Fix: «ช่วงนี้ทำคลิป shopee เหมือนทำงานพลาดบ่อยมาก ลืมนู่นลืมนี่บ่อยมากเกิดจากอะไร analyze และแก้ให้หน่อย หรือ skill เรายาวเกินไปต้อง change design อะไรไหมนะ»
+
+Live edits: 7 files of 12-25/26 pulled and ported (`0e401b53`). 13 jobs since 12-25 16:21 (`look.py` = Opus, blind, against the listing picture):
+
+| job | mode | result |
+|---|---|---|
+| shu-gummies-moncheri-2 | 🧑🤖 | ⚠ one charm became a cherry with a leaf; first shoe clip by `footrule`: worn on her feet, right |
+| kaiser-fan-18 | ✋🤖 | ⚠ a second black joint on the pole at times |
+| slimcase-s26-combo | 🧑📝 | ✅ |
+| wd-blue-sa510-1tb | ✋📝 | ✅ small print garbles; 3D only in the revision |
+| smart-ear-cleaner-wifi | 🧑📝 | ✅ tip grey, real one blue; `HEADLINE_OK=1` used once |
+| ugreen-65w-gan-charger | ✋📝 | ⚠ logo on the front, real one on the side |
+| gan-ai-charger-67w | ✋🤖 | ⚠ side print unreadable; 3D only in the revision |
+| rog-xbox-ally-2025-white | 🧑🤖 | ⚠ look = same; subs touch the product |
+| retroid-pocket-duo | 🧑🤖 | ✅ same |
+| pumpkin-inf-xt20-mower | ✋🤖 | ⚠ look = wrong: logo reads "CANVCE", handle loses its switch box at times |
+| gamesir-x3-deadpool | ✋📝 | ❌ sent by MEDIA, no buttons, never closed |
+| kirby-switch2 | 🎬 | ❌ then redone: no case sticker |
+| hyrule-aoc-dx | 🎬 | ❌ then redone: Kirby's case on a Zelda clip |
+
+**Causes** (each one a hole in code, not a missing rule):
+1. kirby: "DEFAULT on every gameplay clip" stood in the doc, IU read it, no gate. «ไม่มีแผ่นเกมให้เห็นเลย»
+2. hyrule, 25 minutes later, IU now sure to add a sticker: `cp work/kirby-switch2/boxart.jpg cover_crop.jpg`. «เอาปกเกม kerby มาใส่คลิปเกม hyrule»
+3. gamesir: Flow refused shot 2 four times; no command could finish with one shot, so the file went out by MEDIA without buttons. «ลืมทำปุ่ม»
+4. gan-ai: title with 67W + 45W became a question whose default was "no 3D". wd-blue: "SATA" ruled an M.2 drive out.
+5. kirby 74 minutes idle («ค้างป่าว»): the turn gate read a background notice as another subject. gamesir: «Prompt ไม่ผ่าน» 10:03 acted on at 11:35.
+Aggravating: Hermes compresses the session at 400 messages (`hygiene_hard_message_limit`; five times 12-25 pm / 12-26) and one session holds 2-7 clips, so what the skill said is
+pruned mid-clip; 424 gate refusals since 12-20, one reason at a time. **Skill length:** the router is fine (15 KB, budgeted); all docs together are 1.3 MB and too much, but the misses above were read
+and still skipped. Hence: what every clip carries is computed by code, docs only say how.
+
+**Built** (`ed0bedfe` + this commit):
+- `kit.py` + `clipjob.py todo JOB`: one list (graphics, headline, 3D, sticker, own picture, cover) used by `deliver`, `status`, `note` and the turn gate. `deliver` names every missing flag at once.
+- 🎬 without a sticker of 2 s or more = refused; only Fix's words («ไม่ต้องใส่แผ่นเกม») waive it, there is no env switch.
+- **Borrowed picture:** the sticker is compared (256-bit difference hash) with the stickers of other jobs (kept on the job as `sticker_prints`) and the pictures in their workdirs; another title = refused.
+  On the real files: the clip as sent is refused, the corrected one and kirby pass. `SAME_PRODUCT=<job>` when both sell the same thing.
+- `drop-shot JOB K --why`: last shot only, others approved, two Flow refusals or Fix's words; then the normal `deliver` with buttons. Fix is told.
+- Turn gate: background notices, taps and «ค้างป่าว» are about the clip; a refused prompt is IU's move; a finished file handed over by MEDIA → "run deliver".
+- 3D: M.2 SATA = scene `ssd`; the product name settles two wattages. Replay on 190 Flow jobs: exactly the two complaints change.
+- Review skill: `look.py` works on delivered jobs (kept final + order picture), one temp dir per run; `sheets.sh` prefers the revised final.
+Tests: 1784 passed on the Mac.
+
+**Watch items of 12-25:** shoe rule ✅ · repeats: `board` refused twice (12-25 22:45, 23:35), both rewritten · `HEADLINE_OK` once · lost ✅: no case · 🔎 search word sent on every delivery ✅ ·
+big-product shot 2: no third hand seen on pumpkin / kaiser · `tool` scene: no clip yet · genrate since 12-25: 35 gens for 32 shots (1.09). `survey`: top = PC set (8 products in 2 weeks), smartwatch.
+**NOT LIVE yet:** `samsung-odyssey-g3` was open (rule: no sync over an open job). Sync at the next moment with 0 open jobs; re-pull live edits first.
+**Question to Fix:** raise `hygiene_hard_message_limit` 400 → higher (gateway restart, 0 open jobs; the 0.8 token threshold still protects).
+**Proposed, not built:** doc diet (move dated case stories out of the references), one clip per session.
+**Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own sticker picture` refusal; status is ~1 s slower while a 🎬 job is open.

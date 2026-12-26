@@ -3,9 +3,13 @@
 `deliver` refuses on these and `clipjob.py todo JOB` prints the same list before the post, so the list survives a context compaction
 and IU learns it before the work, not from the refusal after it. clipjob.kit_items() runs them; this file holds the parts that need no job.
 """
+import os
 import re
 
 STICKER_MIN_S = 2.0          # a cover that flashes by is not «รูปสินค้าเป็น popup ขยับได้บนคลิป»
+SAME_BITS = 10              # of 256
+GENERIC = set("the of and a an for nintendo switch 2 ns1 ns2 ps4 ps5 xbox pc game key card eng jp asia zone us eu edition deluxe dx แผ่นเกม เกม แผ่น ตลับ ภาษา ไทย "
+              "มือ 1 pre order พรีออเดอร์".split())
 _THING = r"(?:สติ๊?กเกอร์|sticker|ปก(?:เกม)?|แผ่น(?:เกม)?|กล่องเกม|รูป(?:สินค้า|เกม)|กราฟิก|graphic|popup|ป๊อปอัพ)"
 # «ไม่ต้องใส่แผ่นเกม», «ไม่เอาสติกเกอร์», «เอาแผ่นเกมออก»; «ทำไมไม่ใส่แผ่นเกม» is the complaint this gate comes from
 NO_STICKER_RE = re.compile(rf"(?:ไม่ต้อง|ไม่เอา|อย่าใส่|อย่า(?:แปะ|มี))\s*(?:ใส่|แปะ|มี|ทำ|เอา)?\s*{_THING}|เอา\s*{_THING}\S{{0,10}}\s*ออก|"
@@ -46,6 +50,42 @@ def sticker_problem(gfx, footage=False):
     return (f"{have}: every 🎬 clip has one (`image_stickers` in gfx.json, {STICKER_MIN_S:.0f} s or more, then graphics_layer.py on the "
             "mastered file and `deliver --gfx gfx.json`; gameplay-clips/references/cover-sticker.md: cover crop, x / y, avoid zones). "
             "Only Fix's own words («ไม่ต้องใส่แผ่นเกม») leave it out")
+
+
+def picture_print(path):
+    """256-bit difference hash: survives a re-save or a resize, not another picture. None = not readable."""
+    try:
+        from PIL import Image
+        with Image.open(path) as im:
+            im = im.convert("RGBA")
+            flat = Image.new("RGBA", im.size, (128, 128, 128, 255))
+            flat.alpha_composite(im)
+            px = flat.convert("L").resize((17, 16), Image.LANCZOS).tobytes()
+    except Exception:  # noqa: BLE001 - PIL missing, half a file: this check must never be what stops a clip
+        return None
+    bits = 0
+    for y in range(16):
+        for x in range(16):
+            bits = bits << 1 | (px[y * 17 + x] > px[y * 17 + x + 1])
+    return f"{bits:064x}"
+
+
+def same_picture(a, b):
+    return bool(a and b) and bin(int(a, 16) ^ int(b, 16)).count("1") <= SAME_BITS
+
+
+def sticker_files(gfx, wd):
+    return [os.path.join(wd or "", st["image"]) for st in gfx.get("image_stickers") or [] if isinstance(st, dict) and isinstance(st.get("image"), str)]
+
+
+def title_words(name):
+    """The words that tell one game from another: no bracket, platform or edition word."""
+    return set(re.findall(r"[a-z0-9\u0e00-\u0e7f]+", re.sub(r"\([^)]*\)", " ", (name or "").lower()))) - GENERIC
+
+
+def same_title(a, b):
+    a, b = title_words(a), title_words(b)
+    return bool(a and b) and (a <= b or b <= a)
 
 
 def counts(report, gfx):
