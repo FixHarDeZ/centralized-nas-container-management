@@ -643,7 +643,7 @@ def board_gate(old, mode):
                       "not an answer to it (scotchbrite-mop 2026-11-29: 'ยังทำอยู่เนอะ' was taken as approval). Answer "
                       "him in one line and ask the board again; zero spend meanwhile")
     ts, txt = answers[-1]
-    if to := remode_hint(old, txt, mode):
+    if to := remode_hint(old, txt, (old or {}).get("mode") or mode):
         raise Refused(f"Fix's last answer to the board was {txt.removeprefix('clarify: ')!r}, no go for this one{to}")
     if txt.startswith("clarify: ") and REVISE_RE.search(txt):
         raise Refused(f"Fix's last answer to the board was {txt[9:]!r}: revise / cancel, not approval. A revised board "
@@ -1612,7 +1612,7 @@ def remode(j, mode, fix):
     open, `packed`, in front of three orders."""
     need_open(j)
     was = j.get("mode")
-    if mode == was:
+    if mode == was and not j.get("shots"):                 # with shots: a record `board --mode` flipped before 12-26 (3), its prompts are the other kind
         raise Refused(f"job {j['job']} is {mode} already")
     if mode not in FLOW_MODES:
         raise Refused(f"remode goes to {' / '.join(FLOW_MODES)}; a 🎬 clip needs its footage first: `intake` it as its own job")
@@ -3062,7 +3062,9 @@ def queue_text(j, ahead):
 def promote_intake(old, new):
     """`new` on an intake job: the new record keeps the intake's clock and history."""
     if old.get("stage") != "intake" or old["status"] != "open":
-        raise Refused(f"job {old['job']} exists (pick another slug)")
+        other = old["status"] == "open" and old.get("mode") != new.get("mode") and new.get("mode") in FLOW_MODES
+        raise Refused(f"job {old['job']} exists" + (f" as {MODE_TH.get(old.get('mode'), old.get('mode'))}: another kind of clip for the same order = `clipjob.py remode "
+                                                    f"{old['job']} {new['mode']} --fix \"<his words>\"`, no new slug" if other else " (pick another slug)"))
     new.update({"created": old["created"], "events": old["events"]})
     if old.get("started"):
         new["started"] = old["started"]
@@ -3137,14 +3139,14 @@ def hand_over_problem(j, fix=None, db=None):
     if any(a.get("failed") for s in j.get("shots") or [] for a in s.get("attempts") or []):
         return None
     since = max([_epoch(e["ts"]) for e in j.get("events") or [] if e["msg"].startswith("production=auto")], default=_epoch(j["created"]))
-    said = board_replies(since - 1, db=db, cut=4000, j=j)
-    if said is None:
+    said, every = board_replies(since - 1, db=db, cut=4000, j=j), board_replies(since - 1, db=db, cut=4000)
+    if said is None or every is None:
         return None                                       # unreadable db: fail open like every gate
-    said = [own_words(x.removeprefix("clarify: ")) for _, x in said]
+    said, every = ([own_words(x.removeprefix("clarify: ")) for _, x in rows] for rows in (said, every))
     flat = lambda x: re.sub(r"\s+", "", x or "")                                                    # noqa: E731
     if any("📝" in x or turngate.TAKE_RE.search(x) or NO_CREDIT_RE.search(x) for x in said):
         return None
-    if len(flat(fix)) >= 2 and any(flat(fix) in flat(x) for x in said):
+    if len(flat(fix)) >= 2 and any(flat(fix) in flat(x) for x in every):        # she names the words: two open jobs are no riddle here
         return None
     return (f"Fix gave {j['job']} to 🤖 and nothing on record says otherwise" + (f" (--fix {fix!r} is in none of his messages since)" if fix else "") +
             ": no word from him, no failed step. A refusal of `reserve` is a list of what is still to do (project, model, ref and character chips: "
@@ -7888,6 +7890,10 @@ def main(argv=None):
                         "next": f"{twin_next(j, t)}. Now the 🧑 one: `clipjob.py photo {j['job']}` … board (router step 5)"})
         if a.cmd == "board":
             j = load(a.job); need_open(j)
+            if a.mode and j.get("shots") and a.mode != j.get("mode"):
+                # nextool-gemini-s30e 12-26 20:10: a ✋ board stamped on a 🧑 job with both prompts packed turned the record into a ✋ job
+                raise Refused(f"job {a.job} runs as {MODE_TH.get(j.get('mode'), j.get('mode'))}: `clipjob.py remode {a.job} {a.mode} --fix \"<his words>\"` "
+                              "first, then this board")
             if a.mode:
                 j["mode"] = a.mode
             if not j.get("mode"):

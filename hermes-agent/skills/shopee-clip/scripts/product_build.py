@@ -654,9 +654,9 @@ def main():
     footage = sum(durs) - xf * (len(shots) - 1)
     total, hold, fit_flags = fit(footage, vo_end, float(plan.get("tail", 1.6)))
     board = board_of(base)
-    missing = unsaid(board, timeline)
+    missing = unsaid(board, timeline) if marks is None else []
     ins_at = (plan.get("insert3d") or {}).get("index")
-    shown = shown_flags(durs, xf, total, board, missing, ins_at)
+    shown = shown_flags(durs, xf, total, board, missing, ins_at) if marks is None else []      # 🎬 film cuts cost nothing, the last one is trimmed
     flags += shown or fit_flags                              # the same cut, named by shot
     if missing and not shown:
         notes.append(f"the board's voice has {', '.join('«' + m + '»' for m in missing[:3])} and this voice says nothing like it: a selling point Fix passed? "

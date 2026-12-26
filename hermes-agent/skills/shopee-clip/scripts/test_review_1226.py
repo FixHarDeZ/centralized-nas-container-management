@@ -121,6 +121,16 @@ def test_his_own_words_switch_it(home, row):
     assert cj.main(["production", "tixx-1", "prompt"]) == 0
 
 
+def test_two_jobs_wait_and_he_names_none(home):
+    """A bare line could be for the other job: not read by itself, taken when IU quotes it."""
+    auto_job(home, [(5, "user", "ส่ง prompt มาเดี๋ยวผม gen เอง", None)], queued_behind=["other"])
+    o = {**cj.intake_job("other", "Samsung Odyssey", mode="hands"), "stage": None, "shots": cj.fresh_shots([6], "omni360")}
+    o["shots"][0]["state"] = "in_review"
+    cj.save(o)
+    assert cj.main(["production", "tixx-1", "prompt"]) == 1
+    assert cj.main(["production", "tixx-1", "prompt", "--fix", "เดี๋ยวผม gen เอง"]) == 0
+
+
 def test_fix_words_in_another_form_and_an_unreadable_db(home, capsys):
     auto_job(home, [(5, "user", "เดี๋ยวจัดการช็อตนี้ให้", None)])
     assert cj.main(["production", "tixx-1", "prompt", "--fix", "ไม่เคยพูด"]) == 1 and "none of his messages" in capsys.readouterr().err
@@ -242,6 +252,12 @@ def test_the_boards_seconds_count_for_a_lite_file():
     assert pb.shown_flags([6.0, 5.5, 4.0], 0.04, 12.0, BOARD, skip=1) != [] and pb.shown_flags([6.0, 4.0, 5.5], 0.04, 10.5, BOARD, skip=2) == []
 
 
+def test_a_film_cut_is_not_a_paid_shot():
+    """product_build also cuts 🎬 films (`marks`): the flag and the note are for shots of Flow."""
+    src = open(os.path.join(HERE, "product_build.py"), encoding="utf-8").read()
+    assert "ins_at) if marks is None else []" in src and "unsaid(board, timeline) if marks is None else []" in src
+
+
 # ---------------------------------------------------------------- 6. a count and a date stay whole
 def subs(rows):
     phr = [{"text": t, "t0": a, "t1": b, "status": "matched"} for t, a, b in rows]
@@ -301,6 +317,12 @@ def test_both_board_steps_run_them(home, monkeypatch, capsys, extra):
 def rect_fn(text, size, y):
     w = len(text) * size * 0.5
     return (360 - w / 2, y, 360 + w / 2, y + size * 1.3 + 12)
+
+
+def test_the_opening_card_and_a_sticker_are_taken():
+    rows = ag.graphics_on({"stickers": [{"x": 500, "y": 400, "size": 70, "start": 3.0, "end": 5.0}]}, {"end": 1.8, "rect": [80, 192, 592, 832]})
+    entry, _ = ag.place_headline("ภาพลื่น", 0.5, 2.0, [], [], [], rect_fn, rows)
+    assert entry is None and rows[1][2] == (460, 360, 540, 440) and ag.graphics_on({}, None) == []
 
 
 def find(blocked, t0=0.5, t1=2.0, end=10.0, measured=((0.1, 9.5),), allowed=lambda a, b: ""):
@@ -384,6 +406,27 @@ def test_another_kind_in_the_answer_is_no_go_and_names_the_command(home, row):
     nextool(home, [(5, *row)])
     with pytest.raises(cj.Refused, match="remode nextool hands"):
         cj.board_gate(cj.load("nextool"), "presenter")
+
+
+NEW = ["new", "nextool", "--mode", "hands", "--product", "NexTool", "--shots", "1"]
+
+
+@pytest.mark.parametrize("stage,said", [(None, "เปลี่ยนเป็นคลิปมือ"), (None, "โอเค"), ("intake", "เปลี่ยนเป็นคลิปมือ")])
+def test_new_in_the_other_mode_names_remode_not_a_slug(home, capsys, stage, said):
+    """What IU types after his words: `new … --mode hands`, and that was the way to `nextool-gemini-s30e-hands`."""
+    wd = nextool(home, [(5, "user", said, None)], stage=stage)
+    assert cj.main([*NEW, "--ref", str(wd / "ref1.jpg")]) == 1
+    err = capsys.readouterr().err
+    assert "remode nextool hands" in err and "another slug" not in err
+
+
+def test_a_board_does_not_turn_a_running_job_into_another_kind(home, capsys):
+    nextool(home, [(5, "user", "เปลี่ยนเป็นคลิปมือ", None)])
+    for extra in (["--check"], ["--hook-id", "g-1"]):
+        assert cj.main(["board", "nextool", "--mode", "hands", *extra]) == 1 and "remode nextool hands" in capsys.readouterr().err
+    assert cj.load("nextool")["mode"] == "presenter"
+    cj.save({**cj.load("nextool"), "mode": "hands"})                                                   # the record it left behind on 12-26
+    assert cj.main(["remode", "nextool", "hands", "--fix", "เปลี่ยนเป็นคลิปมือ"]) == 0 and cj.load("nextool")["shots"] == []
 
 
 @pytest.mark.parametrize("text", ["ผ่าน + ฟิกกดเอง 📝 (Omni 360p ≈8 เครดิต)", "ผ่าน แต่มือขวาถือให้มั่นๆ", "ผ่าน มือสวยดี", "เปลี่ยนฉากเป็นห้องครัว"])

@@ -364,6 +364,15 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
 HEADLINE_STEP, SMALL = 0.25, 42
 
 
+def graphics_on(plan, hook):
+    """[(t0, t1, rect)] of the opening card and the vector stickers: the search may move a headline to a moment that has one."""
+    rows = [(0.0, hook["end"], tuple(hook["rect"]))] if hook else []
+    for st in plan.get("stickers") or []:
+        r = float(st.get("size", 70)) / 2 + 5
+        rows.append((st["start"], st["end"], (st["x"] - r, st["y"] - r, st["x"] + r, st["y"] + r)))
+    return rows
+
+
 def find_headline(text, t0, t1, end, measured, allowed, place):
     """The headline at its own moment, else the nearest other one of the same length, a smaller letter after that, under the chin last. Review
     2026-12-26: kirby-switch2-2 and hwaoc-1226 went out with no headline at all, because one window had no free place and nobody tried the next.
@@ -845,6 +854,7 @@ def cmd_gfx(a):
         gl = graphics_layer()
         faces = [(av["start"], av["end"], av["rect"]) for av in plan["avoid"]]
         rect_fn = lambda text, size, y: gl.text_rect(text, size, 360, y)
+        placed += graphics_on(plan, hook)
         for spec in specs:
             text, _, span = spec.rpartition("@")
             if not text:
