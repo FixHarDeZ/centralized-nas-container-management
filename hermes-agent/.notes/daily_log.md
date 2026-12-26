@@ -5742,3 +5742,6 @@ Left open: `nextool-gemini-s30e` (packed, its ✋ twin was delivered 12-26 20:59
 and router lines the gates already say (the router is full).
 **Bug behind IU's «open issue»** (tixx-stand-fan-16: 6.7 of 16 s, no flag, 7 minutes of ffmpeg by hand): at a cut of 0.04 s xfade never starts when the shot's last 30 fps frame stands before the offset (97 or 101 frames of 24 fps), and a shot
 is lost. Reproduced on ffmpeg 7.1 and 9.1. `SEAM_PAD` in `product_build.py` and `post_presenter.py`, plus a FLAG when the clip is not as long as planned.
+**LIVE 2026-12-27 00:11** at `c433e4b`: sync (tests in the container 1888 passed, 11 skipped, so the 12-26 (3) and 12-27 gates now also ran with cv2 and Raqm), Neon patch applied to the volume clone, hermes-gateway restarted 00:11, up 00:12.
+Checked live: the voice gate refuses a report without subs and names product_build, the wrong «no voiceover» line is gone, the patched `stream.py` is the one in `runtime/provider-plugins`, one Neon chat answered (`model=gemini-4-neon`, 60 s, first call after the restart).
+**Unproven:** the Neon fallback on a real empty turn · the voice gate on IU's next ✋ clip · 12-26 (3): the headline search on a real 🧑 clip, whether proportion words move Flow.
