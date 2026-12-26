@@ -73,6 +73,9 @@ drifted() {   # $1 skill  $2 file  $3 baseline commit
   fi
   return 0
 }
+# not `grep -q`: it stops at the hit, printf dies of SIGPIPE and pipefail turns a hit into a miss (12-26: a tracked live file was
+# removed and copied back in the same run)
+tracked() { printf '%s\n' "${files[@]}" | grep -xF -- "$1" >/dev/null; }
 baseline() { local b=""; [ -f "$DST/$1/.repo-synced" ] && b=$(sed -n 's/^#commit //p' "$DST/$1/.repo-synced" | head -1); echo "${b:-${SYNC_BASE:-}}"; }
 pulled() { [ -f "$DST/$1/.pulled" ] && grep -qxF -- "$(sum "$DST/$1/$2")  $2" "$DST/$1/.pulled"; }
 
@@ -120,7 +123,7 @@ for s in "${SKILLS[@]}"; do
   # extra files the agent created inside the skill (left in place, reported)
   while IFS= read -r extra; do
     rel=${extra#"$DST/$s/"}
-    printf '%s\n' "${files[@]}" | grep -qxF -- "$rel" && continue
+    tracked "$rel" && continue
     echo "EXTRA (not in repo, kept): $s/$rel"
   done < <(find "$DST/$s" -type f ! -name .repo-synced ! -name .pulled ! -path '*/__pycache__/*' ! -path '*/.pytest_cache/*' 2>/dev/null)
   [ -n "$PULL" ] && continue
@@ -128,7 +131,7 @@ for s in "${SKILLS[@]}"; do
     while IFS= read -r old; do
       [ -n "$old" ] || continue
       [[ "$old" == "#"* ]] && continue
-      if ! printf '%s\n' "${files[@]}" | grep -qxF -- "$old" && [ -e "$DST/$s/$old" ]; then
+      if ! tracked "$old" && [ -e "$DST/$s/$old" ]; then
         run rm -f -- "$DST/$s/$old"; echo "removed $s/$old"
       fi
     done < "$man"

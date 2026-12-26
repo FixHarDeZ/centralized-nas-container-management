@@ -5634,11 +5634,13 @@ Tests: 1792 passed on the Mac.
 
 **Watch items of 12-25:** shoe rule ✅ · repeats: `board` refused twice (12-25 22:45, 23:35), both rewritten · `HEADLINE_OK` once · lost ✅: no case · 🔎 search word sent on every delivery ✅ ·
 big-product shot 2: no third hand seen on pumpkin / kaiser · `tool` scene: no clip yet · genrate since 12-25: 35 gens for 32 shots (1.09). `survey`: top = PC set (8 products in 2 weeks), smartwatch.
-**NOT LIVE yet:** `samsung-odyssey-g3` was open (rule: no sync over an open job). Sync at the next moment with 0 open jobs; re-pull live edits first.
+**LIVE** 12-26 16:11 at `c9762a8` over the open `tixx-carpet-17000`, on Fix's word («ทับเลย»): board answered, nothing generated, IU idle. Container tests 1815 passed / 11 skipped, live = repo.
+On the live scripts hyrule lacks voice + subs and the case on the poster; samsung-odyssey-g3 (✋) lacks nothing.
+`sync.sh` printed `removed shopee-clip/scripts/send_clip.py`, a tracked file: `printf | grep -q` under pipefail reads a hit as a miss. It had been deleted and copied back in the same run (live = repo). Fixed (`tracked()`);
+the wrong `EXTRA` label noted on 12-25 has the same cause.
 **Compression limit** · Fix «ขยายเพดานย่อความจำได้เลย แล้ว sync ให้ live ด้วย»: `hygiene_hard_message_limit` 400 → **800** in `/opt/data/config.yaml` at 14:41 (backup `config.yaml.bak-20261226-hygiene`).
 No restart: the gateway reads the file again on every turn. 800 and not the 5000 default: 554 messages were already 363k tokens. The token limits stay (85 % = 391k of the 460k context).
 Second port: IU's live edits of 14:22 / 14:25 (gameplay SKILL, short-clip-ffmpeg.md), condensed.
 Third port (16:00): IU's edits made during samsung-odyssey-g3 (command-gotchas, insert3d, product-mode, storyboard, cover-sticker, pitfalls); the router and flow-driver SKILL additions went to references (budget).
-Still NOT LIVE at 16:00: samsung was delivered 15:49, but `tixx-carpet-17000` (queued behind it, board answered, nothing generated) is open.
 **Proposed, not built:** doc diet (move dated case stories out of the references), one clip per session.
 **Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own picture` / `voice + subs` refusal, any use of `SAME_PRODUCT=`; status is ~1 s slower while a 🎬 job is open.
