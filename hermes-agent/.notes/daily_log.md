@@ -5746,7 +5746,7 @@ is lost. Reproduced on ffmpeg 7.1 and 9.1. `SEAM_PAD` in `product_build.py` and 
 Checked live: the voice gate refuses a report without subs and names product_build, the wrong «no voiceover» line is gone, the patched `stream.py` is the one in `runtime/provider-plugins`, one Neon chat answered (`model=gemini-4-neon`, 60 s, first call after the restart).
 **Unproven:** the Neon fallback on a real empty turn · the voice gate on IU's next ✋ clip · 12-26 (3): the headline search on a real 🧑 clip, whether proportion words move Flow.
 
-## 2026-12-27 (3) 🔎🛠 10 วิ orders went out as 8 วิ boards (Fix: «บอกทำคลิป 10 วิ ทำไม storyboard ออกมา 8 วิ») · gate built, NOT pushed, NOT live (moft open)
+## 2026-12-27 (3) 🔎🛠 10 วิ orders went out as 8 วิ boards (Fix: «บอกทำคลิป 10 วิ ทำไม storyboard ออกมา 8 วิ») · gate LIVE 2026-12-27 01:2x at `5f51df3`
 **What happened:** `tiger-balm-plaster` (00:25) and `moft-movas-iphone-duo-20261227` (00:51), both 🧑, both by Neon. `intake` read the order right (`seconds: 10`, «10 s, do NOT ask mode or length»); IU wrote `[🧑 8 วิ]` anyway (tiger: ran `vofit` at 10 and at 8, kept 8;
 moft: 8 from the start). Neon keeps no reasoning in state.db, so its why is unknown. `board --check` never compared the board with the order, the buttons then priced 8 s (≈8 เครดิต), `new` opened 8 s shots.
 Not caused by the 00:11 sync: nothing about length changed in it, and Neon wrote 10 s for 🧑 orders on 12-25 and 12-26. Of 153 orders that name a length these two are the only ones made shorter without his word.
@@ -5754,4 +5754,7 @@ Not caused by the 00:11 sync: nothing about length changed in it, and Neon wrote
 The board question says «สั่ง 10 วิ · บอร์ดนี้ 8 วิ» when they differ. Router step 3 said `N = round(length / 8)` for 🤖 (10 s = one 8 s shot), now «over 8 s = Omni»; `storyboard.md` has the rule.
 **Tests:** `test_orderlen.py` 12 passed, shopee-clip suite 1686 passed / 22 skipped / 1 failed (`test_facecheck`: this Mac's cv2 has no CascadeClassifier), `test_hermes_skills` 8. Replay on the NAS, read-only: 11 boards still there, the two refused, nine pass.
 **Seen on the side:** moft is a foldable case held in a hand on Omni. The squat rule (Lite only) did not fire because the picture is an ad card and is never measured; IU's own ⚠️ line said Lite only, the buttons still offered Omni. Fix's call whether the title alone should decide.
-**Next:** push, then sync when moft closes (`--pull` 01:0x: 0 live edits).
+**moft outcome:** Fix rerolled shot 1 at 01:07 and cancelled the job at 01:17 (16 credits, 2 Omni takes). IU's report on take 2: a square 3-lens camera instead of the horizontal bar with 2, and a phone taller and narrower than the real one,
+the failure the squat rule describes (caspace-duo 12-18).
+**LIVE** (Fix: «push แล้ว sync ให้เลย»): pushed, 0 live edits, no job open, sync at `5f51df3` (container tests 1900 passed, 11 skipped), no restart. Checked live: both 8 วิ boards are refused, hwaoc-1226 `[10]` and tixx-water-dispenser-10b `[6, 4]` pass.
+**Unproven:** the gate on IU's next 10 วิ order. **Open for Fix:** a foldable case whose only picture is an ad card = Lite only by its title?
