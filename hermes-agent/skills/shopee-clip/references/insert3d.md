@@ -98,6 +98,10 @@ over her own voice, the clip keeps its length.
 - The label `ภาพจำลองภายใน` is always on. No brand logo, no FPS or speed claim (one exception: an
   SSD's `read_mbs`, the exact number a listing photo prints, never one from the web), no "real cutaway" in caption or voice.
 - **Another voice take, another cut of the shots or other `gap_after` values = `make` again**, `product_build.py` refuses the old one.
+- **The insert window is 3.5–7.0 s, and the VO takes its phrase texts from `insert.json`.** Once a 🧊 line is on the approved
+  board, the clip ships with the insert or a `--notes` line saying why not. Changing a phrase's wording means a new take
+  (`gen_vo_natural.py` without `--from-take`), then `make` again. Each step's index counts from the first phrase of the whole VO
+  (hook = 0), so after an added phrase, recount every `steps` value.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
 - **A pill or headline must end before the insert window opens** (`make` prints the window, e.g. 2.39-7.52 s): give the pill a time ending before its start, or it is refused at `product_build`. Set the pill in plan.json BEFORE `make`, and set `plan_3d.json`'s pill again after `make` copies it.

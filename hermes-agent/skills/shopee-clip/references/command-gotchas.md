@@ -6,9 +6,18 @@
 ## Intake and board
 - **Duplicate check:** match the `"product"` field, not the whole row (a plain grep also hits YouTube `watch?v=` URLs in
   `notes`): `grep -i '"product": "[^"]*<type noun>' /opt/data/clips/logs/clip-log.jsonl`.
-- **Custom hook (IU 12-20):** `pick-hook` ignores product type (a multiplayer hook on a single-player game). Do not force it: write
-  a line for this product and stamp it `custom-<slug>-N` with the same `--hook-id` flag. `vofit` counts characters: a 10 s shot
-  needs 95–120 (the last shot 95–115), 8 s = 76–96 / 76–92 — run it, do not count by eye.
+- **Hook claims must match the product (IU 12-20, 12-26):** `pick-hook` rotates and knows no product facts (a co-op hook on a single-player
+  game). A claim the listing does not support = another id of the same section, or a line for this product stamped `custom-<slug>-N`
+  with the same `--hook-id` flag.
+- **`vofit` counts characters:** a 10 s shot needs 95–120 (the last shot 95–115), 8 s = 76–96 / 76–92. Run it, do not count by eye.
+- **Never cut a helper's output with `head -c` (`pick-character`, 12-26):** `look` sits past the first ~800 bytes. A look written from memory
+  (or another girl's: nextool-gemini-s30e) is refused by `shots`; the printed `look` and the one `shots` wants are the same line of female.txt.
+- **Board draft:** paste `photo_line`, `shape_line` and the 💳 `credits_line` of `board --check` into board.txt before the stamp.
+- **Basket words are a link CTA** (`ปักตะกร้า`, `ใส่ตะกร้า`, `กดลิงก์`): `board --check` lets them through and `shots` refuses them after Fix
+  approved (kirby-switch2-2 12-26: the voice changed behind his tap). Keep them out of the board's พากย์.
+- **A new slug has no picture:** `intake_images.py <image> <workdir>` first; `photo --use` refuses until the workdir holds `img1.jpg`.
+- **`photo --shape`:** English words, part by part, no digits (a Thai outline with สาม was refused as a digit).
+- **`decide --text`** takes the button text as it came in, with its `· <job>` part.
 - **📝 files (IU 12-20):** `ready` refuses a shot still `pending` (only `ingest` moves it to `submitted`), so a file already on
   disk, an older job's too, goes through `ingest` first. A cancelled job cannot be reopened (`reopen` = delivered jobs only):
   a re-run is a new job with its own board approval, even when Fix approved the same board.

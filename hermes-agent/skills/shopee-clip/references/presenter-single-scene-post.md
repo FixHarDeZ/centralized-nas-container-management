@@ -16,7 +16,7 @@ face cascade.
 3. **Graphics:** `uv run -q --with numpy --with pillow --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/autogfx.py gfx W/out.mp4 --report W/report.json --out W/gfx.json --product W/ref1.jpg`
    One sparkle sticker and no headline is a valid plan. Empty plan (`deliver` refuses it): `--headline "<EN ≤2 words>@<t0>-<t1>"` on a
    clear window, or the hand element of `presenter-graphics.md` step 0b.
-   A pill the post script reports as `DROPPED` (her face fills its band) is placed as a headline here, never left out. A close-up
+   A pill the post script reports as `DROPPED` (her face fills its band) is placed as a headline here, never left out. On a close-up presenter `gfx` may find no free y for the headline at all (the log says `no y clear of her face, the product and the pill/sub bands`); try the windows below and a shorter text first (kirby-switch2-2 and hwaoc-1226 12-26 tried one window each); none = keep the sticker-only plan, `HEADLINE_OK=1`, and name the lost headline with its words in `deliver --notes`. Do not shrink the sub or move the product to make room by hand. A close-up
    presenter (her face fills the frame) = expect that: pass `--headline` on the FIRST `gfx` run, in the background (2–3 min). Close-up
    clips leave few clear windows: try a headline on a short window (≈0.8 s) at the clip's start first, then candidate windows
    in turn, keeping the first `graphics_layer.py --check` that prints `layout OK` (a headline over the face is refused there).

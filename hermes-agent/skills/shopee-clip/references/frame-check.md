@@ -97,6 +97,9 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
 - **Build every sheet with `scripts/postsheet.py`** (`--out <sheet.jpg>` is REQUIRED — the script dies on `the following arguments are required: --out`; plus `--at T=label`, `--zoom T=x0,y0,x1,y1`; labels in a gutter, vision-sized JPEG, prints the ASK line below) — never a scratch sheet script.
 
 ## Product identity (📝 post sheet, deli-cs36 2026-12-06)
+- `--identity drift:<what>@<s>` names the difference you saw and when. `drift:ref-is-ad-card` says nothing: samsung-odyssey-g3 (a 16:9 screen drawn
+  almost square) and tixx-carpet-17000 (a long low machine drawn as an upright drum) both went out with it on 12-26, and Fix was not told.
+- A vision read of the printing on an ad card is no proof (it made up a title, IU 12-26): ask about structure only, parts, colours, proportions.
 - 📝 shots skip idcheck (Fix's file is his review), so the ONE post-sheet read also compares the product with its photo:
   `postsheet.py <final> --ref <workdir>/ref1.jpg --every 1.5 --out <sheet.jpg> [--at …]` puts REF first and samples the whole clip (the
   deli drill showed at 2-4 s and 6-7 s, between the pill and sub moments). Its ASK line carries the identity question.

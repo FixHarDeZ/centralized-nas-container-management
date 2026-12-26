@@ -5650,3 +5650,46 @@ Third port (16:00): IU's edits made during samsung-odyssey-g3 (command-gotchas, 
 **To port next session (`make hermes-skills ARGS=--pull` first):** IU edited 3 live docs after the sync: `shopee-clip/SKILL.md` 16:33 (+5 rules: pictures per product, 🎬 sticker, ad cards, a board answer belongs to its own job,
 🤖 attach stall → 📝), `insert3d.md` and `product-mode.md` 17:15. The live router is now 16,539 B, over its 15,360 B budget: move the new rules to references. Two of the five are already code gates (`kit.py`).
 A sync refuses until they are pulled.
+
+## 2026-12-26 (2) 🔎 review of 12-26 14:32 → 20:44 (4 delivered: 3 ⚠ 1 ❌) · live edits ported, NOT synced · proposals NOT built
+
+**Pull 20:35:** 11 live docs. Ported with corrections (router and flow-driver SKILL unchanged, both at budget; their additions went to references). Not taken as written: "✋ has no voiceover" (it is
+added in post), "two phrases land near 8-9 s" (measured 5.6 s), "do not trust the look line `pick-character` printed" (it is the same line `shots` wants; IU had cut the output or used another girl's),
+attach stall → 📝 (now needs a failed attach), `HEADLINE_OK=1` (after other windows and a shorter text). `scenefit.py`: rows for 5 of 16 unknown titles (carpet cleaner → turbine, new kind `handheld`, gamesir → pad) + tests.
+**Sync pending:** 5 jobs open. Next session: `--pull` again, port what is new, `git checkout -- hermes-agent/skills` in the NAS clone, then `make hermes-skills` when no job is open.
+
+| job | mode | min | result |
+|---|---|---|---|
+| samsung-odyssey-g3 | ✋ 🤖→📝 | 101 | ⚠ screen w/h 1.42 (shot 1) and 1.24 (shot 2), real 1.78; `look` = wrong on shot 2; sub «ภาพลื่นมาก» right on top of the headline «ภาพลื่นทุกเฟรม» for 1.5 s. 3D insert (monitor) is in and fine |
+| tixx-carpet-17000 | ✋ 🤖→📝 | 149 with the queue | ❌ another machine: upright drum with a clear nozzle, the real one is long and low with a black nozzle; two hoses in shot 1, body and handle change between the shots. 7.3 s of 10; the dual-tank beat was cut out |
+| kirby-switch2-2 | 🧑🤖 | 41 | ⚠ a thin card, the real thing is a red case. Flagged on the review, Fix tapped ✅. No headline, no pill |
+| hwaoc-1226 | 🧑🤖 | 41 | ⚠ product right (`look` = same). Sub reads «ตัวต้องมาดูเกมนี้ค่ะ»; subs on the case's title; no headline, no pill |
+
+**Findings**
+1. **Proportion is in no prompt.** Samsung: "a flat wide panel", "as wide as a forearm" (59.8 cm). Tixx: 41.5 x 35.5 x 20 cm was on the job, the prompt says "as big as a small suitcase". `outline_problems` covers phone cases only.
+   Kirby: IU's shots.json said "one flat card … never a game case", size note "บางกว่าการ์ดเครดิต"; the picture-against-words gate passed it. Hyrule, an hour later, written as a box = right.
+2. **📝 clips have no product check that reaches Fix.** Samsung and tixx went out with `--identity drift:ref-is-ad-card` (no difference named), no `postsheet --ref` was run on either. `look.py` today says wrong on 3 of the 4 shots.
+3. **Turn gate took an answer about one job for another.** 15:40 IU asked about Samsung's 3D insert, Fix: «ทำแทรก 3D ด้วย»; 15:49 the gate told IU that Fix had approved tixx's board and to run `new`. `turngate.intake_step` takes the first words after
+   the board went out, whatever question they answer. IU asked the board again (16:25), nothing was spent; the job stood still 15:50 → 16:24 until his «ต่อ». (So tixx never had a 3D insert: the entry above was wrong.)
+4. **🤖 → 📝 without a try (tixx).** `reserve` refused for the missing chip check (chips not attached yet), 4 s later `production prompt`, and Fix read «ขั้นแนบรูปใน Flow ทำงานไม่ได้». He had tapped 🤖 and ran both shots himself. Samsung: picker did not
+   open in two tries with two project tabs open. Kirby and Hyrule attached fine at 18:18 and 19:30.
+5. **Voice shorter than the footage is silent.** Tixx: 12.0 s of voice on 10 s, cut to two phrases → `vo_end` 5.6, clip 7.3 s, shot 2 shown 1.3 of 4 s. `fit()` flags from 4 s cut. IU's delivery line also quoted a sub that is not in the clip.
+6. **Sub breaks:** `post_presenter.py:675` splits the script on every space: «เป็นร้อยๆ | ตัวต้องมาดูเกมนี้», «4 มีนาคม | 2027 รีบจอง». 2 of 2 🧑 clips.
+7. **Board check misses:** basket words (kirby: refused by `shots` after his tap, voice changed), «≈30 เครดิต» on a 10-credit shot (hwaoc).
+8. **NexTool:** 🎬 order, official film has 1.0 s usable → 🧑 board, Fix tapped it, a minute later «เปลี่ยนเป็นคลิปมือ». The switch cost a new slug and two more approvals, and the old `nextool-gemini-s30e` is still open (`packed`): IU counts it in
+   the queue in front of the three Tixx orders. NOT touched here, Fix's call.
+
+**Watch items:** `todo`: seen and run on kirby (before the post) and hwaoc; not on tixx / samsung (synced mid-way) · `drop-shot`, `SAME_PRODUCT=`: never used · no false `kit.py` refusal; `deliver` refused twice (samsung 15:38, kirby 18:39), both right and
+all reasons in one go · 800 messages: no compaction seen since 14:41; since 17:57 Hermes opened a session per clip by itself (148-184 messages each) · `HEADLINE_OK` once, told to Fix · genrate 12-26: 12 gens for 12 shots.
+Survey: PC set (8 products), smartwatch (6), notebook (6). Voices of samsung / tixx: whisper small is too weak to judge, no flag in the builds.
+
+**Proposals (not built)**
+1. Proportion in words from the real size (monitor = 16:9, "nearly twice as wide as tall"; L x W x H → long and low); a game = its case, "card" refused. `shotbuild.py`. Catches samsung, tixx, kirby.
+2. `look` (Opus) on 📝 files too, as a note to Fix on arrival; `deliver` refuses a `drift:` that names no difference. Catches samsung, tixx.
+3. `turngate`: a clarify answer counts only for the job its question names. Catches tixx 15:49.
+4. After a 🤖 tap, `production prompt` needs Fix's words or a recorded failed attach. Catches tixx.
+5. `product_build`: flag a shot shown under half its seconds and a board selling point missing from the voice. Catches tixx.
+6. Sub splitter: keep «ร้อยๆ ตัว», «4 มีนาคม 2027» together. Catches hwaoc, kirby.
+7. `board --check`: basket words, credits that differ from the plan. Catches kirby, hwaoc.
+8. `autogfx`: try every window and a smaller size by itself before it drops a headline; no headline next to a sub with nearly the same words. Catches kirby, samsung.
+9. `clipjob.py remode <job> hands`: one approval, the old job closes itself; an unusable 🎬 film offers ✋ next to 🧑. Catches nextool.

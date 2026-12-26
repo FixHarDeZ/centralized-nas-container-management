@@ -56,6 +56,10 @@ and `hook_id: "pft-N"`.
   silent) and mux silence before scanning: `ffmpeg -i in.mp4 -f lavfi -i anullsrc=r=48000:cl=stereo -shortest
   -c:v copy -c:a aac -movflags +faststart in_a.mp4`. A silent source is then a decision (music-only, run
   `windows.py … --song`), not a traceback.
+- **`@Brand/search?query=` can return nothing even when the brand channel has films** (yt-dlp does not list it). An
+  empty result is not proof that no official film exists: run `yt-dlp --flat-playlist -j "ytsearch15:<brand> <model>"`,
+  read each hit's `channel`, and send only official-channel hits to `source_check.py` (it gates `official:true`). For the
+  brand's PDP, a 429 or an ~18-byte body from `curl` means rate limited: one retry at most, then go on with search results.
 - **Search the brand's own channel first.** A plain `ytsearch` is dominated by reviewers: on 2026-11-10 the top
   10 for "VITURE Pro 2 XR official" were all third-party. The channel search lists the brand films directly:
   ```

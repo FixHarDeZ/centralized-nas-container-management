@@ -49,6 +49,15 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
     assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili เครื่องเจียรไร้สาย")["fit"] == "unknown"          # the listing wins over a wrong job name
 
 
+@pytest.mark.parametrize("title, kind", [
+    ("Tixx เครื่องทำความสะอาดผ้า 17000PA ทำความสะอาดพรมได้ ถังน้ำคู่", "turbine"), ("HANDHELD GAMING PC (เครื่องเล่นเกมพกพา) ASUS ROG XBOX ALLY 2025 RC73YA", "handheld"),
+    ("[พร้อมส่ง] Retroid Pocket Duo 8/128GB เครื่องเกมพกพา 2 หน้าจอ", "handheld"), ("ACER Predator Atlas PA08-I51-G5XU/T002 (Shale Black)", "handheld"),
+    ("[Damaged Box] GameSir X3 Pro Deadpool Edition ลิขสิทธิ์แท้จาก Marvel", "pad")])
+def test_titles_the_survey_of_1226_did_not_know(title, kind):
+    v = sf.verdict("ลองดู " + title)
+    assert (v["fit"], v["kind"]) == ("fits", kind)
+
+
 def test_every_kind_is_complete():
     assert len({k["key"] for k in sf.KINDS}) == len(sf.KINDS)
     for k in sf.KINDS:

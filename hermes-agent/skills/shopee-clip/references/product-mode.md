@@ -45,6 +45,10 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   it reads only that block); the VO script itself carries no link line (`product_build` refuses one in its subs).
 - Use the reference photo as the Ingredient on every shot, the same as 🧑. The product must not drift
   between shots. Check it in each shot's frame verdict.
+- **`shape` / `product` lines describe the picture, not the product's name.** `shots` cross-checks them against the
+  reference photo and refuses a contradiction (a hose the picture shows as grey ribbed was written as black). Read the
+  part's colour and form off `ref1.jpg` first; a screen product also needs `screen` ("lit: …" or "off: <why>"), and
+  `size` needs the job's real size (`clipjob.py size` first) or `shots` refuses it.
 - Shots are ~8 s on Veo 3.1 Lite (default, 10 credits, no seconds control) or 3–10 s on Omni 1.2 when Fix picks it (`--model omni --seconds`; 360p, 1 credit/s, so no spare seconds beyond the VO need). Plan ~1–2 s more footage than the VO needs (`fit()` holds the last frame when the
   footage is short, and flags a hold >2 s).
 
@@ -78,6 +82,10 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
   `max_inner_pause` save under 1 s). Keep a 10 s script to ~4 phrases ≈ 60–65 Thai chars — 74 chars in 4 phrases measured vo_end 8.38 s, the
   ceiling of the 8.4 window, so there is no headroom above 65; when `vo_end`
   overshoots by more than ~1.5 s, cut phrases and take a NEW take — re-timing cannot fix it.
+- **VO must fit the footage, both ways (tixx-carpet-17000 12-26).** Too long: the last frame freezes (flagged from 2 s). Too short: `fit()` cuts
+  the footage to the voice and says nothing below 4 s. Its first take ran 12.0 s on 10 s of footage; cut to two phrases, `vo_end` was 5.6 s and the
+  clip 7.3 s: shot 2 showed 1.3 of its 4 s and the dual tank, the board's selling point, was gone. Target `vo_end` = footage − 1 to − 2 s; to
+  shorten, drop words, not the phrase that carries a shot.
 - **Undershoot is fixed by re-timing, not a new take:** a 10 s script that lands `vo_end` under DUR−3 (4 phrases,
   lead 0.10, gaps 0.35/0.30/0.30 gave 6.8 s) is re-timed with `--from-take <take>` at lead 0.20 and gaps
   0.55/0.50/0.50 (7.5 s, 0 requests), then `tail = DUR − vo_end` in the build plan. Check `vo_end` against DUR−3…DUR−1.6 again after each re-time.

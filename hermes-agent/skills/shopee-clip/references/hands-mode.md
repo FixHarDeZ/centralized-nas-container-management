@@ -14,7 +14,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   high angle, the hands set it down in a richly dressed set → (4-6 s) snappy push-in to the selling point, one finger
   beside it.
 - **Shot 2 (hand-sized product):** the cut is made in post, never written as `hard cut`. Same set, both hands already hold it, a small tilt.
-  No turn to the back.
+  No turn to the back. Shot 2's first beat must match shot 1's last frame: if shot 1 ends with the product on the table, shot 2 cannot open on it lying there and say `both hands already hold` (`shots` refuses that mismatch). Keep the hold through the cut, or write a lift as its first action.
+- **rc-8 board checklist (what `board --check` refuses):** shot 1's camera is written exactly `กล้อง: ถอยเร็ว → ดันเร็ว`; the board carries a `😣 ปัญหาลูกค้า:` line, and the พากย์ (added in post, Flow itself stays silent) opens on it; a 3D ask line (`🧊❓…`) goes under a ✂️ line when the listing gives no torque/voltage figure.
 - **Shot 2 (big product: ≥45 cm, or countertop / waist-high / standing on the floor):** nobody can tilt it, and shot 2 starts from shot 1's last
   frame. So its first `hands` row and first action hold only what that frame shows: a hand keeps shot 1's last words (`the left hand is still
   on …`), a hand that is not in the frame is `none`. Look at the frame `startframe` makes and rerun `shots` when it differs from the plan
@@ -61,6 +62,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   **A chained ✋ shot carries TWO chips: `clipjob.py startframe`'s last frame AND the product ref** — there is
   no character chip to drop, so the 🧑 rule ("start frame can be the ONLY chip") does not apply, and the
   pre-submit gate expects `chips == 2`. Verify both with one chipcheck.py run, its output into the file `reserve --chips` reads.
+- **A hand that only points or touches is not a holder.** `products = <item> in right hand` while the right hand points is a floating product and `shots` refuses it: the product goes in the hand that holds it (`products = <item> in left hand`), the pointing hand is named on its own row.
 - **Every ✋ prompt carries the Hands ledger** (`templates/clip-prompt.md`, `pack`/`reserve` refuse without it):
   `HANDS AND LIMBS` with "exactly TWO hands, one person's", one `Beat N hands:` row per action; a beat with no
   person = `left = none; right = none`, every product `on <surface>`.

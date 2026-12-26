@@ -500,3 +500,5 @@ detail open (collar type, button count, waist type), ONE identity read of the re
 against the job's main budget — keep ≥2 calls for post (a 📝 job skips idcheck, so post needs the frame sheet
 ± a locator), and never guess those details into the prompt's identity lock instead: a wrong collar type there
 is a paid regen, not a post fix.
+- **Pictures belong to the product, not to a job (12-26, Kirby's case on a Zelda clip):** cover, sticker and refs come from this order's listing picture or the
+  product's official packshot, never from another job's workdir (`kit.py` refuses it at `deliver`). An ad card is no sticker: no clean packshot = no sticker, say so in `--notes`.
