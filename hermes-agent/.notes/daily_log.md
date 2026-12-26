@@ -5635,6 +5635,8 @@ Tests: 1792 passed on the Mac.
 **Watch items of 12-25:** shoe rule ✅ · repeats: `board` refused twice (12-25 22:45, 23:35), both rewritten · `HEADLINE_OK` once · lost ✅: no case · 🔎 search word sent on every delivery ✅ ·
 big-product shot 2: no third hand seen on pumpkin / kaiser · `tool` scene: no clip yet · genrate since 12-25: 35 gens for 32 shots (1.09). `survey`: top = PC set (8 products in 2 weeks), smartwatch.
 **NOT LIVE yet:** `samsung-odyssey-g3` was open (rule: no sync over an open job). Sync at the next moment with 0 open jobs; re-pull live edits first.
-**Question to Fix:** raise `hygiene_hard_message_limit` 400 → higher (gateway restart, 0 open jobs; the 0.8 token threshold still protects).
+**Compression limit** · Fix «ขยายเพดานย่อความจำได้เลย แล้ว sync ให้ live ด้วย»: `hygiene_hard_message_limit` 400 → **800** in `/opt/data/config.yaml` at 14:41 (backup `config.yaml.bak-20261226-hygiene`).
+No restart: the gateway reads the file again on every turn. 800 and not the 5000 default: 554 messages were already 363k tokens. The token limits stay (85 % = 391k of the 460k context).
+Second port: IU's live edits of 14:22 / 14:25 (gameplay SKILL, short-clip-ffmpeg.md), condensed.
 **Proposed, not built:** doc diet (move dated case stories out of the references), one clip per session.
 **Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own picture` / `voice + subs` refusal, any use of `SAME_PRODUCT=`; status is ~1 s slower while a 🎬 job is open.

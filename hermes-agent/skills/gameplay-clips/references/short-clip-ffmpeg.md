@@ -61,6 +61,16 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
 - **Cover sticker in graphics_layer: `x` is the LEFT edge** (`x + w_est ≤ 640`). A 490×544 crop at h=220 is w≈198, so x=410 keeps it clear of the right rail.
 - **Cover = the poster** (`/opt/data/skills/shopee-clip/references/poster-cover.md`), hero from a footage-only render (no pills, no subs).
 
+## Voice, subs and the box are not optional on a short clip
+- hyrule-aoc-dx (12-26, 7.4 s) went out as trailer music under one plain text box, with the box of the previous clip's game. `clipjob.py todo <job>` names what is missing;
+  `deliver` refuses it: no `vo*` audio, no Thai `.ass`, a picture of another job, no case card on the poster. An all-music trailer gives the voice room, it does not replace it.
+- `drawtext` with a font path that does not exist falls back to a plain font without an error: copy the clip fonts to `fonts/` first (build_v5 does it for you) or use an absolute path.
+
+## Audio of joined windows (ffmpeg)
+- Join the window audio with the **concat demuxer** (`printf "file 'a1.wav'\nfile 'a2.wav'\n" > alist.txt` then `ffmpeg -f concat -safe 0 -i alist.txt -c:a aac`). The `concat:a1.wav|a2.wav` protocol silently reads only the first file: a 7.4 s clip came out with 1.6 s of audio, and `deliver` refused it.
+- Cut each audio window with the same `-ss/-t` as its video window, then compare `ffprobe` durations of the video and audio streams before any overlay. Use `-t <video duration>` on the final encode so both streams match.
+- When overlaying a 1:1 window on a blurred bg, keep the same y as the window band in look-v5 (y 190 for a 720 window), not an older 280 value, so pills and subs stay clear.
+
 ## Motion and text checks that do not rely on vision alone
 - `ImageChops.difference` mean across 3 frames 0.5 s apart: a moving camera gives roughly 0.5–90;
   near-zero means a static title/logo frame. Vision called static frames "gameplay", so use this
