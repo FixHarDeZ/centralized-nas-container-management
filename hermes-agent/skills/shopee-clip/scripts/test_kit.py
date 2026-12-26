@@ -18,6 +18,11 @@ KIRBY = {"image_stickers": [{"image": "cover_crop.jpg", "cut": "rect", "x": 540,
          "avoid": [{"name": "footage", "rect": [0, 190, 720, 910]}]}
 
 
+@pytest.fixture(autouse=True)
+def real_voice(monkeypatch):
+    monkeypatch.setattr(cj, "voice_problems", tc.REAL_VOICE)
+
+
 @pytest.fixture
 def says(monkeypatch):
     """Fix's words on the job, [(epoch, text)]."""
@@ -30,9 +35,15 @@ def game(tmp_path, **kw):
     return {**cj.new_job("kirby-switch2", "gameplay", "KIRBY", "https://s.shopee.co.th/x"), "workdir": str(tmp_path), **kw}
 
 
+def voiced(wd):
+    (wd / "vo.mp3").write_bytes(b"x" * 9000)
+    (wd / "subs.ass").write_text("Dialogue: 0,0:00:01.00,0:00:02.00,S,,0,0,0,,{\\an2}ปีนได้ ปักดาบได้\n", encoding="utf-8")
+
+
 # ---------------------------------------------------------------- the 🎬 sticker
 def test_a_game_clip_without_its_case_is_refused(tmp_path, says):
     j = game(tmp_path)
+    voiced(tmp_path)
     for gfx in ({}, {"headlines": [{"text": "x"}]}, {"image_stickers": [{"image": "c.jpg", "start": 1, "end": 1.6}]}, {"image_stickers": [{"start": 1, "end": 9}]}):
         assert any("game case sticker" in p for p in cj.deliver_problems(j, {"flags": []}, gfx, tc.TAGS)), gfx      # 13:56 went out with no --gfx
     assert cj.deliver_problems(j, {"flags": []}, KIRBY, tc.TAGS) == []                                               # 14:02, after he asked
@@ -72,15 +83,55 @@ def two_games(tmp_path, monkeypatch, says):
     return out
 
 
+@pytest.mark.parametrize("said,ok", [("ไม่ต้องพากย์นะ เอาแค่เพลง", True), ("ไม่เอาซับ", True), ("ทำไมไม่มีเสียงพากย์", False), ("ไม่ต้องมีเสียงพากย์แล้วหรอ", False), ("ทำคลิป shopee gameplay", False)])
+def test_a_clip_without_a_voice_is_refused(tmp_path, says, said, ok):
+    j = game(tmp_path)
+    for f in ("aud_cat.m4a", "a1.wav", "subs.en.vtt", "vid_cat.mp4"):                # hyrule-aoc-dx: the trailer's music, no vo*, no .ass
+        (tmp_path / f).write_bytes(b"x" * 9000)
+    says.append((cj.now(), said))
+    assert (cj.voice_problems(j) == []) is ok
+
+
+def test_either_build_path_counts_as_a_voice(tmp_path, says):
+    j = game(tmp_path)
+    voiced(tmp_path)
+    assert cj.voice_problems(j) == []
+    (tmp_path / "vo.mp3").rename(tmp_path / "vo_0.mp3")                              # short_clip_build.py
+    assert cj.voice_problems(j) == []
+    (tmp_path / "subs.ass").write_text("Dialogue: 0,0:00:01.00,0:00:02.00,S,,0,0,0,,HYRULE WARRIORS\n")
+    assert "no Thai subtitles in" in cj.voice_problems(j)[0]
+    assert cj.voice_problems({**j, "revision": "x"}) == [] and cj.voice_problems({**j, "workdir": str(tmp_path / "gone")}) == []
+
+
+def test_a_game_poster_shows_the_case(tmp_path, says):
+    j = {**game(tmp_path), "product": "Kirby and the World Beyond (Switch 2, game key card)"}
+    spec = {"hero": "hero.jpg", "title": ["Kirby", "x"], "chips": ["Game Key Card"]}
+    (tmp_path / "gfx.json").write_text(json.dumps(KIRBY)); (tmp_path / "cover_spec.json").write_text(json.dumps(spec))
+    assert "game case on the poster" in [k for k, _ in cj.todo_items(j)] and any("shows its case" in p for p in cj.deliver_problems(j, {"flags": []}, KIRBY, tc.TAGS))
+    (tmp_path / "cover_spec.json").write_text(json.dumps({**spec, "circles": [{"image": "cover_crop.jpg", "shape": "card", "label": "x"}]}))
+    assert cj.case_cover_problem(j) is None
+    (tmp_path / "cover_spec.json").write_text(json.dumps(spec))
+    assert cj.case_cover_problem({**j, "product": "Surface Pro 12"}) is None
+
+
+def test_a_fix_on_the_finished_file_keeps_its_sticker(tmp_path, says):
+    j = {**game(tmp_path), "revision": "เสียงเบาไป", "delivery": {"kit": {"image_stickers": 1}}}
+    assert cj.sticker_problems(j, {}) == [] and cj.sticker_problems(j, {"headlines": [{"text": "x"}]}) != []
+    assert cj.sticker_problems({**j, "delivery": {"kit": {}}}, {}) != []
+
+
 def test_the_case_of_another_game_is_refused(two_games, tmp_path):
     kirby, j = two_games
     mine = tmp_path / "hyrule-aoc-dx" / "cover_crop.jpg"
     art(mine, 1, (300, 492))                                                        # Kirby's case, saved again at another size
     assert "job kirby-switch2" in " ".join(cj.deliver_problems(j, {"flags": []}, KIRBY, tc.TAGS))
     (tmp_path / "hyrule-aoc-dx" / "gfx.json").write_text(json.dumps(KIRBY))
-    assert "own sticker picture" in cj.todo_names(j)
+    assert "own picture" in cj.todo_names(j)
     art(mine, 2)
     assert cj.borrowed_problems(j, KIRBY) == []
+    art(tmp_path / "hyrule-aoc-dx" / "box.jpg", 1)
+    (tmp_path / "hyrule-aoc-dx" / "cover_spec.json").write_text(json.dumps({"hero": "h.jpg", "circles": [{"image": "box.jpg", "shape": "card"}]}))
+    assert "box.jpg is the picture of job kirby-switch2" in cj.borrowed_problems(j, KIRBY)[0]      # on the poster counts too
 
 
 def test_the_case_is_known_after_the_workdir_is_gone(two_games, tmp_path):
@@ -121,8 +172,8 @@ def test_flow_clips_do_not_need_the_case_sticker():
 def test_todo_names_what_deliver_would_refuse(tmp_path, says):
     j = game(tmp_path)
     got = cj.cmd_todo(j)
-    assert [m["what"] for m in got["missing"]] == ["product sticker", "poster cover"] and any("--comment" in f for f in got["deliver_needs"])
-    (tmp_path / "gfx.json").write_text(json.dumps(KIRBY)); (tmp_path / "cover.jpg").write_bytes(tc.POSTER)
+    assert [m["what"] for m in got["missing"]] == ["product sticker", "voice + subs", "poster cover"] and any("--comment" in f for f in got["deliver_needs"])
+    (tmp_path / "gfx.json").write_text(json.dumps(KIRBY)); (tmp_path / "cover.jpg").write_bytes(tc.POSTER); voiced(tmp_path)
     assert cj.cmd_todo(j)["missing"] == [] and "deliver` now" in cj.cmd_todo(j)["next"]
     assert "still_missing" not in cj.summary(j)
     os.remove(tmp_path / "gfx.json")

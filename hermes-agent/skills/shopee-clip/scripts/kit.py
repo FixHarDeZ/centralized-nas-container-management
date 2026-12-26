@@ -14,6 +14,11 @@ _THING = r"(?:สติ๊?กเกอร์|sticker|ปก(?:เกม)?|แ�
 # «ไม่ต้องใส่แผ่นเกม», «ไม่เอาสติกเกอร์», «เอาแผ่นเกมออก»; «ทำไมไม่ใส่แผ่นเกม» is the complaint this gate comes from
 NO_STICKER_RE = re.compile(rf"(?:ไม่ต้อง|ไม่เอา|อย่าใส่|อย่า(?:แปะ|มี))\s*(?:ใส่|แปะ|มี|ทำ|เอา)?\s*{_THING}|เอา\s*{_THING}\S{{0,10}}\s*ออก|"
                            rf"{_THING}\s*(?:ไม่ต้อง|ไม่เอา|เอาออก)", re.I)
+# «ไม่ต้องพากย์», «ไม่เอาเสียงพากย์», «ไม่ต้องมีซับ», «เอาแค่เพลง»
+NO_VOICE_RE = re.compile(r"(?:ไม่ต้อง|ไม่เอา|อย่าใส่|อย่ามี)\s*(?:ใส่|มี|ทำ|เอา)?\s*(?:เสียง|พากย์|ซับ|voice|vo\b)|(?:เอา|ใช้)\s*(?:แค่|แต่)\s*(?:เพลง|เสียงเพลง|เสียงเกม)", re.I)
+GAME_RE = re.compile(r"switch|\bps ?[45]\b|xbox|nintendo|playstation|แผ่นเกม", re.I)
+THAI_LINE_RE = re.compile(r"^Dialogue:.*[\u0e01-\u0e59]", re.M)
+VOICE_FILE_RE = re.compile(r"^vo(?:[_.\-\d].*)?\.?(?:wav|mp3|m4a)$", re.I)
 QUESTION_RE = re.compile(r"หรอ|เหรอ|ไหม|มั้ย|ทำไม|\?")
 # he cuts a shot himself: «ตัดช็อต 2 ออก», «เอาช็อตเดียวพอ», «ใช้แค่ช็อต 1»
 CUT_SHOT_RE = re.compile(r"(?:ตัด|ข้าม|ทิ้ง|ไม่ต้อง(?:มี|ทำ|gen|เจน)?|ไม่เอา|ยกเลิก)\s*(?:ช็อต|ช๊อต|shot)|(?:ช็อต|ช๊อต|shot)\s*(?:เดียว|ที่\s*1|1)\s*(?:ก็)?(?:พอ|ได้|ไปเลย)|"
@@ -22,6 +27,27 @@ CUT_SHOT_RE = re.compile(r"(?:ตัด|ข้าม|ทิ้ง|ไม่ต�
 
 def said_no_sticker(texts):
     return next((t for t in texts if NO_STICKER_RE.search(t) and not QUESTION_RE.search(t)), None)
+
+
+def said_no_voice(texts):
+    return next((t for t in texts if NO_VOICE_RE.search(t) and not QUESTION_RE.search(t)), None)
+
+
+def voice_lacks(wd):
+    """What the workdir of a 🎬 clip lacks of its voice: both build paths (build_v5.py, short_clip_build.py) leave vo* audio and an .ass with Thai lines."""
+    voice = subs = False
+    for d, _, fs in os.walk(wd):
+        for f in fs:
+            p = os.path.join(d, f)
+            voice |= bool(VOICE_FILE_RE.match(f)) and os.path.getsize(p) > 4096
+            if f.endswith(".ass") and not subs:
+                with open(p, encoding="utf-8", errors="replace") as fh:
+                    subs = bool(THAI_LINE_RE.search(fh.read()))
+    return [w for w, ok in (("Thai voice-over", voice), ("Thai subtitles", subs)) if not ok]
+
+
+def case_on_cover(spec):
+    return any(isinstance(c, dict) and c.get("shape") == "card" for c in spec.get("circles") or [])
 
 
 def cut_words(texts):
@@ -68,6 +94,10 @@ def picture_print(path):
         for x in range(16):
             bits = bits << 1 | (px[y * 17 + x] > px[y * 17 + x + 1])
     return f"{bits:064x}"
+
+
+def spec_pictures(spec):
+    return [p for p in [spec.get("hero"), *(c.get("image") for c in spec.get("circles") or [] if isinstance(c, dict))] if isinstance(p, str)]
 
 
 def same_picture(a, b):

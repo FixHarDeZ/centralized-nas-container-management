@@ -38,6 +38,8 @@ cj.GATEWAY_PID = os.path.join(cj.WORK, "no-gateway.pid")            # never adop
 cj.has_face = lambda img: True                                  # no test runs OpenCV; face tests override it
 cj.PLATE_TRIAL = False                                          # the plate tests switch it back on
 cj.prod_check = lambda raw, refs, out: {"verdict": "no-match"}  # no test runs OpenCV; prodcheck tests override it
+REAL_VOICE = cj.voice_problems
+cj.voice_problems = lambda j: []                                # a fixture 🎬 job builds no voice; test_kit.py puts the real one back
 os.environ["CLIPJOB_NO_SHAPE"] = "1"                            # uv + OpenCV + model calls; tested in test_shaperead.py
 os.environ["CLIPJOB_NO_PARTS"] = "1"                            # uv + OpenCV + vision per idcheck; tested on its own
 POSTER = b"\xff\xd8\xff\xfe\x00\x40poster-cover v2 spec=/elsewhere|hero=file:ref1.jpg\xff\xdbCOVER"   # what make_poster_cover writes

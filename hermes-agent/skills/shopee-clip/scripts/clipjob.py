@@ -5594,7 +5594,35 @@ def headline_board_problems(j, report, gfx):
 def sticker_problems(j, gfx, footage=False):
     if j.get("mode") != "gameplay" or not (p := kit.sticker_problem(gfx, footage)):
         return []
+    if j.get("revision") and not gfx and ((j.get("delivery") or {}).get("kit") or {}).get("image_stickers"):
+        return []                                            # a fix on the finished file, which carries it already
     return [] if kit.said_no_sticker([t for _, t in job_words(j, job_start(j))]) else [p]
+
+
+def voice_problems(j):
+    """hyrule-aoc-dx 12-26: a 7 s clip built by hand went out as trailer music under one plain text box. IU had written «ขั้นต่อไป … ทำเสียงพากย์»; the voice
+    gates sit in build_v5, which a short clip never runs."""
+    wd = j.get("workdir") or ""
+    if j.get("mode") != "gameplay" or j.get("revision") or not os.path.isdir(wd) or not (lacks := kit.voice_lacks(wd)):
+        return []
+    if kit.said_no_voice([t for _, t in job_words(j, job_start(j))]):
+        return []
+    return [f"no {' and no '.join(lacks)} in {wd}: every 🎬 clip speaks and shows it, a short one too (vo.wav / vo_N.mp3 + subs.ass: "
+            "gameplay-clips/references/short-clip-ffmpeg.md steps 3-5 with templates/short_clip_build.py, or build_v5.py). A trailer that is all music "
+            "means the voice has room, not that it is left out. Only Fix's own words («ไม่ต้องพากย์») leave it out"]
+
+
+def case_cover_problem(j):
+    """Fix 2026-11-08 «gameplay ก็แปะรูปปกเกมให้ด้วย»: every game cover had its case until 12-11, 0 of 8 from 12-16 on."""
+    wd = j.get("workdir") or ""
+    if j.get("mode") != "gameplay" or not kit.GAME_RE.search(j.get("product") or "") or not os.path.exists(os.path.join(wd, "cover_spec.json")):
+        return None
+    if not any(st.get("cut") == "rect" for st in newest_json(wd, "gfx").get("image_stickers") or [] if isinstance(st, dict)):
+        return None                                          # no case picture: a controller, a console
+    if kit.case_on_cover(read_dict(os.path.join(wd, "cover_spec.json"))) or kit.said_no_sticker([t for _, t in job_words(j, job_start(j))]):
+        return None
+    return ('the poster of a game shows its case: add "circles": [{"image": "cover_crop.jpg", "shape": "card", "label": "<2-4 words>"}] to cover_spec.json '
+            "(references/poster-cover.md) and run make_poster_cover.py again")
 
 
 PICTURE_RE = re.compile(r"\.(?:jpe?g|png|webp)$", re.I)
@@ -5622,14 +5650,16 @@ def other_pictures(j):
 
 def borrowed_problems(j, gfx):
     """hyrule-aoc-dx 12-26: `cp work/kirby-switch2/boxart.jpg cover_crop.jpg`, and the Zelda clip went out with Kirby's case («เอาปกเกม kerby มาใส่คลิปเกม hyrule เฉยเลยไอยู»)."""
-    mine = [(os.path.basename(f), h) for f in kit.sticker_files(gfx, j.get("workdir")) if (h := kit.picture_print(f))]
+    wd = j.get("workdir") or ""
+    files = kit.sticker_files(gfx, wd) + [os.path.join(wd, p) for p in kit.spec_pictures(read_dict(os.path.join(wd, "cover_spec.json")))]
+    mine = [(os.path.basename(f), h) for f in dict.fromkeys(files) if (h := kit.picture_print(f))]
     if not mine or j.get("mode") != "gameplay":
         return []
     for name, product, h in other_pictures(j):
         for f, m in mine:
             if kit.same_picture(m, h) and os.environ.get("SAME_PRODUCT") != name:
-                return [f"sticker {f} is the picture of job {name} ({product}), this clip sells {j.get('product')}: take the cover from THIS job's order "
-                        "picture or the game's own box art, read its title with OCR, rerun graphics_layer and look at one frame. "
+                return [f"{f} is the picture of job {name} ({product}), this clip sells {j.get('product')}: take the cover from THIS job's order "
+                        "picture or the game's own box art, read its title with OCR, rerun graphics_layer / make_poster_cover and look at one frame. "
                         f"SAME_PRODUCT={name} only when both jobs sell the very same thing"]
     return []
 
@@ -5654,7 +5684,10 @@ def kit_items(j, report, gfx, footage=False):
     out += [("3D insert", p) for p in insert_problems(j, report)]
     out += [("board headline", p) for p in headline_board_problems(j, report, gfx)]
     out += [("product sticker", p) for p in sticker_problems(j, gfx, footage)]
-    out += [("own sticker picture", p) for p in borrowed_problems(j, gfx)]
+    out += [("own picture", p) for p in borrowed_problems(j, gfx)]
+    out += [("voice + subs", p) for p in voice_problems(j)]
+    if p := case_cover_problem(j):
+        out.append(("game case on the poster", p))
     return out
 
 
@@ -7257,8 +7290,11 @@ def cmd_deliver(j, a):
         notify(drift_text(j, a.identity))
     j["status"] = "delivered"
     j.pop("revision", None)
+    was = (j.get("delivery") or {}).get("kit") or {}
     j["delivery"] = {"at": iso(), "sha256": digest, "file": final, "sent": done, "logged": True, "kit": kit.counts(report, gfx)}
     if j["mode"] == "gameplay":
+        if gfx == {} and was.get("image_stickers"):
+            j["delivery"]["kit"]["image_stickers"] = was["image_stickers"]
         j["delivery"]["sticker_prints"] = sorted({h for f in kit.sticker_files(gfx, j.get("workdir")) if (h := kit.picture_print(f))})
     try:
         j["delivery"]["kept"] = keep_final(label, final, a.cover)

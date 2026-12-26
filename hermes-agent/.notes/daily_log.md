@@ -5603,13 +5603,15 @@ Live edits: 7 files of 12-25/26 pulled and ported (`0e401b53`). 13 jobs since 12
 | rog-xbox-ally-2025-white | 🧑🤖 | ⚠ look = same; subs touch the product |
 | retroid-pocket-duo | 🧑🤖 | ✅ same |
 | pumpkin-inf-xt20-mower | ✋🤖 | ⚠ look = wrong: logo reads "CANVCE", handle loses its switch box at times |
-| gamesir-x3-deadpool | ✋📝 | ❌ sent by MEDIA, no buttons, never closed |
+| gamesir-x3-deadpool | ✋📝 | ❌ sent by MEDIA, no buttons; the job was marked cancelled |
 | kirby-switch2 | 🎬 | ❌ then redone: no case sticker |
-| hyrule-aoc-dx | 🎬 | ❌ then redone: Kirby's case on a Zelda clip |
+| hyrule-aoc-dx | 🎬 | ❌ Kirby's case on a Zelda clip; the redone one has the right game but the Switch 1 box, and **still no voice-over, no subtitles** (trailer music + one plain text box, 7.4 s) |
 
 **Causes** (each one a hole in code, not a missing rule):
 1. kirby: "DEFAULT on every gameplay clip" stood in the doc, IU read it, no gate. «ไม่มีแผ่นเกมให้เห็นเลย»
 2. hyrule, 25 minutes later, IU now sure to add a sticker: `cp work/kirby-switch2/boxart.jpg cover_crop.jpg`. «เอาปกเกม kerby มาใส่คลิปเกม hyrule»
+   Same clip: IU wrote «ขั้นต่อไป … ทำเสียงพากย์», then built it by hand with ffmpeg and delivered without. The voice gates sit in `build_v5`; a short clip never runs it. Fix has not mentioned it.
+   Same clip and kirby: the poster has no game case. Every game cover had one until 12-11, none of 8 since 12-16 (Fix 11-08 «gameplay ก็แปะรูปปกเกมให้ด้วย»): lost without a word.
 3. gamesir: Flow refused shot 2 four times; no command could finish with one shot, so the file went out by MEDIA without buttons. «ลืมทำปุ่ม»
 4. gan-ai: title with 67W + 45W became a question whose default was "no 3D". wd-blue: "SATA" ruled an M.2 drive out.
 5. kirby 74 minutes idle («ค้างป่าว»): the turn gate read a background notice as another subject. gamesir: «Prompt ไม่ผ่าน» 10:03 acted on at 11:35.
@@ -5618,19 +5620,21 @@ pruned mid-clip; 424 gate refusals since 12-20, one reason at a time. **Skill le
 and still skipped. Hence: what every clip carries is computed by code, docs only say how.
 
 **Built** (`ed0bedfe` + this commit):
-- `kit.py` + `clipjob.py todo JOB`: one list (graphics, headline, 3D, sticker, own picture, cover) used by `deliver`, `status`, `note` and the turn gate. `deliver` names every missing flag at once.
+- `kit.py` + `clipjob.py todo JOB`: one list (graphics, headline, 3D, sticker, own picture, voice + subs, game case on the poster, cover) used by `deliver`, `status`, `note` and the turn gate. `deliver` names every missing flag at once.
 - 🎬 without a sticker of 2 s or more = refused; only Fix's words («ไม่ต้องใส่แผ่นเกม») waive it, there is no env switch.
-- **Borrowed picture:** the sticker is compared (256-bit difference hash) with the stickers of other jobs (kept on the job as `sticker_prints`) and the pictures in their workdirs; another title = refused.
+- **Voice + subs (🎬):** the workdir needs `vo*` audio and an `.ass` with Thai lines (both build paths leave them); only Fix's words («ไม่ต้องพากย์») waive it. Not checked on a revision.
+- **Case on the poster:** a game (platform word in the product + a `rect` sticker) needs a `card` slot in cover_spec.json. On the real jobs: hyrule = both missing, kirby = poster only.
+- **Borrowed picture:** the sticker and the poster's pictures are compared (256-bit difference hash) with the stickers of other jobs (kept on the job as `sticker_prints`) and the pictures in their workdirs; another title = refused.
   On the real files: the clip as sent is refused, the corrected one and kirby pass. `SAME_PRODUCT=<job>` when both sell the same thing.
 - `drop-shot JOB K --why`: last shot only, others approved, two Flow refusals or Fix's words; then the normal `deliver` with buttons. Fix is told.
 - Turn gate: background notices, taps and «ค้างป่าว» are about the clip; a refused prompt is IU's move; a finished file handed over by MEDIA → "run deliver".
 - 3D: M.2 SATA = scene `ssd`; the product name settles two wattages. Replay on 190 Flow jobs: exactly the two complaints change.
 - Review skill: `look.py` works on delivered jobs (kept final + order picture), one temp dir per run; `sheets.sh` prefers the revised final.
-Tests: 1784 passed on the Mac.
+Tests: 1792 passed on the Mac.
 
 **Watch items of 12-25:** shoe rule ✅ · repeats: `board` refused twice (12-25 22:45, 23:35), both rewritten · `HEADLINE_OK` once · lost ✅: no case · 🔎 search word sent on every delivery ✅ ·
 big-product shot 2: no third hand seen on pumpkin / kaiser · `tool` scene: no clip yet · genrate since 12-25: 35 gens for 32 shots (1.09). `survey`: top = PC set (8 products in 2 weeks), smartwatch.
 **NOT LIVE yet:** `samsung-odyssey-g3` was open (rule: no sync over an open job). Sync at the next moment with 0 open jobs; re-pull live edits first.
 **Question to Fix:** raise `hygiene_hard_message_limit` 400 → higher (gateway restart, 0 open jobs; the 0.8 token threshold still protects).
 **Proposed, not built:** doc diet (move dated case stories out of the references), one clip per session.
-**Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own sticker picture` refusal; status is ~1 s slower while a 🎬 job is open.
+**Watch next review:** `todo` used before `deliver`; first `drop-shot`; any false `own picture` / `voice + subs` refusal, any use of `SAME_PRODUCT=`; status is ~1 s slower while a 🎬 job is open.
