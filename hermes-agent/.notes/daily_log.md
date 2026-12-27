@@ -5806,3 +5806,26 @@ unproven: Neon empty turn → Hydrogen (none happened), `remode` / `drop-shot` /
 impossible proportion in SHAPE · (10) vision budget per take, not per job.
 **Open for Fix:** foldable case with an ad-card picture = Lite only by title (moft)? · 3D next: คอมประกอบทั้งเครื่อง (8 products) or สมาร์ทวอทช์ (6).
 **LIVE 2026-12-28 00:4x** at `5125557` (docs + 3D rows only): no job open, NAS clone cleaned, container tests 1933 passed / 11 skipped, no restart. Mac: 1730 passed + the known `facecheck` failure (no CascadeClassifier in this cv2). Review marked, scratch deleted.
+
+## 2026-12-28 (2) 🛠 the 10 proposals of the review (Fix: «ทำทุกข้อเสนอได้เลย แล้ว push กับ sync ด้วย»)
+Replayed on 276 jobs, 28 boards, 25 specs, 23 reports and 313 orders; every hit was opened by hand.
+
+| # | gate | where | fires on | override |
+|---|---|---|---|---|
+| 1 | a thing is in the hand OR standing in the set (🧑); no shoe / sole in a hand | `heldrule.py`, `footrule.py`; `board`, `shots` | sofa (board + spec), dr-walker (board + leftover `extra`) and no other | `HELD_OK`, `FOOT_OK` |
+| 2 | the movement he ordered is on a shot line (closed list of 16; what she is to SAY is cut out first) | `orderact.py`, `orderread` → `order.acts`; `board` | 36 of the orders name one, all true; of 28 boards only dr-walker is refused. «ใช้สินค้าให้ดู» = a `warning` (tiger-balm) | `ORDER_ACT_OK` |
+| 3 | `size --unknown` returns the usual size of its kind, kept as `real_size.typical`, apart from `max_cm` | `typicalsize.py`, `scale_gate` | 16 of the unknowns; a shot off it = ⚠️, never a fail; shoes = words for the prompt only | a listed size wins |
+| 4 | `ready --identity match` refused while `look` = `wrong` on that file; the refusal prints the `drift:` argument. With the look as the only reason Fix's review says «รับได้ = ผ่าน», not «แนะนำ gen ใหม่» | `look_match_gate`, `send_review` | 8 shots of 45 looked at | `LOOK_OK` |
+| 5 | a whole sentence both readings of the voice miss = a flag at `deliver` | `lost_lines` | lespecs («สามของแท้ประกันครบ») only, of 23 reports | `--ack` |
+| 6 | «ต่อ» alone approves no board, typed or in a clarify; «ต่อเลย» does | `turngate.bare_go_on`, `board_gate`, `intake_step` | anitech-opa818, re-ps5, touto-door-rack | ask again |
+| 7 | the listing's picture is no cover hero while a raw shot exists | `hero_problem` | beach, carport, sofa, camping, adda (and asrock) | `HERO_OK` |
+| 8 | number pills land on her words; `counting 1-2-3` in one row refused | `countcue.py` | dr-walker | `COUNT_OK` |
+| 9 | 26 px between headline and sub while there is room; «ในตัว» for a piece the title sells with «พร้อม…»; a width measured by another part's length leaves the read outline | `autogfx`, `claimrule.inbuilt_problems`, `shaperead.no_cross` | sofa (y 542 → 572), sofa voice, 3 of 183 outlines (yamaha, beach, carport) | `CLAIM_OK` |
+| 10 | vision budget = 6 + 1 per 🤖 TAKE that came back (was per shot) | `vision_budget` | dr-walker 7 → 10 | – |
+
+**P8 was another bug than the review said.** Digits were already read as words; the ASR letters come WITHOUT tone marks (`หนึง`) and the count was looked for with them (`หนึ่ง`), so no pill had been moved since the feature went in (12-24).
+Measured on dr-walker's own audio: หนึ่ง 2.30 s, สอง 5.12, สาม 7.18; pills now 2.20 / 5.02 / 7.08, shipped at 1.1 / 3.6 / 7.6.
+**Found on the way:** the finger gate knew only `as she says`, so a man's count was refused (adda); he / they now too. A 🤖 take carries `ready_at`, not `file_in`: the first version of 10 changed nothing on the replay.
+**One real case behind each of:** 1 (sofa), 2 (dr-walker), 5 (lespecs), 8, 9 «ในตัว». Not touched: `graphics_layer --check` still passes a sub that touches a headline (the fallback needs it).
+**Tests:** `test_review_1228.py` 74; shopee-clip suite 1805 passed / 22 skipped / 1 failed (`test_facecheck`: this Mac's cv2 has no CascadeClassifier); flow-driver 40; `test_hermes_skills` 8.
+**Unproven:** all ten on IU's next real jobs. **Open for Fix:** next 3D scene (`pcset` or `watch`); a foldable case whose only picture is an ad card = Lite only by its title?

@@ -126,7 +126,8 @@
     the rule, there is no screen.
 - **`shots` reads the board and the voice against the actions (12-24):**
   - Counting fingers while she says หนึ่ง … สอง … สาม: one action per count, each opening with its own seconds (`(6.6-7.5 วิ) … one finger`).
-    The refusal prints the seconds from the VO; copy them. The 1 / 2 / 3 pills move onto the spoken number by themselves. `COUNT_OK=1` = the
+    The refusal prints the seconds from the VO; copy them. The 1 / 2 / 3 pills move onto the spoken number by themselves (they never did before
+    12-28: the count was looked for with its tone marks). `fingers counting 1-2-3` in one row = refused: one row per finger. `COUNT_OK=1` = the
     count is not in the voice.
   - The board's Set / Presenter line says what she wears: `presenter` carries it in English with its colour (`wearing a casual white
     shirt`), or Flow picks the clothes. `OUTFIT_OK=1` only when Fix dropped it. A clip of 2+ shots: EVERY garment
@@ -143,6 +144,16 @@
 - **`deliver` of a Flow clip (12-25, `scripts/claimrule.py`):** a property on the headline or the cover (เงียบ, กันน้ำ, กันกระแทก, ทน, ประกัน …)
   is in the listing title, on the board Fix passed or in the voice. Take the board's own headline words. `CLAIM_OK=1` only when the listing's
   picture or page says it; name where in `--notes`.
+- **`board` reads the order and the product's place (12-28).** Each override only on Fix's word:
+  - `orderact.py`, `ORDER_ACT_OK=1`: a movement he wrote (วิ่ง, เดิน, หมุนตัว, ขัน, ทาปาก, ล้างรถ …) is on a shot line, not only in the voice or the camera
+    word (dr-walker: «ใส่สินค้าวิ่งที่สวน», she stood). «ใช้สินค้าให้ดู» on a board that only holds it up = a `warning`: draw the use.
+  - `heldrule.py`, `HELD_OK=1` (🧑; `shots` too): one thing is in her hand OR standing in the set. Both = Flow draws two (sofa: two pumps). Picked up
+    or put down in an action is fine.
+  - `footrule.py`, `FOOT_OK=1`: no shoe and no sole in a hand; she lifts her foot to show it.
+  - `claimrule.py`, `CLAIM_OK=1`: «ปั๊มในตัว» while the title says «พร้อม…ปั๊ม» = a separate piece: say แถม… / มี…ให้.
+- **«ต่อ» alone approves no board (12-28)**: ask the board's `approval_question` once more. «ต่อเลย», «ผ่าน», «โอเค», a button = the go.
+- **`deliver` flag `«…» is on the board and nobody hears it in the clip` (12-28)**: both readings of the voice miss a whole sentence (lespecs lost its third
+  reason). Listen; really gone = tell Fix which line, then `--ack "<the line>=<his call>"`.
 - **A `🔢 N รอบ · ช็อต K` tap is a count, never a 🔁.** `tries` prints `note` (the shot's state stays) and `next`: do that `next` in the same turn
   (wd-passport-2tb 12-25 waited for a gen nobody asked for).
 - **Who says คะ / ครับ (2026-12-20):** `board` and `shots` refuse ค่ะ / คะ from a man and ครับ from a woman (ergonoz-shaver-2 shipped
@@ -165,6 +176,8 @@
   21:9 for an ultrawide), and a whole size table (`S 33x45 … XL 60x90 cm`, `60-90 cm`) keeps its range, so the gate
   flags only a product drawn outside it. Never pick one row of a range by hand. **A working length (tape / cable /
   rope in metres) is skipped since 12-19; only a length = refused: give the BODY, or `--unknown`. Blade length: leave it out.
+- **`size --unknown` answers with `typical` when the kind has a standard size (12-28, `typicalsize.py`: game case, M.2 2280, mATX board, ATX PSU, DIMM,
+  coin cell, sunglasses, gamepad, shoes).** Use it for the `size` words; a figure on the listing or the box wins. A shot off it is ⚠️, never a fail.
 - **A `s.shopee.co.th` short link is walled** (verify page, no listing text): one `web_extract` try, then `size --unknown` and
   say so on the board; no retry loop.
 

@@ -16,6 +16,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import orderact  # noqa: E402
 import showrule  # noqa: E402
 
 LINK_RE = re.compile(r"https?://\S*?shopee\S*?(?=ทำคลิป|\s|$)", re.I)
@@ -71,6 +72,8 @@ def read(text):
             break
     if show := showrule.asked(t):
         out["show"] = show
+    if acts := orderact.asked(t):
+        out["acts"] = acts
     return out
 
 

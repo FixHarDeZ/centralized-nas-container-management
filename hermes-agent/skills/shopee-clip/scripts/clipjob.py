@@ -642,6 +642,13 @@ def board_gate(old, mode):
         raise Refused(f"Fix's message since the board ({txt[:60]!r} at {iso(ts)[11:16]}) is {not_an_answer(txt)}, "
                       "not an answer to it (scotchbrite-mop 2026-11-29: 'ยังทำอยู่เนอะ' was taken as approval). Answer "
                       "him in one line and ask the board again; zero spend meanwhile")
+    judged = [(ts, txt) for ts, txt in answers if not turngate.bare_go_on(txt)]
+    if not judged:
+        ts, txt = answers[-1]
+        raise Refused(f"Fix's {txt.removeprefix('clarify: ')!r} at {iso(ts)[11:16]} says the work goes on, not that this board is right (three boards of "
+                      "12-26..27 were taken as passed by it). Ask the board's question once more as one `clarify`, its `approval_question` as printed: "
+                      "«ผ่าน …» on a button, or his words ผ่าน / โอเค / ลุย / ต่อเลย, is the go. Zero spend meanwhile")
+    answers = judged
     ts, txt = answers[-1]
     if to := remode_hint(old, txt, (old or {}).get("mode") or mode):
         raise Refused(f"Fix's last answer to the board was {txt.removeprefix('clarify: ')!r}, no go for this one{to}")
@@ -974,11 +981,12 @@ def vision_calls(a, b, db=None, urls=False, skip=None):
 
 
 def vision_budget(j):
-    """Router 'Vision budget per job': intake 1 + photo gate 2 + post sheet 1 + cover 2 = 6, + 1 per 🤖 shot;
-    🎬 = 6 + footage windows sheet + one stage sheet = 8."""
+    """Router 'Vision budget per job': intake 1 + photo gate 2 + post sheet 1 + cover 2 = 6, + 1 per 🤖 take that came back (a second take
+    has its own identity sheet to read: dr-walker 12-27 was at 8/7 in its third round); 🎬 = 6 + footage windows sheet + one stage sheet = 8."""
     if j["mode"] == "gameplay":
         return 8
-    return (6 + sum(1 for sh in j["shots"] if any(at.get("via") == "auto" for at in sh["attempts"]))
+    takes = [[at for at in sh["attempts"] if at.get("via") == "auto"] for sh in j["shots"]]
+    return (6 + sum(max(1, sum(1 for at in t if at.get("ready_at") or at.get("file_in"))) for t in takes if t)
             + len(j.get("parts_flagged") or []))          # each flagged take orders one more read (parts.ask_vision)
 
 
@@ -3962,8 +3970,10 @@ def set_real_size(j, text, unknown=None):
                           "words from the title>\" — a screen's diagonal, a range (6-12 นิ้ว) and an option list (12/13/14/15 นิ้ว) are "
                           "all read right. SIZE_OK=1 only when that figure is not the product's own size (a charger's display, "
                           "a cable's length, a capacity)")
-        j["real_size"] = {"unknown": unknown.strip(), "max_cm": None}
-        log(j, f"real size unknown: {unknown.strip()}")
+        import typicalsize
+        usual = typicalsize.of(f"{title} {order_title(j)}")
+        j["real_size"] = {"unknown": unknown.strip(), "max_cm": None, **({"typical": usual} if usual else {})}
+        log(j, f"real size unknown: {unknown.strip()}" + (f" (typical {usual['kind']}: {usual['text']})" if usual else ""))
         return j["real_size"]
     said, text = text, body_text(text, j.get("product") or "")
     cm = parse_size(text)
@@ -4919,6 +4929,15 @@ def words_board_check(j):
     probs = boardread.unread(text, j["mode"])
     if j["mode"] == "presenter" and not os.environ.get(footrule.OVERRIDE):
         probs += footrule.board_problems(text, j.get("product"))
+    import claimrule
+    import heldrule
+    import orderact
+    if j["mode"] == "presenter" and not os.environ.get(heldrule.OVERRIDE):
+        probs += heldrule.board_problems(text)
+    if not os.environ.get(orderact.OVERRIDE):
+        probs += orderact.problems((j.get("order") or {}).get("acts"), text)
+    if not os.environ.get(claimrule.OVERRIDE):
+        probs += claimrule.inbuilt_problems(f"{order_title(j)} {j.get('product') or ''}", [*boardread.voice(text), *boardread.drawn(text)])
     if not os.environ.get(repeatrule.OVERRIDE):
         probs += repeatrule.problems(text, recent_boards(j, repeatrule.WINDOW))
     if probs:
@@ -5974,6 +5993,24 @@ def cmd_todo(j):
             "next": "make what is missing, then `clipjob.py deliver`: it checks this same list" if items else "nothing is missing: `clipjob.py deliver` now"}
 
 
+LOST_MIN = 6             # letters: «หนึ่ง», «และ» go missing in a reading, not in her voice
+
+
+def lost_lines(j, report):
+    """lespecs-duskfall 2026-12-27: Flow dropped «สามของแท้ประกันครบ», the third reason of a clip that promises three; both readings of the voice missed
+    it, the sub was left out in silence and a note in report.json was all. -> flags (Fix decides, --ack)."""
+    if j.get("mode") not in FLOW_MODES:
+        return []
+    out = []
+    for k, sc in enumerate(report.get("scenes") or [], 1):
+        for p in sc.get("phrases") or [] if isinstance(sc, dict) else []:
+            text = str(p.get("text") or "").strip()
+            if p.get("status") == "SKIPPED" and p.get("free") == "SKIPPED" and len(re.findall(r"[^\W\d_]", text)) >= LOST_MIN:
+                out.append(f"scene{k}: «{text}» is on the board and nobody hears it in the clip (both readings of the voice miss it): the sentence is lost. "
+                           "Listen to that second; really gone: tell Fix which line is missing and ask, ส่งแบบนี้ or a new gen")
+    return out
+
+
 def deliver_problems(j, report, gfx, tags, acks=(), footage=False):
     probs = []
     if j["status"] != "open":
@@ -5987,7 +6024,7 @@ def deliver_problems(j, report, gfx, tags, acks=(), footage=False):
             probs.append("shot(s) " + ", ".join(stale) + " start on a frame that was regenerated — Fix has not "
                          "chosen keep/regen for them yet")
     probs += [p for _, p in kit_items(j, report, gfx, footage)]
-    flags = open_flags(report.get("flags") or [], acks)
+    flags = open_flags([*(report.get("flags") or []), *lost_lines(j, report)], acks)
     if flags:
         probs.append(f"report has {len(flags)} FLAG(s) Fix has not decided on (tell him, then --ack '<flag>=<his call>'): "
                      + " | ".join(flags)[:600])
@@ -6436,8 +6473,8 @@ def cmd_idcheck(j, k, raw):
                 "(cm-atmos2-pro-gold 12-20), so its MATCH does not settle this: the same big part differs in these two texts = "
                 "--identity drift:<part>. Fix sees the ⚠️ line either way")
     if look.get("verdict") == "wrong":
-        nxt += (f" — LOOK CHECK (Opus): {'; '.join(look['differences'])}. A note for Fix, `ready` puts it under the shot. By itself it is no "
-                "reason for drift or another gen")
+        nxt += (f" — LOOK CHECK (Opus): {'; '.join(look['differences'])}. `ready --identity match` is refused on this file: pass it as "
+                f"{look_drift(look)}. That is a line for Fix, who decides; by itself it is no reason for another gen")
     if over := hands_gate(count):
         nxt += (f" — HAND COUNT (Opus): {over['note']}. Look at those seconds yourself; you see it too = --frame flag:limbs:<seconds>. `ready` tells "
                 "Fix either way: never say the shot passed everything")
@@ -6517,6 +6554,8 @@ def cmd_shots(j, spec_path):
         probs += recipe.walk_problems(_read(os.path.join(j["workdir"], "board.txt")), spec)
         probs += sprayrule.spec_problems(spec, j.get("product")) if can else []
         probs += [] if os.environ.get(footrule.OVERRIDE) else footrule.spec_problems(spec, j.get("product"))
+        import heldrule
+        probs += [] if os.environ.get(heldrule.OVERRIDE) else heldrule.spec_problems(spec)
     probs += toolshape.problems(spec, j.get("product"), card)
     probs += shotbuild.outline_problems(spec, j.get("product"), shape) + shotbuild.part_problems(written, j.get("product"), shape)
     import proportion
@@ -6849,7 +6888,10 @@ def send_review(j, k):
         lines += ["", "❌ จำนวนชิ้น/ช่องไม่ตรงสินค้าจริง — แก้ใน post ไม่ได้ ไอยูแนะนำ 🔁 gen ใหม่"]
     if gates.get("hands"):
         lines += ["", "⚠️ คลิปนี้เห็นมือเกิน ดูวินาทีข้างบนก่อนกดผ่านนะคะ"]
-    lines += ["", ("ผ่านข้ออื่นครบ" if gates.get("hands") else "ผ่านทุกข้อ") if gates_passed(gates) else "⚠️ มีข้อไม่ผ่าน ไอยูแนะนำ gen ใหม่",
+    failed = [n for n, g in gates.items() if g.get("ok") is not True]
+    seen_only = failed == ["identity"] and (gates.get("look") or {}).get("warn") and not count
+    lines += ["", "⚠️ สินค้าต่างจากรูปตามข้อบน ข้ออื่นผ่านครบ ฟิกดูแล้วเลือกได้เลย รับได้ = ผ่าน" if seen_only else
+              ("ผ่านข้ออื่นครบ" if gates.get("hands") else "ผ่านทุกข้อ") if gates_passed(gates) else "⚠️ มีข้อไม่ผ่าน ไอยูแนะนำ gen ใหม่",
               "ผ่าน = ล็อกช็อตนี้ · gen ใหม่ = " + ("เสียเครดิต" if j["production"] == "auto" else "ฟิกทำใน Flow ใหม่")]
     if s.get("chain_stale"):
         lines += ["", f"⚠️ ช็อตนี้เริ่มจากเฟรมท้ายของช็อต {k - 1} ชุดเดิม (ช็อต {k - 1} กำลัง gen ใหม่) รอยต่ออาจไม่ต่อเนื่อง"]
@@ -6902,6 +6944,7 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
                           "vision-read it against the reference (aukey-pby92 2026-11-18: the powerbank morphed inside "
                           "the shot and the review went to Fix as a pass), then ready … --identity match|drift:<what>")
         identity = parse_identity(identity_arg)
+    look_match_gate(j, k, identity)
     pixel = pixel_gate(j, k, identity, pixel_ok)
     parts = parts_gate(j, k, identity, parts_ok)
     gates, file = auto_gates(j, k, raw)
@@ -6986,6 +7029,26 @@ def look_note(lk):
     if lk["verdict"] == "minor":
         return {"ok": True, "info": True, "note": f"ต่างเล็กน้อย: {d[0]}"}
     return {"ok": True, "warn": True, "note": "เทียบรูปร้านแล้วสินค้าอาจไม่ตรง: " + " / ".join(d[:2])}
+
+
+def look_drift(lk):
+    """The --identity argument that tells Fix what the look saw."""
+    said = " / ".join((lk or {}).get("differences") or [])[:220].replace('"', "'").strip()
+    return f'--identity "drift:{said or "<what differs>"}"'
+
+
+LOOK_OVERRIDE = "LOOK_OK"
+
+
+def look_match_gate(j, k, identity):
+    """Nine shots of 12-26..27 went to Fix as `identity match` while the look on the same file said another product (moon-camp-chair, rolling-cart,
+    re-ps5 …). It is stricter than he is, so it never stops a shot: he reads what differs and says."""
+    lk = (shot(j, k).get("idcheck") or {}).get("look") or {}
+    if not identity or not identity["ok"] or lk.get("verdict") != "wrong" or os.environ.get(LOOK_OVERRIDE):
+        return
+    raise Refused(f"shot {k}: --identity match, and the look on this very file says the product is wrong: {'; '.join(lk.get('differences') or [])}. Fix has to "
+                  f"read that before his ✅, so send it with {look_drift(lk)} (reword it when you see it better on the sheet). {LOOK_OVERRIDE}=1 only when "
+                  "the reference shows another colour / option than he ordered and the shot shows the ordered one")
 
 
 def look_gate(j, k):
@@ -7130,8 +7193,10 @@ def scale_gate(j, raw, fix_review=False, k=None):
         return None                            # (4 of 4 rc-8 clips on 12-23 were warned, x1.50-2.65)
     cmd = [*SCALE_CMD, raw, "--ref", j["refs"][0], *(["--no-jump"] if fast else [])]
     real = (j.get("real_size") or {}).get("max_cm")
-    if real:
-        cmd += ["--real-cm", str(real)]
+    usual = None if real else (j.get("real_size") or {}).get("typical")
+    usual = usual if usual and usual.get("face") else None
+    if real or usual:
+        cmd += ["--real-cm", str(real or usual["cm"])]
         if (j.get("real_size") or {}).get("min_cm"):
             cmd += ["--min-cm", str(j["real_size"]["min_cm"])]
     try:
@@ -7144,6 +7209,9 @@ def scale_gate(j, raw, fix_review=False, k=None):
     if toolshape.is_soft(j.get("product")):      # a duvet held folded is not its listing size (ergolab-duvet 12-20)
         return {"ok": True, "info": True, "note": "สินค้าเป็นผ้า วัดขนาดได้ไม่แม่น: " + v["note"], "est_cm": v.get("est_cm")}
     size_wrong = v.get("ratio") is not None and "เท่า" in (v.get("note") or "")
+    if usual and size_wrong:                  # the kind's usual size, not his listing's: a word to Fix, never a failed shot
+        return {"ok": True, "warn": True, "note": f"{v['note']} (เทียบขนาดทั่วไปของ{usual['kind']} {usual['text']} ร้านไม่ได้บอกขนาด)",
+                "est_cm": v.get("est_cm"), "typical": True}
     if fix_review or not size_wrong:          # a jump alone / 📝 = a warning (the fix may be free: a crop in post)
         return {"ok": True, "warn": True, "note": v["note"], "est_cm": v.get("est_cm"), "jump": v.get("jump")}
     return {"ok": False, "note": v["note"], "est_cm": v.get("est_cm"), "ratio": v.get("ratio")}
@@ -7425,14 +7493,20 @@ def hero_problem(j, path, hero):
     so the poster carried half a subtitle and a pill under its own headline. `hero` = what the poster's mark says."""
     raws = {os.path.realpath(f) for s in j.get("shots") or []
             for f in [s.get("file"), *(at.get("file_in") for at in s.get("attempts") or [])] if f}
-    if LISTING_PIC_RE.match(hero) or os.path.realpath(hero) in raws:
-        return None
     files = [f for f in (shot_file(s) for s in j.get("shots") or []) if f]
+    listing = LISTING_PIC_RE.match(hero)
+    if os.path.realpath(hero) in raws or listing and (os.environ.get("HERO_OK") or not any(os.path.exists(f) for f in files)):
+        return None
+    if listing:
+        shot_ = next(f for f in files if os.path.exists(f))
+        return (f"{path}: the hero is the listing's picture ({hero[5:]}) and the clip has its own shots: five covers of 12-27 were the shop's ad with our title "
+                f"on it. Take the frame where the product is biggest: `uv run --with numpy --with pillow python {HERE}/hero_pick.py {shot_} --times <3 "
+                f"moments> --out {j['workdir']}/hero.jpg`, hero.jpg in cover_spec.json, make_poster_cover.py again. The listing's picture may stand in "
+                "`circles`. HERO_OK=1 only when no raw frame shows the whole product clean (say so in --notes)")
     return (f"{path}: the hero is {'of unknown origin (' + hero[5:] + ')' if hero.startswith('file:') else hero or 'unmarked'}, "
             "not a raw shot: a frame of the finished clip carries its subtitle and pills. Take it with `uv run --with numpy "
             f"--with pillow python {HERE}/hero_pick.py {files[0] if files else '<raw shot>'} --times <3 moments> --out "
-            f"{j['workdir']}/hero.jpg` (crop with `hero_box` in the spec), or use a listing photo under its "
-            "own name (ref*/img*); then run make_poster_cover.py again")
+            f"{j['workdir']}/hero.jpg` (crop with `hero_box` in the spec); then run make_poster_cover.py again")
 
 
 def cmd_deliver(j, a):
@@ -7995,6 +8069,9 @@ def main(argv=None):
                     res["approval_question"] = approval_question(j, a.model or (j.get("order") or {}).get("model"),
                                                                  res.get("model_advice"))
                     photo_board_check(j, res); save(j)
+                    import orderact
+                    if said := orderact.notes((j.get("order") or {}).get("acts"), _read(os.path.join(j["workdir"], "board.txt"))):
+                        res["warning"] = "; ".join(x for x in (res.get("warning"), *said) if x)
                 return out({**res, "next": "stamp it first: clipjob.py board <job> --hook-id <id> with these same flags "
                               + ("(--recipe included) " if j["mode"] in HANDS_MODES else "")
                               + 
@@ -8167,8 +8244,10 @@ def main(argv=None):
         if a.cmd == "size":
             j = load(a.job); need_open(j)
             rs = set_real_size(j, a.text, a.unknown); save(j)
+            usual = rs.get("typical")
             return out({"job": a.job, "real_size": rs,
-                        "next": "shots.json `size` = this size in WORDS against the hand / body (palm-sized, as long "
+                        "next": (f"the listing gives none, so the usual size of its kind counts: {usual['kind']} ≈ {usual['text']} (a size on the listing "
+                                 f"or the box wins: clipjob.py size {a.job} \"<it>\"). " if usual else "") + "shots.json `size` = this size in WORDS against the hand / body (palm-sized, as long "
                                 "as her forearm), no digits (templates/clip-prompt.md → Real size)"})
         if a.cmd == "tries":
             if a.tap:

@@ -53,6 +53,31 @@ def claim_problems(texts, sources):
               f"(msi 12-25: «เงียบ»). {OVERRIDE}=1 only when the listing's picture or page says it: name where in --notes"]
 
 
+
+# niuyean-inflatable-sofa 2026-12-27: «…พร้อมที่วางเท้าและปั๊มลมไฟฟ้า» was sold as «ปั๊มไฟฟ้าในตัว». Only things that come loose in the box:
+# «พร้อมไฟ», «พร้อมจอ», «พร้อมขาตั้ง», «พร้อมแบต 4000mAh» are often built in
+LOOSE = (("ปั๊ม", r"ปั๊ม"), ("รีโมท", r"รีโมท|รีโมต"), ("สายชาร์จ", r"สายชาร์จ"), ("หัวชาร์จ", r"หัวชาร์จ|อะแดปเตอร์"), ("กระเป๋า / ถุง", r"กระเป๋า|ถุงเก็บ"),
+         ("หมอน", r"หมอน"), ("แบต", r"แบต[^\s]{0,8}\s*\d+\s*ก้อน"))
+SAID = {"แบต": r"แบต"}
+WITH_RE = r"(?:พร้อม|แถม|ฟรี|\+)"
+INSIDE_RE = re.compile(r"ในตัว|built\s*-?\s*in|บิ[ลว]ท์?\s*อิน|integrated", re.I)
+
+
+def inbuilt_problems(title, texts):
+    """A separate accessory called part of the product, on the voice or in big letters. -> [reason]"""
+    t = flat(title)
+    if INSIDE_RE.search(t):
+        return []
+    out = []
+    for name, rx in LOOSE:
+        if not re.search(WITH_RE + r"[^+/|,()]{0,40}?(?:" + rx + ")", t):
+            continue
+        said = re.compile(rf"(?:{SAID.get(name, rx)})[^\s,]{{0,14}}\s*ในตัว(?!เดียว|เอง)")
+        out += [f"«{m.group(0)}»" for x in texts if (m := said.search(flat(x)))][:1]
+    return [f"{', '.join(out)}: the listing sells it as a separate piece («{t[:80]}»), so it is not ในตัว (niuyean sofa 12-27). Say แถม… / มี…ให้. "
+            f"{OVERRIDE}=1 only when the listing's page says it is built in"] if out else []
+
+
 def placed_why(text, start, end, dur=None):
     """-> why nobody can read this headline, or ''."""
     if os.environ.get(TIME_OVERRIDE):

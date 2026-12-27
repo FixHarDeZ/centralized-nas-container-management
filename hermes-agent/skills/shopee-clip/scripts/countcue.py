@@ -19,25 +19,29 @@ NAME = {n: w for w, n in EN.items() if w.isalpha()}                      # words
 ORDINAL = {1: "first", 2: "second", 3: "third", 4: "fourth", 5: "fifth"}
 FINGER_RE = re.compile(r"\b(one|two|three|four|five|[1-5])\s+(?:\w+\s+)?fingers?\b", re.I)
 BEAT_RE = re.compile(r"\(\s*(\d+(?:\.\d+)?)\s*[-\u2013]\s*(\d+(?:\.\d+)?)")
-CUE_RE = re.compile(r"\bas she (?:says|names|reaches|counts)\b", re.I)
+# the ASR letters come without tone marks (post_presenter.norm): หนึ่ง is heard as หนึง. From 12-24 to 12-28 no pill was ever moved
+TONES = re.compile("[\u0e48-\u0e4b]")
+# every finger in one action: dr-walker 2026-12-27 `right = raised, fingers counting 1-2-3`
+RUN_RE = re.compile(r"\b(?:count\w*|fingers?)\b[^.;]{0,24}?\b(?:1\s*(?:[-\u2013,/]|to|and)+\s*2|1\s*(?:-|\u2013|to)\s*[345]|one\s*(?:[-\u2013,/]|to|and)+\s*(?:two|three))\b", re.I)
+CUE_RE = re.compile(r"\bas (?:she|he|they) (?:say|says|names|reaches|counts)\b", re.I)
 PILL_RE = re.compile(r"^\s*([1-5])\b(?!\s*[\d.,%])")
 TAIL = 0.4              # s of a shot after the last word
 SLACK = 1.0             # s a beat may start off the estimate
 LEAD, HOLD, GAP, MIN_LEN = 0.1, 0.9, 0.05, 0.8          # MIN_LEN = post_presenter drops a shorter pill
 
 
-def chain(text):
+def chain(text, words=WORDS):
     """Char offsets [(start, end)] of หนึ่ง, สอง, สาม … counted in order, the tightest run of them (สองร้อยล้าน before หนึ่ง is not the
     count), [] when the line does not count to two."""
     best = []
-    for first in (m.start() for m in re.finditer(WORDS[1], text)):
-        run, at = [(first, first + len(WORDS[1]))], first + len(WORDS[1])
-        for n in range(2, len(WORDS) + 1):
-            i = text.find(WORDS[n], at)
+    for first in (m.start() for m in re.finditer(words[1], text)):
+        run, at = [(first, first + len(words[1]))], first + len(words[1])
+        for n in range(2, len(words) + 1):
+            i = text.find(words[n], at)
             if i < 0:
                 break
-            run.append((i, i + len(WORDS[n])))
-            at = i + len(WORDS[n])
+            run.append((i, i + len(words[n])))
+            at = i + len(words[n])
         if len(run) > 1 and (not best or len(run) > len(best) or len(run) == len(best) and run[-1][0] - run[0][0] < best[-1][0] - best[0][0]):
             best = run
     return best
@@ -56,6 +60,12 @@ def spec_problems(spec, seconds):
     for k, (s, sec) in enumerate(zip(spec.get("shots") or [], seconds), 1):
         at = spoken_at(str(s.get("vo") or ""), float(sec or 0)) if sec else []
         acts = [str(a) for a in s.get("actions") or []]
+        if run := next((m.group(0) for x in [*acts, *map(str, s.get("hands") or [])] if (m := RUN_RE.search(x))), None):
+            each = " · ".join(f"… {NAME[n]} finger{'s' * (n > 1)}, as she says the {ORDINAL[n]} reason" + (f" (≈{at[n - 1]} s)" if len(at) >= n else "")
+                              for n in range(1, max(2, min(len(at), 5)) + 1))
+            out.append(f"shot {k}: «{run}» puts the whole count in one action: Flow shows one hand sign and stops there (dr-walker 12-27). One action, and one "
+                       f"`hands` row, per count: {each}. {OVERRIDE}=1 only when Fix wants other timing")
+            continue
         counts = [sorted({EN[m.lower()] for m in FINGER_RE.findall(a)}) for a in acts]
         if len(at) < 2 or len({n for c in counts for n in c}) < 2:
             continue
@@ -77,9 +87,12 @@ def spec_problems(spec, seconds):
     return out
 
 
-def count_times(chars):
-    """chars = [(normalised letter, t0, t1)] of the ASR -> [(t0, t1)] per count, [] when it did not hear her count."""
-    return [(chars[a][1], chars[b - 1][2]) for a, b in chain("".join(c for c, _, _ in chars))]
+def count_times(chars, upto=len(WORDS)):
+    """chars = [(normalised letter, t0, t1)] of the ASR -> [(t0, t1)] per count, [] when it did not hear her count. upto = the highest number that has
+    a pill: without its tone mark สี่ is สี, a word of most lines."""
+    words = {n: TONES.sub("", w) for n, w in WORDS.items() if n <= max(2, upto)}
+    chars = [c for c in chars if not TONES.match(c[0])]
+    return [(chars[a][1], chars[b - 1][2]) for a, b in chain("".join(c for c, _, _ in chars), words)]
 
 
 def snap(pills, chars, end):
@@ -92,7 +105,7 @@ def snap(pills, chars, end):
             num.setdefault(int(m.group(1)), i)
     if not {1, 2} <= set(num):
         return pills, []
-    at = count_times(chars)
+    at = count_times(chars, max(num))
     if len(at) < 2:
         return pills, ["number pills kept at the plan's times: the count was not heard in the voice"]
     out, notes = [dict(p) for p in pills], []

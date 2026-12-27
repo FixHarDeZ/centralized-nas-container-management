@@ -23,9 +23,15 @@ HIGH_TH_RE = re.compile(r"(?:ข้าง|แนบ|ใกล้|ระดับ
 WORN_RE = re.compile(r"\b(?:on|onto|into)\s+(?:her|his|both|the)\s+(?:\w+\s+)?(?:foot|feet)\b|\b(?:wear|wears|wearing|worn|slips?|steps?)\b[^.;\n]{0,60}"
                      r"\b(?:shoes?|clogs?|sandals?|sneakers?|slippers?|boots?|heels|pair|foot|feet)\b|\b(?:beside|next to|by|near)\s+(?:her|his)\s+(?:\w+\s+)?(?:foot|feet|ankle)\b", re.I)
 WORN_TH_RE = re.compile(r"(?:สวม|ใส่)[^—\n]{0,25}รองเท้า|รองเท้า[^—\n]{0,40}บนพื้น|(?:ที่|บน|ข้าง|ใกล้|ติด)\s*(?:ปลาย)?(?<!รอง)เท้า(?!แขน)")
+# dr-walker-orange-shoe 2026-12-27: worn on both feet and `left = holds the shoe midsole toward camera`: Flow drew a third shoe in her hand
+SHOE_EN = r"(?:shoes?|sneakers?|sandals?|clogs?|slippers?|loafers?|boots?|heels|soles?|midsoles?|outsoles?)"
+HAND_EN_RE = re.compile(rf"\b(?:holds?|holding|held|lifts?|lifting|raises?|raising|grips?|gripping|brings?|extends?|picks?\s+up|carries)\b"
+                        rf"(?:(?!\b(?:foot|feet|legs?|ankle|knees?|toes?|heel|fingers?|while|and|so|as|camera|phone|hands?\s+free)\b)[^.;,]){{0,40}}?\b{SHOE_EN}\b", re.I)
+HAND_TH_RE = re.compile(r"(?<!ไม่)(?:ถือ|ยื่น|จับ|ยก|หยิบ|ชู|หิ้ว)(?:(?!เท้า(?!แตะ|ผ้า)|ขา|นิ้ว|กล้อง|มือถือ)[^—/·→\n]){0,12}?(?:รองเท้า|พื้นรองเท้า|ส้นรองเท้า)")
 FOOT_SIZE_RE = re.compile(r"\b(?:foot|feet)\b", re.I)
 HOW = ("the pair is on her feet from the first frame (she sits on a bench or stands, her whole body and the floor in frame, the camera low), or one shoe "
-       "stands on the floor / bench right beside her foot and her hand points at it")
+       "stands on the floor / bench right beside her foot and her hand points at it. The sole is shown by her foot (she lifts one foot toward the camera), no hand "
+       "on the shoe")
 
 
 # the style card of every 🧑 shot closes on the product held up to the camera
@@ -41,6 +47,11 @@ def _high(text):
     return next((m.group(0) for m in HIGH_EN_RE.finditer(text) if not NOT_RE.search(text[:m.start()])), "")
 
 
+def _in_hand(text):
+    return next((m for m in HAND_EN_RE.finditer(text) if not NOT_RE.search(text[:m.start()]) and not re.search(r"\b(?:no|never|not)\b", m.group(0), re.I)), None) \
+        or HAND_TH_RE.search(text)
+
+
 def spec_problems(spec, title):
     if not is_shoe(title):
         return []
@@ -51,6 +62,8 @@ def spec_problems(spec, title):
     out = [f"{where} holds the shoe up («{h}»)" for where, x in rows if (h := _high(str(x or "")))][:4]
     out += [f"shot {k} never says the shoe is on or beside her foot" for k, s in enumerate(shots, 1)
             if not any(WORN_RE.search(str(a)) for a in s.get("actions") or [])]
+    held = [(where, m.group(0)) for where, x in rows if where.startswith("shot ") for m in [_in_hand(str(x or ""))] if m]
+    out += [f"{where} puts it in a hand («{h}»)" for where, h in held][:3]
     if spec.get("size") and not FOOT_SIZE_RE.search(str(spec["size"])):
         out.append("`size` does not measure it against her foot (`as long as her foot, the sole as thick as two fingers`)")
     return [_why(out)] if out else []
@@ -62,6 +75,8 @@ def board_problems(text, title):
     scenes = [re.split(r"—\s*(?:พากย์|กราฟิก)", ln, maxsplit=1)[0] + " " + " ".join(re.findall(r"มือ\s*:[^—\n]*", ln)) for ln in boardread.shots(text)]
     out = [f"shot {k} holds the shoe up («{m.group(0)}»)" for k, s in enumerate(scenes, 1) if (m := HIGH_TH_RE.search(s))]
     out += [f"shot {k} does not say the shoe is worn or stands beside her foot" for k, s in enumerate(scenes, 1) if not WORN_TH_RE.search(s)]
+    fields = [" / ".join(re.findall(r"มือ\s*:([^·—\n]*)", ln)) for ln in boardread.shots(text)]
+    out += [f"shot {k} มือ: puts the shoe in a hand («{m.group(0)}»)" for k, f in enumerate(fields, 1) if (m := HAND_TH_RE.search(f))]
     return [_why(out)] if out else []
 
 

@@ -31,8 +31,9 @@ Standing depth for SKILL.md step 10 (per-shot review). Step 10 owns WHAT to samp
   difference on Fix's review as ⚠️ either way. Silence is not a proof: it misses a product that is only thinner or flatter (yoobao 12-20).
 - **Look check (2026-12-24): `idcheck` also shows the id sheet to Claude Opus 5.6** (`gameplay-clips/scripts/opusread.py`, Fix's Claude
   subscription, ~5 s) and asks what a buyer would notice after opening the parcel. `ready` puts it under the shot as `look`: ⚠️ with two
-  differences (`wrong`), ℹ️ with one (`minor`). It is a note for Fix's ✅ / 🔁. By itself it is no reason for `drift`, for another gen or
-  for a question to him: he took many such shots as they were. `look: {"error"}` (quota, timeout) = go on without it, never retry by hand.
+  differences (`wrong`), ℹ️ with one (`minor`). **`wrong` = `ready --identity match` is refused on that file since 12-28** (nine shots of 12-26..27 went
+  out as a match over it): send it as `drift:<what differs>`, the refusal prints the argument. Fix reads the line and decides, he took many such
+  shots as they were: no other gen and no question of your own. `LOOK_OK=1` only when the reference shows another colour / option than he ordered. `look: {"error"}` (quota, timeout) = go on without it, never retry by hand.
 - **Hand count (2026-12-25, Fix «เหมือนมีมือมาเกิน 2 รอบละ»): `idcheck` also has Opus count the hands in one frame per 0.5 s** (✋ / 🧑, no child;
   ~10 s, 📝 files too). More than two = `HAND COUNT` in `next` and ⚠️ `hands` with the seconds on Fix's review. Look at those seconds yourself; you
   see it too = `--frame flag:limbs:<seconds>`. Never tell him the shot passed everything under that line. IU's own read passed three hands

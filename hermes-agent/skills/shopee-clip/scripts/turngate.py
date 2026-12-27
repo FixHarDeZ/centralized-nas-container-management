@@ -56,6 +56,15 @@ REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พั�
 BOARD_GO_RE = re.compile(r"(?<!ไม่)ผ่าน|อนุมัติ|ลุย|เริ่ม|ทำเลย|เอาเลย|โอเค|(?<![a-z])ok(?![a-z])|ได้เลย|จัดไป|📝|🤖|^\W*ต่อ|"
                          r"(?:gen|เจน|กด)\s*เอง|ไอยู.{0,12}(?:gen|เจน|กด|รัน|ทำ)", re.I)
 
+# yes to «ทำต่อไหม», said of any job: anitech-opa818, re-requiem-ps5 and touto-door-rack took it as the go for a board he had not judged.
+# «ต่อเลย» stays a go (his word for it), and so does a tap on a button
+BARE_ON_RE = re.compile(r"^\W*(?:clarify\s*:\s*)?\W*(?:ทำ|ไป)?ต่อ(?:\s*(?:ครับ|คับ|ค่ะ|คะ|นะ|จ้า|จ้ะ|ฮะ|ไป|ๆ))*\W*$", re.I)
+
+
+def bare_go_on(text):
+    """«ต่อ» and nothing else: it says that the work goes on, not that this board is right."""
+    return bool(BARE_ON_RE.match(text or ""))
+
 
 def intake_step(j, said, epoch, open_names=()):
     """(label, order) for a Flow order that has no shots yet, else None. amd-5500gt 2026-12-14 17:54: the turn ended
@@ -77,7 +86,7 @@ def intake_step(j, said, epoch, open_names=()):
     said = [t for ts, t in said if ts > epoch(sent)]
     if not said or REVISE_RE.search(said[0]):
         return None
-    go = next((t for t in said if BOARD_GO_RE.search(t) and not REVISE_RE.search(t)), None)
+    go = next((t for t in said if BOARD_GO_RE.search(t) and not REVISE_RE.search(t) and not bare_go_on(t)), None)
     if not go:
         return ("ฟิกเขียนมาหลังส่งบอร์ด ยังไม่ใช่คำอนุมัติ",
                 f"Fix wrote {said[0][:60]!r} since the board of {job} went out, and that is no go for it. A change to this board = put it on, "

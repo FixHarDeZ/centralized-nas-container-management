@@ -114,8 +114,10 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
 - **Big letters and last words are new on every clip** (`repeatrule.py`, 12-25: «สายแคมป์ต้องมี» on three clips in one day, «…ตัวนี้จบเลย» closing three
   voices). `board` compares the headline and the end of each พากย์ line with the last 10 clips: the same headline, a second `สาย…ต้อง…`, or 9 letters of the
   same close = refused, with the used headlines listed. Name what only this product does (`ขน 300 โลเที่ยวเดียว`). `REPEAT_OK=1` only when Fix wrote the line.
+- **What Fix ordered her to do is on the shot line, and the product is in one place** (12-28): «วิ่งที่สวน» = `วิ่งเหยาะๆ ในสวน`, never standing there; an
+  accessory is in her hand or on the rug, never both.
 - **Shoes in a 🧑 clip are worn, or stand on the floor beside her foot** (`footrule.py`, shu-gummies 12-25, cancelled: «รองเท้าคู่ใหญ่มากเท่าตัวคนเลย»): every
-  shot line says so (`สวมรองเท้าทั้งสองข้าง … ชี้ที่ส้น`), never `ระดับอก` / `ข้างแก้ม`. `FOOT_OK=1` only when Fix asks to see it held up.
+  shot line says so (`สวมรองเท้าทั้งสองข้าง … ชี้ที่ส้น`), never `ระดับอก` / `ข้างแก้ม`, and no hand holds the shoe or its sole (she lifts her foot, 12-28). `FOOT_OK=1` only when Fix asks to see it held up.
 - **Count each shot's พากย์ against the LENGTH gate before the board goes out**: `ก-๙` + Latin/digits inside the
   quotes, ≤11.5 per second on the final shot and ≤12/s elsewhere (`clipjob.py new` prints it as `vo_rate`; `pack`
   refuses past it). The gate fires only after Fix has approved, so a line over it can then be fixed only by

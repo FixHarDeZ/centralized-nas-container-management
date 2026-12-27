@@ -238,6 +238,18 @@ HINGE_RE = re.compile(r"\b(?:hinged|foldable|openable|removable|flip-?(?:up|top)
 IN_ORDER_RE = re.compile(r"\b(?:left to right|right to left|top to bottom|bottom to top|(?:upper|lower|top|bottom) row)\b", re.I)
 
 
+# yamaha-trbx304 2026-12-27: `The body is about twice as wide as the neck is long.` A bass neck is three times as long as the body is wide, and Flow draws
+# the words. A width set against ANOTHER part's length is a guess of the reader; `twice as long as it is wide` is one part and stays
+CROSS_RE = re.compile(r"\bas\s+(?:wide|thick|deep|broad)\s+as\s+(?:the|its|their|each|one|a)\b[^.;]*?\b(?:is|are)\s+(?:long|tall|high)\b|"
+                      r"\bas\s+(?:long|tall|high)\s+as\s+(?:the|its|their|each|one|a)\b[^.;]*?\b(?:is|are)\s+(?:wide|thick|deep|broad)\b", re.I)
+
+
+def no_cross(text):
+    """The outline without a sentence that measures one part's width by another part's length."""
+    keep = [s for s in re.split(r"(?<=[.;])\s+", text) if not CROSS_RE.search(s)]
+    return " ".join(keep) if keep else text
+
+
 def as_seen(text):
     """A part read as closed is not called hinged in the same breath: Flow draws the hinge at work."""
     return HINGE_RE.sub("", text) if SHUT_RE.search(text) and not AJAR_RE.search(text) else text
@@ -245,7 +257,7 @@ def as_seen(text):
 
 def read_ref(img, ask=call):
     got = [pc.parse_json(ask(img, ASK_REF)) or {} for _ in range(READS)]
-    en = [as_seen(t) for g in got if is_outline(t := " ".join(str(g.get("en") or "").split()))]
+    en = [as_seen(t) for g in got if is_outline(t := no_cross(" ".join(str(g.get("en") or "").split())))]
     en.sort(key=lambda t: not IN_ORDER_RE.search(t))             # the first one goes into the prompt: the one that says which colour is where
     th = next((" ".join(str(g["th"]).split()) for g in got if g.get("th")), "")
     return {"en": en, "th": th} if en else {"error": "no outline in the answer"}

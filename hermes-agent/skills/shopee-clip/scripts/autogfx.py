@@ -331,6 +331,9 @@ def neck(f):
     return (f[0] + 0.15 * w, f[3], f[2] - 0.15 * w, f[3] + NECK * h)
 
 
+HEAD_GAP = 26            # px between a headline and a sub that show together
+
+
 def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products=(), sub_rects=None,
                    sizes=(58, 52, 46), chin=True):
     """faces = [(t0, t1, rect)], pills/subs = report rows, taken = [(t0, t1, rect)] of elements already placed,
@@ -340,21 +343,24 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
     band while a pill shows, of each showing sub and of the taken rects wins.
     The chin and neck under each face (NECK x the face height) are kept clear too; only when no y misses them is
     the headline put there, with a note (hyundai-hand-saw 2026-12-08: SK5 BLADE at y 502 sat on the collar right
-    under a face box ending at y 491; replayed, it goes to y 592, EASY GRIP 522 -> 532)."""
+    under a face box ending at y 491; replayed, it goes to y 592, EASY GRIP 522 -> 532).
+    A sub keeps HEAD_GAP to the headline while any size has room for it (niuyean-inflatable-sofa 12-27: the sub ended at y 542 where the headline
+    began, 2.1-3.2 s, two rows of letters in one another); only then may the two touch."""
     live = lambda rows: [r for r in rows if r[0] < t1 and t0 < r[1]]
     blk = [f[2] for f in live(faces)] + [x[2] for x in live(list(taken))] + [x[2] for x in live(list(products))]
     if live(pills):
         blk.append((0, 186, W, PILL_BOTTOM))
     rects = sub_rects if sub_rects and len(sub_rects) == len(subs) else [(0, SUB_TOP, W, 835)] * len(subs)
-    blk += [r for s, r in zip(subs, rects) if s[0] < t1 and t0 < s[1]]
+    near = [r for s, r in zip(subs, rects) if s[0] < t1 and t0 < s[1]]
+    apart = [(r[0], r[1] - HEAD_GAP, r[2], r[3] + HEAD_GAP) for r in near]
     necks = [neck(f[2]) for f in live(faces)]
     for extra, why in ((necks, ""), ([], " - under the chin: no y clear of the neck, check the frame"))[:2 if chin else 1]:
-        for size in sizes:
+        for size, rows in [(z, apart) for z in sizes] + ([(z, near) for z in sizes] if near else []):
             for y in range(192, 832, 10):
                 r = rect_fn(text, size, y)
                 if r[0] < 80 or r[2] > 592 or r[1] < 192 or r[3] > 832:
                     continue
-                if not any(overlap(r, b) for b in blk + extra):
+                if not any(overlap(r, b) for b in blk + rows + extra):
                     return ({"text": text, "start": round(t0, 2), "end": round(t1, 2), "y": y, "style": "pop",
                              "size": size}, f"headline '{text}' {t0}-{t1}s y {y} size {size}{why}")
     return None, (f"headline '{text}' {t0}-{t1}s: no y clear of her face, the product and the pill/sub bands — "
