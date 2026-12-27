@@ -34,7 +34,7 @@ def test_a_kind_without_a_scene_fits(title, kind):
     "3M Scotch Brite ชุดถังถูพื้น รุ่นคอมแพค แถมผ้าม็อบ 2 ผืน", "ARAREE เคสสำหรับ iPhone Duo AERO FLEX M [เคสกันกระแทก]",
     "Zentor กระเป๋าเป้สะพายหลัง กระเป๋าใส่อุปกรณ์ มีช่องUSB", "UGREEN N52 ที่วางโทรศัพท์ในรถยนต์แบบแม่เหล็ก", "Torriden Dermazing NAD Serum 30ml",
     "Yuedpao Oversized - Christmas 2026 เสื้อยืดโอเวอร์ไซส์", "(PRE-ORDER 12 FEB 27) SW-2: TOMB RAIDER LEGACY OF ATLANTIS  [JP]",
-    "ASUS MAINBOARD (1851) ROG STRIX B860-A GAMING WIFI DDR5"])
+    "เมนบอร์ดเครื่องซักผ้า Samsung"])
 def test_what_only_names_a_machine_or_has_nothing_inside(title):
     v = sf.verdict("ลองดู " + title)
     assert v["fit"] == "no" and v["why"]
@@ -43,6 +43,7 @@ def test_what_only_names_a_machine_or_has_nothing_inside(title):
 def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
     assert sf.verdict("LENOVO จอคอมพิวเตอร์ MONITOR 27'' LOQ 27Q-10 (IPS, HDMI, DP) 180Hz") == {"fit": "scene", "scene": "monitor"}
     assert sf.verdict("ลองดู Decker สว่านไร้สาย สว่าน 2/3 ระบบ แบตเตอรี่ 2 ก้อน") == {"fit": "scene", "scene": "tool"}
+    assert sf.verdict("ASUS MAINBOARD (1851) ROG STRIX B860-A GAMING WIFI DDR5") == {"fit": "scene", "scene": "mainboard"}
     assert sf.verdict("พวงกุญแจ Clicker AI") == {"fit": "unknown"} == sf.verdict("")
     # his message was a picture: Hermes' description stands where the title should be
     assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "handfan"

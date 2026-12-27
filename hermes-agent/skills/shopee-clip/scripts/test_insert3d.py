@@ -320,10 +320,38 @@ def test_a_fan_shows_the_inches_of_its_listing_and_the_blades_of_its_picture():
         i3.window("fan", good, {"spin": 1}, [(0, 2), (2.2, 4), (4.3, 6.5), (7, 8)])
 
 
+PG = "ลองดู (ส่งด่วน) ASROCK Mainboard B760M PG Lightning DDR5 รับประกัน 3 ปี"
+
+
+@pytest.mark.parametrize("title,scene", [
+    (PG, "mainboard"), ("ASUS MAINBOARD (1851) ROG STRIX B860-A GAMING WIFI DDR5", "mainboard"), ("เมนบอร์ด GIGABYTE B550M K รองรับ Ryzen 5000 AM4", "mainboard"),
+    ("MSI Motherboard Z790 LGA1700 DDR4/DDR5", "mainboard"), ("เมนบอร์ด B650M AM5 DDR5 รองรับ SSD M.2 NVMe", "mainboard"),
+    ("เมนบอร์ดทีวี Samsung 55 นิ้ว", None), ("เมนบอร์ดเครื่องซักผ้า", None), ("Mainboard โน้ตบุ๊ค Acer DDR4", None),
+    ("COMPUTER SET i5 Mainboard B760M DDR5", None), ("เมนบอร์ด B450 AM4 + CPU Ryzen 5 5600", None), ("Mainboard H610 LGA1700 พร้อมแรม 16GB", None),
+    ("CPU COOLER สำหรับ Mainboard AM5", None), ("สาย SATA ต่อเมนบอร์ด B760", None), ("ถ่านเมนบอร์ด CR2032 socket", None), ("เคสคอม รองรับ Mainboard ATX B760", None),
+    ("RAM DDR5 32GB สำหรับ Mainboard B760", None), ("CPU Ryzen 5 5600 AM4 ใช้กับเมนบอร์ด B550", None)])
+def test_a_mainboard_is_read_off_its_title(title, scene):
+    assert i3.scene_of(title) == scene
+
+
+def test_a_mainboard_shows_the_memory_of_its_listing_and_the_slots_of_its_picture():
+    assert i3.facts_from("mainboard", PG) == {"ddr": 5, "slots": None, "colour": ""}
+    o = i3.offer(PG, "hands")
+    assert o["ready"] and "DDR5" in o["board_line"] and i3.BOARD_RE.search(o["board_line"])
+    two = i3.offer("MSI Motherboard Z790 LGA1700 DDR4/DDR5", "hands")
+    assert two["missing"] == ["ddr"] and "DDR4 / DDR5" in two["ask_line"] and i3.offer("เมนบอร์ด B550M AM4", "hands")["missing"] == ["ddr"]
+    good = {"ddr": 5, "slots": 4, "colour": "black"}
+    i3.check_facts("mainboard", good, [PG])
+    for bad, why in (({"ddr": 4}, "DDR4"), ({"slots": None}, "count the memory slots"), ({"slots": 3}, "count the memory slots"), ({"ddr": 3}, "4 | 5"), ({"pcie": "5.0"}, "not read")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("mainboard", {**good, **bad}, [PG])
+    assert i3.scene_steps("mainboard", good) == ["seat", "link"] and "ช่องแรม 4 ช่อง" in i3.texts_of("mainboard", good)
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
-             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}}
+             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -400,7 +428,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

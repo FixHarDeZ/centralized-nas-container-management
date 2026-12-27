@@ -5,8 +5,9 @@ Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในค�
 **LCD monitor** (not OLED, portable or a TV), a **USB charger** (wall or desktop; not wireless or car), a **graphics card** (the card itself, not a PC, a notebook or a bracket),
 an **external hard drive** (the drive itself, not an internal one, a box/dock/cable/bag for one, or a drive named as another device's accessory),
 an **electric drill, screwdriver or wrench** (the machine; not a hand tool, a bit, a socket, a battery or bag for one, a grinder or a saw),
-a **floor, desk, wall or industrial fan** (a grille and a motor behind it; not hand-held, rechargeable, turbo, tower, ceiling, mist, or a part of one). 0 credits, 0 Gemini requests beyond the clip's own voice,
-drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the ten scenes are fixed,
+a **floor, desk, wall or industrial fan** (a grille and a motor behind it; not hand-held, rechargeable, turbo, tower, ceiling, mist, or a part of one),
+a **desktop mainboard** (the board itself; not a bundle with CPU or memory, nor a notebook's, a TV's or an appliance's). 0 credits, 0 Gemini requests beyond the clip's own voice,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the eleven scenes are fixed,
 you give `insert.json`. Only when Fix orders a scene for a new kind of product: `references/insert3d-new-scene.md`.
 
 | scene | what it shows | steps |
@@ -21,6 +22,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 | `hdd` | case and steel lid lift off, the platter spins up and its tracks fill while the capacity counts up, the head jumps between tracks, data runs out through the USB socket | `store`, `seek` |
 | `tool` | the near half of the body lifts off, power runs up the grip and the motor turns, volts count up; the gear stage slides apart, the tip turns, N.m count up | `motor`, `drive` (must be there when `nm` is known) |
 | `fan` | the fan turns its back, the motor cover slides off, the motor lights up and turns the blades; it turns round again, air runs out through the grille, inches count up | `spin`, `blow` |
+| `mainboard` | the socket cover lifts off, glass memory sticks drop into the slots one by one, then light runs from the CPU socket to memory, SSD and graphics card slot | `seat`, `link` |
 
 ## A product without a scene: is it worth one?
 `scripts/scenefit.py` knows the kinds that could have a scene (what works inside, which number counts up, the nearest scene) and why the rest do not.
@@ -45,7 +47,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    graphics card `แรมการ์ดจอสิบหกกิ๊ก` / `สามพัดลมช่วยระบายความร้อน`;
    external hard drive `จานหมุนเก็บข้อมูลจนเต็มสองเทราไบต์` / `หัวอ่านวิ่งหาข้อมูลส่งผ่านยูเอสบี`;
    electric tool `ไฟวิ่งเข้ามอเตอร์ไร้แปรงถ่าน` / `ส่งแรงผ่านเฟือง ร้านระบุสี่พันห้าร้อยแปดสิบนิวตันเมตร`;
-   fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`. A phrase comes before them (the clip opens on the product) and one after
+   fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`;
+   mainboard `เสียบแรมดีดีอาร์ห้าได้สี่ช่อง` / `เชื่อมซีพียู การ์ดจอ ครบบนบอร์ดเดียว`. A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.
    **The two phrases must be short:** each runs about 1.5-2.5 s (≤ ~22 Thai characters). A phrase that runs 3 s+ pushes the insert past 7 s and `make` refuses it, and shortening after a Gemini take costs another take; write them short on the board. `steps` are 0-based phrase indices of the whole VO, so with a hook first, the layers step is index 1, refresh index 2.
    ✋ / 📦: the insert opens 1 s before its first step and the shot before it is cut there, so the voice before it must last about as long as
@@ -59,7 +62,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; ssd `gb (1 TB = 1000), pcie ("4.0"), read_mbs`; monitor `hz, inch,
    panel ("IPS"|"VA")`; charger `out_w, gan (true), usb_c, usb_a (how many of each), desk (true = a desktop block), colour`; chip `model`;
    gpu `model ("RTX 5070 Ti"), vram_gb, mem ("GDDR7"), fans, colour`; hdd `gb (1 TB = 1000), usb ("3.0" | "3.2" as the listing prints it), colour`;
-   tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`; fan `inch, blades, colour`.
+   tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`; fan `inch, blades, colour`; mainboard `ddr (4 | 5), slots, colour`.
+   **`slots` (2 or 4) is needed by `make`: count the memory slots on `ref1.jpg`**; `colour` = its heatsinks (`white` or left out). No memory is sold with the board: never say so.
    **`blades` (3-7) is needed by `make`: the title's «3 ใบพัด», else count them on `ref1.jpg`**; `colour` = the body on that picture. The foot is not drawn.
    **`body` and `tip` are needed by `make`: look at `ref1.jpg`.** `body` = `"pistol"` (grip at an angle) | `"straight"` (a stick) | `"ratchet"` (a stick with a
    round head across it, always `"socket"`); `tip` = `"chuck"` (three jaws) | `"bit"` (hex holder) | `"socket"` (square drive); `colour` = the body on that picture
