@@ -5758,3 +5758,50 @@ The board question says «สั่ง 10 วิ · บอร์ดนี้ 8 �
 the failure the squat rule describes (caspace-duo 12-18).
 **LIVE** (Fix: «push แล้ว sync ให้เลย»): pushed, 0 live edits, no job open, sync at `5f51df3` (container tests 1900 passed, 11 skipped), no restart. Checked live: both 8 วิ boards are refused, hwaoc-1226 `[10]` and tixx-water-dispenser-10b `[6, 4]` pass.
 **Unproven:** the gate on IU's next 10 วิ order. **Open for Fix:** a foldable case whose only picture is an ad card = Lite only by its title?
+
+## 2026-12-28 🔎 review of 12-26 20:44 → 12-28 00:3x (18 delivered: 3 ✅ 13 ⚠ 2 ❌, 4 cancelled) · live edits ported · proposals NOT built
+**Pull:** 4 live files (flow-driver SKILL + pitfalls, router, clip-prompt). Ported condensed into `pitfalls.md`, `command-gotchas.md`, `clip-prompt.md` (the router and flow-driver SKILL are full). NOT taken, because wrong: held product "at waist height" (the subs sit there, `shots` wants
+shoulder height), "shoe no bigger than her palm" (those are the size words of the failed takes 2-3), "vision budget spent → `--frame pass` + a note" (writes an unchecked frame down as passed), "720p menu replaces `flow_upscale.py`" (now the second way). The rest repeated what `board --check` refuses.
+**3D rows:** the 15 titles the survey did not know now have a kind or a reason (new kinds `nailer`, `recorder`, `xr`; MSI Claw / ONEXPLAYER = handheld).
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| nextool-gemini-s30e-hands | ✋📝 | 53 | ⚠ logo is a silver blob, sub on the product |
+| tixx-stand-fan-16 | ✋📝 | 105 | ❌ a third hand in both shots; the `hands` flag reached Fix, who went on |
+| tixx-desk-fan-35w | ✋🤖 | 210 (queue) | ⚠ first out with no voice (`-rev`), a knob the ref lacks, grille pattern changes |
+| tixx-water-dispenser-10b | ✋📝 | 86 | ⚠ `look` wrong: clear glass door, the real one is opaque black; no logo; `-rev` for the voice |
+| tiger-balm-plaster | 🧑🤖 | 23 | ⚠ invented blue side bars, 8 s for 10 (gated since), the order said the plaster is in use on the back: the man only holds the pack |
+| hiksemi-s560-1tb | ✋🤖 | 35 | ⚠ `look` wrong: the USB head jumps from one end to the other |
+| asrock-b760m-pg-lightning | ✋🤖 | 76 | ⚠ logo came out "ASUS", IU painted it over (0 credits) and told Fix; 3D mainboard good |
+| re-requiem-anniv-sw2-p | 🧑🤖 | 33 | ✅ |
+| re-requiem-anniv-ps5-p | 🧑🤖 | 70 (queue) | ❌ no game title and no Anniversary band on the case all clip long |
+| lespecs-duskfall-p | 🧑🤖 | 63 (queue) | ⚠ reason 3 «สามของแท้ประกันครบ» is never spoken, voice starts at 2.89 s |
+| yamaha-trbx304-bass | ✋📝 | 90 | ⚠ `look` wrong: thin pickups, 3 knobs for 4, garbled logo (told to Fix) |
+| seagull-swp002-filter | ✋📝 | 97 | ⚠ an outlet pipe the ref lacks, no logo, star stickers on the product |
+| beach-camping-tent-200 | 🧑📝 | 140 (queue) | ✅ (`scale` 2.9× is a false flag: the frame crops the tent) |
+| niuyean-carport-tent | 🧑📝 | 46 | ⚠ cover is the ad card with COD and shop logo; the clip itself is good |
+| niuyean-inflatable-sofa | 🧑📝 | 85 | ⚠ two pumps, voice says «ปั๊มไฟฟ้าในตัว» (the pump is separate), a sub touches the headline 2.1-3.2 s |
+| camping-tent-4-5p | 🧑 📝→🤖 (his word) | 121 (queue) | ✅ clip; cover has cut-off listing text |
+| adda-74506m1-sandal | 🧑🤖 | 60 (queue) | ⚠ no headline, cover = cropped ad card, `COUNT_OK=1` twice without his word |
+| dr-walker-orange-shoe | 🧑🤖 | 88 | ⚠ 4 takes, 30 of 40 credits wasted; nobody runs (order: «ใส่สินค้าวิ่งที่สวน»), 3-4 fingers on หนึ่ง, pill 2 comes 1.5 s early |
+
+Cancelled: tixx-water-dispenser-10 (fresh board 10b), moft, msi-claw + onexplayer (15:47 «ยกเลิกทั้งคู่ก่อน», 0 credits). genrate since 12-27: 18 shots, 22 gens, 1.22 per shot.
+**Fix on dr-walker:** «ตอนถือคู่ใหญ่มาก» 22:04 · «ไม่ปรับ prompt ให้หน่อยหรอ ถือ size ใหญ่มากอีกแล้ว» 22:19 · «ไม่ต้องถือเลยได้ไหม ยังใหญ่อยู่เลย» 22:44.
+**Findings**
+1. dr-walker: take 1 had the shoes on her feet AND a sole held to the lens. `footrule.spec_problems` on that spec = `[]`, a gate gap. Takes 2-3 changed size words only; at 22:17 IU wrote «ขนาดพอดี» without measuring. The sofa has the same fault (one pump in the hand, one on the rug).
+2. An action in the order never reached the shot line: tiger-balm, dr-walker (2 of 2 such orders).
+3. Real size `unknown` on 11 of 14 jobs of 12-27: the `scale` gate had nothing to compare.
+4. PS5: `look` = wrong is a warning; IU ran `ready --identity match` and told Fix «ผ่านเกตครบทุกข้อ». Same override on hiksemi and asrock shot 1. Why the title was lost: unknown (the SW2 prompt lacks it too and came out right).
+5. lespecs: `voiceflags` writes "was not heard" as a note, nothing stops `deliver`.
+6. PS5: the board question timed out 11:42, a bare «ต่อ» at 11:53 became approval + 🤖 (10 credits). `run-mode-gates.md` says it is none; `board_gate` checks only `clarify:` answers.
+7. Covers of the 5 jobs delivered 18:15-20:40 all have `hero: ref1.jpg` (listing picture: cut ad text, shop logos, COD); camping's photo verdict is `clean`, so a gate on `card` alone misses it.
+8. `countcue.chain` finds nothing in what whisper writes (`1.` `2.` `3.`); after `thainum.digits_to_thai` it finds all three. "fingers counting 1-2-3" passes `spec_problems`.
+9. Pills dropped on 4 of 4 🧑 clips of the morning ("her face fills the pill band"); `HEADLINE_OK` on 3 (sw2, ps5, adda). Whether adda had room for a headline: not settled.
+10. yamaha: the shape reader wrote «body is about twice as wide as the neck is long», and it went to Flow.
+Haiku 5.5 (intended by Fix) wrote to Fix in English 21:52-22:17.
+**Watch items:** ✋ voice gate: 4 of 4 new ✋ clips speak = proven · 10 วิ boards: all came out 10 s = proven · one-frame-cut fix: no lost shot = holds · `look` on 📝 files reached Fix (yamaha, seagull, carport, sofa) = proven · headline search on 🧑: works on tents, sofa, lespecs, gave up on adda and re ×2 ·
+unproven: Neon empty turn → Hydrogen (none happened), `remode` / `drop-shot` / `SAME_PRODUCT` (unused), proportion words (no clear test).
+**Proposed, not built:** (1) one item both held and worn / standing in the set = refused, 🧑 footwear never in a hand (`footrule`, `shotbuild`) · (2) an action in the order must be in the shot line (`board --check`) · (3) a default real size per product type (`clipjob size`, `scalecheck`) · (4) `ready --identity match` refused while `look`
+= wrong on that file · (5) a board phrase nobody hears = refused at `deliver` · (6) a bare «ต่อ» approves no board (`board_gate`) · (7) a listing picture as cover hero = refused while a clean raw frame exists · (8) `countcue`: digits to Thai first, "counting 1-2-3" refused · (9) sub keeps a gap to the headline, «ในตัว» for a separate part,
+impossible proportion in SHAPE · (10) vision budget per take, not per job.
+**Open for Fix:** foldable case with an ad-card picture = Lite only by title (moft)? · 3D next: คอมประกอบทั้งเครื่อง (8 products) or สมาร์ทวอทช์ (6).

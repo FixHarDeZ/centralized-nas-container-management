@@ -81,6 +81,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - A 📝 clip delivered with `drift:ref-is-ad-card` = nobody compared the product (refused since 12-26 (3); `gates.look` on a 📝 shot is what Fix was told). Measure a screen's w/h on the raw shots (16:9 = 1.78).
 - `auto` → `production=prompt` within seconds of `reserve` = no attach was tried; read IU's calls before you believe «แนบรูปไม่ได้».
 - Clip shorter than ordered: `report.json` `footage_s` − `duration_target` = seconds of the last shot nobody sees; look at the raw shot for what was lost.
+- `ready --identity match` next to `gates.look` = wrong is an override by IU, not a pass: list every one (12-27: PS5 case without its title).
+- Open each `poster_cover` beside the listing picture: `hero: ref1.jpg` = an ad card with cut text on the cover (12-27, 5 of 5 in the evening).
+- An approval that came as typed text, not a button: read the words (12-27: a bare «ต่อ» after a timed-out question cost 10 credits).
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

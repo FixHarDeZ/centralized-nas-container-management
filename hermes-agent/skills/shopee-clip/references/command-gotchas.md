@@ -30,7 +30,10 @@
 - **`production <job> prompt|auto`** never takes `fallback`: that locks out `auto` for the job. 🤖 → 📝 needs Fix's words (read by itself; another form = `--fix "<his words>"`)
   or a failed step on record (`trouble <job> --step attach --reason "<what Flow showed>"`). A `reserve` refusal is a to-do list, not a failure (tixx-carpet-17000 12-26).
 - **`remode <job> hands|product|presenter --fix "<his words>"`** = the same order as another kind of clip, in place (run-mode-gates.md → Mode change).
-- **`S/send_status.py`** posts its FIRST argument as is (no flags, never `--help`).
+- **`S/send_status.py`** posts its FIRST argument as is (no flags, never `--help`): a board = `send_status.py "$(cat <workdir>/board.txt)"`, one message.
+- **Regen of a reviewed 🤖 shot:** `decide --text "🔁 gen ใหม่ ช็อต K · <job>"` (the exact button text; a bare 🔁 is refused) → state `regen_approved` → only then change `shots.json` and run `shots`. After that flow-driver from its refs step.
+- **Hands ledger:** the product name is byte-identical in every beat ("Dr. Walker orange shoe" and "… shoes" are two items, `shots` refuses).
+- **A review flag names the time and the part** ("~4.5 s: a third hand"), not only `limbs`.
 - **Intake sheet:** the vision pass on `intake_images.py`'s `sheet` key takes `question=` only (`prompt=` is ignored); a
   guessed path burns a slot.
 - **🎬 + 🧑 from one order (Fix 2026-12-21):** his Q1 tap «🎬+🧑 ทั้งสองแบบ» = `clipjob.py twin <job>`; an order that names

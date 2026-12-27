@@ -44,10 +44,10 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
     assert sf.verdict("LENOVO จอคอมพิวเตอร์ MONITOR 27'' LOQ 27Q-10 (IPS, HDMI, DP) 180Hz") == {"fit": "scene", "scene": "monitor"}
     assert sf.verdict("ลองดู Decker สว่านไร้สาย สว่าน 2/3 ระบบ แบตเตอรี่ 2 ก้อน") == {"fit": "scene", "scene": "tool"}
     assert sf.verdict("ASUS MAINBOARD (1851) ROG STRIX B860-A GAMING WIFI DDR5") == {"fit": "scene", "scene": "mainboard"}
-    assert sf.verdict("พวงกุญแจ Clicker AI") == {"fit": "unknown"} == sf.verdict("")
+    assert sf.verdict("ของฝากปริศนา") == {"fit": "unknown"} == sf.verdict("")
     # his message was a picture: Hermes' description stands where the title should be
     assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "handfan"
-    assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili เครื่องเจียรไร้สาย")["fit"] == "unknown"          # the listing wins over a wrong job name
+    assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili เครื่องเจียรไร้สาย")["kind"] == "nailer"          # the listing wins over a wrong job name
 
 
 @pytest.mark.parametrize("title, kind", [
@@ -57,6 +57,20 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
 def test_titles_the_survey_of_1226_did_not_know(title, kind):
     v = sf.verdict("ลองดู " + title)
     assert (v["fit"], v["kind"]) == ("fits", kind)
+
+
+@pytest.mark.parametrize("title, kind", [
+    ("เครื่องเกม MSI Claw 8 EX AI+ Intel Arc G3 Extreme", "handheld"), ("พร้อมส่ง ONEXPLAYER 3, X2 Mini Intel Arc G3 Extreme จอแสดงผล AMOLED ขนาด 8", "handheld"),
+    ("Deli ถังฉีดโฟมล้างรถ 2L ถังฉีดโฟม กระบอกฉีดโฟม 3Bar", "pump"), ("【100% ไม่ติดขัด】เปืนยิงตะปูแรงดันสูง ปืนยิงตะปู ลดเสียงรบกวน", "nailer"),
+    ("Comulytic Note Pro เครื่องบันทึกเสียง AI, อุปกรณ์จดบันทึก AI", "recorder"), ("VITURE PRO 2 XR Glasses แว่นตาอัจฉริยะ แปลงภาพ 2D-3D", "xr"),
+    ("* Authorized Dealer * Yamaha® TRBX304 กีตาร์เบส 4 สาย แบบ Active", None), ("พวงกุญแจ Clicker AI Claude Code พร้อมสายคล้อง", None),
+    ("มือตบกล่อมนอน ช่วยในการนอนหลับ มีเพลงในตัว ควบคุมด้วยรีโมท", None), ("(PRE-ORDER 09 DEC 2026) SAVAGE RAVEN : JOYGRIP PRO: JOY-CON BACK-BUTTON", None),
+    ("แผ่นแก้ปวด tiger baim แผ่นแปะ เสือ 2สูตร ร้อน-เย็น", None), ("ม้แคะหูอัจฉริยะ HD กําจัดขี้หู ไฟLED ซิลิโคนอ่อนนุ่ม", None),
+    ("Deli เครื่องเป่าแอลกอฮอล์ Digital เครื่องวัดแอลกอฮอล์ จอLCD", None), ("Deli เครื่องวัดอากาศ เครื่องวัดอุณหภูมิ เครื่องวัดความชื้น LED", None),
+    ("🎮(PC/PS2) เล่นผ่าน HDDแท้ ลงพร้อมเกมส์ 175เกมส์ เสียบเล่นได้เลย", None)])
+def test_titles_the_survey_of_1228_did_not_know(title, kind):
+    v = sf.verdict("ลองดู " + title)
+    assert (v["fit"], v.get("kind")) == ("fits" if kind else "no", kind)
 
 
 def test_every_kind_is_complete():
@@ -76,7 +90,7 @@ def saws(n=3):
 
 def test_the_survey_counts_products_not_clips_and_days_not_batches():
     rows = saws() + [job("sawa-2", "12-20", "เลื่อยไร้สาย A2 21V"), job("sawa-again", "12-21", "เลื่อยไร้สาย อื่น", link="https://s.shopee.co.th/sawa")]
-    rows += [job(f"pc{'abcd'[i]}", "12-14", f"คอมประกอบ {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "พวงกุญแจ Clicker"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
+    rows += [job(f"pc{'abcd'[i]}", "12-14", f"คอมประกอบ {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "ของฝากปริศนา"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
     res = sf.survey(rows, {j["job"]: j["product"] for j in rows}, NOW)
     saw, pc = res["kinds"]
     assert (saw["kind"], saw["products"], saw["clips"], saw["days"], saw["recent"]) == ("cutter", 3, 5, 5, 2)          # saw b came on 12-11 10:00, 14 days and two hours ago
@@ -124,7 +138,7 @@ def test_every_clip_ends_with_a_word_on_3d(tmp_path, monkeypatch):
     assert "ควรทำฉากเก็บไว้" in worth and "ทำมาแล้ว 3 ตัว" in worth and worth.endswith('พิมพ์ว่า "ทำฉาก 3D เครื่องเจียร"')
     assert "ยังไม่ต้องทำฉาก · เครื่องโกนหนวดไฟฟ้า เพิ่งเคยทำ 1 ตัว" in say("AirNub Mini Electric Shaver")
     assert "ไม่ต้องทำ · " + sf.SKIN in say("เสื้อยืด Oversize 100% Heavy Cotton")
-    assert "ยังไม่รู้จัก" in say("พวงกุญแจ Clicker AI")
+    assert "ยังไม่รู้จัก" in say("ของฝากปริศนา")
     psu = "CORSAIR POWER SUPPLY 750W CX750"
     assert "มีฉากพร้อมใช้ แต่คลิปนี้ไม่ได้ใส่" in say(psu) and say(psu, report={"insert3d": {"start": 3}}).endswith("🧊 3D: คลิปนี้ใส่แล้ว")
 
