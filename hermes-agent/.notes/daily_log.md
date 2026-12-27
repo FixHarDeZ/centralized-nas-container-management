@@ -5805,3 +5805,4 @@ unproven: Neon empty turn → Hydrogen (none happened), `remode` / `drop-shot` /
 = wrong on that file · (5) a board phrase nobody hears = refused at `deliver` · (6) a bare «ต่อ» approves no board (`board_gate`) · (7) a listing picture as cover hero = refused while a clean raw frame exists · (8) `countcue`: digits to Thai first, "counting 1-2-3" refused · (9) sub keeps a gap to the headline, «ในตัว» for a separate part,
 impossible proportion in SHAPE · (10) vision budget per take, not per job.
 **Open for Fix:** foldable case with an ad-card picture = Lite only by title (moft)? · 3D next: คอมประกอบทั้งเครื่อง (8 products) or สมาร์ทวอทช์ (6).
+**LIVE 2026-12-28 00:4x** at `5125557` (docs + 3D rows only): no job open, NAS clone cleaned, container tests 1933 passed / 11 skipped, no restart. Mac: 1730 passed + the known `facecheck` failure (no CascadeClassifier in this cv2). Review marked, scratch deleted.
