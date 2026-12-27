@@ -33,7 +33,8 @@
 - **`S/send_status.py`** posts its FIRST argument as is (no flags, never `--help`): a board = `send_status.py "$(cat <workdir>/board.txt)"`, one message.
 - **Regen of a reviewed 🤖 shot:** `decide --text "🔁 gen ใหม่ ช็อต K · <job>"` (the exact button text; a bare 🔁 is refused) → state `regen_approved` → only then change `shots.json` and run `shots`. After that flow-driver from its refs step.
 - **Hands ledger:** the product name is byte-identical in every beat ("Dr. Walker orange shoe" and "… shoes" are two items, `shots` refuses).
-- **A review flag names the time and the part** ("~4.5 s: a third hand"), not only `limbs`.
+- **A review flag names the time and the part** ("~4.5 s: a third hand"), not only `limbs`. For a product in a hand the review also says its size against that hand; «ขนาดพอดี» only after a look at that frame (dr-walker 12-27: written unmeasured, Fix sent the take back).
+- **`pick-character` draws from our pool, not from Flow:** a picked name that Flow does not have is created there first (flow-driver `references/flow-steps.md`), before `reserve`.
 - **Intake sheet:** the vision pass on `intake_images.py`'s `sheet` key takes `question=` only (`prompt=` is ignored); a
   guessed path burns a slot.
 - **🎬 + 🧑 from one order (Fix 2026-12-21):** his Q1 tap «🎬+🧑 ทั้งสองแบบ» = `clipjob.py twin <job>`; an order that names

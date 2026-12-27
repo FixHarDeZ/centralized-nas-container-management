@@ -5759,9 +5759,9 @@ the failure the squat rule describes (caspace-duo 12-18).
 **LIVE** (Fix: «push แล้ว sync ให้เลย»): pushed, 0 live edits, no job open, sync at `5f51df3` (container tests 1900 passed, 11 skipped), no restart. Checked live: both 8 วิ boards are refused, hwaoc-1226 `[10]` and tixx-water-dispenser-10b `[6, 4]` pass.
 **Unproven:** the gate on IU's next 10 วิ order. **Open for Fix:** a foldable case whose only picture is an ad card = Lite only by its title?
 
-## 2026-12-28 🔎 review of 12-26 20:44 → 12-28 00:3x (18 delivered: 3 ✅ 13 ⚠ 2 ❌, 4 cancelled) · live edits ported · proposals NOT built
+## 2026-12-28 🔎 review of 12-26 20:44 → 12-28 00:3x (18 delivered: 4 ✅ 12 ⚠ 2 ❌, 4 cancelled) · live edits ported · proposals NOT built
 **Pull:** 4 live files (flow-driver SKILL + pitfalls, router, clip-prompt). Ported condensed into `pitfalls.md`, `command-gotchas.md`, `clip-prompt.md` (the router and flow-driver SKILL are full). NOT taken, because wrong: held product "at waist height" (the subs sit there, `shots` wants
-shoulder height), "shoe no bigger than her palm" (those are the size words of the failed takes 2-3), "vision budget spent → `--frame pass` + a note" (writes an unchecked frame down as passed), "720p menu replaces `flow_upscale.py`" (now the second way). The rest repeated what `board --check` refuses.
+shoulder height), "shoe no bigger than her palm" (those are the size words of the failed takes 2-3), "vision budget spent → `--frame pass` + a note" (writes an unchecked frame down as passed), "720p menu replaces `flow_upscale.py`" (now the second way). Most of the rest repeated what `board --check`, `shots` or a reference already says; two rules that did not were added after the sync (size against the hand in the review, a picked name Flow does not have), live with the NEXT sync.
 **3D rows:** the 15 titles the survey did not know now have a kind or a reason (new kinds `nailer`, `recorder`, `xr`; MSI Claw / ONEXPLAYER = handheld).
 
 | job | mode | min | verdict |
@@ -5778,8 +5778,8 @@ shoulder height), "shoe no bigger than her palm" (those are the size words of th
 | lespecs-duskfall-p | 🧑🤖 | 63 (queue) | ⚠ reason 3 «สามของแท้ประกันครบ» is never spoken, voice starts at 2.89 s |
 | yamaha-trbx304-bass | ✋📝 | 90 | ⚠ `look` wrong: thin pickups, 3 knobs for 4, garbled logo (told to Fix) |
 | seagull-swp002-filter | ✋📝 | 97 | ⚠ an outlet pipe the ref lacks, no logo, star stickers on the product |
-| beach-camping-tent-200 | 🧑📝 | 140 (queue) | ✅ (`scale` 2.9× is a false flag: the frame crops the tent) |
-| niuyean-carport-tent | 🧑📝 | 46 | ⚠ cover is the ad card with COD and shop logo; the clip itself is good |
+| beach-camping-tent-200 | 🧑📝 | 140 (queue) | ✅ clip (`scale` 2.9× is a false flag: the frame crops the tent); cover = the ad card |
+| niuyean-carport-tent | 🧑📝 | 46 | ✅ clip; cover = the ad card with COD and shop logo |
 | niuyean-inflatable-sofa | 🧑📝 | 85 | ⚠ two pumps, voice says «ปั๊มไฟฟ้าในตัว» (the pump is separate), a sub touches the headline 2.1-3.2 s |
 | camping-tent-4-5p | 🧑 📝→🤖 (his word) | 121 (queue) | ✅ clip; cover has cut-off listing text |
 | adda-74506m1-sandal | 🧑🤖 | 60 (queue) | ⚠ no headline, cover = cropped ad card, `COUNT_OK=1` twice without his word |
@@ -5802,7 +5802,7 @@ Haiku 5.5 (intended by Fix) wrote to Fix in English 21:52-22:17.
 **Watch items:** ✋ voice gate: 4 of 4 new ✋ clips speak = proven · 10 วิ boards: all came out 10 s = proven · one-frame-cut fix: no lost shot = holds · `look` on 📝 files reached Fix (yamaha, seagull, carport, sofa) = proven · headline search on 🧑: works on tents, sofa, lespecs, gave up on adda and re ×2 ·
 unproven: Neon empty turn → Hydrogen (none happened), `remode` / `drop-shot` / `SAME_PRODUCT` (unused), proportion words (no clear test).
 **Proposed, not built:** (1) one item both held and worn / standing in the set = refused, 🧑 footwear never in a hand (`footrule`, `shotbuild`) · (2) an action in the order must be in the shot line (`board --check`) · (3) a default real size per product type (`clipjob size`, `scalecheck`) · (4) `ready --identity match` refused while `look`
-= wrong on that file · (5) a board phrase nobody hears = refused at `deliver` · (6) a bare «ต่อ» approves no board (`board_gate`) · (7) a listing picture as cover hero = refused while a clean raw frame exists · (8) `countcue`: digits to Thai first, "counting 1-2-3" refused · (9) sub keeps a gap to the headline, «ในตัว» for a separate part,
+= wrong on that file: IU writes `drift:<what>`, so Fix sees it (no dead end, `look` is stricter than Fix) · (5) a board phrase that BOTH whisper passes miss = refused at `deliver` · (6) a bare «ต่อ» approves no board (`board_gate`) · (7) a listing picture as cover hero = refused while a clean raw frame exists · (8) `countcue`: digits to Thai first, "counting 1-2-3" refused · (9) sub keeps a gap to the headline, «ในตัว» for a separate part,
 impossible proportion in SHAPE · (10) vision budget per take, not per job.
 **Open for Fix:** foldable case with an ad-card picture = Lite only by title (moft)? · 3D next: คอมประกอบทั้งเครื่อง (8 products) or สมาร์ทวอทช์ (6).
 **LIVE 2026-12-28 00:4x** at `5125557` (docs + 3D rows only): no job open, NAS clone cleaned, container tests 1933 passed / 11 skipped, no restart. Mac: 1730 passed + the known `facecheck` failure (no CascadeClassifier in this cv2). Review marked, scratch deleted.
