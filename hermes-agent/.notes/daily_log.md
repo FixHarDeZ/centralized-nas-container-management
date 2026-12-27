@@ -5830,3 +5830,4 @@ Measured on dr-walker's own audio: หนึ่ง 2.30 s, สอง 5.12, ส�
 **Tests:** `test_review_1228.py` 74; Mac 1805 passed / 22 skipped / 1 failed; **container 1807 passed / 21 skipped (plugin source only, those ran on the Mac) / 0 failed**; flow-driver 40; `test_hermes_skills` 8.
 The old `test_facecheck` failure is no Mac fault: without a pin uv installs opencv 5, which has no `CascadeClassifier`. Every live call pins `<5`; only our test command did not (fixed in the review skill).
 **Unproven:** all ten on IU's next real jobs. **Open for Fix:** next 3D scene (`pcset` or `watch`); a foldable case whose only picture is an ad card = Lite only by its title?
+**LIVE 2026-12-28 01:27** at `887244fb`: no job open, 0 live edits to pull, 17 files updated, sync tests 2007 passed / 11 skipped, no restart. Checked with the live files on 28 real boards: dr-walker and sofa refused, 26 pass (repeat rule off, old boards repeat each other). Scratch deleted.
