@@ -5827,5 +5827,6 @@ Replayed on 276 jobs, 28 boards, 25 specs, 23 reports and 313 orders; every hit 
 Measured on dr-walker's own audio: หนึ่ง 2.30 s, สอง 5.12, สาม 7.18; pills now 2.20 / 5.02 / 7.08, shipped at 1.1 / 3.6 / 7.6.
 **Found on the way:** the finger gate knew only `as she says`, so a man's count was refused (adda); he / they now too. A 🤖 take carries `ready_at`, not `file_in`: the first version of 10 changed nothing on the replay.
 **One real case behind each of:** 1 (sofa), 2 (dr-walker), 5 (lespecs), 8, 9 «ในตัว». Not touched: `graphics_layer --check` still passes a sub that touches a headline (the fallback needs it).
-**Tests:** `test_review_1228.py` 74; shopee-clip suite 1805 passed / 22 skipped / 1 failed (`test_facecheck`: this Mac's cv2 has no CascadeClassifier); flow-driver 40; `test_hermes_skills` 8.
+**Tests:** `test_review_1228.py` 74; Mac 1805 passed / 22 skipped / 1 failed; **container 1807 passed / 21 skipped (plugin source only, those ran on the Mac) / 0 failed**; flow-driver 40; `test_hermes_skills` 8.
+The old `test_facecheck` failure is no Mac fault: without a pin uv installs opencv 5, which has no `CascadeClassifier`. Every live call pins `<5`; only our test command did not (fixed in the review skill).
 **Unproven:** all ten on IU's next real jobs. **Open for Fix:** next 3D scene (`pcset` or `watch`); a foldable case whose only picture is an ad card = Lite only by its title?
