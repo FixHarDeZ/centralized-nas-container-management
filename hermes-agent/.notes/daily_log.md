@@ -5905,5 +5905,22 @@ no case yet: held twice, ordered action refused, typical size, lost sentence, ba
 **Found on the way:** «ไม่ใช่เครื่องวัดไข้ ห้ามใช้วัดไข้» was refused (double no) · «วางหม้อทอดบนโต๊ะ» counted as frying · the first `chipask` was quadratic and hung on long replies (the replay showed it) · five older hand recipes for chip rects in `flow-browser-env.md` contradicted each other, one is left.
 **Tests:** Mac 2091 passed / 23 skipped before the second round, then every touched file again; container 2116 passed / 11 skipped / 0 failed.
 **Unproven:** all six on IU's next real jobs; a chip_read on a start frame that is dark; `shot_why` on a real clip.
-**Open for Fix:** remake the deli clip (~10 credits)? 3D next: `watch` (6 products) or `turbine` (5 with tixx)?
+**Asked and answered:** deli clip: Fix wants no remake; 3D next: both, built in (7).
 **LIVE 2026-12-28 14:50** at `bc50c582` (first round 14:44 at `1c68db42`): no job open before either sync, 0 live edits to pull, no restart. Checked with the live files: fever refused / pan passes, chip_read exits 5 without Chrome, the ask is refused and the three "nothing to do" lines pass. Scratch deleted.
+
+## 2026-12-28 (7) 🛠 3D scenes `turbine` and `watch` (Fix: «ทำฉาก 3D watch และ turbine ส่วนคลิป Deli ไม่ต้องทำใหม่»)
+**Deli thermometer clip: no remake, closed.** 14 scenes now (`210cc1f1`, second round `bfb4d556`).
+1. **`turbine`** = hair dryer, blower, vacuum (`vacuum` hand-held / `stick`), carpet washer: one motor + impeller, five bodies, each with its real air way: dust stays in the cup, dirty water in its own tank, only air reaches the impeller. Steps `rotor`, `flow`.
+   One of Pa / W / V is enough (a dryer: watts; volts only for a battery machine: 12V alone is a car's socket, no battery drawn), 17kPa = 17000 Pa, always «ตามสเปกร้าน». `make` wants `body` off `ref1.jpg` and for a dryer `intake` (`grip` = holes at the foot, motor in the handle, like the yoole; `rear`). Watts are the whole machine's; ions, noise, motor speed are not named.
+   Not taken: air beds, แฟลชไดร์ฟ / ไดร์เวอร์, robot / canister / mite vacuums, heat guns, filters, bags, holders. A gift in the title («แถมฟรีถุงมือ», «พร้อมแท่นชาร์จ») no longer decides (`no_gifts`).
+2. **`watch`** = smartwatch with a screen. **First scene without a needed number** (1 of 6 titles prints one): always ready, days / ATM / GPS only when printed; days only beside words about battery or use (warranty and delivery days are not). `make` wants `shape` round / square. Steps `sense`, `cell`.
+   No health value or accuracy on screen, tested on every text. Not taken: chest strap, Cirqa, Helio Ring, child's watch, straps, films, chargers.
+3. `scenefit`: rows `turbine` and `watch` replaced by `vacuum` (robot, bed, canister) and `band` (chest strap, band, ring). Next in line: handheld console (5 products, number in 1 of 5 titles), notebook (6, 1 of 6).
+**Checked:** 2,735 real titles before / after: 69 change, all None → one of the two · 354 clips: the 12 old scenes keep their counts, watch 5 + turbine 5, unknown 0; only `deli-portable-vacuum` (no number in the title) gets 🧊❓ · 15 variants × 24 frames through the layout gate, looked at on sheets ·
+one full render of each in the container, both at once: 249 s and 218 s for 168 frames · `make` with both scenes in the test setup, `mux` on the 168 frames of each · the watch board line passes today's health gate · Mac 2171 passed / 23 skipped.
+**Second round after the advisor's check (all three were real):** «ส่งฟรี / พร้อมส่ง เครื่องดูดฝุ่น…» lost its scene, `no_gifts` ate the product noun · «แบตอึด รับประกัน 30 วัน» was read as 30 days of battery · «เครื่องดูดฝุ่นในรถ 12V» was called a battery. A sample voice line promised filtering («ไม่ผ่านไส้กรอง»): gone.
+**Live edit ported:** `hands-mode.md`, order run sequence for ✋ (IU, 15:1x).
+**My own slip:** a test command without its folder ran the whole repo's tests four times at once on the Mac; stopped, no file changed.
+**Drawn without a listing picture at hand:** blower, hand vacuum, stick vacuum, rear-intake dryer, round watch. Seen: yoole dryer, both tixx, HUAWEI D3.
+**Unproven:** a real clip with either; whether IU reads `body` / `intake` / `shape` right off the picture.
+**First round LIVE 15:1x at `210cc1f1`** (no job open, sync tests green, no restart). Second round waits for `shio-uncle-boss-20261228` (📝, waits for Fix's files) to close.

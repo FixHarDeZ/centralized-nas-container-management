@@ -118,6 +118,15 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **Shot 1 must end in the state shot 2 opens on.** If shot 1 ends with the product set down, shot 2 cannot open with `both hands already hold`; keep both hands holding the product through shot 1's pull-back and push-in so shot 2 can open on it held. A shot 2 that opens with a lift from a bowl or table is refused as a pick-up from the table (the gate reads any lift as the product lying there), so if the product must be set down, write shot 2 as a lift from its first frame with the hand row showing the grip.
 - **Hook category for food:** `perf.py pick-hook --category food` (ids `food-N` in hooks.md). Put the id on the board stamp and in the deliver row.
 
+## ✋ order run sequence (commands in order; each step's output names the next)
+1. `clipjob.py intake <job> --product … --link … --mode hands` → `intake_images.py <img> <workdir>` → `photo <job> --use <workdir>/img1.jpg`.
+2. `photo --shape "<outline of ONE piece>"` (use one piece even when the picture shows several). Its JSON returns `th: ""`: write the 🔎 line yourself in Thai (`🔎 ทรงจากรูปจริง: …`) and copy its 📎 line verbatim.
+3. `size <job> --unknown "<why>"` when the listing has no dimensions.
+4. Write `shots.json` and `board.txt` in the job workdir (`board` takes no `--file`; it reads `board.txt` there).
+5. `board <job> --check --mode hands --recipe rc-8` → paste its `credits_line` verbatim into board.txt (the check warns otherwise) → `board <job> --hook-id <id> --mode hands --recipe rc-8` (stamp) → `send_status.py "$(cat board.txt)"` → one `clarify` with `approval_question` as printed.
+6. After the tap: `new <job> --mode hands … --shots N --model omni --seconds 6,4 --ref <workdir>/ref1.jpg`, then `shots <job> --spec <workdir>/shots.json`, then `pack <job>` (📝) or `reserve` (🤖).
+- `vofit` ranges are in chars: 6 s ≈ 57–69, 4 s ≈ 38–46. Verify each VO line with `clipjob.py vofit --seconds N "<line>"` before the board; a line that reads fine can still be `too long` or `short`.
+
 ## Board send and stamp order (✋ and every mode)
 - Stamp before the send: `board <job> --hook-id <id> --mode hands --recipe rc-8`. Then add `photo_line`, `shape_line` and `credits_line` to board.txt verbatim (`board --check` warns until they are there).
 - Send the whole board as one message: `python3 send_status.py "$(cat board.txt)"` works for multi-line text, despite the one-line docstring; `--help` is refused as a line for Fix.
