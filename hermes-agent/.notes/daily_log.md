@@ -5885,7 +5885,7 @@ no case yet: held twice, ordered action refused, typical size, lost sentence, ba
 **Proposed, not built:** (1) body / fever / cure words on a board, voice, cover or tag need the listing title; a title with «วัดพื้นผิว» or a range above 100 °C refuses fever words outright (`claimrule`, `board --check` + `deliver`) · (2) one script reads the chips inside the live box only and is the only way to `reserve` / `wait` on a chip ·
 (3) `--character none` = no character (`clipjob new`, `name_check` on whole names) · (4) a dropped pill goes to `autogfx` as a headline by itself, smaller when there is no room · (5) `orderact`: grill / fry / warm / plate, mount · (6) a headline stays in the shot the board gives it.
 **For Fix:** deli clip: do not post / take down, remake with the real use. 3D next: `watch` (6 products) or `turbine` (5 with tixx).
-**LIVE 2026-12-28 14:1x** at `933bb5dd`: sync tests 2063 passed / 11 skipped, no restart.
+**LIVE 2026-12-28 14:12** at `933bb5dd`: sync tests 2063 passed / 11 skipped, no restart.
 
 ## 2026-12-28 (6) 🛠 the 6 proposals of (5) (Fix: «ทำทุกข้อเสนอได้เลย แล้ว push กับ sync ด้วย»)
 1. **Fever / pain / cure words** (`claimrule.health_problems`, `board --check` + `deliver`): the listing title is the only proof (board, product name and voice are IU's own words). A thermometer with «วัดพื้นผิว» or a scale of 100 °C and up
@@ -5903,6 +5903,7 @@ no case yet: held twice, ordered action refused, typical size, lost sentence, ba
 6. **A headline stays in the shot of its board line** (`headshot.py`; `product_build` writes `shot_spans`): `gfx` searches that shot first at every size, `deliver` refuses another one unless `shot_why` / `HEADLINE_TIME_OK=1`. 7 of 13 ✋ clips had shot 1's words at 7.8-8.5 s; the 5 with a file on disk now get 0.0-0.25 s.
    Cause was our own recipe ("in the voice gap", "@7.8-9.8 verified"), rewritten.
 **Found on the way:** «ไม่ใช่เครื่องวัดไข้ ห้ามใช้วัดไข้» was refused (double no) · «วางหม้อทอดบนโต๊ะ» counted as frying · the first `chipask` was quadratic and hung on long replies (the replay showed it) · five older hand recipes for chip rects in `flow-browser-env.md` contradicted each other, one is left.
-**Tests:** `test_review_1228b.py` 47+; Mac 2091 passed / 23 skipped / 0 failed.
+**Tests:** Mac 2091 passed / 23 skipped before the second round, then every touched file again; container 2116 passed / 11 skipped / 0 failed.
 **Unproven:** all six on IU's next real jobs; a chip_read on a start frame that is dark; `shot_why` on a real clip.
 **Open for Fix:** remake the deli clip (~10 credits)? 3D next: `watch` (6 products) or `turbine` (5 with tixx)?
+**LIVE 2026-12-28 14:50** at `bc50c582` (first round 14:44 at `1c68db42`): no job open before either sync, 0 live edits to pull, no restart. Checked with the live files: fever refused / pan passes, chip_read exits 5 without Chrome, the ask is refused and the three "nothing to do" lines pass. Scratch deleted.
