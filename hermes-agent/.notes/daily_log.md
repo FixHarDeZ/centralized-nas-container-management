@@ -5923,4 +5923,18 @@ one full render of each in the container, both at once: 249 s and 218 s for 168 
 **My own slip:** a test command without its folder ran the whole repo's tests four times at once on the Mac; stopped, no file changed.
 **Drawn without a listing picture at hand:** blower, hand vacuum, stick vacuum, rear-intake dryer, round watch. Seen: yoole dryer, both tixx, HUAWEI D3.
 **Unproven:** a real clip with either; whether IU reads `body` / `intake` / `shape` right off the picture.
-**First round LIVE 15:1x at `210cc1f1`** (no job open, sync tests green, no restart). Second round waits for `shio-uncle-boss-20261228` (📝, waits for Fix's files) to close.
+**First round LIVE 15:1x at `210cc1f1`, second round (`bfb4d556`) LIVE ~16:2x with `ba4c5b28`** (no job open, sync tests green, no restart).
+
+## 2026-12-28 (8) 🛠 3D scenes `handheld` and `notebook` (Fix: «ทำฉาก 3D เครื่องเกมพกพา และโน้ตบุ๊ก»)
+
+16 scenes now. Both need **no number**, like `watch`; RAM, storage, screen, Hz, mAh only when the listing prints them («ตามสเปกร้าน»).
+1. **`handheld`** = game console: the front lifts off, chip / RAM / storage light up, battery feeds the machine, a fan blows warm air out. Bodies `wide` (Legion Go, ROG Ally, Claw), `tall` (Miyoo, Trimui), `duo` (two screens, folding). Steps `logic`, `supply`. A fan is drawn only for a machine that runs PC games.
+   `make` wants `form` when the title does not say it.
+2. **`notebook`** = the keyboard deck lifts off, chip / RAM / storage light up, the heat pipe carries heat to the fins and the fan blows it out on the left. Steps `logic`, `vent`.
+3. Not taken: Surface Pro / Go, mini PC, MacBook Air, Chromebook (no fan or another body), accessories, parts, folding console with ONE screen. `scenefit`: row `handheld` gone, `notebook` → `minipc`; it also knows SD card and sausage now (unknown 0).
+**Checked:** 2,737 real titles before / after: 30 change, all None → one of the two, none wrong · 356 past clips: handheld 5, notebook 4, old scenes keep their counts · 14 variants through the layout gate, looked at on sheets (the 6 notebooks again after the last drawing change) · one full render of each in the container (168 frames, 5.6 s; 219 s and 122 s, niced) + `mux`, looked at · both board lines, both steps, pass the voice / claim / health / held gates · Mac 2,249 passed / 23 skipped.
+**Second look by the advisor (all real, all fixed in `8e2068c7` + `0cd02887`, 21 titles in the tests):** «Legion Go 2 จอ 8.8 นิ้ว» read as two screens · «โน๊ตบุ๊ค» (other spelling) fell to the gpu / ssd / mainboard scene · a real «Notebook RAM 16GB SSD 512GB» refused as a part · a gift power bank's mAh became the console's battery · the drawn warm air did not pass the fins.
+**Live edits ported (`ba4c5b28`, IU, sausage clip):** a defect named in Fix's text = `decide --text "🔁 …"`, never `ready`; `ingest` in the background with 1800 s; `startframe` by hand when `start_frame_sent: null`; a ✋ hand plan names each side; `shots --spec` keeps approved shots.
+**Drawn without a listing picture at hand:** notebook, `tall` console. Seen: MSI Claw, ROG Ally, Retroid Duo.
+**Unproven:** a real clip with either; whether IU reads `form` right. **Next 3D by count:** `drive`, `pump`, `phone`, `earbuds` (3 clips each).
+**State:** pushed `0cd02887`, NOT synced: `imou-sd32` (✋) and `comset-mkt-0388` (🧑) are open. `ba4c5b28` is what runs live.
