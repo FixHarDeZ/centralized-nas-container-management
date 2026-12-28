@@ -2244,6 +2244,26 @@ def test_intake_scans_photos_already_copied_by_intake_images(tmp_path, monkeypat
     assert "SPEC" not in json.loads(capsys.readouterr().out)["next"] and "spec" not in cj.load("keem2")
 
 
+def test_two_parts_with_two_numbers_are_no_spec_conflict(tmp_path, monkeypatch):
+    """comset-mkt-0388 2026-12-28: the job's short name says 16GB (graphics card), the photo prints 32GB (memory), the listing title names both."""
+    spec = {"title": {"GB": ["16"]}, "images": {"img1.jpg": {"GB": ["32", "500"]}}, "conflicts": {"GB": {"listing": ["16"], "photos": ["32"]}}}
+    monkeypatch.setenv("CLIPJOB_SPEC_JSON", json.dumps(spec))
+    (tmp_path / "img1.jpg").write_bytes(b"i")
+    j = {"job": "comset", "product": "COMSET MKT-0388 i5-12400F RTX5060Ti 16GB", "workdir": str(tmp_path), "events": []}
+    monkeypatch.setattr(cj, "order_title", lambda j: "COMPUTER SET MKT- 0388 คอมประกอบ I5-12400F / RTX5060 TI 16GB / A520 / 32GB DDR4 / M.2 500GB")
+    assert cj.spec_scan(j)["conflicts"] == {} and cj.spec_banned(j) == [] and cj.spec_next(j) is None
+    monkeypatch.setattr(cj, "order_title", lambda j: j["product"])                       # the listing does not say 32GB: still a conflict
+    assert cj.spec_scan(j)["conflicts"]["GB"]["photos"] == ["32"] and cj.spec_banned(j) == ["16GB", "32GB"]
+    monkeypatch.setattr(cj, "order_title", lambda j: "คีมเชื่อมลวด 800A")                    # another unit in the title changes nothing
+    assert cj.two_parts(j, json.loads(SPEC_800)["conflicts"]) == json.loads(SPEC_800)["conflicts"]
+
+
+def test_the_listing_title_is_not_the_description_of_the_picture():
+    txt = ("[The user sent an image~ Here's what I can see:\nA power station with a 26000 mAh battery at a price of ฿589.\n[If you need a closer look, use vision_analyze ~]\n\n"
+           "ลองดู อินเวอร์เตอร์76000mAh 600W ในราคา ฿589 ที่ Shopee https://s.shopee.co.th/9pgR6rRe7x\nทำคลิป")
+    assert cj.title_in(txt, "9pgR6rRe7x") == "ลองดู อินเวอร์เตอร์76000mAh 600W"
+
+
 def test_a_title_without_a_spec_number_runs_no_scan(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(cj, "DIR", str(tmp_path / "jobs")); monkeypatch.setenv("CLIPJOB_MODEL_OK", "1")
     monkeypatch.setattr(cj, "run", lambda cmd: pytest.fail(f"no OCR expected: {cmd}"))

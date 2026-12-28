@@ -5305,6 +5305,14 @@ def photo_board_check(j, res):
             res["warning"] = "; ".join(x for x in (res.get("warning"), f"add `{key}` to board.txt before you send it") if x)
 
 
+def two_parts(j, conf):
+    """`conf` without the units where Fix's listing title itself names a value the photos print: IU's short name kept the graphics card's 16GB, the
+    photo prints the 32GB of memory, and the listing names both (comset-mkt-0388 12-28: 16GB was banned and with it the 3D insert)."""
+    import speccheck
+    named = speccheck.spec_tokens(order_title(j)) if conf else {}
+    return {u: c for u, c in conf.items() if not set(c["photos"]) & (named.get(u) or set())}
+
+
 def spec_scan(j):
     """Spec numbers of the listing title vs what the order photos print -> j["spec"] (None = the title names no
     number + unit, or there is no photo). Reuses <workdir>/spec.json when intake_images.py already scanned the
@@ -5335,6 +5343,7 @@ def spec_scan(j):
         except (ValueError, IndexError):
             log(j, f"spec scan failed (rc {rc}): {(out + err)[-160:]}")
             return None
+    res["conflicts"] = two_parts(j, res.get("conflicts") or {})
     prev = j.get("spec") or {}
     j["spec"] = {"at": prev.get("at") if prev.get("conflicts") == (res.get("conflicts") or {}) and prev.get("at") else iso(),
                  "title": res.get("title") or {}, "conflicts": res.get("conflicts") or {},
@@ -5445,7 +5454,9 @@ def copy_steps(py, tags, link, chat, product, hook="", comment="", word=""):
 
 def title_in(txt, key):
     """The title in his message `txt`, which holds the link with `key`."""
-    lines = re.split(r"ในราคา|฿|https?://", txt[:txt.index(key)])[0].strip().splitlines()
+    # Hermes' description of his picture goes first, a price in it cut the title off (inverter-76000: its "26000 mAh" was read as the listing's)
+    own = re.sub(r"\[The user sent an image.*?~\]", "", txt[:txt.index(key)], flags=re.S)
+    lines = re.split(r"ในราคา|฿|https?://", own)[0].strip().splitlines()
     return lines[-1] if lines else ""          # above it: Hermes' description of his picture
 
 

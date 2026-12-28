@@ -82,7 +82,8 @@ def spec(workdir, imgs):
     jf = os.path.join(JOBS, os.path.basename(os.path.normpath(workdir)) + ".json")
     try:
         with open(jf, encoding="utf-8") as f:
-            title = json.load(f).get("product") or ""
+            job = json.load(f)
+        title = job.get("product") or ""
     except (OSError, ValueError):
         return {}
     if not imgs or not speccheck.spec_tokens(title):
@@ -95,6 +96,8 @@ def spec(workdir, imgs):
     except (ValueError, IndexError):
         return {"spec_scan": f"failed (rc {r.returncode}): {(r.stdout + r.stderr)[-200:]}"}
     got["title_text"] = title
+    import clipjob
+    got["conflicts"] = clipjob.two_parts(job, got.get("conflicts") or {})
     with open(os.path.join(workdir, "spec.json"), "w", encoding="utf-8") as f:
         json.dump(got, f, ensure_ascii=False, indent=1)
     if not got.get("conflicts"):
