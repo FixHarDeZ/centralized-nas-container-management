@@ -5854,3 +5854,4 @@ as a 10 s board and passes at 8 s. Not foldables: «เคสฝาพับ», 
 - Docs: `hooks.md`, `flow-steps.md`, gameplay `SKILL.md`. Tests: copy buttons, search words, clipjob, doc budgets = 409 passed on the Mac.
 - **Unproven:** the next real delivery.
 **LIVE 2026-12-28 09:15** at `f05beb20`: no job open, sync tests 2049 passed / 11 skipped, no restart. Live scripts built both messages from the real Deli job (not sent); all 35 past deliveries with words + comment fit.
+**Session closed (จบงาน) 2026-12-28 09:23:** (1)-(4) of today all live at `f05beb20`, 0 open jobs, nothing waits for a sync. Next = `/hermes-clip-review`: the ten gates of (2), first PC set and first foldable case of (3), first delivery with 💬 under 🔎 of (4).
