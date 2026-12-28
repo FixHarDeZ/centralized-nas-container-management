@@ -20,12 +20,13 @@ Skill sync rules: `house-rules.md` → Skill sync. Make it the default in code (
 `/opt/data/centralized-nas-container-management`:
 1. `git pull --ff-only`, then `bash hermes-agent/skills/sync.sh --pull` BEFORE editing: live edits come into the clone first,
    else the sync refuses or your edit collides with them. Read `git diff`: a pull also overwrites a fix in the clone that was
-   never synced, so put your own change back before the commit.
+   never synced, so put your own change back before the commit. `--pull` skips files the repo does not track (listed as `EXTRA`): a doc that
+   names such a script fails `test_every_referenced_file_exists`; point it at a tracked script that does the same, or add the script to the repo.
 2. Edit. Pulled notes often push a SKILL.md over its byte budget (`tests/test_hermes_skills.py`): move the detail to a
-   reference file.
+   reference file. Both routers sit within bytes of their cap: check `wc -c` against `DOC_BUDGETS` before the full test run, not after it.
 3. Test from `terminal`, not `execute_code` (its PYTHONPATH shadows Pillow), with
    `export TMPDIR=/tmp/hs; mkdir -p $TMPDIR; unset PYTHONPATH`: a TMPDIR under `cache/scratch` fails the workdir and vision-gate
-   tests. The full run takes ~200 s, so `timeout 590`.
+   tests. The full run takes 5-7 min, so `timeout 590`; `tests/test_hermes_skills.py` alone takes under a second, run it first.
    Run one test by its full node id (a `-k` that matches nothing deselects it and still prints `passed`). Build the dates of a
    fixture from `now()`: a fixed date fails once `ACTIVE_FRESH_H` has passed.
 4. `set -o pipefail` before `pytest … | tail && git commit && git push`: without it `tail` hides the failure and a red

@@ -33,7 +33,9 @@ def test_a_kind_without_a_scene_fits(title, kind):
     "3M Scotch Brite ชุดถังถูพื้น รุ่นคอมแพค แถมผ้าม็อบ 2 ผืน", "ARAREE เคสสำหรับ iPhone Duo AERO FLEX M [เคสกันกระแทก]",
     "Zentor กระเป๋าเป้สะพายหลัง กระเป๋าใส่อุปกรณ์ มีช่องUSB", "UGREEN N52 ที่วางโทรศัพท์ในรถยนต์แบบแม่เหล็ก", "Torriden Dermazing NAD Serum 30ml",
     "Yuedpao Oversized - Christmas 2026 เสื้อยืดโอเวอร์ไซส์", "(PRE-ORDER 12 FEB 27) SW-2: TOMB RAIDER LEGACY OF ATLANTIS  [JP]",
-    "เมนบอร์ดเครื่องซักผ้า Samsung"])
+    "เมนบอร์ดเครื่องซักผ้า Samsung", "สันคอหมูชาชูสไลซ์ 500 กรัม หมูชาชูปรุงสุก แช่แข็ง อุ่นร้อนพร้อมทาน สำหรับข้าวหน้าหมู ราเมน",
+    "ลอนรั้วเมทัลชีทลายไม้ รั้วระแนงเมทัลชีท รั้วบ้าน กว้าง10ซม หนา0.35มม ความยาว 50ซม-200ซม",
+    "สะโพกไก่ย่าง 1 กิโล เนื้อนุ่มชุ่มฉ่ำ หมักเข้าเนื้อ สุกพร้อมทาน อุ่นง่ายอาหารแช่แข็งพร้อมทาน"])
 def test_what_only_names_a_machine_or_has_nothing_inside(title):
     v = sf.verdict("ลองดู " + title)
     assert v["fit"] == "no" and v["why"]
@@ -50,7 +52,8 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
 
 
 @pytest.mark.parametrize("title, kind", [
-    ("Tixx เครื่องทำความสะอาดผ้า 17000PA ทำความสะอาดพรมได้ ถังน้ำคู่", "turbine"), ("HANDHELD GAMING PC (เครื่องเล่นเกมพกพา) ASUS ROG XBOX ALLY 2025 RC73YA", "handheld"),
+    ("Tixx เครื่องทำความสะอาดผ้า 17000PA ทำความสะอาดพรมได้ ถังน้ำคู่", "turbine"),
+    ("เครื่องทำความสะอาดพรม สำหรับบ้านมีสัตว์เลี้ยง 17000Pa ซักโซฟา พรม เบาะรถ ถังน้ำคู่ ดูดคราบลึก H8", "turbine"), ("HANDHELD GAMING PC (เครื่องเล่นเกมพกพา) ASUS ROG XBOX ALLY 2025 RC73YA", "handheld"),
     ("[พร้อมส่ง] Retroid Pocket Duo 8/128GB เครื่องเกมพกพา 2 หน้าจอ", "handheld"), ("ACER Predator Atlas PA08-I51-G5XU/T002 (Shale Black)", "handheld"),
     ("[Damaged Box] GameSir X3 Pro Deadpool Edition ลิขสิทธิ์แท้จาก Marvel", "pad")])
 def test_titles_the_survey_of_1226_did_not_know(title, kind):

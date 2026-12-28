@@ -25,11 +25,24 @@ Portrait of a young Thai man in his late 20s, K-idol visual style. <hair: short 
   female.txt / male.txt and not `character_roster`: those feed the normal roll. Prompt that worked first time: `Candid realistic portrait of an
   ordinary Thai <man/woman> in …, a friendly small-town neighbour, not a model. Sun-tanned skin with natural pores …, soft natural daylight,
   no retouching`. The name still starts with `น้อง` (the prompt name gate looks for it).
-- After creation: every new character gets a `name | face, hair` line (from the portrait, no outfit) in
+- After creation: every OTHER new character (not บ้านๆ) gets a `name | face, hair` line (from the portrait, no outfit) in
   `/opt/data/clips/characters/female.txt` (women) or `male.txt` (men) — `clipjob.py` refuses a 🧑 prompt without it.
   A MALE character's name also goes on its own line in `/opt/data/clips/characters/male.txt` (`clipjob.py pick-character` and `new` read that file, never the notes). Append the name to the project's `character_roster` in `/opt/data/clips/flow-state/<project-id>.json`, and verify the name appears BOTH on the Characters tiles and in the ingredients picker's Characters category before attaching it to a prompt. When Fix asks that new characters join the random presenter rotation, this append IS that step — and for a MALE also append a note naming him MALE to the same file's `notes` array, because that note is what the presenter random-pick reads to keep him out of the pool unless Fix explicitly asks for a man.
 
 ## Running the create flow (beyond `flow-steps.md` step 2)
+- **Fastest route: one terminal script on one websocket** (import `Page` and `flow_target` from `scripts/flow_ws.py`; no `browser_exec`, so no
+  blank-tab drift). At 1280 px, per character:
+  1. `flow_chrome.py up <project url>`, then `Page.bringToFront`. JS-click the `Characters` leaf, `[aria-label="Add media menu"]`, then the
+     `Create character` item; go on only when the URL ends in `/character`.
+  2. Assert the editor is empty, focus it, one `Input.insertText`, compare whitespace-normalised text.
+  3. Hit-test `Start generation`, click it once with `Input.dispatchMouseEvent`, poll every 5 s for `img[alt="Generated character image"]`.
+  4. Fetch that image in-page (credentials) as base64 and decode it in Python; the 2720 px original goes on disk as a ~1376 px JPG.
+     Look at it (age, defects, text) BEFORE naming, so a bad face is rerolled and never enters the lists.
+  5. Select `input[placeholder="Character name"]`, `Input.insertText` the name, 1.5 s, Enter, 2.5 s, real click on `Done`.
+  After the last one: reload the project, open the ingredients picker's `Characters`, scroll through it collecting card names (LAST line of each
+  card) and require every new name; then `flow_chrome.py down`.
+- **Write the recorded look from the finished portrait, not from the prompt:** the render can come out older than the age asked for, and the
+  look line is copied word-for-word into every shot.
 - **Confirm the page by URL, not by finding an editor.** The description box only exists on
   `/project/<pid>/character`; a bare `document.querySelector('div.ProseMirror')` is ALSO true of the project's own
   prompt box, so a click that did not navigate still "finds" an editor — and the description then lands in the

@@ -5855,3 +5855,33 @@ as a 10 s board and passes at 8 s. Not foldables: «เคสฝาพับ», 
 - **Unproven:** the next real delivery.
 **LIVE 2026-12-28 09:15** at `f05beb20`: no job open, sync tests 2049 passed / 11 skipped, no restart. Live scripts built both messages from the real Deli job (not sent); all 35 past deliveries with words + comment fit.
 **Session closed (จบงาน) 2026-12-28 09:23:** (1)-(4) of today all live at `f05beb20`, 0 open jobs, nothing waits for a sync. Next = `/hermes-clip-review`: the ten gates of (2), first PC set and first foldable case of (3), first delivery with 💬 under 🔎 of (4).
+
+## 2026-12-28 (5) 🔎 review of 12-28 00:39 → 14:08 (5 delivered: 2 ✅ 2 ⚠ 1 ❌) · live edits ported · proposals NOT built
+**Pull:** 2 live files (`character-prompt.md`, `reference-clip-and-skill-change.md`), ported as they are. `f3183a8f` (12:44, IU: บ้านๆ presenters น้องชัย / น้องศรี, `folk.txt`, `pick-character --folk`) came in from origin.
+**Corrected:** the two "stray chip" rules of 12:44 (`pitfalls.md`, `flow-tab-driving.md`) were wrong, see finding 2. **3D rows:** the 4 titles the survey did not know now have a kind or a reason.
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| deli-ir-thermo-20261228 | 🧑🤖 Omni | 46 | ❌ sold as a fever thermometer: the listing says «วัดพื้นผิว -30-380°C». 37.5 on the display, a bedroom, «วัดหน้าผากไม่ต้องสัมผัส» on the cover, `#วัดไข้` |
+| tixx-carpet-cleaner-h8 | ✋🤖 Omni | 46 | ⚠ never cleans anything, headline only at 7.8 s (board: shot 1), «ถังน้ำคู่» left out of the voice (told to Fix) |
+| chashu-hands-10s | ✋📝 Omni | 60 | ✅ less fat than the real slices (told to Fix); 37 min lost in Flow, headline only at 8.5 s |
+| metal-fence-wood-10s | 🧑🤖 Omni | 34 | ⚠ `look` wrong on both shots: a flat wooden plank, no profile; Fix saw the drift on shot 2 and passed it. Never gets fixed to anything (order: «เอาไปติดเองได้ง่ายๆเลย»), no word on screen but the subs |
+| kai-yang-1kg | 🧑🤖 Omni, น้องศรี | 21 | ✅ grills, plates, right product; no word on screen but the subs |
+
+genrate: 8 shots, 9 gens, 1.12 per shot. One regen by Fix (deli), no words with it.
+**Findings**
+1. deli: `house-rules.md` says claims come from the label; no code reads the board for it. `claimrule` knows 11 properties, none about a body, and counts the board as a source, so what IU makes up there backs itself. The words stand on 1 of 33 boards on file without the title carrying them: this one.
+   The morning entry (3) called this job "no gate in the way": true, and that was the fault. HT3201 itself was not found on the web; a Deli with the same range (DL333380) is a surface tool, ±2 °C.
+2. chashu: the "stray vertical picture in the prompt box" was never in the box. IU searched the whole page (`querySelectorAll('img')`, `top` 600-1200) on a 757 px viewport: 288x512 + 512x512 at `top` 1088 = start frame + ref of tixx shot 2 in the project grid, the next rows are the older batches.
+   `flow-browser-env.md` says so in three places. Fix was asked twice to delete it, wrote «ลบไป 2 รูปแล้ว» (what was deleted is unknown), then «ขอเปลี่ยนเป็นผม gen เอง». IU wrote the misreading down as a rule: the next job after a chained one would have stopped the same way.
+3. chashu: `new --character none` stores the text "none"; `name_check` finds it in «left = none» and refuses every shot. 11:00 → 11:18. Only a doc line since (12:44).
+4. Pills dropped on 9 of 15 🧑 reports on file ("her face fills the pill band"); 6 of the 9 went out with no headline (kirby, hwaoc, re ×2, fence, kai). The doc says "never left out"; kai was not even tried, fence found no free place in 32 windows.
+5. `orderact` read nothing from «ย่างไก่ให้ดูแล้วจัดใส่จาน» and «เอาไปติดเอง»: cooking and mounting are not in its list. IU drew the first one anyway.
+6. ✋ headline at the end on both clips, and `hands-mode.md` now calls 7.8-9.8 s a verified place.
+7. fence: `shape` was read as «raised central ridge»; the real strip has a raised step along the edge. Shot 1 came out nearly flat (`look` minor), its last frame started shot 2, which came out flat.
+IU wrote to Fix in English three times (09:47, 09:48, 11:56).
+**Watch items:** `look` = wrong refuses match: fence shot 2 went to Fix as drift = proven · cover hero = raw frame: 5 of 5 = proven · 💬 under 🔎: 4 deliveries after 09:15, all sent and echoed, both chats = proven · บ้านๆ presenter: kai = proven once ·
+no case yet: held twice, ordered action refused, typical size, lost sentence, bare «ต่อ», finger count, «ในตัว», vision budget, `pcset`, foldable case, Neon → Hydrogen.
+**Proposed, not built:** (1) body / fever / cure words on a board, voice, cover or tag need the listing title; a title with «วัดพื้นผิว» or a range above 100 °C refuses fever words outright (`claimrule`, `board --check` + `deliver`) · (2) one script reads the chips inside the live box only and is the only way to `reserve` / `wait` on a chip ·
+(3) `--character none` = no character (`clipjob new`, `name_check` on whole names) · (4) a dropped pill goes to `autogfx` as a headline by itself, smaller when there is no room · (5) `orderact`: grill / fry / warm / plate, mount · (6) a headline stays in the shot the board gives it.
+**For Fix:** deli clip: do not post / take down, remake with the real use. 3D next: `watch` (6 products) or `turbine` (5 with tixx).

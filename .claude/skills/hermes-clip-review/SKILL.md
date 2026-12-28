@@ -84,6 +84,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - `ready --identity match` next to `gates.look` = wrong is an override by IU, not a pass: list every one (12-27: PS5 case without its title).
 - Open each `poster_cover` beside the listing picture: `hero: ref1.jpg` = an ad card with cut text on the cover (12-27, 5 of 5 in the evening).
 - An approval that came as typed text, not a button: read the words (12-27: a bare «ต่อ» after a timed-out question cost 10 credits).
+- Read the USE the board sells against the listing title before you look at a frame (12-28: a surface thermometer sold for a child's fever passed every gate, and this review's own log had called the job clean).
+- «ติดที่ Flow» / "a picture I cannot remove": read the raw `top` / `left` values IU got. Below the viewport (757 px) = the project grid, not the prompt box (12-28 chashu).
+- New bullets IU wrote after a blocked job explain the block as IU saw it: check them against the raw calls before you port them.
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).
