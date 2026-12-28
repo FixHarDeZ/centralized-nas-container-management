@@ -5847,3 +5847,9 @@ as a 10 s board and passes at 8 s. Not foldables: «เคสฝาพับ», 
 **First real job after the ten gates:** deli-ir-thermo (🧑 🤖 Omni 360p, 06:48-07:33): 1 regen by Fix, delivered, no gate in the way.
 **Tests:** Mac 1846 passed / 22 skipped / 0 failed (`opencv<5`), `test_hermes_skills` 8. **Unproven:** both on the next real order.
 **LIVE 2026-12-28 08:49** at `4dc6fff6`: no job open, sync tests 2047 passed / 11 skipped, no restart. Checked live: 🧊 line for a NO VGA and an RTX set; on the real moft job the buttons are Lite only and Omni is refused. Scratch deleted.
+
+## 2026-12-28 (4) 🛠 💬 Copy คอมเมนต์ moved under 🔎 Copy คำค้น (Fix: «ให้ย้ายปุ่ม Copy comment ไปอยู่ต่อจาก Copy คำค้นในข้อความเดียวกัน»)
+- After the clip: message 1 = 🪝 hook > #️⃣ hashtags > 🛒 link, cover, last message = 🔎 search words > 💬 comment (text blocks in the same order). Fix's chat and the Secretary copy alike.
+- `clipjob.copy_steps` builds both commands for both chats; `send_copy_buttons.py --keyword <words> <chat> <label> [comment]`. No search words = no second message, so the comment stays in message 1.
+- Docs: `hooks.md`, `flow-steps.md`, gameplay `SKILL.md`. Tests: copy buttons, search words, clipjob, doc budgets = 409 passed on the Mac.
+- **Unproven:** the next real delivery.

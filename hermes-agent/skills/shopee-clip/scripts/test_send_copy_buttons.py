@@ -31,6 +31,26 @@ def test_comment_adds_a_fourth_button():
         scb.build("#a", LINK, "1", "", "h", "ก" * 257)
 
 
+def test_the_comment_sits_under_the_search_words():
+    """Fix 2026-12-28: one message, 🔎 then 💬."""
+    c = "เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ"
+    body, want = scb.build_keyword("ไม้เดินเขา", "1", "Pole", f" {c} ")
+    assert [r[0]["text"] for r in body["reply_markup"]["inline_keyboard"]] == ["🔎 Copy คำค้น", "💬 Copy คอมเมนต์"]
+    assert want == ["ไม้เดินเขา", c] and body["text"].index("🔎") < body["text"].index("💬 คอมเมนต์ชวนคุย:\n" + c)
+    with pytest.raises(ValueError):
+        scb.build_keyword("x", "1", "", "ก" * 257)
+
+
+def test_main_passes_the_comment_with_the_search_words(monkeypatch):
+    got = []
+    monkeypatch.setattr(scb, "send", lambda body, want: got.append((body["chat_id"], want)) or 0)
+    monkeypatch.setattr(scb.sys, "argv", ["x", "--keyword", "ไม้เดินเขา", "555", "Pole", "ลองกันยัง"])
+    assert scb.main() == 0
+    monkeypatch.setattr(scb.sys, "argv", ["x", "--keyword", "ไม้เดินเขา"])
+    assert scb.main() == 0
+    assert got == [("555", ["ไม้เดินเขา", "ลองกันยัง"]), ("8663614341", ["ไม้เดินเขา"])]
+
+
 def test_no_hook_keeps_the_two_buttons():
     """`clipjob.py mirror` resends deliveries made before the hook button."""
     body, want = scb.build("#a", LINK, "1")

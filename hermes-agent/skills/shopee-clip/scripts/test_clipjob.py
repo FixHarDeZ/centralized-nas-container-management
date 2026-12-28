@@ -1196,9 +1196,12 @@ def test_secretary_copy_sends_clip_and_buttons_as_the_secretary_bot(mirroring):
     assert all(c[1] == f"TG_TOKEN_ENV={cj.MIRROR_TOKEN_ENV}" and "555" in c for c in mc)
     assert mc[0][4].endswith("finals/g-1.mp4")                  # the kept copy, which cleanup never deletes
     assert mc[1][4:6] == [cj.hashtags.complete(TAGS), "https://s.shopee.co.th/x"]
-    assert mc[1][-2:] == ["ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", "เล่นจบกันมั่งยังเพื่อนๆ"]   # 🪝 + 💬 buttons
-    assert mc[3][4:] == ["--keyword", "Game", "555", "Game"]    # Fix 2026-12-25: the search words, last, in both chats
-    assert [c[2:] for c in mirroring["calls"] if c[0] == "python3" and c[1].endswith("send_copy_buttons.py")][-1] == ["--keyword", "Game", cj.CHAT, "Game"]
+    assert mc[1][-2:] == ["ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", ""]   # 🪝; the 💬 button is in the last message
+    # Fix 2026-12-25: the search words, last, in both chats; 2026-12-28: the comment under them
+    assert mc[3][4:] == ["--keyword", "Game", "555", "Game", "เล่นจบกันมั่งยังเพื่อนๆ"]
+    assert [c[2:] for c in mirroring["calls"] if c[0] == "python3" and c[1].endswith("send_copy_buttons.py")][-2:] == [
+        [cj.hashtags.complete(TAGS), "https://s.shopee.co.th/x", cj.CHAT, "Game", "ใครเล่นเกมนี้จบแล้วต้องลองโหมดใหม่", ""],
+        ["--keyword", "Game", cj.CHAT, "Game", "เล่นจบกันมั่งยังเพื่อนๆ"]]
     assert not any("SECRET-TOKEN-VALUE" in x for c in mirroring["calls"] for x in c)   # token never on argv
     j = cj.load("g-1")
     assert j["status"] == "delivered" and j["delivery"]["mirror"]["state"] == "ok"
@@ -1212,6 +1215,7 @@ def test_the_search_words_can_be_given_and_an_older_delivery_has_none(mirroring)
     m = j["delivery"]["mirror"]; m.pop("keyword"); m.pop("sent"); m["state"] = "failed"; cj.save(j); mirroring["calls"].clear()
     assert cj.main(["mirror", "g-1"]) == 0
     assert [os.path.basename(c[3]) for c in _mirror_calls(mirroring["calls"])] == ["send_clip.py", "send_copy_buttons.py"] + ["send_photo.py"]
+    assert _mirror_calls(mirroring["calls"])[1][-1] == "เล่นจบกันมั่งยังเพื่อนๆ"     # no second message: the comment stays in the first
 
 
 def test_secretary_copy_off_without_env(mirroring):

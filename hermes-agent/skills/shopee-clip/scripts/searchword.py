@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The words Fix types into Shopee's search to find more shops / similar items for the basket (Fix 2026-12-25: "งาน HDD ก็ยิงว่า WD 2 TB EXT
-HDD 2.5 My Passport"). `clipjob.py deliver` sends them as their own message with a copy button; `--keyword "<words>"` replaces them.
+HDD 2.5 My Passport"). `clipjob.py deliver` sends them as their own message with a copy button (the 💬 comment button under it); `--keyword "<words>"` replaces them.
 
 Made from the job's short product name, else the listing title: brand, model, size and kind stay; codes, brackets, option lists, selling
 words, warranty and a colour at the end go. Stdlib only.

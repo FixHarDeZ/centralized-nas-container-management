@@ -57,7 +57,7 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
                          --caption "..." --post-hook "..." --comment "..." [--hook-id ID] [--category C] [--notes "..."] [--ack "<flag text>=<Fix's call>" ...]
                          # --post-hook = a NEW Thai hook for Fix's post (3rd copy button); refused when it repeats an
                          # earlier one or a hooks.md line (templates/hooks.md -> Post hook)
-                         # --comment = a Thai chat-starter Fix posts under his own clip (4th copy button 💬;
+                         # --comment = a Thai chat-starter Fix posts under his own clip (copy button 💬 under the search words;
                          # templates/hooks.md -> Comment); refused with selling words or when it repeats
                          # 🎬 only: --report may be omitted; --style footage for a brand product film
                          # a re-run after a failed send skips the steps already done and logs the clip once
@@ -5377,6 +5377,14 @@ def search_words(j, given=None):
     return " ".join((given or "").split())[:100] or searchword.keyword(j.get("product")) or searchword.keyword(order_title(j))
 
 
+def copy_steps(py, tags, link, chat, product, hook="", comment="", word=""):
+    """-> (command of the copy-button message, command of the search-word message or None), for Fix's chat and the Secretary copy.
+    The comment sits under the search words (Fix 2026-12-28); with no search words it stays in the first message, never lost."""
+    send = [*py, os.path.join(HERE, "send_copy_buttons.py")]
+    return ([*send, tags, link, chat, product, hook or "", "" if word else comment or ""],
+            [*send, "--keyword", word, chat, product, comment or ""] if word else None)
+
+
 def title_in(txt, key):
     """The title in his message `txt`, which holds the link with `key`."""
     lines = re.split(r"ในราคา|฿|https?://", txt[:txt.index(key)])[0].strip().splitlines()
@@ -7316,15 +7324,14 @@ def send_mirror(job):
         _store_mirror(job, m)
         return m
     via = ["env", f"TG_TOKEN_ENV={MIRROR_TOKEN_ENV}", "python3"]
+    buttons, words = copy_steps(via, m["hashtags"], m["link"], chat, m["product"], m.get("post_hook"), m.get("comment"), m.get("keyword"))
     steps = [("clip", via + [os.path.join(HERE, "send_clip.py"), m["file"], m["caption"], chat, m["label"] + "_secretary"]),
-             ("copy_buttons", via + [os.path.join(HERE, "send_copy_buttons.py"), m["hashtags"], m["link"], chat, m["product"]]
-              + ([m.get("post_hook") or "", m["comment"]] if m.get("comment") else
-                 [m["post_hook"]] if m.get("post_hook") else []))]
+             ("copy_buttons", buttons)]
     if m.get("cover"):                              # Fix 2026-11-17: the cover goes to the Secretary chat too
         steps.append(("cover", via + [os.path.join(HERE, "send_photo.py"), m["cover"], "ปกคลิป", chat,
                                       m["label"] + "_cover_secretary"]))
-    if m.get("keyword"):
-        steps.append(("keyword", via + [os.path.join(HERE, "send_copy_buttons.py"), "--keyword", m["keyword"], chat, m["product"]]))
+    if words:
+        steps.append(("keyword", words))
     sent = m.setdefault("sent", {})
     for name, cmd in steps:
         if sent.get(name) == "ok":
@@ -7614,13 +7621,13 @@ def cmd_deliver(j, a):
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
     j["delivery"] = {"sha256": digest, "logged": True, "partial": done}
     label = j["job"] + ("-rev" if j.get("revision") else "")
-    steps = [("clip", ["python3", os.path.join(HERE, "send_clip.py"), final, a.caption[:1000], CHAT, label]),
-             ("copy_buttons", ["python3", os.path.join(HERE, "send_copy_buttons.py"), a.hashtags, j["link"], CHAT, j["product"],
-                               a.post_hook.strip(), a.comment.strip()]),
-             ("cover", ["python3", os.path.join(HERE, "send_photo.py"), a.cover, "ปกคลิป", CHAT, f"{label}_cover"])]
     word = search_words(j, a.keyword)
-    if word:
-        steps.append(("keyword", ["python3", os.path.join(HERE, "send_copy_buttons.py"), "--keyword", word, CHAT, j["product"]]))
+    buttons, words = copy_steps(["python3"], a.hashtags, j["link"], CHAT, j["product"], a.post_hook.strip(), a.comment.strip(), word)
+    steps = [("clip", ["python3", os.path.join(HERE, "send_clip.py"), final, a.caption[:1000], CHAT, label]),
+             ("copy_buttons", buttons),
+             ("cover", ["python3", os.path.join(HERE, "send_photo.py"), a.cover, "ปกคลิป", CHAT, f"{label}_cover"])]
+    if words:
+        steps.append(("keyword", words))
     for name, cmd in steps:
         if done.get(name) == "ok":
             continue

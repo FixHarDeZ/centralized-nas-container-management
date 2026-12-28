@@ -21,10 +21,14 @@ Fix (2026-12-20): five fixed tags on every clip and a set close to 150 character
 passed here too, so the close-out without a clip (no `deliver`) gets the same set.
 
 Fix (2026-12-25): "ตอนส่งคลิปมียิงข้อความ keyword สำหรับเอาไป search หาของเพิ่มเข้าตะกร้าให้ด้วย" -> its own message with one copy button
-(searchword.py makes the words). The four buttons above keep their order.
+(searchword.py makes the words).
+
+Fix (2026-12-28): "ให้ย้ายปุ่ม Copy comment ไปอยู่ต่อจาก Copy คำค้นในข้อความเดียวกัน" -> the comment goes with --keyword, its button under the
+search words; the first message keeps hook > hashtags > link. With no search words there is no second message, so the
+caller passes the comment to the first one (`clipjob.copy_steps`).
 
 Usage:
-  send_copy_buttons.py --keyword "<search words>" [chat_id] [product label]
+  send_copy_buttons.py --keyword "<search words>" [chat_id] [product label] [comment]
   send_copy_buttons.py "<hashtags>" "<basket link>" [chat_id] [product label] [post hook] [comment]
 Exit 0 only when Telegram answers ok:true with a message_id and every button is echoed back.
 copy_text is limited to 256 chars; hashtags are capped at 150 by house rule anyway.
@@ -58,12 +62,16 @@ def build(tags, link, chat, label="", hook="", comment=""):
     return body, [c for _, c in rows]
 
 
-def build_keyword(words, chat, label=""):
-    words = " ".join((words or "").split())
+def build_keyword(words, chat, label="", comment=""):
+    words, comment = " ".join((words or "").split()), (comment or "").strip()
     if not words or len(words) > 256:
         raise ValueError("keyword: 1-256 characters")
-    return ({"chat_id": chat, "text": (f"📋 {label}\n\n" if label else "") + f"🔎 คำค้นหาของเพิ่มเข้าตะกร้า:\n{words}",
-             "reply_markup": {"inline_keyboard": [[{"text": "🔎 Copy คำค้น", "copy_text": {"text": words}}]]}}, [words])
+    if len(comment) > 256:
+        raise ValueError("copy_text max 256 chars")
+    rows = [("🔎 Copy คำค้น", words)] + ([("💬 Copy คอมเมนต์", comment)] if comment else [])
+    return ({"chat_id": chat, "text": (f"📋 {label}\n\n" if label else "") + f"🔎 คำค้นหาของเพิ่มเข้าตะกร้า:\n{words}"
+             + (f"\n\n💬 คอมเมนต์ชวนคุย:\n{comment}" if comment else ""),
+             "reply_markup": {"inline_keyboard": [[{"text": t, "copy_text": {"text": c}}] for t, c in rows]}}, [c for _, c in rows])
 
 
 def main():
@@ -71,7 +79,7 @@ def main():
         sys.exit(__doc__)
     if sys.argv[1] == "--keyword":
         try:
-            return send(*build_keyword(sys.argv[2], *(sys.argv[3:5] or ["8663614341"])))
+            return send(*build_keyword(sys.argv[2], *(sys.argv[3:6] or ["8663614341"])))
         except ValueError as e:
             sys.exit(str(e))
     chat = sys.argv[3] if len(sys.argv) > 3 else "8663614341"

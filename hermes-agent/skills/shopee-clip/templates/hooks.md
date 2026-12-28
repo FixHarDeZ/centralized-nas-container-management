@@ -243,7 +243,7 @@ Fix: no clip ends on "ลิงก์อยู่ใต้คลิป" any more
 
 ## Post hook — the 🪝 copy button (Fix 2026-11-26)
 Fix: "อยากได้ปุ่ม copy คำ hook ของคลิปเพิ่มอีกปุ่ม เป็นคำ hook ใหม่ที่ไม่ใช้คำซ้ำเดิมๆ". `clipjob.py deliver --post-hook
-"<line>"` (every mode, 🎬 too) puts it on the first copy button, above hashtags, basket link and comment (Fix's chat and
+"<line>"` (every mode, 🎬 too) puts it on the first copy button, above hashtags and basket link (Fix's chat and
 the Secretary copy); he pastes it as the first line of his post.
 - **Write it new for this clip at deliver time.** It is not a template above and need not be the spoken opener:
   one Thai line, ≤120 chars (aim 40–80), 1–2 emoji at most.
@@ -264,7 +264,7 @@ the Secretary copy); he pastes it as the first line of his post.
 
 ## Comment — the 💬 copy button (Fix 2026-11-30)
 Fix: "เพิ่มปุ่ม copy อีกปุ่มสำหรับเอาไว้ไป comment ในคลิปผมเอง เป็นคำชวนคุยกับคนที่มาสนใจโพส". `clipjob.py deliver
---comment "<line>"` (every mode) = a fourth copy button; Fix pastes it as the first comment under his own post.
+--comment "<line>"` (every mode) = the copy button under 🔎 in the last message (Fix 2026-12-28); he pastes it as the first comment under his own post.
 - **A friend chatting in the comments, not a seller.** Tease the product's one real trait, then call the viewers in:
   a question, a dare, a playful warning. His examples:
   - ไม้เดินเขาเบามาก → "เบาจนลืมว่าถือไม้อยู่พอทน เบาจนลืมไว้บนภูเขาพอเลย ระวังนะเพื่อนๆ"
@@ -277,6 +277,6 @@ Fix: "เพิ่มปุ่ม copy อีกปุ่มสำหรับ�
 
 ## Search words — the 🔎 message (Fix 2026-12-25)
 Fix: "อยากให้ตอนส่งคลิปมียิงข้อความ keyword สำหรับเอาไป search หาของเพิ่มเข้าตะกร้าให้ด้วย เช่น งาน HDD ก็ยิงว่า WD 2 TB EXT HDD 2.5 My Passport".
-`deliver` sends it by itself in every mode, as the last message with a copy button, to his chat and the Secretary copy. `searchword.py` makes it from
+`deliver` sends it by itself in every mode, as the last message (🔎 button, then 💬 comment), to his chat and the Secretary copy. `searchword.py` makes it from
 the job's product name (brand + model + size + kind; no code, bracket, option list or selling words). Only when that name is not what
 people type (a kind without its Thai word, a nickname): `--keyword "<words>"`, same shape. Never type it into the chat yourself.
