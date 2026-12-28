@@ -23,6 +23,7 @@ import sys
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import chipask  # noqa: E402
 from send_clip import DEFAULT_CHAT, read_token  # noqa: E402
 
 
@@ -71,6 +72,9 @@ def main():
               "at the top of send_status.py); nothing sent", file=sys.stderr)
         sys.exit(2)
     refuse_cjk(text)
+    if why := chipask.problem(text):
+        print(f"REFUSED: {why}", file=sys.stderr)
+        sys.exit(4)
     if check:
         print("OK: no CJK/full-width characters")
         return

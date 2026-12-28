@@ -35,7 +35,7 @@ whether it stays. 📝 and 📦 jobs skip it.
    retype the shot prompt and re-attach after the switch), then switch tabs and check the credit line equals
    `clipjob.py cost` for shot 1 before `reserve`. Submitting from the Image tab makes a picture, not the shot.
 6. Shot 1 chips = the plate (from the project's media in the picker) + the product ref; 🧑 drops the
-   character chip (her face is in the plate, as with a chained start frame). `chipcheck.py --expect
+   character chip (her face is in the plate, as with a chained start frame). `chip_read.py --expect
    <workdir>/plate.jpg` on the plate chip.
 
 - **A policy refusal with the plate attached:** drop the plate, run shot 1 the normal way, log `plate: refused`. The plate is never what a refusal is debugged on (`flow-driver/references/pitfalls.md` → Policy refusal order covers the shot itself).

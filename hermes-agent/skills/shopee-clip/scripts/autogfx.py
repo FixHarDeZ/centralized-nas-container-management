@@ -19,7 +19,9 @@ gates on its output: `graphics_layer.py --check` and ONE vision look at a frame 
   # --product-sticker: the board's product cut-out as an `image_stickers` entry, in the window of
   #   --sticker-at (default: the last scene) where it fits biggest — on free wall, else beside her face;
   # --headline TEXT@T0-T1: a headline (e.g. a pill post_presenter dropped off her face) at a measured y.
-  # report.json `headlines` (an old post_presenter report handed over a pill it could not draw) are added the same way.
+  # report.json `headlines` (a pill post_presenter could not draw beside her head) are added by themselves, smaller when
+  #   nothing else fits; a text with no place at all goes into gfx.json `no_place` (deliver tells Fix).
+  # A headline stays in the shot whose board line has it (headshot.py), whatever T0-T1 say.
   # --product REF (default: the --product-sticker image): the product she holds is located in every window by
   #   the ref's hue, and neither the cut-out nor a headline is put on it (decker-cordless-drill 2026-11-27: the
   #   cut-out sat on the drill in her hand and "2 BATTERIES" across its body — the old saturation-110 colour box
@@ -38,6 +40,9 @@ import json
 import os
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import headshot  # noqa: E402
 
 W, H, S = 720, 1280, 4
 HOOK_WINDOWS = (1.4, 2.0, 2.5, 3.0)     # successive windows from t=0; the last one that fits is the card's dur
@@ -335,7 +340,7 @@ HEAD_GAP = 26            # px between a headline and a sub that show together
 
 
 def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products=(), sub_rects=None,
-                   sizes=(58, 52, 46), chin=True):
+                   sizes=(58, 52, 46), chin=True, xs=(360,)):
     """faces = [(t0, t1, rect)], pills/subs = report rows, taken = [(t0, t1, rect)] of elements already placed,
     products = [(t0, t1, rect)] of the product she holds, sub_rects = report `sub_rects` (one per sub row; the
     fixed band when absent) -> (headline entry, note). Tries sizes 58/52/46 and every y from the top of the safe
@@ -345,7 +350,8 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
     the headline put there, with a note (hyundai-hand-saw 2026-12-08: SK5 BLADE at y 502 sat on the collar right
     under a face box ending at y 491; replayed, it goes to y 592, EASY GRIP 522 -> 532).
     A sub keeps HEAD_GAP to the headline while any size has room for it (niuyean-inflatable-sofa 12-27: the sub ended at y 542 where the headline
-    began, 2.1-3.2 s, two rows of letters in one another); only then may the two touch."""
+    began, 2.1-3.2 s, two rows of letters in one another); only then may the two touch.
+    xs = the centres to try, 360 = the middle of the frame (SIDES: beside a thing held upright, metal-fence 12-28)."""
     live = lambda rows: [r for r in rows if r[0] < t1 and t0 < r[1]]
     blk = [f[2] for f in live(faces)] + [x[2] for x in live(list(taken))] + [x[2] for x in live(list(products))]
     if live(pills):
@@ -356,18 +362,21 @@ def place_headline(text, t0, t1, faces, pills, subs, rect_fn, taken=(), products
     necks = [neck(f[2]) for f in live(faces)]
     for extra, why in ((necks, ""), ([], " - under the chin: no y clear of the neck, check the frame"))[:2 if chin else 1]:
         for size, rows in [(z, apart) for z in sizes] + ([(z, near) for z in sizes] if near else []):
-            for y in range(192, 832, 10):
+            for x, y in ((x, y) for x in xs for y in range(192, 832, 10)):
                 r = rect_fn(text, size, y)
+                r = (r[0] + x - 360, r[1], r[2] + x - 360, r[3])
                 if r[0] < 80 or r[2] > 592 or r[1] < 192 or r[3] > 832:
                     continue
                 if not any(overlap(r, b) for b in blk + rows + extra):
                     return ({"text": text, "start": round(t0, 2), "end": round(t1, 2), "y": y, "style": "pop",
-                             "size": size}, f"headline '{text}' {t0}-{t1}s y {y} size {size}{why}")
+                             "size": size, **({"x": x} if x != 360 else {})},
+                            f"headline '{text}' {t0}-{t1}s y {y} size {size}{f' x {x}' if x != 360 else ''}{why}")
     return None, (f"headline '{text}' {t0}-{t1}s: no y clear of her face, the product and the pill/sub bands — "
                   "left out (a shorter text, or another beat)")
 
 
-HEADLINE_STEP, SMALL = 0.25, 42
+SIDES = tuple(360 + s * d for d in range(20, 181, 20) for s in (1, -1))      # nearest to the middle first
+HEADLINE_STEP, SMALL, TINY = 0.25, 42, 34     # TINY: a handed-over pill only, a pill beside her head goes down to 30 too
 
 
 def graphics_on(plan, hook):
@@ -379,11 +388,12 @@ def graphics_on(plan, hook):
     return rows
 
 
-def find_headline(text, t0, t1, end, measured, allowed, place):
+def find_headline(text, t0, t1, end, measured, allowed, place, shot=(), tiny=False):
     """The headline at its own moment, else the nearest other one of the same length, a smaller letter after that, under the chin last. Review
     2026-12-26: kirby-switch2-2 and hwaoc-1226 went out with no headline at all, because one window had no free place and nobody tried the next.
     measured = [(t0, t1)] where the face and the product were looked at (elsewhere nobody knows what is there); allowed(t0, t1) = "" or why
-    not; place(t0, t1, sizes, chin) -> (entry, note). -> (entry | None, note)."""
+    not; place(t0, t1, sizes, chin, xs) -> (entry, note). -> (entry | None, note).
+    shot = [(t0, t1)] of the board's shot for these words: every size there comes before any other moment; placed elsewhere = `shot_why`."""
     span, runs = round(t1 - t0, 2), []
     for m0, m1 in sorted(measured):                         # the probe leaves 0.3 s free on both sides of a seam: one run
         if runs and m0 - runs[-1][1] <= 0.7:
@@ -392,15 +402,27 @@ def find_headline(text, t0, t1, end, measured, allowed, place):
             runs.append([m0, m1])
     seen = lambda a, b: any(m0 - 0.3 <= a and b <= m1 + 0.3 for m0, m1 in runs)                        # noqa: E731
     starts = [round(k * HEADLINE_STEP, 2) for k in range(int(max(0.0, end - span) / HEADLINE_STEP) + 1)]
-    others = [(s, round(s + span, 2)) for s in sorted(starts, key=lambda s: abs(s - t0)) if seen(s, s + span)]
+    home = lambda a, b: not shot or headshot.inside(a, b, shot)                                     # noqa: E731
+    near = t0 if home(t0, t1) else shot[0][0] + 0.3                                    # a time in another shot says nothing about this one
+    others = [(s, round(s + span, 2)) for s in sorted(starts, key=lambda s: abs(s - near)) if seen(s, s + span)]
     why = allowed(t0, t1)
     spots = [(a, b) for a, b in [(t0, t1), *others] if not allowed(a, b)]
     note = ""
-    for sizes, chin in (((58, 52, 46), False), ((SMALL,), False), ((58, 52, 46), True)):
-        for a, b in spots:
-            entry, note = place(a, b, sizes, chin)
-            if entry:
-                return entry, note + (f" - moved from {t0}-{t1} s ({why or 'no free place there'}): does it still fit what she says?" if a != t0 else "")
+    mid, big = (360,), (58, 52, 46)
+    passes = [(big, False, mid), ((SMALL,), False, mid), ((*big, SMALL), False, SIDES), *([((TINY,), False, mid + SIDES)] if tiny else []), (big, True, mid)]
+    for at_home in ((True, False) if shot else (True,)):
+        for sizes, chin, xs in passes:
+            for a, b in spots:
+                if home(a, b) != at_home:
+                    continue
+                entry, note = place(a, b, sizes, chin, xs)
+                if not entry:
+                    continue
+                if not at_home:
+                    entry["shot_why"] = "no free place in the board's shot at any size"
+                    note += " - NOT in the board's shot: no free place there at any size"
+                return entry, note + (f" - moved from {t0}-{t1} s ({why or ('the board has it in another shot' if not home(t0, t1) else 'no free place there')}): "
+                                      "does it still fit what she says?" if a != t0 else "")
     return None, f"headline '{text}' {t0}-{t1}s: " + (f"{why}; " if why else "") + f"no free place in any of {len(spots)} windows — left out (fewer words)"
 
 
@@ -852,10 +874,12 @@ def cmd_gfx(a):
             # a vector sticker under the cut-out would be hidden by it
             plan["stickers"] = [st for st in plan["stickers"] if not (st["start"] < entry["end"] and entry["start"] < st["end"]
                                 and overlap((st["x"] - 40, st["y"] - 40, st["x"] + 40, st["y"] + 40), r))]
-    specs = list(a.headline or [])
-    for h in report.get("headlines") or []:      # an older post_presenter handed over a pill it could not draw
+    specs, handed = list(a.headline or []), {}
+    for h in report.get("headlines") or []:      # a pill post_presenter could not draw; the board's own headline goes first
         if not any(s.rpartition("@")[0] == h["text"] for s in specs):
+            handed[h["text"]] = h
             specs.append(f"{h['text']}@{h['start']}-{h['end']}")
+    board = headshot.board_near(a.report)
     if specs:
         gl = graphics_layer()
         faces = [(av["start"], av["end"], av["rect"]) for av in plan["avoid"]]
@@ -879,14 +903,22 @@ def cmd_gfx(a):
                 return next(iter(gl.echo_problems({"headlines": [{"text": text, "start": x0, "end": x1}]}, report)), "") \
                     or gl.claimrule.placed_why(text, x0, x1, dur)
 
-            def place(x0, x1, sizes, chin, text=text):
+            def place(x0, x1, sizes, chin, xs, text=text):
                 return place_headline(text, x0, x1, faces, report.get("pills") or [], report.get("subs") or [], rect_fn, placed, held,
-                                      report.get("sub_rects"), sizes, chin)
-            entry, note = find_headline(text, t0, t1, dur, [(w["t0"], w["t1"]) for w in wins], allowed, place)
+                                      report.get("sub_rects"), sizes, chin, xs)
+            shot = headshot.windows(text, board, report)[1]
+            if text in handed and not shot:
+                shot = (headshot.spans(report) or {}).get(handed[text].get("shot")) or [] if len(headshot.spans(report)) > 1 else []
+            fixed = bool(os.environ.get(gl.claimrule.TIME_OVERRIDE))                       # Fix set the time himself
+            entry, note = find_headline(text, t0, t1, dur, [(w["t0"], w["t1"]) for w in wins], allowed, place, () if fixed else shot, text in handed)
             skipped.append(note)
+            if entry and fixed and shot:
+                entry["shot_why"] = "Fix set the time"
+            if not entry:
+                plan.setdefault("no_place", []).append({"text": text, "why": note[-120:]})
             if entry:
                 plan.setdefault("headlines", []).append(entry)
-                placed.append((entry["start"], entry["end"], rect_fn(text, entry["size"], entry["y"])))
+                placed.append((entry["start"], entry["end"], gl.text_rect(text, entry["size"], entry.get("x", 360), entry["y"])))
     if not (plan["stickers"] or plan.get("image_stickers") or plan.get("headlines")):
         st, note = forced_sticker(wins, hook, moved)
         skipped.append(note)

@@ -145,6 +145,12 @@
 - **`deliver` of a Flow clip (12-25, `scripts/claimrule.py`):** a property on the headline or the cover (เงียบ, กันน้ำ, กันกระแทก, ทน, ประกัน …)
   is in the listing title, on the board Fix passed or in the voice. Take the board's own headline words. `CLAIM_OK=1` only when the listing's
   picture or page says it; name where in `--notes`.
+- **Fever, pain, cure words (12-28, `board --check` and `deliver`):** only when the LISTING TITLE has them; the board, your own product name and the voice are no
+  proof. A thermometer that reads surfaces («วัดพื้นผิว», a scale of 100 °C and up) takes no fever word at all, `#วัดไข้` included: sell the pan, the oil, the air
+  conditioner. `HEALTH_OK=1` only when Fix says the listing page has it; name where in `--notes`.
+- **`new --character`:** leave it out when nobody is in the clip (`none` / `ไม่มี` = left out too, 12-28).
+- **Never ask Fix to delete a picture from Flow's prompt box** without a `chip_read.py` file of the last 15 minutes that shows it (`send_status`, `wait`, a question
+  and the last reply are all refused, `chipask.py`): remove a real stray yourself with its cancel icon.
 - **`board` reads the order and the product's place (12-28).** Each override only on Fix's word:
   - `orderact.py`, `ORDER_ACT_OK=1`: a movement he wrote (วิ่ง, เดิน, หมุนตัว, ขัน, ทาปาก, ล้างรถ …) is on a shot line, not only in the voice or the camera
     word (dr-walker: «ใส่สินค้าวิ่งที่สวน», she stood). «ใช้สินค้าให้ดู» on a board that only holds it up = a `warning`: draw the use.
@@ -162,7 +168,7 @@
 - **Order of the board step (12-26):** `clipjob.py pick-recipe <job>` first (a board without a recipe is refused) → `board <job> --check --mode <mode> --recipe rc-N` → `board <job> --hook-id <id>` with the
   same flags, before the send. The hook id is a `hooks.md` id from `perf.py pick-hook --category <section>`, not an invented one. Send with `S/send_status.py "$(cat board.txt)"`: the whole file is one argument.
 - **`shots.json` gates, in order:** `pitch` (one Thai line); `screen` (`lit: <shapes/colours>` or `off: <why>`) when the product has a screen; `camera` on every shot (the board's `กล้อง`); `set`; `size`; hands with `holds`.
-- **Graphics of the post:** `autogfx.py gfx --product-sticker <packshot>` plus the board's headline (`--headline "<board words>@T0-T1"`), run with `--with "opencv-python-headless<4.11"` (else no face cascade, exit 2).
+- **Graphics of the post:** `autogfx.py gfx --product-sticker <packshot>` plus the board's headline (`--headline "<board words>@T0-T1"`, T0-T1 inside the shot the board gives it), run with `--with "opencv-python-headless<4.11"` (else no face cascade, exit 2).
   A packshot comes from this job's product, title read on the picture; never from another job, never an ad card with headline text.
 - **Settle the 🧊 line before the board goes out:** a 3D insert that the board promises and nobody builds blocks `deliver`.
 - **Board must carry the recipe's own lines:** `board --check` and the stamp take `--recipe <id>` (the id `pick-recipe` printed). The board holds the recipe's `board_line` as is, `กล้อง: <move>` on every shot line, and a `กราฟิก: headline` on a shot line when the recipe has one (a refusal names which). An LCD monitor (or another scene product) gets a 🧊 insert line under ✂️ ตัดต่อ: take its wording from `scripts/insert3d.py` (the scene branch), never invent it.

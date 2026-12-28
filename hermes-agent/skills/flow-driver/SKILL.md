@@ -34,14 +34,14 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   and Fix never said 720p → `clipjob.py model <job> omni`. A fresh project opens on Omni (30 cr):
   switch BEFORE typing (`references/flow-browser-env.md` → Model switch); `reserve` cannot see it. Omni length:
   `scripts/flow_settings.py --seconds N` before EVERY shot (it persists; exit 0 = Flow shows N).
-- **Chip identity after every attach = `scripts/chipcheck.py` (pixels, no vision):** exit 0 verified, 1 fix the
-  attach, 3 = ONE vision read of that chip only. Recipe: `references/flow-browser-env.md` → chip's name.
+- **What hangs in the prompt box = `scripts/chip_read.py` ONLY (pixels):** exit 0 ok, 1 fix the attach,
+  3 = ONE vision read, 5 = no live box. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.
 
 ## The wrap (run order: `flow-browser-env.md` → One-shot desktop run order)
 | Flow step | clipjob call |
 |---|---|
-| right before clicking Start generation for shot K | `S/clipjob.py reserve <job> K --wait --chips <chipcheck.py's output file>` (K≥2: `startframe` first). Exit 4 = pacing: it slept ≤150 s (terminal cap 180 s): run the same command again. Exit 1 = a rule refused: do what it says (K-1 failed a gate = wait for Fix's ✅/🔁). **Never click Start on a non-zero exit.** |
+| right before clicking Start generation for shot K | `S/clipjob.py reserve <job> K --wait --chips <chip_read.py --out>` (K≥2: `startframe` first). Exit 4 = pacing: it slept ≤150 s (terminal cap 180 s): run the same command again. Exit 1 = a rule refused: do what it says (K-1 failed a gate = wait for Fix's ✅/🔁). **Never click Start on a non-zero exit.** |
 | the submit went out (two signals: prompt cleared + button state) | `clipjob.py submitted <job> K [--credits N]` — add `--edit-id <id>` only when the real id is already known |
 | the shot's tile is opened on its own `/edit/<id>` | `clipjob.py edit-id <job> K <id>` |
 | Flow refused before rendering, or a Failed card | `clipjob.py submit-failed <job> K --reason "<card text>" [--credits-spent]`. "No tile yet" = refused for 12 min: keep looking. With `--credits-spent` it sends Fix the 🔁 button for that shot itself. A refunded POLICY refusal: `references/pitfalls.md` → Policy refusal order |

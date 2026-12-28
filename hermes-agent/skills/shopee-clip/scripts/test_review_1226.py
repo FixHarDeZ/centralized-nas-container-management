@@ -328,7 +328,7 @@ def test_the_opening_card_and_a_sticker_are_taken():
 
 
 def find(blocked, t0=0.5, t1=2.0, end=10.0, measured=((0.1, 9.5),), allowed=lambda a, b: ""):
-    place = lambda a, b, sizes, chin: ag.place_headline("ภาพลื่น", a, b, blocked, [], [], rect_fn, sizes=sizes, chin=chin)      # noqa: E731
+    place = lambda a, b, sizes, chin, xs: ag.place_headline("ภาพลื่น", a, b, blocked, [], [], rect_fn, sizes=sizes, chin=chin, xs=xs)      # noqa: E731
     return ag.find_headline("ภาพลื่น", t0, t1, end, measured, allowed, place)
 
 

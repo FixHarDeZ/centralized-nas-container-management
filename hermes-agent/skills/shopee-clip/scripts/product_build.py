@@ -189,6 +189,18 @@ PILL_UP, PILL_DOWN = 24, 52      # drawtext box around y: 40 px Fredoka + boxbor
 PILL_LOW_MAX = 628               # pill box bottom stays above the subtitle band (~690 with SUB_MARGINV 465)
 
 
+def shot_spans(shots, durs, xf, total, skip=None):
+    """[{k, start, end}] of the shots Flow made, in the finished clip (headshot.py: a headline stays in the shot its board line has)."""
+    import headshot
+    out, off, n = [], 0.0, 0
+    for i, d in enumerate(durs):
+        if i != skip:
+            n += 1
+            out.append({"k": headshot.number(shots[i], n), "start": round(off, 2), "end": round(min(total, off + d) if i < len(durs) - 1 else total, 2)})
+        off += d - xf
+    return [r for r in out if r["end"] > r["start"]]
+
+
 def shot_at(durs, xf, t):
     """Final-timeline t -> (shot index, seconds into that shot); past the footage = the held last frame."""
     off = 0.0
@@ -792,6 +804,8 @@ def main():
               "v_dur": ffdur(out, "v:0"), "a_dur": ffdur(out, "a:0"),
               "pills": [(p["start"], p["end"], p["text"]) for p in pills],
               "subs": [(round(e["start"], 2), round(e["end"], 2), e.get("sub", e.get("say", ""))) for e in timeline]}
+    if marks is None:
+        report["shot_spans"] = shot_spans(shots, durs, xf, total, ins3["index"] if ins3 else None)
     if ins3:
         report["insert3d"] = {"start": round(ins3["start"], 2), "end": round(ins3["start"] + ins3["dur"], 2),
                               "scene": ins3["scene_name"], "texts": ins3["texts"]}

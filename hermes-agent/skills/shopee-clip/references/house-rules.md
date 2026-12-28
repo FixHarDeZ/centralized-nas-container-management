@@ -104,7 +104,7 @@ read may follow the approval: `product-image-prep.md` → Photo-gate cap.
 or a `cache/scratch/` crop).
 Blocked = decide, or send Fix ONE line asking the exact fact and end the turn (his reply resets the count).
 **A physical fact a photo leaves open (fold direction, which side opens, part count) is Fix's to answer: ask
-after two reads.** Fix asked for another look → `clipjob.py vision-more <job> --fix "<his words>"` (+3). Chip identity is `flow-driver/scripts/chipcheck.py` (pixels, 0 vision; Fix 2026-11-23).
+after two reads.** Fix asked for another look → `clipjob.py vision-more <job> --fix "<his words>"` (+3). Chip identity is `flow-driver/scripts/chip_read.py` (pixels, 0 vision; Fix 2026-11-23).
 Frames you pull yourself and a timed-out sheet: `frame-check.md` → Own frame reads.
 **Past the budget, decide from substitutes and `note` which** (`frame-check.md` → Past the vision budget).
 

@@ -46,6 +46,7 @@ GP = os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips"))
 FONTS = os.path.join(GP, "fonts")
 MASTER = os.path.join(GP, "scripts", "master.sh")
 
+HANDED_S = 1.4          # a pill that becomes a headline stays at least this long (claimrule.MIN_S)
 PILL_COLORS = ["0xFF8FB1", "0xFFD166", "0x8AC926", "0x7A5CFF"]
 SUB_FONT, SUB_SIZE = "Itim", 46
 SUB_MAXW = 480            # px per subtitle line: text area x60-580 (safe-zones.md) - 2*16 box outline - slack
@@ -981,9 +982,14 @@ def main():
             hi = sc["_D"] - (xf if k < len(scenes) - 1 else 0.0) - 0.15
             got = pillclear.relocate(fit, p["t0"] - g, p["t1"] - g, 0.1 + (xf if k else 0.0), hi, taken)
             if got is None:
+                # 12-28: 9 of 15 clips lost a pill here and 6 went out with no big word at all (fence, kai): the note asked IU to add it by hand.
+                # autogfx gfx places it now (a headline may stand under her chin, a pill never)
+                t0 = min(p["t0"], g + max(0.0, sc["_D"] - HANDED_S))
+                report.setdefault("headlines", []).append({"text": p["text"], "start": round(t0, 2), "end": round(min(max(p["t1"], t0 + HANDED_S), g + sc["_D"]), 2),
+                                                           "from": "pill", "shot": k + 1})
                 report.setdefault("notes", []).append(
                     f"pill '{p['text']}' DROPPED: her face fills the pill band of scene {k+1} wherever no other "
-                    f"pill shows (close-up) - put that word in gfx.json as a headline or callout instead")
+                    f"pill shows (close-up) - `autogfx.py gfx` draws it as a headline by itself (report `headlines`), add nothing by hand")
                 continue
             if abs(got[0] - (p["t0"] - g)) > 0.01 or abs(got[1] - (p["t1"] - g)) > 0.01:
                 report.setdefault("notes", []).append(

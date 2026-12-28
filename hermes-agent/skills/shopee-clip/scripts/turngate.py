@@ -15,6 +15,8 @@ reserve / regen / deliver keep their own gates, and no reader of his messages co
 import json
 import re
 
+import chipask
+
 MARK = "[SYSTEM: clip-continue"        # clipjob.SYSTEM_RE matches it: never a board answer, never "Fix said"
 SAME_MAX = 3                           # nudges on one unchanged job state since Fix's last message
 JOB_MAX = 10                           # nudges in one job's life
@@ -194,7 +196,7 @@ def iu_step(j):
         return (f"ช็อต {k} จองคิว gen ไว้ ยังไม่ยืนยันว่ากด",
                 f"shot {k} is reserved and not confirmed sent. Look at the Flow session first: already sent -> "
                 f"`clipjob.py submitted {job} {k}`; not sent -> finish the chips + prompt and press Start ONCE "
-                "(a second press costs credits again). A chip you are not sure of: flow-driver scripts/chipcheck.py names it; "
+                "(a second press costs credits again). A chip you are not sure of: flow-driver scripts/chip_read.py names it; "
                 "wrong or missing -> clear the box and attach again, nothing is spent before Start")
     if st == "submitted":
         return (f"ช็อต {k} gen แล้ว ยังไม่ได้ส่งให้รีวิว",
@@ -202,7 +204,7 @@ def iu_step(j):
                 f"`clipjob.py ready {job} {k}` sends it to Fix. Do not submit again")
     return (f"ช็อต {k} ยังไม่ได้ gen",
             f"shot {k} is approved for Flow and not sent. {CHROME}; then the flow-driver steps (chips, prompt from shot{k}.txt, "
-            f"chipcheck.py into chips{k}.json, `clipjob.py reserve {job} {k} --wait --chips` that file, Start once, `submitted`), then download, idcheck / scan, `ready`")
+            f"chip_read.py --out chips{k}.json, `clipjob.py reserve {job} {k} --wait --chips` that file, Start once, `submitted`), then download, idcheck / scan, `ready`")
 
 
 def gameplay_step(j):
@@ -341,9 +343,12 @@ def decide(jobs, turn, told, epoch):
             step = ("ส่งคลิปโดยไม่ผ่าน deliver ฟิกยังไม่ได้ปุ่มก๊อป",
                     f"you handed over {raw} by MEDIA: Fix has no copy buttons, and nothing checked or logged the clip. `clipjob.py deliver {j['job']} "
                     f"--final {raw} …` now. A shot Flow refuses and you left out: `clipjob.py drop-shot {j['job']} K --why …` first.{missing_line(j)}")
+        box = chipask.problem(turn.get("reply")) if j.get("status") == "open" and j.get("production") == "auto" else None
+        if box:
+            step = ("ขอให้ฟิกลบรูปในช่อง prompt ทั้งที่ยังไม่ได้เช็กว่ามีจริง", f"your last reply is no good: {box}. Then tell him in one line that he need not delete anything")
         if not step:
             continue
-        if not (j.get("_tap") or raw) and waits_on_fix(j, turn["fix_at"], epoch):
+        if not (j.get("_tap") or raw or box) and waits_on_fix(j, turn["fix_at"], epoch):
             why = f"{j['job']}: a wait on Fix is on record"
             continue
         label, order = step

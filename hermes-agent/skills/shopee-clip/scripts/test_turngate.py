@@ -157,7 +157,7 @@ YUEDPAO = ("Flow: ช็อต 1 ยังไม่ได้กด Start (0 เ�
 def test_shall_i_go_on_before_start_is_no_wait_on_fix():
     """yuedpao-xmas-tee 12-15 12:51, word for word: nothing was sent yet and the go was already his."""
     res = ask(rec("submitting", events=[{"ts": "150", "msg": "wait: " + YUEDPAO}]))
-    assert "chipcheck.py" in res["continue"]
+    assert "chip_read.py" in res["continue"]
 
 
 @pytest.mark.parametrize("real", [

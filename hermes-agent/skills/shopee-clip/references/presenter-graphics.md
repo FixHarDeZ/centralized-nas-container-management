@@ -158,8 +158,9 @@ the prompt's exactly-ONE lock. Judge from the background itself, not from "lifes
   there with a note `under the chin` (= PLACED, it ships). A ref with no hue (silver / black / white), a hue under
   half the ref (a blue grip on a silver tool) or a hue box in under half the frames gets the product boxes from one
   vision call (12-21 s); gfx.json keeps them as `product_boxes` and `graphics_layer --check` refuses a headline on
-  them (adjwrench / hammer 12-16/17: the hue boxed only the grip and the headline sat across the silver head). An older report's
-  `headlines` (a pill post could not draw) are added the same way. **`graphics_layer` aborts with `PLAN ERROR:
+  them (adjwrench / hammer 12-16/17: the hue boxed only the grip and the headline sat across the silver head). The report's
+  `headlines` (pills post could not draw, since 12-28) are added the same way by themselves, down to 34 px; `no_place` in gfx.json = tried, no room, `deliver` tells Fix.
+  **The board's shot comes first:** a headline is placed in the shot whose board line has its words, elsewhere only when that shot has no room (`shot_why`, told to Fix). **`graphics_layer` aborts with `PLAN ERROR:
   headline … overlaps …` on TIME alone, before any layout test.** No link CTA as a headline (Fix 2026-12-04:
   `deliver` refuses link text anywhere in gfx.json).
 - Anything printed `left out` stays out — tell Fix in the delivery line which promise did not fit. That bar is
@@ -275,15 +276,8 @@ sub line breaks need pythainlp — without it they cut inside words, `เป` / 
   Copy its numbers into `plan.json`; post's own ASR times the SUBS only.
 - **Pills `1` / `2` / `3` sit on the spoken หนึ่ง / สอง / สาม by themselves** (12-24, `countcue.py`, note `count pill … moved`): give the
   order, not the second.
-- **When her face fills the pill band post DROPPED the pill and says so** (`put that word in gfx.json as a
-  headline`) — take that path: a headline can use the face_bottom → sub_top gap (Practical slots), a pill never can.
-  **When EVERY pill on the shot was dropped, no pill ever shows, so the pill band y186–262 is free for the whole
-  clip: put the dropped words THERE first** (y192, sized so `bottom ≤ face_top − 1`), not in the face_bottom →
-  sub_top strip, which is centred at x360 and usually lands on the product she holds. Reuse `pilltime`'s measured
-  `start`/`end` as the headline windows — those are the seconds the word is really on screen — and give two
-  dropped words NON-OVERLAPPING windows at the same y, or `--check` refuses the time+rect collision.
-  `autogfx gfx` may still print `no y clear of her face and the pill/sub bands` there: place it by hand from the
-  `avoid` boxes and `--check` it — the check gates only face + pill/sub bands, not the product.
+- **When her face fills the pill band post DROPS the pill and hands it to `autogfx gfx`** (report `headlines`, 12-28): `gfx` draws it as a headline by itself, in its own shot
+  first, sideways of the product and down to 34 px. Add nothing by hand. `no_place` = tried everywhere; `deliver` names the word to Fix.
 - **Put `"product": "<a ref that exists>"` in plan.json on the FIRST run** (default = `ref1.jpg` next to the
   plan; when the workdir holds only the intake copies, name one of those — `img1.jpg`). Without it
   post prints `NOTE: subtitles not checked against the product`, never moves a sub off the product she holds, and

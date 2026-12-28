@@ -37,7 +37,7 @@ def frame(j, d, **kw):
 
 def chips(d, *rows):
     p = d / "chips2.json"
-    p.write_text("Installed 2 packages\n" + json.dumps({"ok": True, "chips": list(rows)}), encoding="utf-8")
+    p.write_text("Installed 2 packages\n" + json.dumps({"ok": True, "reader": "chip_read", "box": "flow-prompt-box", "chips": list(rows)}), encoding="utf-8")
     return str(p)
 
 
@@ -92,7 +92,7 @@ def test_an_old_frame_or_an_old_chip_check_does_not_count(wrench):
     (d / "s1.mp4").write_bytes(b"another take")
     with pytest.raises(cj.Refused, match="out of date"):
         cj.reserve(j, 2, None, chips=chips(d, row(d, "shot1_last.jpg")))
-    with pytest.raises(cj.Refused, match="not an output of chipcheck"):
+    with pytest.raises(cj.Refused, match="not an output of chip_read"):
         frame(j, d); cj.reserve(j, 2, None, chips=str(d / "shot2.txt"))
 
 
@@ -213,14 +213,14 @@ def test_shot_1_needs_product_and_character_in_the_box(boxed):
     with pytest.raises(cj.Refused, match="needs the chip check") as e:
         cj.reserve(j, 1, None)
     msg = str(e.value)                                              # the whole command, with the files of this job
-    assert f"--expect {d}/ref1.jpg" in msg and "น้องคิม.jpg" in msg and "--rects" in msg and f"--chips {d}/chips1.json" in msg
+    assert f"--expect {d}/ref1.jpg" in msg and "น้องคิม.jpg" in msg and "chip_read.py" in msg and f"--out {d}/chips1.json" in msg and f"--chips {d}/chips1.json" in msg
     with pytest.raises(cj.Refused, match="the character น้องคิม not in the prompt box"):
         cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg")))
     with pytest.raises(cj.Refused, match="the product picture not in the prompt box"):
         cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg", "no-match"), row(d, "น้องคิม.jpg")))
     with pytest.raises(cj.Refused, match="a wrong picture is in the prompt box"):
         cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg"), row(d, "น้องคิม.jpg"), row(d, "น้องเนย.jpg", "WRONG")))
-    with pytest.raises(cj.Refused, match="not an output of chipcheck"):
+    with pytest.raises(cj.Refused, match="not an output of chip_read"):
         cj.reserve(j, 1, None, chips=str(d / "shot2.txt"))
     assert not j["shots"][0]["attempts"]                            # nothing reserved by a refusal
     cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg", "unsure"), row(d, "น้องคิม.jpg")))

@@ -19,7 +19,7 @@ Usage:
 plan.json (all keys optional, times = FINAL clip seconds):
 {
   "headlines": [{"text": "ก้านเล็ก\\Nเข้าซอกง่าย", "hl": "ก้านเล็ก", "start": 0.3, "end": 2.6,
-                 "y": 300, "style": "pop|stamp|bounce|wipe", "size": 58}],
+                 "y": 300, "x": 360, "style": "pop|stamp|bounce|wipe", "size": 58}],
   "stickers":  [{"kind": "sparkle", "x": 560, "y": 330, "size": 70, "start": 0.5, "end": 2.5,
                  "color": "yellow", "anim": "pop|twinkle|bounce|none"}],
   "callouts":  [{"label": "Soft Tip", "tx": 420, "ty": 520, "lx": 200, "ly": 380,
@@ -123,16 +123,16 @@ def overlap(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-def head_tag(style, y, dur_ms):
+def head_tag(style, y, dur_ms, x=360):
     base = f"\\an8\\fad(0,150)"
     if style == "stamp":
-        return base + f"\\pos(360,{y})\\frz-3\\fscx175\\fscy175\\alpha&HFF&\\t(0,150,\\fscx100\\fscy100\\alpha&H00&)"
+        return base + f"\\pos({x},{y})\\frz-3\\fscx175\\fscy175\\alpha&HFF&\\t(0,150,\\fscx100\\fscy100\\alpha&H00&)"
     if style == "bounce":
-        return base + (f"\\move(360,{y-90},360,{y},0,230)\\t(230,320,\\fscy88\\fscx108)"
+        return base + (f"\\move({x},{y-90},{x},{y},0,230)\\t(230,320,\\fscy88\\fscx108)"
                        f"\\t(320,420,\\fscy100\\fscx100)")
     if style == "wipe":
-        return base + f"\\pos(360,{y})\\clip(0,0,0,{H})\\t(0,420,\\clip(0,0,{W},{H}))"
-    return base + f"\\pos(360,{y})\\fscx60\\fscy60\\frz-6\\t(0,180,\\fscx100\\fscy100\\frz0)"  # pop
+        return base + f"\\pos({x},{y})\\clip(0,0,0,{H})\\t(0,420,\\clip(0,0,{W},{H}))"
+    return base + f"\\pos({x},{y})\\fscx60\\fscy60\\frz-6\\t(0,180,\\fscx100\\fscy100\\frz0)"  # pop
 
 
 def sticker_ev(st, layer=3):
@@ -223,7 +223,7 @@ def build_ass(plan, path):
         hl = h.get("hl")
         if hl and hl in txt:
             txt = txt.replace(hl, "{\\c" + HL + "\\fscx108\\fscy108}" + hl + "{\\c&HFFFFFF&\\fscx100\\fscy100}", 1)
-        tag = head_tag(h.get("style", "pop"), y, int((e - s) * 1000))
+        tag = head_tag(h.get("style", "pop"), y, int((e - s) * 1000), int(h.get("x", 360)))
         if size != 58:
             tag += f"\\fs{size}"
         ev.append(f"Dialogue: 2,{ass_time(s)},{ass_time(e)},Head,,0,0,0,,{{{tag}}}{txt}")
@@ -250,7 +250,7 @@ def build_ass(plan, path):
 def layout_check(plan, report, fonts):
     items = []  # (name, t0, t1, rect)
     for h in plan.get("headlines", []):
-        r = text_rect(h["text"], int(h.get("size", 58)), 360, int(h.get("y", 300)), fonts=fonts)
+        r = text_rect(h["text"], int(h.get("size", 58)), int(h.get("x", 360)), int(h.get("y", 300)), fonts=fonts)
         items.append((f"headline '{h['text'][:14]}'", float(h["start"]), float(h["end"]), r))
     for c in plan.get("callouts", []):
         lab = c["label"]
@@ -294,8 +294,8 @@ def layout_check(plan, report, fonts):
                 if float(c["start"]) < s1 and s0 < float(c["end"]) and overlap(seg, band):
                     yield f"callout '{c['label']}' line crosses the subtitle band while sub '{txt[:12]}' shows"
                     break
-        for h in report.get("headlines", []):    # an older post_presenter handed over a pill it could not draw
-            if not any(x.get("text") == h["text"] for x in plan.get("headlines", [])):
+        for h in report.get("headlines", []):    # a pill post_presenter could not draw; `no_place` = autogfx tried every moment and size
+            if not any(x.get("text") == h["text"] for x in [*plan.get("headlines", []), *plan.get("no_place", [])]):
                 yield (f"post_presenter handed '{h['text']}' {h['start']}-{h['end']} to the graphics layer (her head "
                        f"filled the pill band) and gfx.json has no headline for it - run `autogfx.py gfx` with this "
                        f"report, or place it by hand (a link CTA is not placed: Fix 2026-12-04 — drop it from report.json via a re-post)")
@@ -327,7 +327,7 @@ def product_problems(plan, fonts):
     "Claw Hammer" y 562 across the held tool). `product_boxes` = what autogfx found (hue or vision). A sticker may
     overlap it (Fix 12-15: no free spot -> overlap is fine); a headline may not."""
     for h in plan.get("headlines", []):
-        r = text_rect(h["text"], int(h.get("size", 58)), 360, int(h.get("y", 300)), fonts=fonts)
+        r = text_rect(h["text"], int(h.get("size", 58)), int(h.get("x", 360)), int(h.get("y", 300)), fonts=fonts)
         h0, h1 = float(h["start"]), float(h["end"])
         for pb in plan.get("product_boxes", []):
             if float(pb["start"]) < h1 and h0 < float(pb["end"]) and overlap(r, tuple(pb["rect"])):
@@ -342,7 +342,7 @@ def face_items(plan, fonts):
     out = []
     for h in plan.get("headlines", []):
         out.append((f"headline '{h['text'][:14]}'", float(h["start"]), float(h["end"]),
-                    text_rect(h["text"], int(h.get("size", 58)), 360, int(h.get("y", 300)), fonts=fonts)))
+                    text_rect(h["text"], int(h.get("size", 58)), int(h.get("x", 360)), int(h.get("y", 300)), fonts=fonts)))
     for c in plan.get("callouts", []):
         x0, y0, x1, y1 = text_rect(c["label"], 36, int(c["lx"]), int(c["ly"]) - 26, font="FredokaSB-Static.ttf",
                                    fonts=fonts)

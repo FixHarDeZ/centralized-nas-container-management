@@ -107,6 +107,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ai_upscale  # noqa: E402
 import boardread  # noqa: E402
+import chipask  # noqa: E402
 import hashtags  # noqa: E402
 import showrule  # noqa: E402
 import toolshape  # noqa: E402
@@ -303,6 +304,12 @@ def character_image(name):
     return None
 
 
+def no_character(name):
+    """chashu 2026-12-28: `new --mode hands --character none` stored the word, and name_check found "none" in "left hand: none" of every prompt."""
+    name = (name or "").strip()
+    return None if name.lower() in ("", "none", "no", "null", "-", "n/a", "ไม่มี", "ไม่ใช้") else name
+
+
 def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, character=None, seconds=None,
             cast=None, kid=None, model=None):
     if not JOB_RE.match(job):
@@ -311,7 +318,7 @@ def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, charact
         raise Refused(f"mode must be one of {MODES}")
     if mode in FLOW_MODES and not 1 <= shots <= 8:
         raise Refused("Flow modes need --shots 1..8 (from the approved storyboard)")
-    if mode == "presenter" and not character:
+    if mode == "presenter" and not no_character(character):
         raise Refused("presenter needs --character (the roster pick; the prompt pack tells Fix which one to attach)")
     if mode in FLOW_MODES and not refs:
         raise Refused(f"no reference picture: clipjob.py photo {job} --use <the picture that shows the product best> makes "
@@ -321,7 +328,7 @@ def new_job(job, mode, product, link="", shots=0, refs=(), workdir=None, charact
     secs = parse_seconds(seconds, shots, model) if mode in FLOW_MODES else []
     t = now()
     return {"job": job, "mode": mode, "product": product, "link": link, "status": "open",
-            "production": None, "character": character, "refs": [os.path.abspath(r) for r in refs],
+            "production": None, "character": no_character(character), "refs": [os.path.abspath(r) for r in refs],
             **({"cast": cast, "kid": kid.strip()} if cast else {}),
             **({"model": model} if mode in FLOW_MODES else {}),
             "workdir": workdir or os.path.join(WORK, job),
@@ -2718,6 +2725,8 @@ def ask_gate(session, args, db=None, t=None):
         return None
     jobs = open_jobs(t)
     text = json.dumps(args, ensure_ascii=False)
+    if why := chipask.problem(" ".join(q + " " + " ".join(c) for q, c in askgate.questions(args))):
+        return why
     named = [x for x in jobs if names_job(text, x)]
     j = (next((x for x in named if names_slug(text, x["job"])), None) or (named[0] if len(named) == 1 else None)
          or active_job(t) or (named or jobs or [None])[0])     # twins share a title: the slug, else the job being worked on
@@ -3298,39 +3307,43 @@ def start_frame_next(j, k, sf):
                "; the character chip may stay out, the frame shows the same face")
     look = ("LOOK AT `file` FIRST: a big product, so shot 2's first hands row and first action hold only the hands that are in this frame, where "
             "they are (a hand that is not in it = `none`); other than that = correct shots.json and run `shots` again. Then " if big_hands_job(j) else "")
-    return (f"{look}attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run chipcheck.py with --expect "
-            f"{sf['file']} as well, its output into a file: `… > {j['workdir']}/chips{k}.json`, and `clipjob.py reserve {j['job']} {k} "
+    return (f"{look}attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run flow-driver scripts/chip_read.py with --expect "
+            f"{sf['file']} as well and `--out {j['workdir']}/chips{k}.json`, and `clipjob.py reserve {j['job']} {k} "
             f"--wait --chips {j['workdir']}/chips{k}.json` (reserve refuses without the frame among the chips)")
 
 
+CHIP_READ = os.path.join(os.path.dirname(os.path.dirname(HERE)), "flow-driver", "scripts", "chip_read.py")
+
+
 def read_chips(path):
-    """chipcheck.py's output saved to a file -> its chip rows; None = not one."""
+    """chip_read.py's output -> its chip rows; None = not one. It alone finds the live box by itself: a list of rects read by hand took the media
+    grid for the box (chashu 2026-12-28)."""
     try:
         with open(path, encoding="utf-8") as f:
             t = f.read()
-        return json.loads(t[t.index("{"):t.rindex("}") + 1])["chips"]
+        d = json.loads(t[t.index("{"):t.rindex("}") + 1])
+        return d["chips"] if d.get("reader") == "chip_read" and d.get("box") else None
     except (OSError, ValueError, KeyError, TypeError):
         return None
 
 
 def chips_command(j, k):
-    """The whole chip check, ready to run once the two <…> are read from the box."""
-    cc = os.path.join(os.path.dirname(os.path.dirname(HERE)), "flow-driver", "scripts", "chipcheck.py")
+    """The whole chip check, ready to run as it is."""
     face = character_image(j.get("character")) if j.get("mode") == "presenter" else None
     want = " ".join(f"--expect {shlex.quote(f)}" for f in [*j["refs"], *([face] if face else [])])
     pool = f" --pool-dir {shlex.quote(CHAR_DIR)}" if face else ""
-    return (f"uv run --with pillow --with numpy python -I {cc} --shot <cdp_shot.py crop of the chip row: X Y w h 2> --rects "
-            f"'<getBoundingClientRect of every chip, as read>' --origin X,Y --scale 2 {want}{pool} > {j['workdir']}/chips{k}.json; "
-            f"clipjob.py reserve {j['job']} {k} --wait --chips {j['workdir']}/chips{k}.json")
+    out = f"{j['workdir']}/chips{k}.json"
+    return (f"uv run -q --no-project --with websocket-client,pillow,numpy python -I {CHIP_READ} {want}{pool} --out {out}; "
+            f"clipjob.py reserve {j['job']} {k} --wait --chips {out}")
 
 
 def chips_gate(j, k, chips=None):
-    """🤖 shot that starts from no frame: the product picture, and in 🧑 the character, must BE in the prompt box by chipcheck.py's own
+    """🤖 shot that starts from no frame: the product picture, and in 🧑 the character, must BE in the prompt box by chip_read.py's own
     answer. yoole-se-dryer 2026-12-24: chipcheck was run on the whole row as one chip, answered "the capture is off", and shot 1 was
-    paid for unchecked. CHIPS_OK="<what you saw>" = the box was checked another way (chipcheck exit 4 on a good box)."""
+    paid for unchecked. CHIPS_OK="<what you saw>" = the box was checked another way (chip_read exit 4 on a good box)."""
     ok = (os.environ.get("CHIPS_OK") or "").strip()
     if ok:
-        log(j, f"chips of shot {k} not checked by chipcheck.py: {ok[:120]}")
+        log(j, f"chips of shot {k} not checked by chip_read.py: {ok[:120]}")
         return
     if (j.get("plate") or {}).get("state") == "used":                        # the plate holds the product and the face (scene-plate.md)
         return
@@ -3340,7 +3353,7 @@ def chips_gate(j, k, chips=None):
         raise Refused(f"shot {k}: reserve needs the chip check of the box as it is now, zero spend until then; {tail}")
     rows = read_chips(chips)
     if rows is None:
-        raise Refused(f"--chips {chips}: not an output of chipcheck.py; {tail}")
+        raise Refused(f"--chips {chips}: not an output of chip_read.py; {tail}")
     last = max((_epoch(a["reserved_at"]) for s in all_shots(j) for a in s.get("attempts") or [] if a.get("reserved_at")), default=0)
     if os.path.getmtime(chips) + 1 < last:
         raise Refused(f"--chips {chips} is older than the last submit: check the box as it is now; {tail}")
@@ -3359,7 +3372,7 @@ def chips_gate(j, k, chips=None):
 
 
 def start_frame_gate(j, k, chips=None):
-    """🤖 shot ≥2 whose prompt starts from the attached frame: the frame must BE in the prompt box (chipcheck.py's own
+    """🤖 shot ≥2 whose prompt starts from the attached frame: the frame must BE in the prompt box (chip_read.py's own
     answer), taken from the file shot k-1 has now. START_FRAME_OK=1 = seen attached another way. -> False: this shot starts from no
     frame (chips_gate looks at its product and character)."""
     path = os.path.join(j["workdir"], f"shot{k}.txt")
@@ -3380,13 +3393,13 @@ def start_frame_gate(j, k, chips=None):
                       "the new one")
     if not rec["file"]:
         return False                                         # no earlier face to start from: character chip + refs
-    tail = (f"with {rec['file']} attached, run chipcheck.py with --expect for it, its output into a file, then `reserve … --chips <that "
-            "file>`. chipcheck cannot read the box (exit 4) and you saw the frame in it another way: START_FRAME_OK=1")
+    tail = (f"with {rec['file']} attached, run flow-driver scripts/chip_read.py with --expect for it (and the ref) and --out, then `reserve … --chips <that "
+            "file>`. chip_read cannot read the box (exit 4) and you saw the frame in it another way: START_FRAME_OK=1")
     if not chips:
         raise Refused(f"shot {k} starts from a frame: reserve needs the chip check that shows it in the prompt box: {tail}")
     rows = read_chips(chips)
     if rows is None:
-        raise Refused(f"--chips {chips}: not an output of chipcheck.py; {tail}")
+        raise Refused(f"--chips {chips}: not an output of chip_read.py; {tail}")
     last = (s["attempts"] or [{}])[-1].get("reserved_at")
     if os.path.getmtime(chips) + 1 < max(_epoch(rec["at"]), _epoch(last) if last else 0):
         raise Refused(f"--chips {chips} is older than this start frame (or than the last submit): check the box as it is now; {tail}")
@@ -3434,7 +3447,7 @@ def ref_sigs(j):
 
 
 def reserve(j, k, last_reserve, t=None, chips=None):
-    """-> new last_reserve. Raises Pacing / Refused. chips = the file with chipcheck.py's output."""
+    """-> new last_reserve. Raises Pacing / Refused. chips = the file chip_read.py wrote."""
     t = now() if t is None else t
     need_open(j); need_flow(j)
     if j["production"] != "auto":
@@ -4991,6 +5004,7 @@ def words_board_check(j):
         probs += orderact.problems((j.get("order") or {}).get("acts"), text)
     if not os.environ.get(claimrule.OVERRIDE):
         probs += claimrule.inbuilt_problems(f"{order_title(j)} {j.get('product') or ''}", [*boardread.voice(text), *boardread.drawn(text)])
+    probs += claimrule.health_problems(order_title(j), [("the board", text)])
     if not os.environ.get(repeatrule.OVERRIDE):
         probs += repeatrule.problems(text, recent_boards(j, repeatrule.WINDOW))
     if probs:
@@ -5076,8 +5090,8 @@ def name_check(j, k):
         return
     bare = QUOTED_RE.sub("", open(path, encoding="utf-8").read())
     hits = set(NAME_RE.findall(bare))
-    if j.get("character") and j["character"] in bare:
-        hits.add(j["character"])
+    if (name := no_character(j.get("character"))) and name in bare:
+        hits.add(name)
     if hits:
         raise Refused(f"shot {k} ({path}) names {', '.join(sorted(hits))} — Flow paints a name it reads in the prompt "
                       "(champion-trashbag-roll: 'น้องเอิร์ธ' on the wall). Refer to her as 'the presenter (the attached "
@@ -5463,6 +5477,15 @@ def cover_words(path):
     spec = read_dict(src)
     rows = [spec.get("title"), spec.get("sub"), spec.get("chips")]
     return " ".join(str(x) for r in rows for x in (r if isinstance(r, list) else [r]) if x)
+
+
+def health_deliver_problems(j, a, report, gfx):
+    """claimrule.health_problems on every word that leaves with the clip; a 📦 or a revision has no board check behind it."""
+    import claimrule
+    texts = [("caption", a.caption), ("post hook", a.post_hook), ("comment", a.comment), ("hashtags", a.hashtags), ("cover", cover_words(a.cover))]
+    texts += [("graphics", x) for x in _texts(gfx)]
+    texts += [("subs", r[2]) for r in report.get("subs") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    return claimrule.health_problems(order_title(j), [(w, x) for w, x in texts if x]) if j.get("mode") != "gameplay" or a.style == "footage" else []
 
 
 def claim_deliver_problems(j, a, report, gfx):
@@ -5855,6 +5878,27 @@ def undrawn_headlines(j, report, gfx):
     return [h for h in board_headlines(j) if not any(recipe.alike(h, t) >= 0.8 for t in seen)] if j.get("mode") in HANDS_MODES else []
 
 
+def lost_pills(report, gfx):
+    """The pills of the board that ended up nowhere: post could not draw them, autogfx found no place."""
+    drawn = {h.get("text") for h in gfx.get("headlines") or [] if isinstance(h, dict)}
+    return [h["text"] for h in report.get("headlines") or [] if h.get("text") not in drawn]
+
+
+def headline_shot_problems(j, report, gfx):
+    """headshot.py: big letters in the shot whose board line has them, and a dropped pill handed on to autogfx."""
+    import claimrule
+    import headshot
+    if j.get("mode") not in HANDS_MODES or os.environ.get("HEADLINE_OK"):
+        return []
+    tried = {x.get("text") for x in gfx.get("no_place") or [] if isinstance(x, dict)}
+    probs = [f"pill «{t}» had no room beside her head and is nowhere on the clip: `autogfx.py gfx` with this report.json draws it as a headline by itself"
+             for t in lost_pills(report, gfx) if t not in tried]
+    if os.environ.get(claimrule.TIME_OVERRIDE):
+        return probs
+    board = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    return probs + [w for h in gfx.get("headlines") or [] if isinstance(h, dict) and h.get("text") and (w := headshot.outside(h, board, report))]
+
+
 def headline_board_problems(j, report, gfx):
     """🧑 / ✋: the big letters are the ones Fix passed (✋ since his «คุมหัวข้อคลิป ✋ ให้ตรงบอร์ดด้วย», 12-25: msi-rtx5070ti-ventus-hands
     had «แรงเย็นเงียบ 3 พัดลม» for «สายเกมเฟรมลื่นต้องใบนี้»). Review 12-25: air-mattress-pvc's «นุ่มสบายพกง่าย» was on the board and never drawn,
@@ -5866,8 +5910,8 @@ def headline_board_problems(j, report, gfx):
     import recipe
     have = [*boardread.drawn(board), *boardread.voice(board), j.get("product") or "", order_title(j)]
     flat = lambda t: re.sub(r"[\W_]+", "", str(t or "").replace("\\N", " ").lower())                 # noqa: E731
-    probs = [f"the board's headline «{h}» is not on the clip: `autogfx.py gfx … --headline \"{h}@T0-T1\"`; no free spot, or a sub with the same words = another "
-             "moment. None at all: HEADLINE_OK=1, Fix is told in the delivery message" for h in undrawn_headlines(j, report, gfx)]
+    probs = [f"the board's headline «{h}» is not on the clip: `autogfx.py gfx … --headline \"{h}@T0-T1\"`, it searches the board's shot, then the "
+             "rest, by itself. None at all: HEADLINE_OK=1, Fix is told in the delivery message" for h in undrawn_headlines(j, report, gfx)]
     for h in gfx.get("headlines") or []:
         t = flat(h.get("text")) if isinstance(h, dict) else ""
         if t and THAI_RE.search(t) and not any(t in flat(x) or recipe.alike(h["text"], x) >= 0.8 for x in have):
@@ -5981,7 +6025,7 @@ def kit_items(j, report, gfx, footage=False):
     if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
         if not any(re.search(r"[\u0e01-\u0e59]", h.get("text") or "") for h in gfx.get("headlines") or []):
             out.append(("headline", "recipe rc-8 without its big Thai headline (0 of the first 3 clips had it): `autogfx.py gfx … --headline "
-                                    "\"<the board's words>@T0-T1\"` in a voice gap; no free spot there = another gap or a shorter text, else add "
+                                    "\"<the board's words>@T0-T1\"` in the board's own shot (it searches that shot by itself); no free spot = a shorter text, else add "
                                     "it to gfx.json by hand and run graphics_layer --check. RECIPE_OK=1 only when Fix said to leave it out"))
         if (report.get("xfade") or 0) > 0.05:
             out.append(("hard cut", f"recipe rc-8 is a hard cut, the build dissolves over {report['xfade']} s: rebuild with xfade 0.04"))
@@ -5989,7 +6033,7 @@ def kit_items(j, report, gfx, footage=False):
         out.append(("family cast", "family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
                                    "plan and rerun post (pills and subs must stay off the child's face too)"))
     out += [("3D insert", p) for p in insert_problems(j, report)]
-    out += [("board headline", p) for p in headline_board_problems(j, report, gfx)]
+    out += [("board headline", p) for p in [*headline_board_problems(j, report, gfx), *headline_shot_problems(j, report, gfx)]]
     out += [("product sticker", p) for p in sticker_problems(j, gfx, footage)]
     out += [("own picture", p) for p in borrowed_problems(j, gfx)]
     out += [("voice + subs", p) for p in voice_problems(j, report)]
@@ -6781,7 +6825,7 @@ def shots_next(j):
     if j.get("production") != "auto":
         return "clipjob.py pack (📝) / reserve (🤖)"
     return (f"skill flow-driver, now, in this turn: {turngate.CHROME}; then chips, prompt, "
-            "chipcheck.py into chips<K>.json, `clipjob.py reserve … --chips` that file, Start once. "
+            "chip_read.py --out chips<K>.json, `clipjob.py reserve … --chips` that file, Start once. "
             "Fix's tap covers all of it: no status report, no \"shall I go on?\"")
 
 
@@ -7609,6 +7653,7 @@ def cmd_deliver(j, a):
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += listing_problems(j, a)
     probs += claim_deliver_problems(j, a, report, gfx)
+    probs += health_deliver_problems(j, a, report, gfx)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
     probs += link_problems(j)
@@ -7715,6 +7760,9 @@ def cmd_deliver(j, a):
     first = (j.get("timing_earlier") or [None])[0]
     ask = needs_account(j)
     info = report_info(report) + [f"ℹ️ คลิปนี้ไม่มีหัวข้อ «{h}» ที่อยู่บนบอร์ด" for h in undrawn_headlines(j, report, gfx)]
+    info += [f"ℹ️ ป้าย «{t}» ไม่มีที่วางในคลิป" for t in lost_pills(report, gfx)] if j["mode"] in HANDS_MODES else []
+    info += [f"ℹ️ หัวข้อ «{h['text']}» ไม่มีที่ว่างในช็อตของบอร์ด เลยขึ้นที่วินาที {float(h['start']):g} แทน" for h in gfx.get("headlines") or []
+             if isinstance(h, dict) and str(h.get("shot_why") or "").startswith("no free")]
     notify(f"ส่งงาน {j['job']} ครบแล้วค่ะ\n{timeline_text(j['timing'])}\n"
            + (f"(รอบแรก {timeline_text(first).removeprefix('⏱ ')})\n" if first else "")
            + "".join(f"{x}\n" for x in info)
@@ -7808,7 +7856,8 @@ def main(argv=None):
     s = sub.add_parser("new"); s.add_argument("job"); s.add_argument("--mode", required=True, choices=MODES)
     s.add_argument("--product", required=True); s.add_argument("--link", default="")
     s.add_argument("--shots", type=int, default=0); s.add_argument("--ref", action="append", default=[])
-    s.add_argument("--workdir"); s.add_argument("--character")
+    s.add_argument("--workdir")
+    s.add_argument("--character", type=no_character, help="🧑 only: the roster pick. Nobody in the clip = leave it out")
     s.add_argument("--cast", choices=CASTS, help="family = mother (the --character chip) + a prompt-described child")
     s.add_argument("--kid", help="family cast: the child's look line (age with unit, hair, outfit), verbatim in every shot")
     s.add_argument("--seconds", help="Omni only: per-shot length 8 or 8,6,8 (3-10, default 10)")
@@ -7851,7 +7900,7 @@ def main(argv=None):
     s = sub.add_parser("status"); s.add_argument("job", nargs="?")
     s = sub.add_parser("reserve"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--wait", action="store_true")
-    s.add_argument("--chips", help="the file holding chipcheck.py's output for the box as it is now (product, character; shot ≥2: the start frame)")
+    s.add_argument("--chips", help="the file chip_read.py --out wrote for the box as it is now (product, character; shot ≥2: the start frame)")
     s = sub.add_parser("submitted"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--edit-id"); s.add_argument("--credits", type=int)
     s = sub.add_parser("edit-id"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("edit_id")
@@ -8533,7 +8582,7 @@ def main(argv=None):
         if a.cmd in ("note", "wait", "stage"):
             need_open(j)
             if a.cmd == "wait" and (no := turngate.wait_refusal(j, a.text) or footage_wait_refusal(j, a.text)
-                                      or picture_wait_refusal(j, a.text) or size_refusal(j, a.text)):
+                                      or picture_wait_refusal(j, a.text) or size_refusal(j, a.text) or chipask.problem(a.text)):
                 raise Refused(no)
             if a.cmd == "stage":
                 j["stage"] = a.text

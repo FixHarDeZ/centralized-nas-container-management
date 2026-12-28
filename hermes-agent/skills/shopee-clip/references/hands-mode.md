@@ -32,7 +32,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   forearms are visible`. `scan` still reads every tile for a person.
 - **In code since 12-23:** `board` wants the headline's words (`headline "<ไทย>"` on a shot line), a dressed set and one unlike the
   last 3 ✋ boards; `shots` wants shot 2 to open as above; `deliver` wants the Thai headline in gfx.json.
-- Post: `product_build` cuts hard by itself (`xfade` 0.04). One big Thai headline in the voice gap (`autogfx gfx --headline`,
+- Post: `product_build` cuts hard by itself (`xfade` 0.04). One big Thai headline in the shot whose board line has it, from its first second (`autogfx gfx --headline`,
   then raise `size` in gfx.json as far as `--check` passes), pills one by one, stickers off the product.
 - VO: phrase 1 over the pull-back, phrase 2 so that it runs across the cut; `gap_after` ≤ ~1 s (1.6 s read as a hole).
   A sub over ~30 chars gets a `\N` at a phrase break, else it leaves the 60-580 safe zone.
@@ -63,7 +63,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   off), never as a new scene. In aimi-rack shot 2 came back as another room with the rack empty.
   **A chained ✋ shot carries TWO chips: `clipjob.py startframe`'s last frame AND the product ref** — there is
   no character chip to drop, so the 🧑 rule ("start frame can be the ONLY chip") does not apply, and the
-  pre-submit gate expects `chips == 2`. Verify both with one chipcheck.py run, its output into the file `reserve --chips` reads.
+  pre-submit gate expects `chips == 2`. Verify both with one flow-driver `chip_read.py --out <file>` run, the file `reserve --chips` reads.
 - **A hand that only points or touches is not a holder.** `products = <item> in right hand` while the right hand points is a floating product and `shots` refuses it: the product goes in the hand that holds it (`products = <item> in left hand`), the pointing hand is named on its own row.
 - **Every ✋ prompt carries the Hands ledger** (`templates/clip-prompt.md`, `pack`/`reserve` refuse without it):
   `HANDS AND LIMBS` with "exactly TWO hands, one person's", one `Beat N hands:` row per action; a beat with no
@@ -88,11 +88,11 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   the storyboard message so Fix can still switch to 📦 or 🎬 at zero spend.
 
 ## 10 s hands post (VO, build, cover)
-0. **Verified 10 s run (6+4 s):** plan `vo_plan.json` with 3 phrases (gaps 0.55, 0.55, 0.30) gave vo_end 7.65 s, tail 2.35 → v_dur 10.03, flags 0. Copy `vo.mp3`/`subs.ass`/`subs.timeline.json` to `vo_src.mp3`/`subs_src.ass`/`subs_src.timeline.json` before the build. Headline `@7.8-9.8` sat in the gap after the VO; `--check` passed first time. Cover: `hero_pick.py shotK_raw.mp4 --times 1.5,2.5,3.5` gave a usable hero; `cover_check.py` needed no vision for a hero-only cover. `deliver` appends extra hashtags on its own, so keep the list short.
+0. **Verified 10 s run (6+4 s):** plan `vo_plan.json` with 3 phrases (gaps 0.55, 0.55, 0.30) gave vo_end 7.65 s, tail 2.35 → v_dur 10.03, flags 0. Copy `vo.mp3`/`subs.ass`/`subs.timeline.json` to `vo_src.mp3`/`subs_src.ass`/`subs_src.timeline.json` before the build. The headline belongs in shot 1 with its board line (at 7.8-9.8 it came when people had left: 7 of 13 ✋ clips, 12-28). Cover: `hero_pick.py shotK_raw.mp4 --times 1.5,2.5,3.5` gave a usable hero; `cover_check.py` needed no vision for a hero-only cover. `deliver` appends extra hashtags on its own, so keep the list short.
 1. **VO = 3 short phrases, not 4.** On a 10 s ✋ clip (two Omni shots, 6+4 s) 4 phrases ran `vo_end` 12.1 s, over DUR−1.6; 3 phrases of ~27 chars with gaps 0.55 landed 7.8 s. Window: `DUR−3 … DUR−1.6` (7.0–8.4 s) and `vo_end ≤ footage − 1 s`. Re-time with `gen_vo_natural.py vo_plan.json --from-take take.wav` (0 requests) before any new take.
    Gen: `uv run --with edge-tts --with faster-whisper --with numpy python <gameplay-clips>/scripts/gen_vo_natural.py vo_plan.json --take-out take.wav`. Check words with `<gameplay-clips>/scripts/asr_th.py vo.mp3` (not under shopee-clip).
 2. **Build with prebuilt keys:** copy the outputs to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`) and each approved shot to `shotK_raw.mp4`. Plan: `{"shots": [...], "vo_mp3": "vo_src.mp3", "vo_ass": "subs_src.ass", "tail": DUR − vo_end, "xfade": 0.04, "pills": []}`. `v_dur` on stdout must equal DUR.
-3. **Headline:** `autogfx.py gfx out.mp4 --report report.json --out gfx.json --headline "<board words>@T0-T1"` (`report.json` comes from the build). Then `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json --check`, then the same command without `--check`.
+3. **Headline:** `autogfx.py gfx out.mp4 --report report.json --out gfx.json --headline "<board words>@T0-T1"` (`report.json` comes from the build; it knows where each shot is, so `gfx` looks in the board's shot first, beside the product and in smaller letters too, and `deliver` refuses another shot). Then `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json --check`, then the same command without `--check`.
 4. **Cover:** `hero_pick.py <approved shotK_a1.mp4> --times …` (the sharpened approved file; `todo` refuses a `_raw` hero), then `make_poster_cover.py cover_spec.json --out cover.jpg`. `cover_check.py` needs `--with rapidocr-onnxruntime`.
 5. **Audio:** `ffmpeg -hide_banner -i final.mp4 -af volumedetect -vn -f null -` (without `-v error`: volumedetect prints at info level). max_volume must stay below −3 dB.
 6. **Deliver notes:** when `gfx.json` draws the board headline, `--notes` must not say it is missing (deliver refuses). Name a gap only when it is real, e.g. no sticker because the only picture is an ad card.

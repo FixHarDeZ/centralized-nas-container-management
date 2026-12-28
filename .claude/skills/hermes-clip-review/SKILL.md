@@ -87,6 +87,8 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - Read the USE the board sells against the listing title before you look at a frame (12-28: a surface thermometer sold for a child's fever passed every gate, and this review's own log had called the job clean).
 - «ติดที่ Flow» / "a picture I cannot remove": read the raw `top` / `left` values IU got. Below the viewport (757 px) = the project grid, not the prompt box (12-28 chashu).
 - New bullets IU wrote after a blocked job explain the block as IU saw it: check them against the raw calls before you port them.
+- «รูปค้างในช่อง prompt»: read the job's `chipsK.json` (`in_box`, `grid_pictures_ignored`); the project grid shows old refs with the same alt text (12-28, 37 min lost).
+- A gate regex on long text: replay it on 30 days of `messages` with a timeout before the sync; `(?=.*a)(?=.*b)` with `re.search` is quadratic (12-28).
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

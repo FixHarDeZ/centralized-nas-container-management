@@ -5885,3 +5885,22 @@ no case yet: held twice, ordered action refused, typical size, lost sentence, ba
 **Proposed, not built:** (1) body / fever / cure words on a board, voice, cover or tag need the listing title; a title with «วัดพื้นผิว» or a range above 100 °C refuses fever words outright (`claimrule`, `board --check` + `deliver`) · (2) one script reads the chips inside the live box only and is the only way to `reserve` / `wait` on a chip ·
 (3) `--character none` = no character (`clipjob new`, `name_check` on whole names) · (4) a dropped pill goes to `autogfx` as a headline by itself, smaller when there is no room · (5) `orderact`: grill / fry / warm / plate, mount · (6) a headline stays in the shot the board gives it.
 **For Fix:** deli clip: do not post / take down, remake with the real use. 3D next: `watch` (6 products) or `turbine` (5 with tixx).
+**LIVE 2026-12-28 14:1x** at `933bb5dd`: sync tests 2063 passed / 11 skipped, no restart.
+
+## 2026-12-28 (6) 🛠 the 6 proposals of (5) (Fix: «ทำทุกข้อเสนอได้เลย แล้ว push กับ sync ด้วย»)
+1. **Fever / pain / cure words** (`claimrule.health_problems`, `board --check` + `deliver`): the listing title is the only proof (board, product name and voice are IU's own words). A thermometer with «วัดพื้นผิว» or a scale of 100 °C and up
+   takes no fever word at all, `#วัดไข้` included; «ไม่ใช่เครื่องวัดไข้» passes. `HEALTH_OK=1`. Replay: 33 boards, 1 refused = deli.
+2. **One eye for the prompt box:** new `flow-driver/scripts/chip_read.py` finds the live box from the editor, reads the rects, takes the picture, reads the rects again and compares (`chipcheck.check` in the same run; a doubtful chip gets a second look at its own bytes).
+   `reserve --chips` takes only its file. Exit 5 = no live box, never "0 chips". `chipask.py`: a line that asks Fix to delete a picture from the box is refused at `send_status`, `wait`, a clarify and in the last reply (turn-gate) without a read of the last 15 min that shows
+   a stray (`CHIP_ASK_OK=1`). Replay on 4,484 replies / calls of 30 days: the chashu asks of 10:50-11:06 and nothing else.
+   **Real Flow page, 0 credits (290 before and after):** 6 pictures with a chip's alt stand in the grid beside an EMPTY box → `in_box 0`; with น้องศรี + a grilled chicken attached → 2 in the box, น้องศรี 0.988, the chicken a stray; box emptied again.
+3. **`--character none`** (no / null / - / ไม่มี) = nobody, in `new` and in `name_check`. No stored job had it any more.
+4. **A dropped pill becomes a headline by itself:** `post_presenter` hands it over in `report.headlines`, `autogfx gfx` places it, sideways of the product too, down to 34 px; no room = `no_place`, told to Fix. Replay: kai «Juicy Grill», fence «Wood Look», 2 of 3 of re-requiem
+   placed; fence «Easy Install», kirby's two and «Hyrule Warriors» have no place at all.
+5. **`orderact`:** ย่าง, ทอด, อุ่น, จัดจาน, ติดตั้ง. Dish and pot names are no order. 513 old orders: the new rows fire on 3, all real.
+6. **A headline stays in the shot of its board line** (`headshot.py`; `product_build` writes `shot_spans`): `gfx` searches that shot first at every size, `deliver` refuses another one unless `shot_why` / `HEADLINE_TIME_OK=1`. 7 of 13 ✋ clips had shot 1's words at 7.8-8.5 s; the 5 with a file on disk now get 0.0-0.25 s.
+   Cause was our own recipe ("in the voice gap", "@7.8-9.8 verified"), rewritten.
+**Found on the way:** «ไม่ใช่เครื่องวัดไข้ ห้ามใช้วัดไข้» was refused (double no) · «วางหม้อทอดบนโต๊ะ» counted as frying · the first `chipask` was quadratic and hung on long replies (the replay showed it) · five older hand recipes for chip rects in `flow-browser-env.md` contradicted each other, one is left.
+**Tests:** `test_review_1228b.py` 47+; Mac 2091 passed / 23 skipped / 0 failed.
+**Unproven:** all six on IU's next real jobs; a chip_read on a start frame that is dark; `shot_why` on a real clip.
+**Open for Fix:** remake the deli clip (~10 credits)? 3D next: `watch` (6 products) or `turbine` (5 with tixx)?

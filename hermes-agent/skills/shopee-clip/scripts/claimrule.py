@@ -7,12 +7,13 @@ board Fix passed nor the voice says เงียบ. It showed at 15.6-16.5 s of
   claim_problems   headline / cover words against title + board + voice, at deliver (clipjob.py), Flow jobs only
   placed_why       a headline shorter than MIN_S or only in the clip's last LAST_S, where it is placed (autogfx --headline) and in
                    graphics_layer --check
+  health_problems  fever / cure words against the LISTING TITLE alone, on the board and at deliver
 Only hard properties are listed: แรง, ไว, ลื่น, เบา are how a clip talks. Replay on 150 Flow jobs: daily_log 2026-12-25 (3).
 """
 import os
 import re
 
-OVERRIDE, TIME_OVERRIDE = "CLAIM_OK", "HEADLINE_TIME_OK"
+OVERRIDE, TIME_OVERRIDE, HEALTH_OVERRIDE = "CLAIM_OK", "HEADLINE_TIME_OK", "HEALTH_OK"
 # 49 headlines of old jobs: five at 0.8-0.9 s, then none until 1.2 (adata, ergolab), 1.35 (corsair-cx750-hands, the clip Fix made the
 # standing recipe) and 1.4: 1.5 would have refused that one
 MIN_S, LAST_S = 1.2, 1.5
@@ -76,6 +77,50 @@ def inbuilt_problems(title, texts):
         out += [f"«{m.group(0)}»" for x in texts if (m := said.search(flat(x)))][:1]
     return [f"{', '.join(out)}: the listing sells it as a separate piece («{t[:80]}»), so it is not ในตัว (niuyean sofa 12-27). Say แถม… / มี…ให้. "
             f"{OVERRIDE}=1 only when the listing's page says it is built in"] if out else []
+
+
+# deli-ir-thermo 2026-12-28: the title sells «วัดพื้นผิว -30-380°C», the board, the voice, the cover and #วัดไข้ sold it for a child's forehead.
+# IU wrote the board and the job's product name, so neither is a source here: only the title Fix sent.
+NOT_IT = r"(?:ไม่ใช่(?!แค่|เพียง)|ไม่ได้ใช้|ห้ามใช้?|อย่าใช้?|ไม่ควรใช้?|ไม่เหมาะ|ใช้ไม่ได้)[^,.;«»\"\n]{0,24}"
+HEALTH = (
+    ("ไข้", r"ไข้(?!เลือดออก|หวัด)|อุณหภูมิ(?:ของ)?(?:ร่างกาย|ตัวคน)|วัดตัวลูก|(?:วัด|ยิง|จ่อ)[^,.;\"\n]{0,12}หน้าผาก|fever|body\s*temp",
+     r"ไข้|อุณหภูมิ(?:ของ)?ร่างกาย|หน้าผาก|ทางการแพทย์|fever|forehead|body\s*temp|clinical"),
+    ("แก้ปวด", r"(?:แก้|ลด|หาย|คลาย|บรรเทา)(?:อาการ)?(?:ปวด|เมื่อย)", r"ปวด|เมื่อย|นวด|บาล์ม|pain|massage|muscle"),
+    ("รักษา", r"(?<!เก็บ)(?<!ดูแล)รักษา(?:อาการ|โรค|สิว|ฝ้า|แผล|ผมร่วง|ภูมิแพ้|เชื้อรา|นอนกรน|ข้อ|หลัง|ให้หาย)|หายขาด",
+     r"(?<!เก็บ)(?<!ดูแล)รักษา|แก้|ยา(?!ง|ว)|treat|cure"),
+    ("หายป่วย", r"(?:แก้|ลด|หาย)(?:อาการ)?(?:ไอ|คัน|อักเสบ|ผื่น|นอนกรน|ไมเกรน|ภูมิแพ้|เบาหวาน)", r"ไอ|คัน|อักเสบ|ผื่น|กรน|ไมเกรน|ภูมิแพ้|เบาหวาน|ยา(?!ง|ว)|snor|itch"),
+)
+HEALTH = tuple((n, re.compile(a, re.I), re.compile(b, re.I)) for n, a, b in HEALTH)
+THERMO_RE = re.compile(r"วัดอุณหภูมิ|เทอร์โม|thermometer|เลเซอร์วัด", re.I)
+SURFACE_RE = re.compile(r"พื้นผิว|อุตสาหกรรม|surface|industrial", re.I)
+DEGREES_RE = re.compile(r"(\d{2,4})\s*(?:°|º|องศา|℃)", re.I)
+
+
+def surface_thermometer(title):
+    """A thermometer for things: «วัดพื้นผิว», or a scale past 100 °C. It reads a forehead 2-4 °C wrong, whatever else its title says."""
+    t = flat(title)
+    return bool(THERMO_RE.search(t) and (SURFACE_RE.search(t) and not HEALTH[0][2].search(t) or any(int(n) >= 100 for n in DEGREES_RE.findall(t))))
+
+
+def health_problems(title, texts):
+    """Fever and cure words need the listing title itself; a surface thermometer takes no fever word at all. texts = [(where, words)] -> [reason]"""
+    if os.environ.get(HEALTH_OVERRIDE):
+        return []
+    t, surface, out = flat(title), surface_thermometer(title), []
+    for name, say, ok in HEALTH:
+        hard = surface and name == "ไข้"
+        if not hard and ok.search(t):
+            continue
+        hits = [f"{where} «{m.group(0)}»" for where, x in texts
+                for m in say.finditer(flat(x)) if not re.search(NOT_IT + "$", flat(x)[:m.start()])]
+        if not hits:
+            continue
+        out.append(f"{', '.join(dict.fromkeys(hits))}: " + (
+            f"this listing is a SURFACE thermometer («{t[:90]}»); on a forehead it is degrees off, and somebody will trust it with a sick child (deli 12-28). "
+            "Sell what the title measures: a pan, frying oil, an air conditioner, a motor. No fever, no forehead, no 37 on the screen" if hard else
+            f"the listing title does not say so («{t[:90]}»), and the board or the voice is no proof of it. Say what the title sells") +
+            f". {HEALTH_OVERRIDE}=1 only when Fix says the listing page has it: name where in --notes")
+    return out
 
 
 def placed_why(text, start, end, dur=None):
