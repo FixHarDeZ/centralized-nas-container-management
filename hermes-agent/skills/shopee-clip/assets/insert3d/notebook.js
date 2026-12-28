@@ -34,10 +34,10 @@ export function build(k, spec) {
   const FX = -1.12, FZ = -.52, R = .44; mesh(new T.CylinderGeometry(R + .06, R + .06, .1, 56), std('#2a2f39', .5, .3), rig, FX, Y0 + .02, FZ); const fan = new T.Group(); fan.position.set(FX, Y0 + .09, FZ); rig.add(fan);
   mesh(new T.CylinderGeometry(.14, .14, .06, 32), steel('#9aa2ae', .35), fan); const bm = std('#78828f', .4, .3); for (let i = 0; i < 21; i++) { const h = new T.Group(); h.rotation.y = i * PI * 2 / 21; const m = mesh(new T.BoxGeometry(.27, .05, .018), bm, h, .28); m.rotation.y = .55; fan.add(h); }
   const ring = mesh(new T.TorusGeometry(R + .02, .02, 8, 64), metal, rig, FX, Y0 + .1, FZ); ring.rotation.x = PI / 2;
-  const fins = lit('#c98a58', '#ff5a1e'); for (let i = 0; i < 15; i++) mesh(new T.BoxGeometry(.72 / 15 * .4, .12, .15), fins, rig, FX - .36 + i * .051, Y0 + .035, -Z + .13);
-  const pm = lit('#c98a58', '#ff5a1e'), pipe = new T.CatmullRomCurve3([V(CX - .12, 0, CZ - .02), V(CX - .28, 0, CZ - .16), V(-.52, 0, -.96), V(-.8, 0, -1.07), V(FX - .3, 0, -1.07)]); mesh(new T.TubeGeometry(pipe, 40, .036, 12), pm, rig, 0, Y0 + .06, 0);      // below the keyboard deck, which is still on at the start
+  const fins = lit('#c98a58', '#ff5a1e'); for (let i = 0; i < 15; i++) mesh(new T.BoxGeometry(.13, .12, .02), fins, rig, -X + .11, Y0 + .035, FZ - .36 + i * .051);
+  const pm = lit('#c98a58', '#ff5a1e'), pipe = new T.CatmullRomCurve3([V(CX - .12, 0, CZ - .02), V(CX - .28, 0, CZ - .16), V(-.52, 0, -.96), V(-.85, 0, -1.08), V(-1.4, 0, -1.08), V(-1.66, 0, -.92), V(-1.68, 0, -.25)]); mesh(new T.TubeGeometry(pipe, 40, .036, 12), pm, rig, 0, Y0 + .06, 0);      // below the keyboard deck, which is still on at the start
   const heat = Array.from({ length: 9 }, (_, i) => { const m = mesh(new T.RoundedBoxGeometry(.09, .05, .09, 2, .02), new T.MeshBasicMaterial({ color: '#ff9a4a', transparent: true, opacity: 0, toneMapped: false }), rig); m.castShadow = false; return [m, i / 9]; });
-  // warm air: down into the fan, out at the back under the hinge and up past the screen's edge
+  // warm air: down into the fan, out through the fins at the left edge
   const air = Array.from({ length: 30 }, (_, i) => { const m = mesh(new T.BoxGeometry(.02, .26, .02), new T.MeshBasicMaterial({ color: i % 3 ? '#ff9a4a' : k.hot, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }), rig), a = rnd() * 6.28, d = .16 + rnd() * .24; m.castShadow = false; return [m, i % 3 === 0, rnd(), FX + Math.cos(a) * d, FZ + Math.sin(a) * d, rnd()]; });
   const runs = [[[CX, CZ], [RAM[0] - .5, RAM[1]]], [[CX, CZ], [ROM[0] - .46, ROM[1]]], [[CX, .3], [CX, CZ]]], bits = runs.flatMap((p, q) => Array.from({ length: 4 }, (_, i) => { const m = mesh(new T.BoxGeometry(.05, .03, .05), new T.MeshBasicMaterial({ color: k.hot, transparent: true, opacity: 0, toneMapped: false }), rig); m.castShadow = false; return [m, p, i / 4 + q * .13]; }));
   const halo = flat(mesh(new T.PlaneGeometry(1.9, 1.5), new T.MeshBasicMaterial({ map: glowTex(), color: k.c2, transparent: true, opacity: 0, blending: T.AdditiveBlending, depthWrite: false }), rig, CX, Y0 + .13, CZ)); halo.castShadow = false;
@@ -65,6 +65,6 @@ export function build(k, spec) {
     if (shown) k.label(`จอ<small>${shown}</small>`, lid, V(1.2, H * .55, .02), 500, 400, fade(t, .1, Math.min(open + .45, B.logic)));
     k.label('ชิปประมวลผล', rig, V(CX, Y0 + .1, CZ + .1), 175, 610, f.ram_gb ? fade(t, B.logic + .15, last) : 0);
     k.label('แรม', rig, V(RAM[0], Y0 + .12, RAM[1]), 480, 380, fade(t, B.logic + .35, last)); k.label(`ที่เก็บข้อมูล${f.rom_gb ? `<small>${gb(f.rom_gb)}</small>` : ''}`, rig, V(ROM[0], Y0 + .12, ROM[1] + .08), 500, 625, fade(t, B.logic + .55, last));
-    if (B.vent) { k.label('พัดลม', rig, V(FX, Y0 + .13, FZ + .1), 150, 600, fade(t, B.vent + .2, 99)); k.label('ท่อนำความร้อน', rig, V(...pipe.getPointAt(.45).add(V(0, Y0 + .09, 0)).toArray()), 330, 400, fade(t, B.vent + .4, 99)); }
+    if (B.vent) { k.label('พัดลม', rig, V(FX, Y0 + .13, FZ + .1), 150, 600, fade(t, B.vent + .2, 99)); k.label('ท่อนำความร้อน', rig, V(...pipe.getPointAt(.3).add(V(0, Y0 + .09, 0)).toArray()), 330, 400, fade(t, B.vent + .4, 99)); }
   };
 }

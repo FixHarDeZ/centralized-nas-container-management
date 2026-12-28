@@ -523,6 +523,36 @@ def test_what_only_goes_with_a_console_or_a_notebook(title):
     assert i3.scene_of(title) not in ("handheld", "notebook")
 
 
+@pytest.mark.parametrize("title, scene, facts", [
+    ("Lenovo Legion Go 2 จอ 8.8 นิ้ว OLED", "handheld", {"form": "wide", "fan": True, "inch": 8.8}),
+    ("Nintendo Switch 2 จอ 7.9 นิ้ว เครื่องเล่นเกมพกพา", "handheld", {"inch": 7.9}),
+    ("Miyoo Mini V2 จอ 2.8 นิ้ว", "handheld", {"inch": 2.8}),
+    ("เครื่องเกมพกพา 2 จอ IPS", "handheld", {"form": "duo"}),
+    ("Retroid Pocket Duo เครื่องเกมพกพา 2 หน้าจอ", "handheld", {"form": "duo"}),
+    ("AYANEO Flip DS dual screen handheld console", "handheld", {"form": "duo"}),
+    ("GPD Win 4 เครื่องเกมพกพา", "handheld", {"fan": True}),
+    ("โน๊ตบุ๊ค Acer Nitro RTX 4050 6GB", "notebook", {}),
+    ("โน๊ตบุ๊ค Asus SSD 512GB NVMe", "notebook", {"rom_gb": 512}),
+    ("โน๊ตบุ๊ค Gaming PC i7-13620H", "notebook", {}),
+    ("โน๊ตบุ๊ก Mainboard Acer DDR4", None, {}),
+    ("SSD สำหรับ โน๊ตบุ๊ค NVMe 1TB M.2", "ssd", None),
+    ("Lenovo Notebook RAM 16GB SSD 512GB", "notebook", {"ram_gb": 16, "rom_gb": 512}),
+    ("HP Laptop SSD 512GB RAM 8GB", "notebook", {"ram_gb": 8, "rom_gb": 512}),
+    ("โน้ตบุ๊กแบตอึด Asus Vivobook", "notebook", {}),
+    ("Notebook RAM 8GB Samsung DDR4", None, None),
+    ("Notebook SSD Samsung 1TB", None, None),
+    ("Notebook Acer 512 SSD RAM 16GB", "notebook", {"ram_gb": 16}),
+    ("Steam Deck แถมพาวเวอร์แบงค์ 10000mAh", "handheld", {"form": "wide", "fan": True}),
+    ("Miyoo Mini Plus เครื่องเกมพกพา แถม SD Card 64GB", "handheld", {}),
+    ("[แถมฟรีจอ 24 นิ้ว] Notebook Acer 16GB/512GB", "notebook", {"ram_gb": 16, "rom_gb": 512}),
+])
+def test_console_and_notebook_titles_that_were_misread_once(title, scene, facts):
+    """A model number before «จอ» is no second screen, every spelling of โน้ตบุ๊ก is one word, memory AND storage make the machine, a gift's number is not its own."""
+    assert i3.scene_of(title) == scene
+    if scene in ("handheld", "notebook"):
+        assert {k: v for k, v in i3.facts_from(scene, title).items() if v} == facts
+
+
 def test_console_and_notebook_show_only_what_is_printed():
     for scene, good, title in (("handheld", {"form": "tall", "fan": False, "inch": 3.95, "mah": 5000}, TRIMUI), ("notebook", {"ram_gb": 16, "rom_gb": 512}, "Notebook Acer 16GB+512GB")):
         i3.check_facts(scene, good, [title])

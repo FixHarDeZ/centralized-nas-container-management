@@ -222,17 +222,19 @@ HAND_BEFORE = re.compile(FOR_TH + r"|จอย|(?<![A-Za-z])(?:controller|ssd|ra
 # one that runs Windows has a fan (its maker sells it as a PC); a small Android or Linux one often has none: then the picture says so
 HAND_PC = re.compile(r"gaming\s*pc|(?<![A-Za-z])rog\s*(?:xbox\s*)?ally|predator\s*atlas|steam\s*deck|msi\s*claw|(?<![A-Za-z])claw\s*[78]|onexplayer|legion\s*go|(?<![A-Za-z])gpd\s*win", re.I)
 HAND_FORMS = ("wide", "tall", "duo")
-HAND_DUO = re.compile(r"(?:2|สอง|dual)\s*(?:หน้า)?\s*(?:จอ|screens?|displays?)", re.I)
+HAND_WIDE = re.compile(r"(?<![A-Za-z])rog\s*(?:xbox\s*)?ally|predator\s*atlas|steam\s*deck|msi\s*claw|(?<![A-Za-z])claw\s*[78]|onexplayer|legion\s*go", re.I)     # a GPD Win also comes as a clamshell: the picture says
+HAND_DUO = re.compile(r"(?:(?<![A-Za-z0-9.])(?<![A-Za-z0-9.]\s)2|สอง|dual)\s*(?:หน้า)?\s*(?:จอ|screens?|displays?)(?!\s*(?:แสดงผล\s*)?(?:ขนาด\s*)?\d)", re.I)          # «Legion Go 2 จอ 8.8 นิ้ว» has one screen
 # a notebook: the noun, or a line that is nothing else. «Notebook» is also a paper one, so the bare English word wants a maker or a part beside it; a tablet with a
 # keyboard has its board behind the screen, a mini PC is a box, and a fanless one has no fan to show
 NOTE_RE = re.compile(r"โน[้๊็]?[ตท]\s*บุ[๊้]?[คก]|แล็?[ปบ]\s*ท็?[อ]?ป|notebook|laptop|vivobook|zenbook|expertbook|ideapad|thinkpad|thinkbook|macbook\s*pro|chromebook", re.I)
 NOTE_CUE = re.compile(r"(?<![A-Za-z])(?:acer|asus|msi|dell|hp|lenovo|microsoft|huawei|honor|samsung|gigabyte|infinix|lg|razer|alienware|apple|gaming|intel|amd|ryzen|core\s*(?:i\d|ultra)|i[3579]-?\d|(?:RTX|GTX)\s*\d|windows|win\s?1[01]|snapdragon|ssd|ddr[45])(?![A-Za-z])|"
                       r"โน[้๊็]?[ตท]\s*บุ[๊้]?[คก]|แล็?[ปบ]\s*ท็?[อ]?ป|ryzen|vivobook|zenbook|ideapad|thinkpad|macbook", re.I)
 # what goes with one or is a part of one, on either side of the noun, and bundles. Asked of the title as it is: no_gifts() would turn «พร้อม External HDD 1TB» into a size
-NOT_NOTE = re.compile(r"(?:notebook|laptop|บุ[๊้]?[คก])\s*(?:ram|ssd|hdd|ddr\d|keyboard|battery|screen|lcd|webcam|แรม|แบต|คีย์บอร์ด)(?![A-Za-z])|(?<![A-Za-z])(?:deli|kingston|crucial|hynix|adata|corsair)(?![A-Za-z])|mini\s*pc|มินิพีซี|(?<![A-Za-z])nuc(?![A-Za-z])|surface\s*(?:pro|go)|2\s*[- ]?in[- ]?1|detachable|tablet|แท็บเล็ต|แท็ปเล็ต|(?<![A-Za-z])duo(?![A-Za-z])|macbook\s*air|chromebook|fanless|ไร้พัดลม|ไม่มีพัดลม|"
+NOT_NOTE = re.compile(r"(?:notebook|laptop|บุ๊ค)\s*(?:(?:keyboard|battery|screen|lcd|webcam)(?![A-Za-z])|แบต(?!\S{0,6}(?:อึด|ทน|นาน))|คีย์บอร์ด)|(?<![A-Za-z])(?:deli|kingston|crucial|hynix|adata|corsair)(?![A-Za-z])|mini\s*pc|มินิพีซี|(?<![A-Za-z])nuc(?![A-Za-z])|surface\s*(?:pro|go)|2\s*[- ]?in[- ]?1|detachable|tablet|แท็บเล็ต|แท็ปเล็ต|(?<![A-Za-z])duo(?![A-Za-z])|macbook\s*air|chromebook|fanless|ไร้พัดลม|ไม่มีพัดลม|"
                       r"สมุด|กระดาษ|ปกแข็ง|ปากกา|planner|(?<![A-Za-z])a[456](?![A-Za-z0-9])|ของเล่น|เด็กเล่น|อะไหล่|main\s?board|mother\s?board|เมนบอร์ด|computer\s*set|คอมประกอบ|all[- ]in[- ]one|external|monitor|มอนิเตอร์|power\s*bank|พาวเวอร์|"
                       r"(?<![A-Za-z])(?:stands?|holders?|bags?|backpack|sleeves?|cases?|casing|pouch|cool(?:er|ing)\s*(?:pads?|stands?|fans?)|(?:notebook|laptop)\s*cooler|docks?|docking|hub|chargers?|adap[tr][eo]r|cables?|locks?|skins?|stickers?|films?|protectors?|tables?|desks?|trays?|hinges?|sodimm|so-?dimm|replacement)(?![A-Za-z])|"
                       r"กระเป๋า|เป้|ซอง|เคส|ขาตั้ง|แท่น|ที่วาง|ที่ชาร์จ|หัวชาร์จ|สายชาร์จ|อะแดปเตอร์|อแดปเตอร์|ฟิล์ม|สติ[กค]เกอร์|โต๊ะ|พัดลมระบาย|แผ่นรอง|ซิลิโคนคีย์|บานพับ|แบตเตอรี่\s*(?:โน|notebook|laptop)", re.I)
+NOTE_PART = re.compile(r"(?:notebook|laptop|บุ๊ค)\s*(?:(?:ram|ssd|hdd|ddr\d)(?![A-Za-z])|แรม)", re.I)       # a stick or a drive for one, unless the title gives both: then it is the machine
 NOTE_BEFORE = re.compile(FOR_TH + r"|(?<![A-Za-z])(?:ram|ssd|hdd|ddr[345]|battery|keyboard|mouse|fan|screen|lcd|webcam|with|by)(?![A-Za-z])|แรม|แบต|คีย์บอร์ด|แป้นพิมพ์|เมาส์|พัดลม|จอ|สาย|ปลั๊ก|กล้อง|ลำโพง|หูฟัง|ไม้|ฮาร์ดดิส|ซ่อม|ฝา|น็อต|สกรู|กล่อง|ชั้น", re.I)
 BROWN = re.compile(r"mocha|(?<![A-Za-z])brown|มอ[คก]ค่า|น้ำตาล", re.I)
 
@@ -273,8 +275,16 @@ def ssd_words(t):
     return SATA_RE.sub(" ", t) if M2_RE.search(t) and not BOX_SSD.search(t) else t
 
 
+NOTE_TH = re.compile(r"โน[้๊็]?[ตท]\s*บุ[๊้]?[คก]")
+
+
+def one_spelling(title):
+    """«โน๊ตบุ๊ก», «โน็ตบุค» … and «สําหรับ» typed with two signs, as every rule here writes them."""
+    return NOTE_TH.sub("โน้ตบุ๊ค", (title or "").replace("\u0e4d\u0e32", "ำ"))
+
+
 def scene_of(title):
-    t = title or ""
+    t = one_spelling(title)
     if tool_of(t):                               # before the power bank: a drill comes with a แบตสำรอง
         return "tool"
     if air_of(t) is not None:                    # before the power bank and the PC words: «แบตสำรอง 2 ก้อน», «เป่าคีย์บอร์ด โน้ตบุ๊ค»
@@ -350,6 +360,12 @@ def watch_of(title):
     return bool(m and not NOT_WATCH.search(title) and not WATCH_BEFORE.search(title[:m.start()]))
 
 
+def own_words(text):
+    """The text without its gifts and their numbers: «แถมพาวเวอร์แบงค์ 10000mAh» is not the console's battery. A bundle («พร้อม External HDD 1TB») stays in: it is no plain notebook."""
+    text = re.sub(r"\[[^\]]*แถม[^\]]*\]|(?:แถม|(?<![A-Za-z])free(?![A-Za-z]))[^|\]\n]*(?=$|\n)|แถม(?:ฟรี)?\s*\S{1,30}", " ", SHIPPING.sub(" ", text or ""), flags=re.I)
+    return re.sub(r"(?:พาวเวอร์\s*แบงค?์?|power\s*bank|แบตสำรอง)[^|,\]\n]{0,20}?\d[\d,]*\s*mah", " ", text, flags=re.I)
+
+
 def handheld_of(title):
     title = no_gifts(title)
     m = HAND_RE.search(title)
@@ -357,8 +373,10 @@ def handheld_of(title):
 
 
 def notebook_of(title):
-    raw = re.sub(r"\[[^\]]*แถม[^\]]*\]|(?:แถม|(?<![A-Za-z])free(?![A-Za-z]))[^|\]]*$|แถม(?:ฟรี)?\s*\S{1,30}", " ", SHIPPING.sub(" ", title or ""), flags=re.I)
+    raw = own_words(one_spelling(title))
     m = NOTE_RE.search(raw)
+    if NOTE_PART.search(raw) and not (sizes_ram(raw) and sizes_rom(raw)):
+        return False
     return bool(m and NOTE_CUE.search(raw) and not NOT_NOTE.search(raw) and not NOTE_BEFORE.search(raw[:m.start()]))
 
 
@@ -559,7 +577,7 @@ def sizes_ram(text):
 def sizes_rom(text):
     """Storage in GB, 1 TB = 1000."""
     t = MORE_MEM.sub(" ", text or "")
-    near = re.findall(ROM_WORD + r"[^\d|]{0,12}(\d{1,4})\s*(gb|tb)", t, re.I) or re.findall(r"(?<![\w./])(\d{1,4})\s*(gb|tb)\s*" + ROM_WORD, t, re.I)
+    near = re.findall(ROM_WORD + r"(?:(?!แรม|ram|ddr)[^\d|]){0,12}(\d{1,4})\s*(gb|tb)", t, re.I) or re.findall(r"(?<![\w./])(\d{1,4})\s*(gb|tb)\s*" + ROM_WORD, t, re.I)
     near += [(n, "gb") for a, b in re.findall(r"(?<![\w./])(\d{2,3})\s*(?:gb)?\s*/\s*(\d{2,3})\s*gb", t, re.I) if 32 <= int(a) and int(b) < 4 * int(a) for n in (a, b)]     # "64GB/128GB"
     near = [int(n) * (1000 if u.lower() == "tb" else 1) for n, u in near]
     return {n for n in (*near, *(int(x) for x in sizes_gb(t) if x >= 100)) if n in ROMS} | {b for _, b in mem_pairs(text)}
@@ -575,6 +593,7 @@ SCREENS = {"handheld": (2, 12), "notebook": (10, 18.5)}
 
 def device_facts(scene, text):
     """Memory, storage and screen of a console / notebook, each only when the text prints one of it."""
+    text = own_words(text)
     one = {"ram_gb": sizes_ram(text), "rom_gb": sizes_rom(text), "inch": sizes_screen(text, *SCREENS[scene]), "hz": {n for n in sizes_hz(text) if n <= 500},
            **({"mah": sizes_mah(text)} if scene == "handheld" else {})}
     return {k: whole(min(v)) if len(v) == 1 else None for k, v in one.items()}
@@ -677,7 +696,7 @@ def facts_from(scene, text):
                 "colour": colour or ("brown" if BROWN.search(text) else ""), "frame": ""}
     if scene == "handheld":
         pc = bool(HAND_PC.search(text))
-        return {"form": "duo" if HAND_DUO.search(text) else "wide" if pc else None, "fan": True if pc else None, **device_facts(scene, text), "colour": colour}
+        return {"form": "wide" if HAND_WIDE.search(text) else "duo" if HAND_DUO.search(text) else None, "fan": True if pc else None, **device_facts(scene, text), "colour": colour}
     if scene == "notebook":
         return {**device_facts(scene, text), "colour": colour}
     mah = sizes_mah(text)
@@ -796,7 +815,7 @@ def offer(title, mode, text="", given=None, says=()):
     scene = scene_of(title)
     if not scene or mode not in ("presenter", "product", "hands"):
         return None
-    facts = {**facts_from(scene, f"{title} {text}"), **(given or {})}
+    facts = {**facts_from(scene, f"{title}\n{text}"), **(given or {})}
     lack = missing(scene, facts)
     if lack and (n := named_size(lack[0], title, says)) is not None:
         facts[lack[0]], lack = n, []
@@ -879,7 +898,7 @@ def claims(scene, facts):
         for key, what, find in (("ram_gb", "แรม {} GB", sizes_ram), ("rom_gb", "ความจุ {} GB", sizes_rom), ("inch", "จอ {} นิ้ว", lambda t: sizes_screen(t, *SCREENS[scene])),
                                 ("hz", "{}Hz", sizes_hz), ("mah", "{} mAh", sizes_mah)):
             if facts.get(key):
-                out.append((what.format(facts[key]), lambda t, k=key, g=find: facts[k] in g(t)))
+                out.append((what.format(facts[key]), lambda t, k=key, g=find: facts[k] in g(own_words(t))))
     if scene == "powerbank":
         out.append((f"{facts['mah']} mAh", spec("MAH", facts["mah"])))
         for name, w in facts.get("ports") or []:
