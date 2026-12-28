@@ -5937,4 +5937,9 @@ one full render of each in the container, both at once: 249 s and 218 s for 168 
 **Live edits ported (`ba4c5b28`, IU, sausage clip):** a defect named in Fix's text = `decide --text "🔁 …"`, never `ready`; `ingest` in the background with 1800 s; `startframe` by hand when `start_frame_sent: null`; a ✋ hand plan names each side; `shots --spec` keeps approved shots.
 **Drawn without a listing picture at hand:** notebook, `tall` console. Seen: MSI Claw, ROG Ally, Retroid Duo.
 **Unproven:** a real clip with either; whether IU reads `form` right. **Next 3D by count:** `drive`, `pump`, `phone`, `earbuds` (3 clips each).
-**State:** pushed `0cd02887`, NOT synced: `imou-sd32` (✋) and `comset-mkt-0388` (🧑) are open. `ba4c5b28` is what runs live.
+**First real `pcset` clip lost its insert, my bug** (`comset-mkt-0388`, 🧑, delivered 17:56 without 3D; Fix: «ข้าม 3d ไปก่อน»): `offer` reads the listing title (`pcset`), `make` read IU's short name on the job first («คอม … i5-12400F» = `chip`) and refused `parts` / `boot`.
+IU then re-voiced the scene and moved steps for 35 minutes. IU had shortened the name because the Lite gate read the noun คอมประกอบ as the verb ประกอบ. Fixed in `95ec9f72`: listing title first in `make`, `offer --write` puts `scene_name` in insert.json, words as a step are refused with what to write instead,
+คอมประกอบ / ส่วนประกอบ are nouns. Over 449 past jobs only this one would have got the wrong scene.
+**Second live port (`95ec9f72`):** 6 files. Taken: `browser_exec` refused in unattended turns, `already holds`, 🧑 shot spec, edge voice failing, two parts with two numbers. Corrected, not taken as written: "a CPU title routes to chip" (was the bug), "ask Fix about the 🧊 line before the board" (he says no on the board), "each retry costs a Gemini take" (moving a step is 0 requests).
+**State:** LIVE ~18:07 at `95ec9f72`, no job open, sync tests 2,271 passed / 11 skipped, live copy = repo. Live `offer`: 5 consoles and 4 notebooks get their scene, Surface Pro and NUC none. No restart.
+**Watch:** the next 🧑 PC set must get its insert.
