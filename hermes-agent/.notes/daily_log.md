@@ -5953,4 +5953,6 @@ No newer run: the clip is the one of 17:56, made before `95ec9f72`. Its job fold
 3. **No new voice was ever needed:** the approved line has room, `parts` on phrase 1 and `boot` on phrase 5 = 2.7-7.4 s. The re-voicing rounds were the result of the wrong scene.
 **Proof:** real `make` + `post_presenter.py` on the copy: 10 s, her own voice, insert 2.71-7.38 s, looked at on a sheet. Not sent to Fix, no graphics layer or cover on it.
 **Checked:** all 449 past jobs, titles old / new: 6 change, all to the real title · stored conflicts: comset and cuktech-ad653u (title says 65W, max 100W) go, inverter-76000 stays · Mac 2,262 passed / 23 skipped.
-**State:** LIVE at `a6f4c7eb` (no job open, sync tests green, live copy = repo). The copy with the insert stays in `/tmp/hs10` until Fix says whether he wants that clip.
+**State:** LIVE at `a6f4c7eb` (no job open, sync tests green, live copy = repo).
+**Revision delivered 19:05** (Fix: «เอา ทำคลิป COMSET แบบมี 3D ส่งเข้า Telegram ได้เลย»): `reopen`, `spec --rescan` (the old false conflict was stored on the job), `offer --write` → `make` → `post_presenter` → `autogfx gfx` → `graphics_layer` → `deliver`, every gate on, no override. `finals/comset-mkt-0388-rev.mp4`, 10 s, `kit.insert3d` 1.
+0 credits, same voice, cover, caption. This is the first real clip with `pcset`. The case drift (mesh front, two front fans, no RGB) is the same as in the first delivery.
