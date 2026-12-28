@@ -876,7 +876,7 @@ def vo_board_check(j):
 
 def board_names(text):
     """Roster names in the board's title and shot lines (another job named on a 📌 line is not the cast)."""
-    names = sorted({*roster_names(), *male_names()}, key=len, reverse=True)
+    names = sorted({*roster_names(), *male_names(), *folk_lines()}, key=len, reverse=True)
     if not names:
         return []
     own = "\n".join(ln for ln in text.splitlines() if BOARD_SHOT_RE.match(ln) or "Storyboard" in ln)
@@ -2256,11 +2256,24 @@ def character_look(name):
     """The recorded look of a roster face: male.txt for a man, female.txt for a woman ('' = none on file).
     aiiz-jacket 2026-12-12: a generic 'long dark straight hair' line for น้องพลอย (wavy shoulder-length) drew a
     stranger; the women had their looks only in flow-steps.md prose nobody copied."""
+    folk = folk_lines()
+    if name in folk:
+        return folk[name]
     return (male_lines() if name in male_names() else look_lines("female.txt")).get(name) or ""
 
 
+def folk_lines():
+    """characters/folk.txt: the บ้านๆ faces (Fix 2026-12-28: «ไม่เอาเข้า random ปกติ จะใช้กรณีบอกว่าใช้ตัวละครบ้านๆ») and their looks.
+    Their own file, so no normal roll sees them; a look that opens with "Thai man" = a man."""
+    return look_lines("folk.txt")
+
+
+def folk_men():
+    return {n for n, look in folk_lines().items() if re.match(r"Thai man\b", look)}
+
+
 def male_names():
-    return set(male_lines())
+    return set(male_lines()) | folk_men()
 
 
 MALE_POOL_MIN = 2          # 4 men on file: POOL_MIN would always fall back and keep today's face (เอิร์ธ ×2 12-06)
@@ -2300,21 +2313,28 @@ def face_refused(j, why):
     return name
 
 
-def character_pool(t=None, male=False):
+def character_pool(t=None, male=False, folk=False):
     """Roster names with a portrait (female, or `male` = characters/male.txt), minus every face used today and the
     newest clip's face (only the newest when that leaves fewer than POOL_MIN / MALE_POOL_MIN), and minus the faces Flow
-    refused lately (kept only when nobody else is left)."""
+    refused lately (kept only when nobody else is left). `folk` = only characters/folk.txt (male: True / False / None =
+    either): one man and one woman, so a face used today stays in. Every other pool leaves the folk faces out."""
     today = dt.date.fromtimestamp(now() if t is None else t).isoformat()
     rows = [r for r in read_jsonl(CLIP_LOG) if r.get("character")]
     newest = rows[-1]["character"] if rows else None
     used = {r["character"] for r in rows if r.get("date") == today}
     used |= {jj["character"] for jj in open_jobs() if jj.get("character") and parked(jj)}      # the clip this one overlaps
     males = male_names()
+    if folk:
+        names = [n for n in folk_lines() if character_image(n) and (male is None or (n in males) == male)]
+        resting = sorted(set(refused_faces(t)) & set(names))
+        return {"pool": [n for n in names if n not in resting], "newest": newest, "today": sorted(used), "males": sorted(males),
+                "fallback": False, **({"refused": resting} if resting else {})}
     if male:
         names = [n for n in roster_names() + sorted(males) if n in males and character_image(n)]
         names = list(dict.fromkeys(names))
     else:
         names = [n for n in roster_names() if n not in males and character_image(n)]
+    names = [n for n in names if n not in folk_lines()]
     refused = sorted(set(refused_faces(t)) & set(names))
     names = [n for n in names if n not in refused] or names
     pool, fallback = [n for n in names if n not in used and n != newest], False
@@ -2366,6 +2386,11 @@ def character_check(name, t=None):
     CLIPJOB_CHAR_OK=1 (Fix named this person). A name outside the roster (created for this job) passes."""
     if os.environ.get("CLIPJOB_CHAR_OK"):
         return
+    if name in folk_lines():
+        if name == male_pick(t):
+            return
+        raise Refused(f"{name} is in characters/folk.txt, only for an order that says บ้านๆ: `clipjob.py pick-character --folk "
+                      "[--male|--female]` and use the face it picks; otherwise `clipjob.py pick-character`")
     if name in male_names():
         pick = male_pick(t)
         if name == pick:
@@ -2382,20 +2407,26 @@ def character_check(name, t=None):
                       "(CLIPJOB_CHAR_OK=1 only when Fix named her)")
 
 
-def pick_character(male=False, seed=None):
+def pick_character(male=False, seed=None, folk=False):
     """`pick-character` -> its JSON: the face for the next job, its recorded look, what to do with both."""
     import random
-    info = character_pool(male=male)
+    info = character_pool(male=male, folk=folk)
+    if folk and not info["pool"]:
+        raise Refused("no บ้านๆ face is free (characters/folk.txt"
+                      + (f"; Flow refused {', '.join(info['refused'])} lately" if info.get("refused") else "")
+                      + "): tell Fix in one line, never swap in a normal roster face by yourself")
     if not info["pool"]:
         raise Refused(f"no {'male' if male else 'female'} roster name with a portrait is left — create a "
                       "character (flow-driver templates/character-prompt.md) or ask Fix")
     rng = random.Random(seed)
-    if male:          # rotation, not a roll: the man whose last clip is oldest (never shipped first)
+    if male or folk:  # rotation, not a roll: the man whose last clip is oldest (never shipped first)
         last = male_last_use(info["pool"])
         low = min(last.values())
         pick = rng.choice([n for n in info["pool"] if last[n] == low])
     else:
         pick = rng.choice(info["pool"])
+    if folk:
+        male = pick in info["males"]
     nxt = f"name {pick} on the board; new ... --character {pick}"
     extra = {}
     if not male:      # aiiz 12-12: her look stayed in prose nobody copied -> a stranger
@@ -2405,11 +2436,14 @@ def pick_character(male=False, seed=None):
                 "`look` word-for-word (pack/reserve refuse a prompt without it)" if look else
                 f"; no recorded look: describe characters/{pick}.jpg face + hair in one line and append "
                 f"`{pick} | <look>` to characters/female.txt")
-    if male:          # the order said "a man": `new` takes this man only (no clarify, no CHAR_OK)
+    if male or folk:  # the order said "a man" / บ้านๆ: `new` takes this face only (no clarify, no CHAR_OK)
         os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
         with open(MALE_PICK, "w", encoding="utf-8") as f:
             json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
-        look = male_lines().get(pick) or ""
+    if folk:
+        nxt += "; บ้านๆ: plain everyday clothes and a lived-in home / shop / yard set, no studio, no glamour words"
+    if male:
+        look = character_look(pick) if folk else male_lines().get(pick) or ""
         extra["look"] = look or None
         nxt += (f" ({MALE_PICK_H} h). Attach HIS Characters chip (🤖 and the 📝 pack alike: the 11-27 "
                 "clip-log note 'ไม่แนบ chip (บทเรียนงานคีม)' is retired 12-12 - airnub ran ภูมิ prompt-only and "
@@ -2418,11 +2452,11 @@ def pick_character(male=False, seed=None):
                 if look else
                 f" ({MALE_PICK_H} h). He has no recorded look: describe his portrait's face / hair / build in "
                 "one line, use it, and append it to characters/male.txt as `name | look`")
-        today = dt.date.fromtimestamp(now()).isoformat()
-        rep = jobs_with_character(pick, today)
+    if male or folk:
+        rep = jobs_with_character(pick, dt.date.fromtimestamp(now()).isoformat())
         if rep:         # 4 men, 6 tool orders on 12-07: a repeat is allowed, a lookalike clip is not
             extra["repeat_of"] = rep
-            nxt += (f". He already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
+            nxt += (f". {'He' if male else 'She'} already ran today in {', '.join(rep)}: a DIFFERENT outfit colour/type AND a "
                     "different setting than those shot*.txt, said on the board")
     return {"pick": pick, **info, **extra, "next": nxt}
 
@@ -2939,7 +2973,9 @@ def read_order(j, text=None):
                 f"his order names two modes ({' + '.join(MODE_TH[m] for m in got['conflict'])})") + ": ask Q1 once"
     say = MODE_TH[got["mode"]] + (" แม่+ลูก (--cast family, references/kids-mode.md)" if got.get("cast") else "")
     length = "" if got["mode"] == "gameplay" else f", {got['seconds']} s" if got.get("seconds") else ", 8 s (his default)"
-    return (f"his order settles the mode{' and length' if length else ''}: {say}{length} — do NOT ask mode or length")
+    return (f"his order settles the mode{' and length' if length else ''}: {say}{length} — do NOT ask mode or length"
+            + (f"; บ้านๆ cast: `clipjob.py pick-character --folk{' --' + got['folk'] if got['folk'] != 'any' else ''}`, never the "
+               "normal roll" if got.get("folk") else ""))
 
 
 # ---------------------------------------------------------------- 🎬 + 🧑 from one order (two jobs, one queue)
@@ -5064,7 +5100,7 @@ def look_check(j, k):
     if not os.path.exists(path):
         return
     name = j["character"]
-    file = "male.txt" if name in male_names() else "female.txt"
+    file = "folk.txt" if name in folk_lines() else "male.txt" if name in male_names() else "female.txt"
     look = character_look(name)
     if not look:
         raise Refused(f"{name} has no recorded look in characters/{file} — describe the portrait "
@@ -7900,6 +7936,8 @@ def main(argv=None):
     s = sub.add_parser("face-refused"); s.add_argument("job"); s.add_argument("--why", required=True)
     s = sub.add_parser("pick-character"); s.add_argument("--seed", type=int)
     s.add_argument("--male", action="store_true", help="the order asks for a man (characters/male.txt)")
+    s.add_argument("--female", action="store_true", help="with --folk: the woman")
+    s.add_argument("--folk", action="store_true", help="the order says บ้านๆ (characters/folk.txt); alone = the one unused longest")
     s = sub.add_parser("wait"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("stage"); s.add_argument("job"); s.add_argument("text", metavar="name")
     s = sub.add_parser("plate"); s.add_argument("job"); s.add_argument("state", choices=PLATE_STATES)
@@ -8239,11 +8277,13 @@ def main(argv=None):
                         "next": "quote `line` on the board's 💳 line verbatim; a live read in Flow or Fix's figure -> "
                                 "credits --set N --src 'live read'|'Fix' [--reset YYYY-MM-DD]"})
         if a.cmd == "pick-character":
-            return out(pick_character(a.male, a.seed))
+            if a.male and a.female:
+                raise Refused("--male or --female, not both")
+            return out(pick_character((True if a.male else False if a.female else None) if a.folk else a.male, a.seed, a.folk))
         if a.cmd == "face-refused":
             j = load(a.job); need_open(j)
             name = face_refused(j, a.why); save(j)
-            res = pick_character(name in male_names())
+            res = pick_character(name in male_names(), folk=name in folk_lines())
             return out({"job": a.job, "refused": name, "rests_days": FACE_REFUSED_DAYS, "pick": res["pick"], "look": res.get("look"),
                         "next": (f"do not ask Fix who: clipjob.py cancel {a.job} --reason \"Flow refused {name}\", then `intake` a new "
                                  f"job (<job>-2) and send its board with {res['pick']} and the line `⚠️ Flow ไม่รับหน้า{name} "

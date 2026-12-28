@@ -5,7 +5,7 @@
 each. His order = "ลองดู <title> ในราคา ฿… ที่ Shopee <link> ทำคลิป shopee <what he wants>": only the words after the
 link are his; the title sells "gameplay mouse" and "มีดมือ" too.
 
-  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict", "twin"} with only the keys he named
+  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict", "twin", "folk"} with only the keys he named
 
 🎬 footage + 🧑 presenter in one order (Fix 2026-12-21: «ทำคลิปแบบ footage กับ presenter พร้อมกันจากที่สั่งงานทีเดียว») = two
 clips, not a conflict: mode = presenter (its board goes first), twin = gameplay (clipjob.py makes the second job).
@@ -33,6 +33,9 @@ CAST_RE = re.compile(r"presenter|พรีเซ[็]?น(?:เตอร์|ต�
 TWIN_RE = re.compile(r"presenter|พรีเซ[็]?นเตอร์", re.I)
 FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
 CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
+# Fix 2026-12-28: the บ้านๆ faces run only when he says so; "ฉากบ้านๆ" / "ของใช้ในบ้าน" is a set, not the cast
+FOLK_RE = re.compile(r"(?:ตัวละคร|พรีเซ[็]?น(?:เตอร์|ต์)|presenter|คน|ผู้ชาย|ผู้หญิง|ชาย|หญิง|น้อง|หน้าตา|ลุง|ป้า)"
+                     r"(?:(?!ฉาก|สถานที่)[^\n]){0,16}?(?:แนว|แบบ)?\s*บ้าน\s*(?:ๆ|บ้าน)", re.I)
 SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
 # "omni" = the 720p render, only when he writes 720; a plain "omni" = 360p + Flow's free upscale (Fix 2026-12-19)
 MODEL = (("omni", re.compile(r"omni[^\n]{0,12}720|720\s*p?[^\n]{0,12}omni", re.I)), ("omni360", re.compile(r"omni|360\s*p", re.I)),
@@ -63,6 +66,9 @@ def read(text):
         out["conflict"] = got
     elif got and not (got != ["gameplay"] and CHILD_RE.search(t)):     # a child in the clip is a cast he must name
         out["mode"] = got[0]
+    if FOLK_RE.search(t):
+        man, woman = "ชาย" in t or "ลุง" in t, "หญิง" in t or "ป้า" in t
+        out["folk"] = "any" if man == woman else "male" if man else "female"
     m = SECS_RE.search(t)
     if m and 3 <= int(m.group(1)) <= 60:
         out["seconds"] = int(m.group(1))

@@ -2906,6 +2906,59 @@ def test_male_pick_rotates_to_the_man_unused_longest_and_flags_a_same_day_repeat
     assert "น้องเอิร์ธ" in cj.male_names()
 
 
+# ---------------------------------------------------------------- บ้านๆ faces (Fix 2026-12-28)
+@pytest.fixture
+def folk(roster, monkeypatch, tmp_path):
+    ch = cj.CHAR_DIR
+    with open(os.path.join(ch, "folk.txt"), "w", encoding="utf-8") as f:
+        f.write("# only when he says so\nน้องชัย | Thai man in his 40s, thin moustache\nน้องศรี | Thai woman in her 40s, low bun\n")
+    for n in ("น้องชัย", "น้องศรี"):
+        open(os.path.join(ch, f"{n}.jpg"), "wb").write(b"x")
+    jobs = tmp_path / "jobs"; jobs.mkdir()
+    monkeypatch.setattr(cj, "DIR", str(jobs)); monkeypatch.setattr(cj, "now", lambda: roster)
+    return roster
+
+
+def test_folk_faces_stay_out_of_every_normal_roll(folk):
+    fs = os.path.join(cj.FLOW_STATE, "p.json")                    # even when someone appends them to the roster
+    d = json.load(open(fs, encoding="utf-8")); d["character_roster"] += ["น้องชัย", "น้องศรี"]
+    json.dump(d, open(fs, "w", encoding="utf-8"), ensure_ascii=False)
+    for male in (False, True):
+        assert not {"น้องชัย", "น้องศรี"} & set(cj.character_pool(folk, male=male)["pool"])
+    for n in ("น้องชัย", "น้องศรี"):
+        with pytest.raises(cj.Refused, match="folk.txt"):
+            cj.character_check(n, folk)
+
+
+@pytest.mark.parametrize("flag,name,look", [("--male", "น้องชัย", "Thai man in his 40s, thin moustache"),
+                                            ("--female", "น้องศรี", "Thai woman in her 40s, low bun")])
+def test_folk_pick_names_the_face_and_new_takes_it(folk, capsys, flag, name, look):
+    capsys.readouterr()
+    assert cj.main(["pick-character", "--folk", flag]) == 0
+    out = json.loads(capsys.readouterr().out)
+    assert (out["pick"], out["look"]) == (name, look) and "no recorded look" not in out["next"]
+    cj.character_check(name, folk)
+    assert cj.said_by_the_wrong_one("ดีค่ะ" if flag == "--male" else "ดีครับ", name)
+    assert cj.board_names(f"🎬 Storyboard: x · 8 วิ · presenter {name}") == [name]
+
+
+def test_folk_without_a_gender_takes_the_one_unused_longest(folk, capsys):
+    with open(cj.CLIP_LOG, "a", encoding="utf-8") as f:
+        f.write(json.dumps({"date": "2026-12-04", "character": "น้องชัย"}, ensure_ascii=False) + "\n")
+    capsys.readouterr()
+    assert cj.main(["pick-character", "--folk"]) == 0
+    assert json.loads(capsys.readouterr().out)["pick"] == "น้องศรี"
+    assert cj.main(["pick-character", "--folk", "--male"]) == 0   # one man: a face used today stays in
+
+
+@pytest.mark.parametrize("words,want", [("ใช้ตัวละครบ้านๆ", "any"), ("ตัวละครชายบ้านๆ 8 วิ", "male"), ("ตัวละครผู้หญิงแนวบ้าน ๆ", "female"),
+                                        ("ตัวละครผู้หญิง ฉากบ้านๆ", None), ("ตัวละครผู้หญิง ฉากในบ้าน", None), ("presenter", None)])
+def test_order_words_name_the_folk_cast(words, want):
+    import orderread
+    got = orderread.read("https://s.shopee.co.th/abc ทำคลิป shopee " + words)
+    assert got.get("folk") == want and got["mode"] == "presenter"
+
+
 # ---------------------------------------------------------------- pack after a prompt edit (wallshelf-304)
 def test_pack_names_the_shot_when_it_is_already_packed():
     j = job(1, prod="prompt")

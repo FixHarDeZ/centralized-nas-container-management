@@ -23,7 +23,7 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   - Its multi-scene review is **replaced by `clipjob.py ready`/`decide`**.
 - Picker DOM recipes: `references/flow-picker-dom.md`, `templates/picker-attach-helpers.md`. Character creation (prompt + how to run it): `templates/character-prompt.md`. Failure catalogue:
   `references/pitfalls.md`. Tool-call cap: `references/session-cuts.md`. Flow-UI production facts moved from the
-  house rules: `references/flow-production-notes.md`.
+  house rules: `references/flow-production-notes.md`. Clicks / blank tab / fetch: `references/flow-tab-driving.md`.
 - To SEE a page region (chip row, zoom for vision): `scripts/cdp_shot.py <out.jpg> <x> <y> <w> <h> [scale]` to a
   file — never `Page.captureScreenshot` through a tool result.
 - **TRIAL (Fix 2026-11-24, next 🧑 / ✋ order only): a scene plate before shot 1** — Image tab, 0 credits,
@@ -58,7 +58,7 @@ The shopee-clip router takes over from there as 📝. Shots that already spent c
 are never re-packed unless Fix taps 🔁. A shot still rendering (`in_flight`) may finish: if it shows up in
 Flow, download it and `ready` it.
 
-Retrying by hand after a fallback, outside clipjob, is exactly what produced the rejects. Do not do it.
+Never retry by hand after a fallback: it caused the rejects.
 
 ## Verifying a submitted render
 - A submit is confirmed by the editor opening on a NEW `/edit/<id>` holding that shot's own phrase, found by enumerating the project tiles (see `references/flow-browser-env.md` → Desktop). Never conclude "not rendered" from a tile count, the first tile, or a 15-minute poll alone.

@@ -281,3 +281,17 @@
   `--identity`; small tiles invent grille, logo and proportion differences, and a wrong flag costs a paid regen.
 - **🎬 `new` creates the job itself:** `intake` after it refuses `job exists`. The order's mode / length readout then comes
   from `orderread.read(text)` with `S/` on sys.path; the script's CLI ignores argv and prints `{}`.
+
+## Notes from live runs (moved out of the router 2026-12-28)
+- **`new` on a ✋/📦 job: omit `--character`.** `--character none` stores the string "none", and `name_check` then refuses every shot with the
+  misleading message "names none".
+- **`intake … --order "<his order text, verbatim>"`** when state.db does not hold the message; without it the mode and length are not settled.
+- **Board text carries the `credits_line` from `--check` verbatim (its 💳 lines) BEFORE the stamp:** without it the check only warns, and the 💳
+  figure is what Fix signs. The approval `clarify` = `approval_question` exactly as printed.
+- **Gender-only order (ตัวละครผู้ชาย): `pick-character --male` is the first and only pick.** It takes no job argument. «บ้านๆ» = `--folk`.
+- **`vofit --seconds` pairs with the lines in order** (one value per line); a mismatched count gives wrong windows. A 4 s line fits 38–46 chars:
+  one selling point, re-run until `ok`.
+- **`clipjob.py size` takes only a listing figure WITH a unit** (`10 ซม`, `50-200 ซม`); a descriptive phrase is refused. Write the `size` words
+  of `shots.json` after it passes.
+- **A start frame can drop a defining profile of the product** (a corrugated slat became a flat slab on shot 2 with the prompt that held the
+  ridges on shot 1): name that profile again in the shot's own product block and in `shape`, and run `idcheck` on every shot.

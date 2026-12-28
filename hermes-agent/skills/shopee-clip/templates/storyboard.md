@@ -273,6 +273,8 @@ each**, 4 buttons max. A timeout = ONE re-ask of the same question, then zero sp
   shoulder-length hair drew a stranger, Fix: "ตัวละครไม่ตรง เป็นใครก็ไม่รู้"). `look` null = describe the
   portrait's face + hair in one line, append it to that file, use it (`CLIPJOB_LOOK_OK=1` only when Fix OKs
   another face).
+- **«ตัวละครบ้านๆ» = `clipjob.py pick-character --folk [--male|--female]`** (Fix 2026-12-28; no gender named = no flag): น้องชัย / น้องศรี
+  from `characters/folk.txt`, never in the normal roll and never offered. Plain clothes, a lived-in set.
 - **A kids' product used with a child = mother + child** (`references/kids-mode.md`): the mother is this pick, the
   child is one `--kid` look line (no chip, no photo); name both on the board.
 - **Pick once per job:** `pick-character` takes no job argument, and a second run returns another name. `new --character` and the portrait lookup take the

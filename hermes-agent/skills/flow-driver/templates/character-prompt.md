@@ -21,6 +21,10 @@ Portrait of a young Thai man in his late 20s, K-idol visual style. <hair: short 
 - **No text/logo in the generated image** — keep the trailing `no text, no logo` clause.
 - Same-day siblings in one batch must differ from EACH OTHER too (three characters created together = three distinct hair/outfit/hue combos).
 - Character render shows no cost line; never quote a leftover video-confirm credit figure as its cost.
+- **บ้านๆ faces (Fix 2026-12-28) go into `/opt/data/clips/characters/folk.txt` ONLY** (`name | look`, a man's look opens with `Thai man`), not
+  female.txt / male.txt and not `character_roster`: those feed the normal roll. Prompt that worked first time: `Candid realistic portrait of an
+  ordinary Thai <man/woman> in …, a friendly small-town neighbour, not a model. Sun-tanned skin with natural pores …, soft natural daylight,
+  no retouching`. The name still starts with `น้อง` (the prompt name gate looks for it).
 - After creation: every new character gets a `name | face, hair` line (from the portrait, no outfit) in
   `/opt/data/clips/characters/female.txt` (women) or `male.txt` (men) — `clipjob.py` refuses a 🧑 prompt without it.
   A MALE character's name also goes on its own line in `/opt/data/clips/characters/male.txt` (`clipjob.py pick-character` and `new` read that file, never the notes). Append the name to the project's `character_roster` in `/opt/data/clips/flow-state/<project-id>.json`, and verify the name appears BOTH on the Characters tiles and in the ingredients picker's Characters category before attaching it to a prompt. When Fix asks that new characters join the random presenter rotation, this append IS that step — and for a MALE also append a note naming him MALE to the same file's `notes` array, because that note is what the presenter random-pick reads to keep him out of the pool unless Fix explicitly asks for a man.

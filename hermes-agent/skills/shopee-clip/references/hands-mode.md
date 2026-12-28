@@ -88,6 +88,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   the storyboard message so Fix can still switch to 📦 or 🎬 at zero spend.
 
 ## 10 s hands post (VO, build, cover)
+0. **Verified 10 s run (6+4 s):** plan `vo_plan.json` with 3 phrases (gaps 0.55, 0.55, 0.30) gave vo_end 7.65 s, tail 2.35 → v_dur 10.03, flags 0. Copy `vo.mp3`/`subs.ass`/`subs.timeline.json` to `vo_src.mp3`/`subs_src.ass`/`subs_src.timeline.json` before the build. Headline `@7.8-9.8` sat in the gap after the VO; `--check` passed first time. Cover: `hero_pick.py shotK_raw.mp4 --times 1.5,2.5,3.5` gave a usable hero; `cover_check.py` needed no vision for a hero-only cover. `deliver` appends extra hashtags on its own, so keep the list short.
 1. **VO = 3 short phrases, not 4.** On a 10 s ✋ clip (two Omni shots, 6+4 s) 4 phrases ran `vo_end` 12.1 s, over DUR−1.6; 3 phrases of ~27 chars with gaps 0.55 landed 7.8 s. Window: `DUR−3 … DUR−1.6` (7.0–8.4 s) and `vo_end ≤ footage − 1 s`. Re-time with `gen_vo_natural.py vo_plan.json --from-take take.wav` (0 requests) before any new take.
    Gen: `uv run --with edge-tts --with faster-whisper --with numpy python <gameplay-clips>/scripts/gen_vo_natural.py vo_plan.json --take-out take.wav`. Check words with `<gameplay-clips>/scripts/asr_th.py vo.mp3` (not under shopee-clip).
 2. **Build with prebuilt keys:** copy the outputs to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`) and each approved shot to `shotK_raw.mp4`. Plan: `{"shots": [...], "vo_mp3": "vo_src.mp3", "vo_ass": "subs_src.ass", "tail": DUR − vo_end, "xfade": 0.04, "pills": []}`. `v_dur` on stdout must equal DUR.
@@ -101,6 +102,26 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
    length is a FLAG. No re-encoding of shots by hand.
 8. **Mode switch on an existing job:** `clipjob.py remode <job> hands --fix "<his words>"`, in place (`run-mode-gates.md`). No `<job>-hands` slug.
 9. **Photo gate order:** `photo --use <img>` refuses with "no picture on the job yet" until `intake_images.py <image> <workdir>` has written `img1.jpg` into the workdir. Run that first. A `photo --none` entry does not block a later `--use` once the picture is in.
+
+## Ad-card ref on a ✋ job (common when the listing has only a banner photo)
+- `idcheck`'s pixel verdict `no-match` is expected for an ad-card ref. Judge identity from the vision read of the sheet, not from the pixel score.
+- `scan` sheets pick up upper-arm sleeves at the tile edges that the full-res frame shows as forearms only. Confirm at full res (1.5–4 s window) before flagging; when the vision gate blocks the third read of one picture, send the flag through `ready --frame flag:limbs:<times>` and let Fix's review decide.
+
+## Pre-`new` gates for a ✋ order (run in this order; each refusal names the fix)
+- **Board first, then `new`:** `shots` refuses with "still at intake" until `new` has run, and `new` runs only after Fix's board tap. Do the storyboard, `board --check` → stamp → send → one clarify, and wait.
+- **A storyboard change after the tap restarts the approval.** Rewrite shots.json, `shots`, board.txt (`write_file` needs a full read first), `board --check`, stamp, send, and a fresh clarify. The earlier approval does not carry over to the new beats.
+- **Copy `credits_line` from the `board --check` JSON verbatim** into board.txt (the 💳 / Flow-balance lines). A hand-written credits line drifts from the file the gate reads.
+- **Listing with no dimensions (weight only, e.g. 500 กรัม):** `clipjob.py size <job> --unknown "listing gives only the weight, no dimensions"`; the `size` words in shots.json still say it against the hand.
+- **Hands shots carry no `vo` key.** The voiceover is added in post; `shots` refuses a `vo` inside a ✋ shot. VO length is checked with `vofit` before the board (6 s ≈ 57–72 chars, 4 s ≈ 38–46 chars; 73 chars on 6 s is refused as "Flow drops the end").
+- **`set` must open with 3+ named things from the product's world** (e.g. a bowl of rice, chopsticks, a pot of broth, green onions), then the surface. A bare "clean … counter" opening is refused.
+- **Avoid the word `label`** in any spec line; write `printed text` or `front side`. `shots` refuses the word as a style word.
+- **Shot 1 must end in the state shot 2 opens on.** If shot 1 ends with the product set down, shot 2 cannot open with `both hands already hold`; keep both hands holding the product through shot 1's pull-back and push-in so shot 2 can open on it held. A shot 2 that opens with a lift from a bowl or table is refused as a pick-up from the table (the gate reads any lift as the product lying there), so if the product must be set down, write shot 2 as a lift from its first frame with the hand row showing the grip.
+- **Hook category for food:** `perf.py pick-hook --category food` (ids `food-N` in hooks.md). Put the id on the board stamp and in the deliver row.
+
+## Board send and stamp order (✋ and every mode)
+- Stamp before the send: `board <job> --hook-id <id> --mode hands --recipe rc-8`. Then add `photo_line`, `shape_line` and `credits_line` to board.txt verbatim (`board --check` warns until they are there).
+- Send the whole board as one message: `python3 send_status.py "$(cat board.txt)"` works for multi-line text, despite the one-line docstring; `--help` is refused as a line for Fix.
+- The `vofit` windows for 10 s ✋ shots are about 57–72 chars for a 6 s shot 1 and 38–46 chars for a 4 s shot 2 (Thai). Short lines fail `vofit` with "speech ends early"; add a true selling point from the listing, never filler.
 
 ## Frame check, per shot (in addition to `frame-check.md`)
 **🤖: `clipjob.py scan <job> K --raw <file>` first; `ready` refuses a ✋ shot without it** (📝: Fix's reply is
@@ -130,6 +151,8 @@ Any one of these is `--frame flag:<what>`:
 - product shape, colour, logo or parts differ from the reference photo;
 - the planned action did not happen (the hand only hovers), or the product is switched to another state
   with no action (state teleport).
+
+**A vision gate blocks a third read of the same picture.** After two reads of one picture or crop since Fix's last message, `vision_analyze` refuses. Do not keep zooming: send Fix one line with the exact fact in doubt and let his ✅/🔁 decide, by setting the flag (`ready … --frame flag:<what>:<times>`). The flag reaches review rather than deadlocking the job.
 
 **Every sheet hit is a screening, not a verdict.** Scan tiles come out ~240 px wide, and at that size an
 anatomy read invents fused/short fingers and mis-reads labels that are not in the source. For each flagged
