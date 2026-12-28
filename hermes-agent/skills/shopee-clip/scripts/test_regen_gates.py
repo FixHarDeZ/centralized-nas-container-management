@@ -227,6 +227,23 @@ def test_shot_1_needs_product_and_character_in_the_box(boxed):
     assert j["shots"][0]["state"] == "submitting"
 
 
+def test_a_picture_nobody_listed_stops_the_start(boxed):
+    """Advisor 12-28: product and character were there, and a stray of another job would have gone into the paid gen with them."""
+    j, d = boxed
+    with pytest.raises(cj.Refused, match="does not belong"):
+        cj.reserve(j, 1, None, chips=chips(d, row(d, "ref1.jpg"), row(d, "น้องคิม.jpg"), row(d, "x.jpg", "no-match")))
+    assert not j["shots"][0]["attempts"]
+
+
+def test_a_stray_beside_the_start_frame_stops_too(wrench):
+    j, d = wrench
+    frame(j, d)
+    for bad in ("no-match", "WRONG"):
+        with pytest.raises(cj.Refused, match="does not belong") as e:
+            cj.reserve(j, 2, None, chips=chips(d, row(d, "ref1.jpg"), row(d, "shot1_last.jpg"), row(d, "x.jpg", bad)))
+    assert f"--expect {d}/shot1_last.jpg" in str(e.value) and f"--expect {d}/ref1.jpg" in str(e.value)      # the frame is in the command, so it reads as no stray
+
+
 def test_a_regen_needs_a_new_chip_check(boxed):
     j, d = boxed
     c = chips(d, row(d, "ref1.jpg"), row(d, "น้องคิม.jpg"))

@@ -19,9 +19,15 @@ DEL_RE = re.compile(r"ลบ|เอา[^\n]{0,30}ออก|ค้างอยู
 NEAR = 110           # letters on each side of «ช่องพรอมต์», on its own line: a long reply may talk of a picture and of a deleted file far apart
 
 
+# what he is told once the box was read: nothing to do, nothing there, IU took it out. «ให้ไอยูเอาใบแนวตั้งออกแล้วกด…» (10:50) is a question, no report
+DONE_RE = re.compile(r"[^\n]*(?:ไม่(?:จำเป็น)?ต้อง(?:ให้ฟิก)?\s*(?:ลบ|ทำอะไร|เอา[^\n]{0,20}ออก)(?![^\n]{0,8}สินค้า)|ไม่มีจริง|(?:เข้าใจ|อ่าน|ดู)ผิด)[^\n]*"
+                     r"|ไม่(?:มี|เจอ|พบ|เห็น)\s*(?:รูป|ภาพ|ชิป|อะไร)[^\n,.]{0,24}?ค้าง(?:อยู่|ใน)?"
+                     r"|(?<!ให้)ไอยู\s*(?:ได้)?(?:ลบ(?!ไม่)|เอา)[^\n]{0,60}?(?:ออก|ลบ|เรียบร้อย)?(?:ไป)?แล้ว", re.I)
+
+
 def asks(text):
     """The words around «ช่องพรอมต์» that speak of a picture to delete, or None."""
-    t = str(text or "")
+    t = "\n".join(DONE_RE.sub(" ", ln) if BOX_RE.search(ln) else ln for ln in str(text or "").split("\n"))
     for m in BOX_RE.finditer(t):
         near = t[max(0, m.start() - NEAR):m.start()].rpartition("\n")[2] + m.group(0) + t[m.end():m.end() + NEAR].partition("\n")[0]
         if PIC_RE.search(near) and DEL_RE.search(near):

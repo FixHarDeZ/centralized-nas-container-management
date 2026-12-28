@@ -147,6 +147,8 @@ def main(argv=None):
     ap.add_argument("--pool-dir")
     ap.add_argument("--out", help="chipsK.json for `clipjob.py reserve --chips`")
     a = ap.parse_args(argv)
+    if a.out and os.path.exists(a.out):     # exit 5, a crash: the answer of an earlier box must not stand there for `reserve`
+        os.remove(a.out)
     pool = list(a.pool)
     if a.pool_dir:
         pool += sorted(os.path.join(a.pool_dir, f) for f in os.listdir(a.pool_dir)

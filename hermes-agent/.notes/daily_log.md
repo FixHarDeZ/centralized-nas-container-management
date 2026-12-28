@@ -5894,6 +5894,8 @@ no case yet: held twice, ordered action refused, typical size, lost sentence, ba
    `reserve --chips` takes only its file. Exit 5 = no live box, never "0 chips". `chipask.py`: a line that asks Fix to delete a picture from the box is refused at `send_status`, `wait`, a clarify and in the last reply (turn-gate) without a read of the last 15 min that shows
    a stray (`CHIP_ASK_OK=1`). Replay on 4,484 replies / calls of 30 days: the chashu asks of 10:50-11:06 and nothing else.
    **Real Flow page, 0 credits (290 before and after):** 6 pictures with a chip's alt stand in the grid beside an EMPTY box → `in_box 0`; with น้องศรี + a grilled chicken attached → 2 in the box, น้องศรี 0.988, the chicken a stray; box emptied again.
+   **Second round after the advisor's check:** a stray (`no-match`) beside the right ref + character passed `reserve` and would have gone into the paid gen: refused now, at the start frame too, and the printed command lists the frame ·
+   «ไม่ต้องลบรูปแล้ว», «ไม่มีรูปค้าง», «ไอยูลบออกแล้ว» were refused by the new rule itself: pass now, the 8 real asks still hit · an old `chipsK.json` is deleted before every read, so exit 5 leaves none behind.
 3. **`--character none`** (no / null / - / ไม่มี) = nobody, in `new` and in `name_check`. No stored job had it any more.
 4. **A dropped pill becomes a headline by itself:** `post_presenter` hands it over in `report.headlines`, `autogfx gfx` places it, sideways of the product too, down to 34 px; no room = `no_place`, told to Fix. Replay: kai «Juicy Grill», fence «Wood Look», 2 of 3 of re-requiem
    placed; fence «Easy Install», kirby's two and «Hyrule Warriors» have no place at all.

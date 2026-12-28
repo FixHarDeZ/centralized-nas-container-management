@@ -3307,9 +3307,8 @@ def start_frame_next(j, k, sf):
                "; the character chip may stay out, the frame shows the same face")
     look = ("LOOK AT `file` FIRST: a big product, so shot 2's first hands row and first action hold only the hands that are in this frame, where "
             "they are (a hand that is not in it = `none`); other than that = correct shots.json and run `shots` again. Then " if big_hands_job(j) else "")
-    return (f"{look}attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run flow-driver scripts/chip_read.py with --expect "
-            f"{sf['file']} as well and `--out {j['workdir']}/chips{k}.json`, and `clipjob.py reserve {j['job']} {k} "
-            f"--wait --chips {j['workdir']}/chips{k}.json` (reserve refuses without the frame among the chips)")
+    return (f"{look}attach `file` (a plain copy under another name is fine) + the product ref{who}. Then run: {chips_command(j, k, sf['file'])} "
+            "(one more --expect with the portrait when the character chip is attached; reserve refuses without the frame among the chips, and with a picture nobody listed)")
 
 
 CHIP_READ = os.path.join(os.path.dirname(os.path.dirname(HERE)), "flow-driver", "scripts", "chip_read.py")
@@ -3327,14 +3326,22 @@ def read_chips(path):
         return None
 
 
-def chips_command(j, k):
-    """The whole chip check, ready to run as it is."""
+def chips_command(j, k, frame=None):
+    """The whole chip check, ready to run as it is. frame = the start frame: the character chip may stay out then."""
     face = character_image(j.get("character")) if j.get("mode") == "presenter" else None
-    want = " ".join(f"--expect {shlex.quote(f)}" for f in [*j["refs"], *([face] if face else [])])
+    want = " ".join(f"--expect {shlex.quote(f)}" for f in [*j["refs"], *([frame] if frame else [face] if face else [])])
     pool = f" --pool-dir {shlex.quote(CHAR_DIR)}" if face else ""
     out = f"{j['workdir']}/chips{k}.json"
     return (f"uv run -q --no-project --with websocket-client,pillow,numpy python -I {CHIP_READ} {want}{pool} --out {out}; "
             f"clipjob.py reserve {j['job']} {k} --wait --chips {out}")
+
+
+def stray_check(rows, tail):
+    """A picture in the box that nobody listed goes into the paid gen too. Until 12-28 only a chip named after another file (WRONG) was refused."""
+    odd = [f"{r.get('chip')} at {r.get('at') or '?'}" for r in rows if r.get("verdict") in ("WRONG", "no-match")]
+    if odd:
+        raise Refused(f"a picture that does not belong is in the prompt box ({', '.join(odd)}): remove it with its cancel icon, or list it with --expect if you "
+                      f"attached it; {tail}")
 
 
 def chips_gate(j, k, chips=None):
@@ -3369,6 +3376,7 @@ def chips_gate(j, k, chips=None):
             if files and not there(files)]
     if gone:
         raise Refused(f"{' and '.join(gone)} not in the prompt box (chips: {seen}): attach, check again; {tail}")
+    stray_check(rows, tail)
 
 
 def start_frame_gate(j, k, chips=None):
@@ -3393,8 +3401,7 @@ def start_frame_gate(j, k, chips=None):
                       "the new one")
     if not rec["file"]:
         return False                                         # no earlier face to start from: character chip + refs
-    tail = (f"with {rec['file']} attached, run flow-driver scripts/chip_read.py with --expect for it (and the ref) and --out, then `reserve … --chips <that "
-            "file>`. chip_read cannot read the box (exit 4) and you saw the frame in it another way: START_FRAME_OK=1")
+    tail = (f"with {rec['file']} attached, run: {chips_command(j, k, rec['file'])} (the character chip is attached too = one more --expect with its portrait). chip_read cannot read the box (exit 4) and you saw the frame in it another way: START_FRAME_OK=1")
     if not chips:
         raise Refused(f"shot {k} starts from a frame: reserve needs the chip check that shows it in the prompt box: {tail}")
     rows = read_chips(chips)
@@ -3407,6 +3414,7 @@ def start_frame_gate(j, k, chips=None):
                (r.get("sig") == rec["sig"] or r.get("best") == os.path.basename(rec["file"])) for r in rows):
         seen = ", ".join(f"{r.get('best')} ({r.get('verdict')})" for r in rows) or "nothing"
         raise Refused(f"the start frame is not in the prompt box (chips: {seen}): {tail}")
+    stray_check(rows, tail)
     return True
 
 

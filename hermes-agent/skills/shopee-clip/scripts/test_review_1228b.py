@@ -160,6 +160,22 @@ def test_other_lines_about_pictures_pass(line, tmp_path):
     assert chipask.problem(line, work=str(tmp_path)) is None
 
 
+@pytest.mark.parametrize("line", [
+    "ฟิกไม่ต้องลบรูปในช่องพรอมต์แล้วค่ะ", "เช็กแล้ว ในช่องพรอมต์ไม่มีรูปค้างอยู่", "ไอยูลบรูปที่ค้างในช่องพรอมต์ออกแล้ว กำลังทำต่อ",
+    "รูปที่บอกว่าค้างในช่องพรอมต์ไม่มีจริงค่ะ เป็นรูปของงานเก่าในกริด", "ไอยูเข้าใจผิด รูปนั้นไม่ได้ค้างในช่องพรอมต์ ไม่ต้องลบอะไรนะคะ"])
+def test_he_may_be_told_that_nothing_is_to_do(line, tmp_path):
+    assert chipask.problem(line, work=str(tmp_path)) is None
+
+
+@pytest.mark.parametrize("line", [                                                          # word for word, 10:50-11:06
+    "ในช่องพรอมต์ Flow ตอนนี้เห็นรูปแนบ 2 ใบ (รูปสินค้าสี่เหลี่ยม 1 ใบ + รูปแนวตั้งค้างมา 1 ใบ) — ให้ไอยูเอาใบแนวตั้งออกแล้วกดเริ่มเลยไหมคะ",
+    "ใน Flow ช่องพรอมต์มีรูปแนวตั้ง (ไม่ใช่รูปสินค้า) ค้างอยู่ทุกครั้งที่รีโหลด ไอยูลบไม่ได้โดยปลอดภัย — ฟิกลบออกด้วยมือได้ไหมคะ แล้วพิมพ์ลบแล้ว",
+    '1. ในช่องพรอมต์ Flow มีรูปแนวตั้งค้างอยู่ รีโหลดแล้วก็ยังอยู่ รบกวนลบด้วยมือ แล้วพิมพ์ "ลบแล้ว" มาได้เลยค่ะ',
+    "ขอบคุณค่ะ แต่หลังรีเซ็ต Chrome ใหม่ ช่องพรอมต์ยังมีรูปแนวตั้ง (288×512) ค้างอยู่ 1 ใบ รบกวนกดกากบาท"])
+def test_the_real_asks_stay_refused(line, tmp_path):
+    assert chipask.problem(line, work=str(tmp_path))
+
+
 def test_a_long_reply_costs_no_time():
     t = time.time()                                                                         # the first version took over a minute on 30 days of replies
     assert chipask.asks("ลบรูปในกล่อง " * 20000) is None and time.time() - t < 1
@@ -181,6 +197,18 @@ def test_a_check_done_by_hand_opens_no_start(tmp_path):
     assert cj.read_chips(str(p)) is None
     p.write_text(json.dumps({"reader": "chip_read", "box": None, "chips": []}))
     assert cj.read_chips(str(p)) is None                                                    # "box not found" is no empty box
+
+
+def test_an_old_answer_does_not_stand_in_for_a_read_that_failed(tmp_path, monkeypatch):
+    pytest.importorskip("numpy")
+    sys.path.insert(0, FLOW)
+    import chip_read
+    p = tmp_path / "chips1.json"
+    p.write_text(json.dumps({"reader": "chip_read", "box": "b", "chips": [{"verdict": "match"}]}))
+    monkeypatch.setattr(chip_read, "CDP", "http://127.0.0.1:1")                             # no Chrome there
+    with pytest.raises(SystemExit) as e:
+        chip_read.main(["--expect", "ref1.jpg", "--out", str(p)])
+    assert e.value.code == 5 and not p.exists()
 
 
 class FakePage:
