@@ -517,7 +517,8 @@ def test_a_console_and_a_notebook_have_their_scene_without_a_number(title, scene
     "Handheld Gimbal Camera 4K M105 Action Camera | Joyllon", "DATA FROG Savage Raven by Skull & Co. JoyGrip Pro: Joy-Con Back-Button Charging Grip for Nintendo SWITCH2",
     "Mainboard โน้ตบุ๊ค Acer DDR4", "โน้ตบุ๊ค + Monitor 24 นิ้ว", "โน้ตบุ๊คพร้อม External HDD 1TB", "ASUS Mini PC NUC i5-1240P desktop pc", "แรม โน้ตบุ๊ก DDR4 16GB", "RAM Notebook Kingston DDR5 16GB", "กระเป๋าโน้ตบุ๊ค 15.6 นิ้ว Asus",
     "ขาตั้งโน้ตบุ๊ก อลูมิเนียม", "Notebook Stand MSI", "Adapter Notebook Acer 65W", "แบตเตอรี่ Notebook Dell", "คีย์บอร์ด Notebook Asus", "สมุดโน้ต Notebook A5 ปกแข็ง", "Notebook ลายน่ารัก", "Cooling Pad Notebook MSI", "โต๊ะวางโน้ตบุ๊ค พับได้ Dell",
-    "MICROSOFT Notebook Surface Pro 12 X2 Plus/16/256 (EP2-76050) Platinum - A0187932", "Apple MacBook Air M4 13 นิ้ว", "ฟิล์มกันรอย MacBook Pro 14 นิ้ว", "SSD ส\u0e4d\u0e32หรับ Notebook NVMe 1TB", "จอ Notebook 15.6 นิ้ว 144Hz Asus", "พัดลม USB โน๊ตบุ๊ก"])
+    "MICROSOFT Notebook Surface Pro 12 X2 Plus/16/256 (EP2-76050) Platinum - A0187932", "Apple MacBook Air M4 13 นิ้ว", "ฟิล์มกันรอย MacBook Pro 14 นิ้ว", "SSD ส\u0e4d\u0e32หรับ Notebook NVMe 1TB", "จอ Notebook 15.6 นิ้ว 144Hz Asus", "พัดลม USB โน๊ตบุ๊ก", "Notebook RAM 8GB Samsung DDR4", "Kingston Notebook DDR4 8GB 3200", "Notebook SSD Samsung 1TB",
+    "Asus notebook keyboard K40", "ฝาหลัง Notebook Acer", "น็อต Notebook Asus", "Notebook B5 Deli intel", "(GAME) Nintendo Switch เกมพกพา"])
 def test_what_only_goes_with_a_console_or_a_notebook(title):
     assert i3.scene_of(title) not in ("handheld", "notebook")
 

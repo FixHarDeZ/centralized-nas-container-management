@@ -216,7 +216,7 @@ GPS_RE = re.compile(r"(?<![A-Za-z])gps(?![A-Za-z])|จีพีเอส", re.I)
 FOR_TH = r"ส(?:ำ|ํา)หรับ|ใช้กับ|ใช้ร่วม|รองรับ|(?<![A-Za-z])(?:for|fits?|compatible)(?![A-Za-z])"
 HAND_RE = re.compile(r"handheld\s*(?:gaming\s*pc|game\s*console|gaming\s*console)|(?:retro\s*)?handheld\s*console|เครื่อง(?:เล่น)?เกม\s*(?:คอนโซล\s*)?(?:พกพา|มือถือ)|เกมพกพา|retroid\s*pocket|(?<![A-Za-z])rog\s*(?:xbox\s*)?ally(?![A-Za-z])|"
                      r"predator\s*atlas(?![A-Za-z])|steam\s*deck|(?<![A-Za-z])msi\s*claw(?![A-Za-z])|(?<![A-Za-z])claw\s*[78](?![A-Za-z0-9])|onexplayer|legion\s*go(?![A-Za-z])|ayaneo|anbernic|trimui|miyoo|powkiddy|(?<![A-Za-z])gpd\s*win(?![A-Za-z])", re.I)
-NOT_HAND = re.compile(r"(?<![A-Za-z])(?:joy-?\s?con|joy\s*grip|grips?|gimbal|camera|cases?|casing|pouch|bags?|docks?|docking|skins?|decals?|stickers?|holders?|stands?|thumb\s*sticks?\s*caps?|"
+NOT_HAND = re.compile(r"\(game\)|(?<![A-Za-z])(?:joy-?\s?con|joy\s*grip|grips?|gimbal|camera|cases?|casing|pouch|bags?|docks?|docking|skins?|decals?|stickers?|holders?|stands?|thumb\s*sticks?\s*caps?|"
                       r"power\s*bank|charger|adapter|cables?|nvme|games?\s*(?:cards?|only))(?![A-Za-z])|(?<!\d)2230(?!\d)|เคส|กระเป๋า|ซอง|ฟิล์ม|กระจกนิรภัย|แท่น|(?<!มี)ขาตั้ง|ที่(?:วาง|ชาร์จ)|สายชาร์จ|สายต่อ|อะไหล่|แผ่นเกม|ตลับเกม|การ์ดเกม|รหัสเกม|ของเล่น|สติ[กค]เกอร์", re.I)
 HAND_BEFORE = re.compile(FOR_TH + r"|จอย|(?<![A-Za-z])(?:controller|ssd|ram|battery|screen|protector|charging|hub|games?\s+on)(?![A-Za-z])|แบต|สาย|หน้าจอ|การ์ด|เม็มโมรี่|เมมโมรี่|เกม(?!\s*พกพา)[^|]{0,6}(?:บน|ลง)|หูฟัง|เมาส์|คีย์บอร์ด|พัดลม", re.I)
 # one that runs Windows has a fan (its maker sells it as a PC); a small Android or Linux one often has none: then the picture says so
@@ -229,11 +229,11 @@ NOTE_RE = re.compile(r"โน[้๊็]?[ตท]\s*บุ[๊้]?[คก]|แ�
 NOTE_CUE = re.compile(r"(?<![A-Za-z])(?:acer|asus|msi|dell|hp|lenovo|microsoft|huawei|honor|samsung|gigabyte|infinix|lg|razer|alienware|apple|gaming|intel|amd|ryzen|core\s*(?:i\d|ultra)|i[3579]-?\d|(?:RTX|GTX)\s*\d|windows|win\s?1[01]|snapdragon|ssd|ddr[45])(?![A-Za-z])|"
                       r"โน[้๊็]?[ตท]\s*บุ[๊้]?[คก]|แล็?[ปบ]\s*ท็?[อ]?ป|ryzen|vivobook|zenbook|ideapad|thinkpad|macbook", re.I)
 # what goes with one or is a part of one, on either side of the noun, and bundles. Asked of the title as it is: no_gifts() would turn «พร้อม External HDD 1TB» into a size
-NOT_NOTE = re.compile(r"mini\s*pc|มินิพีซี|(?<![A-Za-z])nuc(?![A-Za-z])|surface\s*(?:pro|go)|2\s*[- ]?in[- ]?1|detachable|tablet|แท็บเล็ต|แท็ปเล็ต|(?<![A-Za-z])duo(?![A-Za-z])|macbook\s*air|chromebook|fanless|ไร้พัดลม|ไม่มีพัดลม|"
+NOT_NOTE = re.compile(r"(?:notebook|laptop|บุ[๊้]?[คก])\s*(?:ram|ssd|hdd|ddr\d|keyboard|battery|screen|lcd|webcam|แรม|แบต|คีย์บอร์ด)(?![A-Za-z])|(?<![A-Za-z])(?:deli|kingston|crucial|hynix|adata|corsair)(?![A-Za-z])|mini\s*pc|มินิพีซี|(?<![A-Za-z])nuc(?![A-Za-z])|surface\s*(?:pro|go)|2\s*[- ]?in[- ]?1|detachable|tablet|แท็บเล็ต|แท็ปเล็ต|(?<![A-Za-z])duo(?![A-Za-z])|macbook\s*air|chromebook|fanless|ไร้พัดลม|ไม่มีพัดลม|"
                       r"สมุด|กระดาษ|ปกแข็ง|ปากกา|planner|(?<![A-Za-z])a[456](?![A-Za-z0-9])|ของเล่น|เด็กเล่น|อะไหล่|main\s?board|mother\s?board|เมนบอร์ด|computer\s*set|คอมประกอบ|all[- ]in[- ]one|external|monitor|มอนิเตอร์|power\s*bank|พาวเวอร์|"
                       r"(?<![A-Za-z])(?:stands?|holders?|bags?|backpack|sleeves?|cases?|casing|pouch|cool(?:er|ing)\s*(?:pads?|stands?|fans?)|(?:notebook|laptop)\s*cooler|docks?|docking|hub|chargers?|adap[tr][eo]r|cables?|locks?|skins?|stickers?|films?|protectors?|tables?|desks?|trays?|hinges?|sodimm|so-?dimm|replacement)(?![A-Za-z])|"
                       r"กระเป๋า|เป้|ซอง|เคส|ขาตั้ง|แท่น|ที่วาง|ที่ชาร์จ|หัวชาร์จ|สายชาร์จ|อะแดปเตอร์|อแดปเตอร์|ฟิล์ม|สติ[กค]เกอร์|โต๊ะ|พัดลมระบาย|แผ่นรอง|ซิลิโคนคีย์|บานพับ|แบตเตอรี่\s*(?:โน|notebook|laptop)", re.I)
-NOTE_BEFORE = re.compile(FOR_TH + r"|(?<![A-Za-z])(?:ram|ssd|hdd|ddr[345]|battery|keyboard|mouse|fan|screen|lcd|webcam|with|by)(?![A-Za-z])|แรม|แบต|คีย์บอร์ด|แป้นพิมพ์|เมาส์|พัดลม|จอ|สาย|ปลั๊ก|กล้อง|ลำโพง|หูฟัง|ไม้|ฮาร์ดดิส|ซ่อม|กล่อง|ชั้น", re.I)
+NOTE_BEFORE = re.compile(FOR_TH + r"|(?<![A-Za-z])(?:ram|ssd|hdd|ddr[345]|battery|keyboard|mouse|fan|screen|lcd|webcam|with|by)(?![A-Za-z])|แรม|แบต|คีย์บอร์ด|แป้นพิมพ์|เมาส์|พัดลม|จอ|สาย|ปลั๊ก|กล้อง|ลำโพง|หูฟัง|ไม้|ฮาร์ดดิส|ซ่อม|ฝา|น็อต|สกรู|กล่อง|ชั้น", re.I)
 BROWN = re.compile(r"mocha|(?<![A-Za-z])brown|มอ[คก]ค่า|น้ำตาล", re.I)
 
 # step order of each scene; "need" = facts without which there is no insert
