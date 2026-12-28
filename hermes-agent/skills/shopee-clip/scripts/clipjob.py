@@ -4822,20 +4822,37 @@ SQUAT_WHY = ("in a hand Omni draws a tall phone whatever the prompt says (caspac
              "case; the product-only gen passed)")
 
 
+# models that fold. A «เคสฝาพับ» / flip cover is a wallet case for an ordinary phone, "Slimcase Duo" a brand's line, Pocket Duo a console
+FOLDABLE_RE = re.compile(r"iphone\s*duo(?![a-z])|iphone\s*fold(?![a-z]|\s*(?:case|cover|stand|wallet))|(?<![a-z])z\s*-?\s*(?:tri\s*-?\s*)?(?:fold|flip)|galaxy\s*(?:tri\s*-?\s*)?(?:fold|flip)(?![a-z]|\s*(?:case|cover))|"
+                         r"pixel\s*\d*\s*(?:pro\s*)?fold|(?<![a-z])find\s*n\s*\d|magic\s*v\s*(?:flip|\d)|mate\s*xt?\s*\d|pura\s*x(?![a-z])|(?<![a-z])razr|"
+                         r"(?<![a-z])x\s*(?:fold|flip)\s*\d|mix\s*(?:fold|flip)|จอพับ", re.I)
+
+
+def foldable_case(j):
+    """The foldable a case is made for, read off the listing title or the product name; None = another product."""
+    import shotbuild
+    for t in (j.get("product") or "", order_title(j)):          # the second one reads the chat: only when the first says nothing
+        if shotbuild.DEVICE_CASE_RE.search(t) and (m := FOLDABLE_RE.search(t)):
+            return m.group()
+    return None
+
+
 def squat_hold(j):
     """The ref's w/h when this is a squat phone / tablet case (iPhone Duo, Fold) on a hand-held board (🧑 / ✋), else
     None. Fix 2026-12-18: "แบบแคบลง Omni 360p บังคับ graphic ล้วน Lite ถือได้" — Omni = 📦 product only, a hand-held
-    shot = Veo Lite (hybrid, standout, zfold8 shipped that way). A ref that cannot be measured = None."""
+    shot = Veo Lite (hybrid, standout, zfold8 shipped that way). A ref that cannot be measured (an ad card: moft 12-27, 16
+    credits of Omni for nothing) = the model name, when the title says foldable (Fix 2026-12-28 «เคสจอพับใช้ Lite ได้เลย»)."""
     if j.get("mode") not in HANDS_MODES or os.environ.get(SQUAT_OVERRIDE):
         return None
     sys.path.insert(0, HERE)
     import shotbuild
     a = (ref_shape(j, shotbuild) or {}).get("aspect")
-    return a if a and a >= SQUAT_CASE else None
+    return (a if a >= SQUAT_CASE else None) if a else foldable_case(j)
 
 
 def squat_refusal(a):
-    return (f"a squat phone / tablet case (ref w/h ≈ {a:.2f}) is hand-held on Veo Lite only: {SQUAT_WHY}. Omni = a 📦 "
+    how = f"its title says {a}, no picture shows its outline" if isinstance(a, str) else f"ref w/h ≈ {a:.2f}"
+    return (f"a squat phone / tablet case ({how}) is hand-held on Veo Lite only: {SQUAT_WHY}. Omni = a 📦 "
             "board, product only, no hands and no presenter in any Flow shot (`board --mode product`); hand-held = Lite, "
             f"8 s shots. {SQUAT_OVERRIDE}=1 only when Fix asks for hand-held Omni after hearing this")
 

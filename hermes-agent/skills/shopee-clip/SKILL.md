@@ -110,8 +110,8 @@ on a face.
      (quote as received, even cut); no tag in the quote or no reply → `--shot K` (several waiting: ask which, buttons).
      `ingest` sharpens 360p itself (AI, 28–48 min); he says "เอาเร็ว" → `clipjob.py ai-skip <job>`. Never send him to another app.
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
-     vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, never
-     Fix's cache path. A `🔢 N รอบ · ช็อต K · <job>` tap → `clipjob.py tries <job> --tap "<text>"`. Rules: `references/prompt-pack.md`.
+     vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, not
+     his cache path. `🔢 N รอบ` tap → `clipjob.py tries <job> --tap "<text>"`; ✅/🔁 → `decide --text`. Rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Shot K≥2 starts on `clipjob.py startframe <job> K`: do its `next`; `reserve` refuses without that chip.
      🤖 file (yours, or Fix sends the mp4): `shotK_raw.mp4` → step 10, never `ingest`.

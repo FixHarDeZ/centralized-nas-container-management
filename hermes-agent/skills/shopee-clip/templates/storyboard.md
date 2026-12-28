@@ -84,7 +84,8 @@ Why: two 10 s takes of "hold it up / press / set down" read as filler (vacuum-ba
   shows the two Lite buttons. Omni (360p and 720p) = a 📦 board, product only, no hand and no presenter in any Flow
   shot. caspace-duo: 5 hand-held Omni gens drew a tall phone (≈0.5 on a 0.73 case) with the fraction written, without
   the word `iPhone`, with a tight ref crop; the product-only gen passed. `board`, `new`, `model`, `pack` and `reserve`
-  refuse hand-held Omni; `SQUAT_OK=1` = Fix asks for it after hearing this. A ref it cannot measure is not gated.
+  refuse hand-held Omni; `SQUAT_OK=1` = Fix asks for it after hearing this. No
+  outline on the ref (an ad card) = the title decides: a case for a foldable (iPhone Duo, Z Fold / Flip …) is Lite too (Fix 12-28).
 - **Omni: keep every per-shot second count inside what the Flow duration control can actually express** (buttons `4s/6s/8s/10s`, or a 1-s slider when the panel renders one — `flow-driver` → `flow-production-notes.md`). A board promising 7 s per shot while the  control offers only even seconds forces a mid-run re-split; when that happens the APPROVAL still binds the totals, so re-split to offered values keeping the same clip total and same total credits (7+6+7 → 8+6+6), and say so in one status line instead of re-asking.
 - **An ODD ordered length no split can hit exactly (สั่ง 15 วิ, 2 shots) is the same fork shape, settled BEFORE
   the board:** put the nearest expressible totals on the approval buttons (`ผ่าน 8+8 = 16 วิ (≈48 เครดิต)`,

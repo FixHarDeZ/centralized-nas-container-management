@@ -231,6 +231,60 @@ def test_new_opens_a_hand_held_squat_case_on_lite(cj, tmp_path, capsys):
     assert j["production"] == "prompt" and cj.shot_model(j["shots"][0]) == "lite"
 
 
+MOFT = "ลองดู MOFT Snap MOVAS ™ เคส iPhone แบบโมดูลาร์สําหรับ iPhone Duo+Adaptive Glass Ar Hd+ ตัวป้องกันหน้าจอสําหรับ iPhone Duo"
+
+
+@pytest.mark.parametrize("title,hit", [
+    (MOFT, True), (TITLE, True), ("[BUY 1 GET 1 GIFT][NEW] เคส Galaxy ZFold8 Slimcase Duo - บาง 1.0 มม.", True), ("เคส Samsung Galaxy Z Flip7 ใส", True),
+    ("Case for Pixel 10 Pro Fold", True), ("เคส OPPO Find N5", True), ("เคสมือถือจอพับ Huawei Mate X6", True), ("Honor Magic V5 case", True), ("vivo X Fold5 เคสหนัง", True),
+    ("เคสฝาพับ iPhone 17 Pro Max", False), ("Flip cover case Samsung Galaxy A56", False), ("Samsung Galaxy Flip Cover S26", False), ("เคส iPhone 17 Slimcase Duo", False),
+    ("เคส iPhone 18 / 17 / 16 Series SLIMCASE", False), ("เคส iPad ขาตั้งพับได้", False), ("เคส Retroid Pocket Duo", False), ("Samsung Galaxy Z Fold8 512GB", False),
+    ("ฟิล์มกระจก iPhone Duo", False), ("iPhone Fold case stand", False), ("เคสคอม RAZER", False)])
+def test_a_foldable_is_read_off_the_title_of_its_case(cj, title, hit):
+    assert bool(cj.foldable_case({"product": title})) == hit
+
+
+def test_a_foldable_case_without_a_clean_picture_is_lite_by_its_title(cj, tmp_path, monkeypatch):
+    """moft-movas 2026-12-27: the only picture was an ad card, never measured; the buttons sold Omni, 16 credits, cancelled."""
+    j = _squat_job(cj, tmp_path, product=MOFT)
+    j["photo"] = {"verdict": "card", "file": j["photo"]["file"]}
+    j["order"] = {"mode": "presenter", "seconds": 10}
+    assert cj.squat_hold(j) == "iPhone Duo"
+    q = cj.approval_question(j)
+    assert len(q["choices"]) == 2 and all("Lite" in c for c in q["choices"])
+    for m in cj.OMNI:
+        with pytest.raises(cj.Refused, match="its title says iPhone Duo"):
+            cj.squat_board_check(j, m)
+        with pytest.raises(cj.Refused, match="Lite only"):
+            cj.set_model(j, m)
+    wd = tmp_path / "moft"
+    wd.mkdir()
+    k = {**j, "shots": [], "workdir": str(wd)}
+    (wd / "board.txt").write_text("[🧑 10 วิ] x\n", encoding="utf-8")
+    with pytest.raises(cj.Refused, match="8 s shots"):
+        cj.squat_board_check(k)                                         # the 10 s he ordered is an Omni length
+    monkeypatch.setattr(cj, "board_seconds", lambda _: [8])
+    cj.squat_board_check(k)
+    cj.length_board_check(k)
+    cj.set_production(j, "prompt")
+    assert cj.shot_model(j["shots"][0]) == "lite"
+    p = _squat_job(cj, tmp_path, "product", model="omni360", product=MOFT)
+    p["photo"] = j["photo"]
+    cj.squat_model_check(p, 1)
+    monkeypatch.setenv(cj.SQUAT_OVERRIDE, "1")
+    cj.squat_board_check(j, "omni360")
+
+
+def test_a_measured_outline_wins_over_the_title_and_ius_short_name_is_no_way_round(cj, tmp_path, monkeypatch):
+    j = _squat_job(cj, tmp_path, product="เคส Galaxy Z Flip7")
+    monkeypatch.setattr(cj, "ref_shape", lambda *_: {"aspect": 0.48})
+    assert cj.squat_hold(j) is None                                     # open and tall: Omni draws it right
+    monkeypatch.setattr(cj, "ref_shape", lambda *_: None)
+    monkeypatch.setattr(cj, "order_title", lambda _: MOFT)
+    assert cj.squat_hold({**j, "product": "MOFT Snap MOVAS"}) == "iPhone Duo"
+    assert cj.squat_hold({"mode": "presenter", "product": "MOFT Snap MOVAS"}) == "iPhone Duo"
+
+
 def test_a_fixed_ring_or_grip_on_a_tool_is_no_moving_part_and_a_refusal_names_the_word(monkeypatch):
     """matikaili-wrench-graphic 2026-12-19: three refusals in a row on this outline, none said which word."""
     monkeypatch.delenv(shotbuild.PART_OVERRIDE, raising=False)

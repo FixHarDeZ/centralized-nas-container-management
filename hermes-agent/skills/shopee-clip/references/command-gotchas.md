@@ -31,6 +31,7 @@
   or a failed step on record (`trouble <job> --step attach --reason "<what Flow showed>"`). A `reserve` refusal is a to-do list, not a failure (tixx-carpet-17000 12-26).
 - **`remode <job> hands|product|presenter --fix "<his words>"`** = the same order as another kind of clip, in place (run-mode-gates.md → Mode change).
 - **`S/send_status.py`** posts its FIRST argument as is (no flags, never `--help`): a board = `send_status.py "$(cat <workdir>/board.txt)"`, one message.
+- **A 🔁 that names no fault = the SAME spec again** (`reserve` + Start); `shots.json` changes only when Fix names a wrong product or beat (IU 12-28).
 - **Regen of a reviewed 🤖 shot:** `decide --text "🔁 gen ใหม่ ช็อต K · <job>"` (the exact button text; a bare 🔁 is refused) → state `regen_approved` → only then change `shots.json` and run `shots`. After that flow-driver from its refs step.
 - **Hands ledger:** the product name is byte-identical in every beat ("Dr. Walker orange shoe" and "… shoes" are two items, `shots` refuses).
 - **A review flag names the time and the part** ("~4.5 s: a third hand"), not only `limbs`. For a product in a hand the review also says its size against that hand; «ขนาดพอดี» only after a look at that frame (dr-walker 12-27: written unmeasured, Fix sent the take back).
