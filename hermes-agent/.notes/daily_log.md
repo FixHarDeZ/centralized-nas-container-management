@@ -5853,3 +5853,4 @@ as a 10 s board and passes at 8 s. Not foldables: «เคสฝาพับ», 
 - `clipjob.copy_steps` builds both commands for both chats; `send_copy_buttons.py --keyword <words> <chat> <label> [comment]`. No search words = no second message, so the comment stays in message 1.
 - Docs: `hooks.md`, `flow-steps.md`, gameplay `SKILL.md`. Tests: copy buttons, search words, clipjob, doc budgets = 409 passed on the Mac.
 - **Unproven:** the next real delivery.
+**LIVE 2026-12-28 09:15** at `f05beb20`: no job open, sync tests 2049 passed / 11 skipped, no restart. Live scripts built both messages from the real Deli job (not sent); all 35 past deliveries with words + comment fit.
