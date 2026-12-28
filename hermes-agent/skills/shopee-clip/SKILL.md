@@ -105,13 +105,13 @@ on a face.
    "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
    Credits short / 📝→🤖 / new plan: `references/prompt-pack.md` → Credits, Switch / reshape.
 9. **Shots.**
-   - 📝 (he runs Omni 360p, sends that file): `clipjob.py pack <job>` sends the reference photos and one tagged prompt per shot. Then wait.
-     Each video from Fix: reply to a prompt → `clipjob.py ingest <job> <file> --reply-text "<replied-to text>" --caption "<his caption>"`
-     (quote as received, even cut); no tag in the quote or no reply → `--shot K` (several waiting: ask which, buttons).
+   - 📝 (he runs Omni 360p, sends that file): `clipjob.py pack <job>` sends photos and one tagged prompt per shot. Then wait.
+     Each video from Fix: `clipjob.py ingest <job> <file> --reply-text "<quote as received>" --caption "<his caption>"`
+     (`terminal(background=true, notify=true)`, no `&`); no tag or no reply → `--shot K` (several waiting: ask which).
      `ingest` sharpens 360p itself (AI, 28–48 min); he says "เอาเร็ว" → `clipjob.py ai-skip <job>`. Never send him to another app.
      **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
-     vision/idcheck/scan (approved at once); a new file replaces an approved shot. `--raw` = the path `ingest` printed, not
-     his cache path. `🔢 N รอบ` tap → `clipjob.py tries <job> --tap "<text>"`; ✅/🔁 → `decide --text`. Rules: `references/prompt-pack.md`.
+     vision/idcheck/scan (approved at once). His text names a defect or a redo = `decide --text "🔁 …"`, never
+     `ready`. `--raw` = the path `ingest` printed. `🔢 N รอบ` tap → `clipjob.py tries <job> --tap "<text>"`; ✅/🔁 → `decide --text`. Rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Shot K≥2 starts on `clipjob.py startframe <job> K`: do its `next`; `reserve` refuses without that chip.
      🤖 file (yours, or Fix sends the mp4): `shotK_raw.mp4` → step 10, never `ingest`.
@@ -145,8 +145,8 @@ Fix's message → ask Fix one line, end the turn (house-rules).
 
 ## Talking to Fix
 - One status line when something blocks. Credit cost goes inside any question that spends it. "ok/ได้" to your own go/no-go question = yes.
-- **A long silent stretch needs a line** at each stage (post, 🤖 drive, frame review):
-  `references/house-rules.md` → Status lines.
+- **A long silent stretch needs a line** at each stage: `references/house-rules.md` → Status lines.
 - Phone reader: buttons, short text; never ask him to check a UI.
+- A frame finding is told only after a vision read of it.
 - **An open `FLAG` needs his call: ask once with `clarify`, then end the turn and wait** (no re-ask, no `--ack` for him;
   bundle flags into a pending clarify: `references/presenter-post.md` → Run gate).

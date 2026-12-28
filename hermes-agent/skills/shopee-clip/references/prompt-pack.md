@@ -100,6 +100,11 @@ nothing to attach in Ingredients (a job never packed whole has no record of what
   link-line check) plus the pixel check (`prodcheck.py`, 0 vision: a product band that changes colour inside
   the shot), approves the shot and sends NO ✅/🔁 keyboard; a message goes to Fix only when one of them found
   something (ℹ️, no buttons — kiiz/cal-d 2026-11-25 shipped box drift with no product read at all). When every shot is approved, go straight to post.
+- **`ready` approves even when the text he sent names a defect** (`--frame` does not stop it; shio-uncle-boss 12-28 «ช็อต 1 มือเกินตอนแรก»). Read his message first:
+  a defect or a redo word = `decide --text "🔁 …"`, never `ready`. A shot approved by mistake: he sends the new file and `ingest` replaces it. Never hand-edit the job JSON.
+- A finding (hand count, face, a cut, a time) is told to him only after a vision read of that frame. A frame attached to a message is no read: without one say the check
+  has not run yet. A finding that was never read is taken back in the next message.
+- Run `ingest` as `terminal(background=true, notify=true, timeout=1800)`: the terminal tool refuses a shell `&`, a foreground call blocks the turn.
 - A new file for an already-approved shot (Fix re-gens on his own) replaces it: `ingest` it the same way.
 - `ready` notes anything below 720×1280 or a low bitrate on HIS file: Telegram re-encoded a "video" send (a 🤖 download
   from Flow is never checked for bitrate). Tell Fix once to
@@ -108,7 +113,8 @@ nothing to attach in Ingredients (a job never packed whole has no record of what
   so ask Fix to export at 720p.
 - Fix may finish the shots in any order. `ingest` accepts any shot that has been packed. The header asks him
   to gen them IN ORDER with the start-frame photo `ingest` sends back (onesuper-basket 2026-11-22: two shots
-  made in parallel drew a 2-compartment and a 3-compartment basket).
+  made in parallel drew a 2-compartment and a 3-compartment basket). `start_frame_sent: null` = none went out: before he gens shot K≥2, `clipjob.py startframe <job> K` and
+  send him the image it prints; `pack` alone sends the prompt and the product photos only, and the shot can open in another room.
 - Fix changes the plan before any file (6+4 s failed → one 10 s scene): `clipjob.py reshape <job> --shots 1
   --seconds 10`, then the Switch / reshape steps — retime beats in `shots.json`, re-run `shots`, re-fit the
   VO line, `pack` again; delete the extra shot files (gotg-encore-s2 was cancelled and reopened instead).

@@ -126,6 +126,9 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 5. `board <job> --check --mode hands --recipe rc-8` → paste its `credits_line` verbatim into board.txt (the check warns otherwise) → `board <job> --hook-id <id> --mode hands --recipe rc-8` (stamp) → `send_status.py "$(cat board.txt)"` → one `clarify` with `approval_question` as printed.
 6. After the tap: `new <job> --mode hands … --shots N --model omni --seconds 6,4 --ref <workdir>/ref1.jpg`, then `shots <job> --spec <workdir>/shots.json`, then `pack <job>` (📝) or `reserve` (🤖).
 - `vofit` ranges are in chars: 6 s ≈ 57–69, 4 s ≈ 38–46. Verify each VO line with `clipjob.py vofit --seconds N "<line>"` before the board; a line that reads fine can still be `too long` or `short`.
+- **Shot 1 hand plan:** a row "both hands hold the product" with no side named invites a third hand from the bottom edge (shio-uncle-boss 12-28). Write each hand's side
+  ("one hand on each side of the product") and "no other hand or arm in frame" in the 0–1.5 s beat.
+- **`shots --spec` keeps a submitted or approved shot untouched** (`kept`): a changed beat for a shot already rendered needs the 🔁 first.
 
 ## Board send and stamp order (✋ and every mode)
 - Stamp before the send: `board <job> --hook-id <id> --mode hands --recipe rc-8`. Then add `photo_line`, `shape_line` and `credits_line` to board.txt verbatim (`board --check` warns until they are there).
