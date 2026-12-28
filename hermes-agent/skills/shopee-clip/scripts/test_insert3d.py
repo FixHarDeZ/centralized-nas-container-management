@@ -28,7 +28,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("CPU INTEL CORE I5-12400F 2.5 GHz", "chip"),
     ("COMPUTER SET คอมประกอบ Ryzen 5 5600 RTX 4060", "pcset"),             # a whole PC
     ("CPU COOLER ซิงค์ลม รองรับ Ryzen 5 5600", None),                       # a cooler names the CPUs it fits
-    ("โน้ตบุ๊ค Ryzen 7 7700 แรม 16GB", None),
+    ("โน้ตบุ๊ค Ryzen 7 7700 แรม 16GB", "notebook"),
     ("AMD Ryzen 7 9800X3D", None), ("CPU Ryzen 5 5600 / 5600X", None),    # not in the table, two models
     ("เครื่องปั่น 5600 วัตต์", None), ("", None),
     ("CORSAIR POWER SUPPLY (CYBENETICS GOLD) 750W CX750 WHITE (CP-9020329-NA) - A0188032", "psu"),          # Fix's own listings
@@ -43,8 +43,8 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("SSD M.2 SATA 512GB", "ssd"), ("WD 1 TB SSD M.2 SATA BLUE (S100T3B0B)", "ssd"),        # the same stick, another plug (wd-blue 12-25)
     ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", None), ("Samsung T7 External SSD 1TB NVMe", None),
     ("กล่องใส่ SSD M.2 NVMe USB 3.2 Gen 2 10Gbps", None), ("M.2 SSD Heatsink ฮีทซิงค์ NVMe 2280", None), ("ฮีทซิงค์ SSD M.2 NVMe", None),
-    ("ACER Notebook Aspire Lite 14 SSD 512GB PCIe NVMe", None), ("ASUS Vivobook 15 Core i5-13420H SSD 512GB NVMe", None),
-    ("Lenovo IdeaPad RAM 16GB SSD 512GB NVMe", None), ("Adapter PCIe to M.2 NVMe SSD", None),
+    ("ACER Notebook Aspire Lite 14 SSD 512GB PCIe NVMe", "notebook"), ("ASUS Vivobook 15 Core i5-13420H SSD 512GB NVMe", "notebook"),
+    ("Lenovo IdeaPad RAM 16GB SSD 512GB NVMe", "notebook"), ("Adapter PCIe to M.2 NVMe SSD", None),
     ("[CCC] AUKEY PB-Y92 Swivel Mini พาวเวอร์แบงค์ 20000mAh 35W Powerbank ชาร์จเร็ว สาย USB-C ในตัว 2 เส้น Digital Display", "powerbank"),
     ("ประกัน1ปี (CCC)Yoobao PD12 PD22.5W 1/20000mah มีสายในตัว2สายC-L 3.0 Powerbank พาวเวอร์แบงค์ แบตสำรอง", "powerbank"),
     ("NEXT CPU AMD AM4 RYZEN 5 5500X3D (NEXT) - A0182468", "chip"),
@@ -72,7 +72,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("โคมไฟ (ไม่รวมหัวชาร์จ)", None), ("แท่นชาร์จไร้สาย GaN 15W", None), ("แท่นชาร์จแบตสว่าน Makita", None), ("ที่ชาร์จถ่าน AA ตั้งโต๊ะ", None),
     ("Lenovo Notebook IPS 144Hz USB-C Adapter GaN 65W", None),
     (STRIX, "gpu"), ("VGA (การ์ดแสดงผล) ASUS DUAL GEFORCE RTX 5060 TI O8G - 8GB GDDR7", "gpu"), ("การ์ดจอ MSI RTX 4060 VENTUS 2X BLACK 8G OC", "gpu"),
-    ("SAPPHIRE PULSE RADEON RX 9070 XT 16GB GDDR6", "gpu"), ("การ์ดจอ RTX 5060 / RTX 5070", None), ("Notebook Gaming RTX 4050 16GB", None),
+    ("SAPPHIRE PULSE RADEON RX 9070 XT 16GB GDDR6", "gpu"), ("การ์ดจอ RTX 5060 / RTX 5070", None), ("Notebook Gaming RTX 4050 16GB", "notebook"),
     ("ASUS TUF Gaming A15 Ryzen 7 RTX 4050 6GB", None), ("Advice Computer Set AMD #A298 Ryzen 5 5600 RTX3060 12GB", "pcset"), ("ขาค้ำการ์ดจอ RTX 4090", None),
     ("สาย Riser PCIe 4.0 การ์ดจอ RTX 4080", None), ("พัดลมการ์ดจอ RTX 3060 อะไหล่", None), ("Power Supply 850W รองรับ RTX 5070", None), ("SONY RX100 VII กล้อง", None),
     ("COMPUTER SET Intel i7-14700 NO VGA", "pcset"), ("เคสคอม รองรับการ์ดจอ RTX 5090", None), ("RTX 4060 DDR5 32GB gaming", None)])
@@ -486,12 +486,65 @@ def test_the_watch_shows_only_what_is_printed():
         i3.window("watch", good, {"sense": 1}, [(0, 2), (2.2, 5)])
 
 
+DUO = "[พร้อมส่ง] Retroid Pocket Duo 8/128GB เครื่องเกมพกพา 2 หน้าจอ Android Retro Handheld Console | ประกัน 1 ปี Gadgetdoor"
+TRIMUI = "[พร้อมส่ง] Trimui Brick Pro เครื่องเกมพกพา จอ 3.95 นิ้ว IPS Hall Stick คู่| Linux Wi-Fi BT แบต 5000 mAh Gadgetdoor"
+
+
+@pytest.mark.parametrize("title, scene, facts", [
+    (DUO, "handheld", {"form": "duo", "ram_gb": 8, "rom_gb": 128}), (TRIMUI, "handheld", {"inch": 3.95, "mah": 5000}),
+    ("ASUS ROG XBOX ALLY X RC73XA-NH015W/Ryzen AI Z2 Extreme/ประกัน2Years/BY NOTEBOOK STORE", "handheld", {"form": "wide", "fan": True}),
+    ("HANDHELD GAMING PC ASUS ROG XBOX ALLY Ryzen 7 7840", "handheld", {"form": "wide", "fan": True}), ("ACER Predator Atlas PA08-I51-G5XU/T002 (Shale Black) - A0188842", "handheld", {"form": "wide", "fan": True, "colour": "black"}),
+    ("พร้อมส่ง ONEXPLAYER 3, X2 Mini Intel Arc G3 Extreme จอแสดงผล AMOLED ขนาด 8.8 นิ้ว 144Hz", "handheld", {"form": "wide", "fan": True, "inch": 8.8, "hz": 144}),
+    ("เครื่องเกม MSI Claw 8 EX AI+ Intel Arc G3 Extreme", "handheld", {"form": "wide", "fan": True}), ("Steam Deck OLED 512GB / 1TB", "handheld", {"form": "wide", "fan": True}),
+    ("Retroid Pocket 5 CPU SD865 GPU Adreno 650 5.5 inch AMOLED 1080p 60fps Ready Stock express free screen protector and more", "handheld", {"inch": 5.5}),
+    ("Miyoo Mini Plus เครื่องเกมพกพา แถม SD Card 64GB", "handheld", {}), ("ANBERNIC RG35XX เครื่องเกมพกพา 64GB/128GB", "handheld", {}),
+    ("DELL Notebook DS14-DS14270C716L (Linen) - A0189107", "notebook", {}), ("MSI Notebook Crosshair A16 HX E8WFK-249TH (Core Black) - A0188468", "notebook", {"colour": "black"}),
+    ("โน๊ตบุ๊ก Lenovo IdeaPad Slim 3 15.6 นิ้ว RAM 16GB SSD 512GB", "notebook", {"ram_gb": 16, "rom_gb": 512, "inch": 15.6}), ("Notebook Gaming RTX 4050 16GB", "notebook", {}),
+    ("Notebook Gaming Acer RTX 4050 6GB RAM 16GB 1TB", "notebook", {"ram_gb": 16, "rom_gb": 1000}), ("Notebook HP แรม 8/16GB SSD 256GB/512GB", "notebook", {}),
+    ("ASUS Notebook 16GB DDR5 RAM 512GB SSD 144Hz", "notebook", {"ram_gb": 16, "rom_gb": 512, "hz": 144}), ("[แถมฟรีกระเป๋า] MSI โน้ตบุ๊กเกมมิ่ง 16GB/512GB รองรับแรมสูงสุด 64GB", "notebook", {"ram_gb": 16, "rom_gb": 512}),
+    ("Notebook Gaming PC i7-13620H RTX 4060", "notebook", {})])
+def test_a_console_and_a_notebook_have_their_scene_without_a_number(title, scene, facts):
+    o = i3.offer("ลองดู " + title, "presenter")
+    assert (o["scene"], o["ready"]) == (scene, True) and {k: v for k, v in o["facts"].items() if v} == facts
+    assert not re.search(r"fps|เฟรมต่อ|ชั่วโมง|เร็วกว่า|Ryzen|Intel|RTX", " ".join(i3.texts_of(scene, o["facts"])) + o["board_line"], re.I)
+    assert ("พัดลม" in o["board_line"]) == (scene == "notebook" or bool(facts.get("fan")))
+    i3.check_facts(scene, {"form": "wide", **{k: v for k, v in o["facts"].items() if v}} if scene == "handheld" else {k: v for k, v in o["facts"].items() if v}, [title])
+
+
+@pytest.mark.parametrize("title", [
+    "SSD 2230 1TB Steam Deck ROG Ally", "Steam Deck SSD 1TB NVMe 2230", "เคส ROG Ally X ซิลิโคน", "เคส Retroid Pocket Duo", "ฟิล์มกระจก Steam Deck", "Dock สำหรับ Steam Deck ROG Ally", "กระเป๋า Legion Go",
+    "สายชาร์จ 100W ส\u0e4d\u0e32หรับ ROG Ally", "Power bank 20000mAh 65W for ROG Ally Steam Deck", "หัวชาร์จ GaN 65W ใช้กับ ROG Ally", "แบตเตอรี่ Steam Deck", "พัดลมระบายความร้อน ROG Ally", "จอย GameSir สำหรับมือถือ",
+    "Handheld Gimbal Camera 4K M105 Action Camera | Joyllon", "DATA FROG Savage Raven by Skull & Co. JoyGrip Pro: Joy-Con Back-Button Charging Grip for Nintendo SWITCH2",
+    "Mainboard โน้ตบุ๊ค Acer DDR4", "โน้ตบุ๊ค + Monitor 24 นิ้ว", "โน้ตบุ๊คพร้อม External HDD 1TB", "ASUS Mini PC NUC i5-1240P desktop pc", "แรม โน้ตบุ๊ก DDR4 16GB", "RAM Notebook Kingston DDR5 16GB", "กระเป๋าโน้ตบุ๊ค 15.6 นิ้ว Asus",
+    "ขาตั้งโน้ตบุ๊ก อลูมิเนียม", "Notebook Stand MSI", "Adapter Notebook Acer 65W", "แบตเตอรี่ Notebook Dell", "คีย์บอร์ด Notebook Asus", "สมุดโน้ต Notebook A5 ปกแข็ง", "Notebook ลายน่ารัก", "Cooling Pad Notebook MSI", "โต๊ะวางโน้ตบุ๊ค พับได้ Dell",
+    "MICROSOFT Notebook Surface Pro 12 X2 Plus/16/256 (EP2-76050) Platinum - A0187932", "Apple MacBook Air M4 13 นิ้ว", "ฟิล์มกันรอย MacBook Pro 14 นิ้ว", "SSD ส\u0e4d\u0e32หรับ Notebook NVMe 1TB", "จอ Notebook 15.6 นิ้ว 144Hz Asus", "พัดลม USB โน๊ตบุ๊ก"])
+def test_what_only_goes_with_a_console_or_a_notebook(title):
+    assert i3.scene_of(title) not in ("handheld", "notebook")
+
+
+def test_console_and_notebook_show_only_what_is_printed():
+    for scene, good, title in (("handheld", {"form": "tall", "fan": False, "inch": 3.95, "mah": 5000}, TRIMUI), ("notebook", {"ram_gb": 16, "rom_gb": 512}, "Notebook Acer 16GB+512GB")):
+        i3.check_facts(scene, good, [title])
+        for bad, why in (({"ram_gb": 32}, "แรม 32 GB"), ({"rom_gb": 2000}, "ความจุ 2000 GB"), ({"hz": 240}, "240Hz"), ({"inch": 11}, "จอ 11 นิ้ว"), ({"ram_gb": 7}, "whole GB"), ({"inch": 30}, "its screen"), ({"fps": 60}, "fps")):
+            with pytest.raises(i3.Stop, match=why):
+                i3.check_facts(scene, {**good, **bad}, [title])
+    for bad, why in (({"form": None}, "facts.form"), ({"form": "round"}, "facts.form"), ({"fan": 2}, "facts.fan"), ({"mah": 6000}, "6000 mAh")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("handheld", {"form": "tall", **bad}, [TRIMUI])
+    i3.check_facts("notebook", {"ram_gb": 16, "rom_gb": 1000, "hz": 165}, ["Notebook Acer"], ["img1.jpg"], lambda p: "16GB DDR5  1TB PCIe SSD  165Hz")            # the listing photo prints them
+    js = open(os.path.join(i3.ASSETS, "handheld.js"), encoding="utf-8").read()
+    assert all(f"form === '{x}'" in js for x in i3.HAND_FORMS)
+    with pytest.raises(i3.Stop, match="steps.vent is missing"):
+        i3.window("notebook", {}, {"logic": 1}, [(0, 2), (2.2, 5)])
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
              "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4},
              "pcset": {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8}, "turbine": {"body": "carpet", "pa": 17000},
-             "watch": {"shape": "round", "days": 10, "atm": 5, "gps": True}}
+             "watch": {"shape": "round", "days": 10, "atm": 5, "gps": True}, "handheld": {"form": "wide", "fan": True, "ram_gb": 32, "rom_gb": 1000, "inch": 8.8, "hz": 144, "mah": 8000},
+             "notebook": {"ram_gb": 16, "rom_gb": 512, "inch": 15.6, "hz": 165}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -568,7 +621,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js", "handheld.js", "notebook.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 
@@ -613,13 +666,15 @@ def test_make_writes_a_plan_product_build_takes(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("title, steps, facts, said", [
     (TIXX, {"rotor": 2, "flow": 3}, {"body": "carpet", "colour": "gray"}, "17,000 Pa"), ("HUAWEI Watch D3 (Mocha) - A0189249", {"sense": 2, "cell": 3}, {"shape": "square", "frame": "gold"}, "แบตเตอรี่"),
-    (YOOLE, {"rotor": 2, "flow": 3}, {"intake": "grip"}, "1600W")])
+    (YOOLE, {"rotor": 2, "flow": 3}, {"intake": "grip"}, "1600W"), (DUO, {"logic": 2, "supply": 3}, {"colour": "beige"}, "แรม 8 GB ที่เก็บข้อมูล 128 GB"),
+    ("ACER Notebook Aspire Lite 15 AL15-44P-R4S1/T001 (Lunar Grey) - A0188839", {"logic": 2, "vent": 3}, {"colour": "gray"}, "พัดลม"),
+    (TRIMUI, {"logic": 2, "supply": 3}, {"form": "tall", "fan": False}, "5,000 mAh")])
 def test_make_takes_the_scenes_of_1228(tmp_path, monkeypatch, title, steps, facts, said):
     plan = {"shots": ["a.mp4", "b.mp4"], "from_take": "t.wav", "xfade": 0.04}
     got, _ = fake(tmp_path, monkeypatch, plan, {"after_shot": 1, "steps": steps, "facts": facts}, title=title)
     ins3 = json.load(open(got["plan"]))["insert3d"]
     assert said in " ".join(ins3["texts"])
-    if title == TIXX:                                                                                         # its title says the body
+    if title in (TIXX, DUO) or "ACER" in title:                                                               # the title says it all
         return
     with pytest.raises(i3.Stop, match="look at ref1.jpg|on ref1.jpg"):                                        # what only the picture tells
         fake(tmp_path, monkeypatch, plan, {"after_shot": 1, "steps": steps}, title=title)

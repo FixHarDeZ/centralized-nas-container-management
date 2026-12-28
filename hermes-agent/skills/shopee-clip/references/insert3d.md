@@ -9,8 +9,10 @@ a **floor, desk, wall or industrial fan** (a grille and a motor behind it; not h
 a **desktop mainboard** (the board itself; not a bundle with CPU or memory, nor a notebook's, a TV's or an appliance's),
 a **machine that moves air** (hair dryer, blower, hand-held or stick vacuum, carpet washer; not a robot, canister or mite vacuum, a heat gun, an air bed, a filter or bag for one),
 a **smartwatch** (with a screen; not a band without one, a ring, a chest strap, a child's watch, a strap or film for one),
+a **hand-held game console** (a PC one, an Android or a Linux one; not a game, case, dock, drive or controller for one), a **notebook** (a clamshell with a fan; not a mini PC, a tablet with a
+keyboard such as Surface Pro, a MacBook Air, nor a bag, stand, memory or battery for one),
 a **desktop PC set** (คอมประกอบ / Computer Set whose title names one CPU; not a mini PC, a notebook, or a thing made for a PC). 0 credits, 0 Gemini requests beyond the clip's own voice,
-drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the fourteen scenes are fixed,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the sixteen scenes are fixed,
 you give `insert.json`. Only when Fix orders a scene for a new kind of product: `references/insert3d-new-scene.md`.
 
 | scene | what it shows | steps |
@@ -29,6 +31,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 | `pcset` | the side glass slides off, the parts float out; CPU with its cooler, memory and the graphics card (only when the title names one) slot in and light up; the machine starts, air runs front to back | `parts`, `boot` |
 | `turbine` | the near half of the shell lifts off, the motor lights up and turns the impeller; then the air runs its way through this body while Pa, W or V counts up: past the heating wire (dryer), out of the mouth (blower), dust stays in the cup (vacuum), dirty water falls into its own tank (carpet washer) | `rotor`, `flow` |
 | `watch` | the watch turns round, the back cover lifts off, the light sensor blinks; it moves aside and the battery fills, days count up when printed, GPS waves when the title says GPS | `sense`, `cell` |
+| `handheld` | the front with its screen and sticks lifts off, chip, memory and storage light up (GB count up when printed); the battery feeds everything (mAh when printed), the fan blows warm air out when it has one | `logic`, `supply` |
+| `notebook` | the keyboard deck lifts off, chip, memory and storage light up (GB count up when printed); the heat pipe glows, the fan blows the warm air out | `logic`, `vent` |
 
 ## A product without a scene: is it worth one?
 `scripts/scenefit.py` knows the kinds that could have a scene (what works inside, which number counts up, the nearest scene) and why the rest do not.
@@ -57,7 +61,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    mainboard `เสียบแรมดีดีอาร์ห้าได้สี่ช่อง` / `เชื่อมซีพียู การ์ดจอ ครบบนบอร์ดเดียว`;
    PC set `ไอไฟว์ คู่อาร์ทีเอ็กซ์` / `เปิดเครื่อง ลมผ่านทั้งเคส`, NO VGA `ข้างในใช้ไรเซนไฟว์` (never a word about a graphics card);
    dryer `มอเตอร์ในด้ามหมุนใบพัด` (`intake` rear: `มอเตอร์ข้างในหมุนใบพัด`) / `ลมผ่านขดลวดร้อนพุ่งออกมา`; vacuum `มอเตอร์หมุนใบพัดดูดลม` / `ฝุ่นตกในกล่อง ลมออกด้านหลัง`; carpet washer `มอเตอร์หมุนสร้างแรงดูด` / `น้ำสกปรกแยกลงถังน้ำเสีย`;
-   smartwatch `ใต้ตัวเรือนมีเซนเซอร์แสง` / `แบตเตอรี่จ่ายไฟทั้งเรือน` (days printed: `ร้านระบุใช้ได้สิบวัน`). A phrase comes before them (the clip opens on the product) and one after
+   smartwatch `ใต้ตัวเรือนมีเซนเซอร์แสง` / `แบตเตอรี่จ่ายไฟทั้งเรือน` (days printed: `ร้านระบุใช้ได้สิบวัน`);
+   game console `ข้างในมีชิป แรม ที่เก็บข้อมูล` / `แบตเตอรี่จ่ายไฟทั้งเครื่อง`; notebook `ชิปกับแรมทำงานด้วยกัน` / `พัดลมเป่าลมร้อนออก` (memory printed: `แรมสิบหกกิ๊ก`). A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.
    **The two phrases must be short:** each runs about 1.5-2.5 s (≤ ~22 Thai characters). A phrase that runs 3 s+ pushes the insert past 7 s and `make` refuses it, and shortening after a Gemini take costs another take; write them short on the board. `steps` are 0-based phrase indices of the whole VO, so with a hook first, the layers step is index 1, refresh index 2.
    ✋ / 📦: the insert opens 1 s before its first step and the shot before it is cut there, so the voice before it must last about as long as
@@ -80,6 +85,11 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    machine's: never «มอเตอร์ 1600W». Nothing about ions, noise or motor speed over it; numbers are «ร้านระบุ».
    watch `shape, days, atm, gps, colour, frame`: no number is needed. **`shape` (`"round"` | `"square"`) is needed by `make`, off `ref1.jpg`**; `colour` = the strap (also `brown`), `frame` = the metal of the case
    (`gold` | `silver` | `black` | `gray`). **No health value and no accuracy, on screen or in the voice over it** (heart rate, blood pressure, oxygen, ECG), whatever the title sells: only the light blinks.
+   handheld `form, fan, ram_gb, rom_gb (1 TB = 1000), inch, hz, mah, colour`; notebook `ram_gb, rom_gb, inch, hz, colour`: no number is needed, `offer` reads the printed ones («8/128GB» = memory /
+   storage; «RTX 4050 16GB» says neither, two sizes = none). A listing photo prints one: `offer JOB --fact ram_gb=16`. **`form` is needed by `make`, off `ref1.jpg`**: `"wide"` (the screen between two
+   grips) | `"tall"` (the screen above the buttons) | `"duo"` (it folds, a screen on each half); it looks like none of them = no insert, tell Fix. `fan` = true only when air slots show on a photo (the
+   PC ones: filled in from the title). `colour` = the body on the picture (also `silver`, `beige`). The inside is neutral: never name the chip, its clock, frames per second, battery hours or how many
+   fans, on screen or in the voice over it.
    **`slots` (2 or 4) is needed by `make`: count the memory slots on `ref1.jpg`**; `colour` = its heatsinks (`white` or left out). No memory is sold with the board: never say so.
    **`blades` (3-7) is needed by `make`: the title's «3 ใบพัด», else count them on `ref1.jpg`**; `colour` = the body on that picture. The foot is not drawn.
    **`body` and `tip` are needed by `make`: look at `ref1.jpg`.** `body` = `"pistol"` (grip at an angle) | `"straight"` (a stick) | `"ratchet"` (a stick with a

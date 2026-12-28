@@ -14,7 +14,7 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
 
 @pytest.mark.parametrize("title,kind", [
     ("เลื่อยไฟฟ้าไร้สาย 21V แบต 2 ก้อน", "cutter"), ("เครื่องเจียรไร้สาย 4 นิ้ว", "cutter"),
-    ("ACER Notebook Aspire Lite 15 AL15-44P-R4S1/T001 (Lunar Grey)", "notebook"),
+    ("Asus Mini PC NUC Essential RNUC14MNK2500000 (90AR00M2-M00040)", "minipc"), ("MICROSOFT Notebook Surface Pro 12 X2 Plus/16/256 (EP2-76050) Platinum", "minipc"),
     ("พัดลมพกพา ปรับแรงลม 3 ระดับ", "handfan"),
     ("หุ่นยนต์ดูดฝุ่นถูพื้น 5000Pa", "vacuum"), ("เครื่องดูดฝุ่นที่นอน 12000Pa กำจัดไรฝุ่น", "vacuum"),
     ("อินเวอร์เตอร์พกพา 220V เครื่องแปลงไฟ AC ใช้กับพัดลม ชาร์จมือถือ", "inverter"),
@@ -52,8 +52,6 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
 
 
 @pytest.mark.parametrize("title, kind", [
-    ("HANDHELD GAMING PC (เครื่องเล่นเกมพกพา) ASUS ROG XBOX ALLY 2025 RC73YA", "handheld"),
-    ("[พร้อมส่ง] Retroid Pocket Duo 8/128GB เครื่องเกมพกพา 2 หน้าจอ", "handheld"), ("ACER Predator Atlas PA08-I51-G5XU/T002 (Shale Black)", "handheld"),
     ("[Damaged Box] GameSir X3 Pro Deadpool Edition ลิขสิทธิ์แท้จาก Marvel", "pad")])
 def test_titles_the_survey_of_1226_did_not_know(title, kind):
     v = sf.verdict("ลองดู " + title)
@@ -61,13 +59,13 @@ def test_titles_the_survey_of_1226_did_not_know(title, kind):
 
 
 @pytest.mark.parametrize("title, kind", [
-    ("เครื่องเกม MSI Claw 8 EX AI+ Intel Arc G3 Extreme", "handheld"), ("พร้อมส่ง ONEXPLAYER 3, X2 Mini Intel Arc G3 Extreme จอแสดงผล AMOLED ขนาด 8", "handheld"),
     ("Deli ถังฉีดโฟมล้างรถ 2L ถังฉีดโฟม กระบอกฉีดโฟม 3Bar", "pump"), ("【100% ไม่ติดขัด】เปืนยิงตะปูแรงดันสูง ปืนยิงตะปู ลดเสียงรบกวน", "nailer"),
     ("Comulytic Note Pro เครื่องบันทึกเสียง AI, อุปกรณ์จดบันทึก AI", "recorder"), ("VITURE PRO 2 XR Glasses แว่นตาอัจฉริยะ แปลงภาพ 2D-3D", "xr"),
     ("* Authorized Dealer * Yamaha® TRBX304 กีตาร์เบส 4 สาย แบบ Active", None), ("พวงกุญแจ Clicker AI Claude Code พร้อมสายคล้อง", None),
     ("มือตบกล่อมนอน ช่วยในการนอนหลับ มีเพลงในตัว ควบคุมด้วยรีโมท", None), ("(PRE-ORDER 09 DEC 2026) SAVAGE RAVEN : JOYGRIP PRO: JOY-CON BACK-BUTTON", None),
     ("แผ่นแก้ปวด tiger baim แผ่นแปะ เสือ 2สูตร ร้อน-เย็น", None), ("ม้แคะหูอัจฉริยะ HD กําจัดขี้หู ไฟLED ซิลิโคนอ่อนนุ่ม", None),
     ("Deli เครื่องเป่าแอลกอฮอล์ Digital เครื่องวัดแอลกอฮอล์ จอLCD", None), ("Deli เครื่องวัดอากาศ เครื่องวัดอุณหภูมิ เครื่องวัดความชื้น LED", None),
+    ("ไส้กรอก Shio Arabiki_Uncle Boss", None), ("IMOU 32GB Micro SD Card S1 (85MB/s.) - A0152361", "drive"),
     ("🎮(PC/PS2) เล่นผ่าน HDDแท้ ลงพร้อมเกมส์ 175เกมส์ เสียบเล่นได้เลย", None)])
 def test_titles_the_survey_of_1228_did_not_know(title, kind):
     v = sf.verdict("ลองดู " + title)
@@ -97,14 +95,14 @@ def saws(n=3):
 
 def test_the_survey_counts_products_not_clips_and_days_not_batches():
     rows = saws() + [job("sawa-2", "12-20", "เลื่อยไร้สาย A2 21V"), job("sawa-again", "12-21", "เลื่อยไร้สาย อื่น", link="https://s.shopee.co.th/sawa")]
-    rows += [job(f"pc{'abcd'[i]}", "12-14", f"โน้ตบุ๊ก {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "ของฝากปริศนา"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
+    rows += [job(f"pc{'abcd'[i]}", "12-14", f"Mini PC {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "ของฝากปริศนา"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
     res = sf.survey(rows, {j["job"]: j["product"] for j in rows}, NOW)
     saw, pc = res["kinds"]
     assert (saw["kind"], saw["products"], saw["clips"], saw["days"], saw["recent"]) == ("cutter", 3, 5, 5, 2)          # saw b came on 12-11 10:00, 14 days and two hours ago
-    assert (pc["kind"], pc["products"], pc["days"], pc["printed"]) == ("notebook", 4, 1, 0) and pc["points"] < saw["points"]
+    assert (pc["kind"], pc["products"], pc["days"], pc["printed"]) == ("minipc", 4, 1, 0) and pc["points"] < saw["points"]
     assert res["scenes"] == {"monitor": 1} and len(res["unknown"]) == 1 and res["clips"] == 11
     said = sf.text(res)
-    assert said.index("เครื่องเจียร") < said.index("โน้ตบุ๊ก") and "ต้องถามฟิกบ่อย" in said and "ยังไม่มีตัวเลขว่าช่วยยอดขาย" in said
+    assert said.index("เครื่องเจียร") < said.index("มินิพีซี") and "ต้องถามฟิกบ่อย" in said and "ยังไม่มีตัวเลขว่าช่วยยอดขาย" in said
 
 
 def test_titles_in_one_pass_are_the_titles_of_the_board_gate(tmp_path, monkeypatch):
