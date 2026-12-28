@@ -5943,3 +5943,14 @@ IU then re-voiced the scene and moved steps for 35 minutes. IU had shortened the
 **Second live port (`95ec9f72`):** 6 files. Taken: `browser_exec` refused in unattended turns, `already holds`, 🧑 shot spec, edge voice failing, two parts with two numbers. Corrected, not taken as written: "a CPU title routes to chip" (was the bug), "ask Fix about the 🧊 line before the board" (he says no on the board), "each retry costs a Gemini take" (moving a step is 0 requests).
 **State:** LIVE ~18:07 at `95ec9f72`, no job open, sync tests 2,271 passed / 11 skipped, live copy = repo. Live `offer`: 5 consoles and 4 notebooks get their scene, Surface Pro and NUC none. No restart.
 **Watch:** the next 🧑 PC set must get its insert.
+
+## 2026-12-28 (9) 🔎🛠 why the 3D insert of comset-mkt-0388 failed (Fix: «ทำไม 3d ของ comset ล่าสุดไม่เวิค เช็คหน่อย»)
+
+No newer run: the clip is the one of 17:56, made before `95ec9f72`. Its job folder was still there, so the insert was made on a copy (`/tmp/hs10`) with the live code.
+1. **`95ec9f72` alone was not enough.** With the right scene, `make` refused again: «16GB: listing says 16GB, the photos print 32GB». The spec check compared IU's short name (16GB = graphics card) with the photo (32GB = memory); the listing title names both. That same false conflict made IU ask Fix at intake.
+   Fixed: `clipjob.two_parts` drops a unit when the listing title itself names the photo's value (spec scan + `intake_images.py`).
+2. **`title_in` cut at a ฿ inside the description of the picture**: 6 of 449 past jobs had a description as their "listing title". Found because the first version of 1 would have dropped the real conflict of `inverter-76000`. Now the description goes first.
+3. **No new voice was ever needed:** the approved line has room, `parts` on phrase 1 and `boot` on phrase 5 = 2.7-7.4 s. The re-voicing rounds were the result of the wrong scene.
+**Proof:** real `make` + `post_presenter.py` on the copy: 10 s, her own voice, insert 2.71-7.38 s, looked at on a sheet. Not sent to Fix, no graphics layer or cover on it.
+**Checked:** all 449 past jobs, titles old / new: 6 change, all to the real title · stored conflicts: comset and cuktech-ad653u (title says 65W, max 100W) go, inverter-76000 stays · Mac 2,262 passed / 23 skipped.
+**State:** LIVE at `a6f4c7eb` (no job open, sync tests green, live copy = repo). The copy with the insert stays in `/tmp/hs10` until Fix says whether he wants that clip.
