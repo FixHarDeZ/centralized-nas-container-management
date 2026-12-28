@@ -737,6 +737,30 @@ def test_make_for_a_presenter_lies_over_her_voice(tmp_path, monkeypatch):
         fake(tmp_path, monkeypatch, plan, {"scene": 1, "steps": STEPS})
 
 
+def test_make_builds_the_scene_the_board_promised(tmp_path, monkeypatch):
+    """comset-mkt-0388 12-28: IU's short name («คอม … i5-12400F») made the PC set a bare CPU in `make`; `offer` had promised the PC set. Its steps were refused for 35 minutes."""
+    listing = "COMPUTER SET MKT- 0388 คอมประกอบ I5-12400F / RTX5060 TI 16GB / A520 / 32GB DDR4 / M.2 500GB"
+    j = {"job": "comset", "mode": "presenter", "product": "COMSET MKT-0388 คอม i5-12400F RTX5060Ti", "workdir": str(tmp_path)}
+    assert i3.scene_of(j["product"]) == "chip" and i3.scene_of(listing) == "pcset"
+    monkeypatch.setattr(clipjob, "order_title", lambda j: listing); monkeypatch.setattr(clipjob, "job_start", lambda j: 0)
+    monkeypatch.setattr(clipjob, "fix_texts", lambda t: []); monkeypatch.setattr(clipjob, "load", lambda n: j)
+    monkeypatch.setattr(clipjob, "insert_says", lambda j: ()); monkeypatch.setattr(clipjob, "spec_banned", lambda j: [])
+    assert i3.main(["offer", "comset", "--write"]) == 0
+    wrote = json.load(open(tmp_path / "insert.json"))
+    assert wrote["scene_name"] == "pcset" and set(wrote["steps"]) == {"open", "parts", "boot"}
+    real = i3.sources
+    (tmp_path / "report.json").write_text(json.dumps({"scenes": [{"dur_s": 14.0, "phrases": [{"t0": a, "t1": b} for a, b in TALK]}]}))
+    fake(tmp_path, monkeypatch, {"scenes": [{"video": "s.mp4"}]}, {"scene": 1, "steps": STEPS})                     # the stand-ins, then the job's real texts
+    monkeypatch.setattr(i3, "sources", real); monkeypatch.setattr(i3, "job_of", lambda wd: j)
+    for name in ({"scene_name": "pcset"}, {}):
+        (tmp_path / "insert.json").write_text(json.dumps({**name, "scene": 1, "steps": {"parts": 2, "boot": 3}, "facts": wrote["facts"]}))
+        got = i3.make(str(tmp_path / "plan.json"), str(tmp_path / "insert.json"))
+        assert "คอมประกอบ" in json.load(open(got["plan"]))["insert3d"]["texts"]
+    (tmp_path / "insert.json").write_text(json.dumps({"scene": 1, "steps": {"parts": "ประกอบเข้าที่ทีละชิ้น"}, "facts": wrote["facts"]}))
+    with pytest.raises(i3.Stop, match="number of the phrase"):
+        i3.make(str(tmp_path / "plan.json"), str(tmp_path / "insert.json"))
+
+
 def test_a_plan_in_the_post_folder_finds_its_job(tmp_path, monkeypatch):
     """corsair-cx750-white: 🧑 plans sit in <workdir>/post, the listing photo that prints the number in <workdir>."""
     monkeypatch.setattr(clipjob, "load", lambda n: {"job": "cx"} if n == "cx" else (_ for _ in ()).throw(clipjob.Refused("no job")))

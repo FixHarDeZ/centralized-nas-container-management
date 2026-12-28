@@ -89,6 +89,7 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
 - **Undershoot is fixed by re-timing, not a new take:** a 10 s script that lands `vo_end` under DUR−3 (4 phrases,
   lead 0.10, gaps 0.35/0.30/0.30 gave 6.8 s) is re-timed with `--from-take <take>` at lead 0.20 and gaps
   0.55/0.50/0.50 (7.5 s, 0 requests), then `tail = DUR − vo_end` in the build plan. Check `vo_end` against DUR−3…DUR−1.6 again after each re-time.
+- **`engine: "edge"` can fail at the service** (`connection closed … close code 1006`, no audio): run it once more, then `engine: "gemini"` with `voice`, `model`, `style` (leave the edge `rate` / `pitch` in the plan).
 - **VO facts come only from the listing / ad-card text.** A benefit the listing does not state (reliability,
   "ไม่ดับ", noise, temperature claims) is an unverified claim: rewrite it to a spec the listing shows (grade,
   wattage, warranty wording on the listing) before the board is sent, never after approval.

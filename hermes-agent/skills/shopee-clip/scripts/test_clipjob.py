@@ -3498,6 +3498,8 @@ def test_literule_flags_contact_moves_and_passes_hold_and_show():
     quiet = ("1. [P 4 วิ] ถือมีดชี้ช่องเสียบมีดบนแท่น — พากย์: \"ใส่ได้ 6 เล่ม\" — กล้อง: นิ่ง → ดันเข้า\n"
              "2. [H 4 วิ] วางที่เสียบปากกาบนโต๊ะ — (ไม่มีเสียงพูด) — กราฟิก: zoom — กล้อง: ดันเข้า")
     assert literule.board_hits(quiet) == []                            # review 12-22: nouns and the camera move
+    assert literule.board_hits("1. [P 10 วิ] น้องยืนข้างคอมประกอบ ชี้ส่วนประกอบ — กล้อง: นิ่ง") == []      # comset 12-28: a noun
+    assert literule.board_hits("1. [P 10 วิ] ประกอบชั้นวาง — กล้อง: นิ่ง") == [(1, ["ประกอบ"])]
     assert literule.board_hits("1. [H 4 วิ] ดันเข้าช่องจนสุด — กล้อง: นิ่ง") == [(1, ["ดันเข้า"])]
     assert literule.negations("NO power strip, NEVER blue, ห้ามมีสาย, without cables") == 4
 

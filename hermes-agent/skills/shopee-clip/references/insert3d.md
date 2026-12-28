@@ -106,7 +106,10 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 4. **Render, timed to the real voice.**
    - ✋ / 📦: `gen_vo_natural.py vo_plan.json --take-out vo_take.wav --out-ass subs.ass`, `"from_take": "vo_take.wav"` in plan.json, then
      `insert3d.py make plan.json insert.json`. It returns `rendering` with `left_s`: run the same command again until `done`.
-   - 🧑: `post_presenter.py plan.json` once (its report has the time of every phrase), then `make`.
+   - 🧑: `post_presenter.py plan.json` once (its report has the time of every phrase), then `make`. The phrases are what SHE says in the Flow clip, so the insert lies over the approved line as it is:
+     no new voice for it. Muting or re-voicing the scene leaves `make` without times (comset 12-28).
+   - **`insert.json` starts from `offer JOB --write`**: it holds the scene (`scene_name`) and its step names; you fill in phrase numbers, never words. `make` names other steps than `offer` did = stop and tell Fix,
+     no new voice take. A step refused for its time: move it once by the seconds the refusal prints; the last step needs 0.9 s before the end of its phrase, two steps 0.7 s between them.
 5. **Look at `insert3d/sheet.jpg` and `insert3d/ring.jpg` once** (the ring starts on the product: if not, `ring_at` and `make` again, seconds),
    then build **`plan_3d.json`**: `product_build.py` (✋ / 📦) or `post_presenter.py` (🧑).
    `make` copies the `pills` of plan.json as they are; a plan.json without any gives a clip without any (wd-passport-2tb 12-25, one

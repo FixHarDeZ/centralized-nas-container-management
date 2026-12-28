@@ -222,6 +222,10 @@
   its docstring instead.
 
 ## shots.json and pack
+- **🧑 shot spec:** each shot needs `vo` (the approved พากย์ line) and exactly one `hands` row per `action`, also when she holds the product all the time. Leave `extra` empty: a pill
+  there is refused as a style word (pills belong to the post).
+- **`&` in `terminal` is refused:** a background step = `terminal(background=true, notify_on_complete=true)`. **`write_file` on a file you have not read to its end is refused** (`stale_write_blocked`): read every
+  page first, or patch the one line.
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not
   another listing image, or Flow draws the other variant.
 - `vofit`: one line per shot, and `--seconds` has one length per line (one shot = `--seconds 8`); 8 s = 76–92 chars,

@@ -1028,7 +1028,9 @@ def check_facts(scene, facts, texts, photos=(), read=None):
 def step_times(steps, phrases):
     out = {}
     for name, at in steps.items():
-        i, off = at if isinstance(at, (list, tuple)) else (at, 0.0)
+        i, off = at if isinstance(at, (list, tuple)) and len(at) == 2 else (at, 0.0)
+        if isinstance(at, str) or at is None:
+            raise Stop(f"steps.{name} = {at!r}: give the number of the phrase it starts on (0-{len(phrases) - 1}) or [number, seconds], not words")
         if not isinstance(i, int) or not 0 <= i < len(phrases):
             raise Stop(f"steps.{name} = {at}: the voice has phrases 0-{len(phrases) - 1}")
         out[name] = (float(phrases[i][0]) + float(off), i)
@@ -1376,7 +1378,8 @@ def sources(j, wd):
     """(texts, photos): the title, Fix's messages with this job's link or name, his photos, the ref. Never every message since the
     job began: another order's «USB-C» passed for a power bank whose listing does not say it (orsen-e29 test)."""
     import clipjob
-    texts = [j.get("product") or "", clipjob.order_title(j)] if j else []
+    # the listing title first, like `offer`: IU shortens the name on the job («คอม … i5-12400F» = a bare CPU: comset-mkt-0388 12-28 got the chip scene)
+    texts = [clipjob.order_title(j), j.get("product") or ""] if j else []
     if j:
         key = clipjob.link_key(j.get("link"))
         texts += [t for t in clipjob.fix_texts(clipjob.job_start(j) - 2 * 86400) if (key and key in t) or clipjob.names_job(t, j)]
@@ -1559,7 +1562,7 @@ def main(argv=None):
                 where = {"scene": 1} if j.get("mode") == "presenter" else {"after_shot": 1}
                 dst = os.path.join(j["workdir"], "insert.json")
                 with open(dst, "w", encoding="utf-8") as f:
-                    json.dump({**where, "steps": {s: None for s in ("open", *scene_steps(res["scene"], res["facts"]))},
+                    json.dump({"scene_name": res["scene"], **where, "steps": {s: None for s in ("open", *scene_steps(res["scene"], res["facts"]))},
                                "facts": {k: v for k, v in res["facts"].items() if v}}, f, ensure_ascii=False, indent=1)
                 res["wrote"] = dst
     except Stop as e:

@@ -37,8 +37,8 @@ ACTION_RE = re.compile(
     r"\battach(?:es|ing)?\b(?:\s+[\w'-]+){0,4}?\s+(?:to|onto)\b|"
     r"\b(?:snap|slot|click|fit|clip|hook|thread)(?:s|ped|ted|ing)?\b(?:\s+[\w'-]+){0,4}?\s+(?:into|onto)\b", re.I)
 # Thai board lines: the same moves
-# review 12-22: a noun (ช่องเสียบมีด, ที่เสียบ) and the camera move ดันเข้า are no action
-BOARD_RE = re.compile(r"(?<!ช่อง)(?<!ที่)(?<!หัว)เสียบ|ต่อสาย|ขันสกรู|ไขสกรู|ขันน็อต|ไขน็อต|เจาะ|ติดตั้ง|ประกอบ|ร้อยสาย|หมุนเกลียว|"
+# review 12-22: a noun (ช่องเสียบมีด, ที่เสียบ; 12-28 คอมประกอบ, ส่วนประกอบ) and the camera move ดันเข้า are no action
+BOARD_RE = re.compile(r"(?<!ช่อง)(?<!ที่)(?<!หัว)เสียบ|ต่อสาย|ขันสกรู|ไขสกรู|ขันน็อต|ไขน็อต|เจาะ|ติดตั้ง|(?<!คอม)(?<!ส่วน)ประกอบ|ร้อยสาย|หมุนเกลียว|"
                       r"(?:ใส่|สอด|ยัด|(?<!กล้อง)(?<!กล้อง )ดัน)เข้า")
 BOARD_SHOT_RE = re.compile(r"^\s*\d+\.\s*\[")
 # rigid products with a screen or small parts: Lite redraws them generic

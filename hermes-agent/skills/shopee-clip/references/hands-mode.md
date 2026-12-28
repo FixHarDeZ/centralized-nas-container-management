@@ -115,6 +115,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **Hands shots carry no `vo` key.** The voiceover is added in post; `shots` refuses a `vo` inside a ✋ shot. VO length is checked with `vofit` before the board (6 s ≈ 57–72 chars, 4 s ≈ 38–46 chars; 73 chars on 6 s is refused as "Flow drops the end").
 - **`set` must open with 3+ named things from the product's world** (e.g. a bowl of rice, chopsticks, a pot of broth, green onions), then the surface. A bare "clean … counter" opening is refused.
 - **Avoid the word `label`** in any spec line; write `printed text` or `front side`. `shots` refuses the word as a style word.
+- **Shot 2's first action says `already holds`** (the gate looks for `already … hold / held / in` and no lift or pick-up verb): `the right hand already holds the <product> between its fingertips …, then <the action>`.
+  `keeps pinching` and `moves it over` are refused.
 - **Shot 1 must end in the state shot 2 opens on.** If shot 1 ends with the product set down, shot 2 cannot open with `both hands already hold`; keep both hands holding the product through shot 1's pull-back and push-in so shot 2 can open on it held. A shot 2 that opens with a lift from a bowl or table is refused as a pick-up from the table (the gate reads any lift as the product lying there), so if the product must be set down, write shot 2 as a lift from its first frame with the hand row showing the grip.
 - **Hook category for food:** `perf.py pick-hook --category food` (ids `food-N` in hooks.md). Put the id on the board stamp and in the deliver row.
 
