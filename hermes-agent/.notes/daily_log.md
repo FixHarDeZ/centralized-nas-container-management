@@ -5956,3 +5956,5 @@ No newer run: the clip is the one of 17:56, made before `95ec9f72`. Its job fold
 **State:** LIVE at `a6f4c7eb` (no job open, sync tests green, live copy = repo).
 **Revision delivered 19:05** (Fix: «เอา ทำคลิป COMSET แบบมี 3D ส่งเข้า Telegram ได้เลย»): `reopen`, `spec --rescan` (the old false conflict was stored on the job), `offer --write` → `make` → `post_presenter` → `autogfx gfx` → `graphics_layer` → `deliver`, every gate on, no override. `finals/comset-mkt-0388-rev.mp4`, 10 s, `kit.insert3d` 1.
 0 credits, same voice, cover, caption. This is the first real clip with `pcset`. The case drift (mesh front, two front fans, no RGB) is the same as in the first delivery.
+**Session closed (จบงาน) 19:13:** 0 open jobs, live copy = repo, no unported live edit, scratch removed. Commits of the day all pushed; skills LIVE at `a6f4c7eb`.
+**Next:** `/hermes-clip-review`. Watch: the first PC set IU makes alone gets its 3D insert · first clip with `handheld` / `notebook` (does IU read `form` right) · first with `turbine` / `watch`. Next 3D scene, Fix's pick: `drive`, `pump`, `phone`, `earbuds`.
