@@ -5831,3 +5831,18 @@ Measured on dr-walker's own audio: หนึ่ง 2.30 s, สอง 5.12, ส�
 The old `test_facecheck` failure is no Mac fault: without a pin uv installs opencv 5, which has no `CascadeClassifier`. Every live call pins `<5`; only our test command did not (fixed in the review skill).
 **Unproven:** all ten on IU's next real jobs. **Open for Fix:** next 3D scene (`pcset` or `watch`); a foldable case whose only picture is an ad card = Lite only by its title?
 **LIVE 2026-12-28 01:27** at `887244fb`: no job open, 0 live edits to pull, 17 files updated, sync tests 2007 passed / 11 skipped, no restart. Checked with the live files on 28 real boards: dr-walker and sofa refused, 26 pass (repeat rule off, old boards repeat each other). Scratch deleted.
+
+## 2026-12-28 (3) 🛠 3D scene `pcset` + a foldable's case is Lite by its title (Fix: «ทำฉาก 3D คอมประกอบ ส่วนเคสจอพับใช้ Lite ได้เลย»)
+**Foldable case:** `squat_hold` measured the ref only; an ad card gave no outline and Omni stayed on the buttons (moft 12-27, 16 credits, cancelled). Now no outline = the title decides (`FOLDABLE_RE` + a case word:
+iPhone Duo, Z Fold / Flip, Pixel Fold, Find N, Magic V, Mate X, จอพับ …). A measured outline still wins (a Flip that stands open and tall may be Omni); 📦 is free; `SQUAT_OK=1` as before. So a 10 วิ order for such a case in a hand is refused
+as a 10 s board and passes at 8 s. Not foldables: «เคสฝาพับ», flip cover, "Slimcase Duo" for an ordinary phone, Pocket Duo. 3,668 real titles: only the Duo / ZFold8 / Z Flip cases hit.
+
+**`pcset` (twelfth scene):** the side glass slides off, the parts float out, CPU + cooler → memory → graphics card slot in and light up (`parts`), then the machine starts and air runs front to back (`boot`).
+- Needs one CPU in the title (all 8 sets so far have it); without one there is no scene and `scenefit` says why. Graphics card only when the title names one, «NO VGA» wins (4 of the 8). GB only right behind the card's name (a set's "RAM 16GB" is no VRAM).
+- Not shown because no title prints it: memory size, drive, watts. The case is a neutral tower. `colour` = `white` off `ref1.jpg`.
+- Real titles before / after: only the 8 PC sets changed (none → `pcset`). A PC-set board now needs the 🧊 line, as every other scene.
+- Looked at: i5 + RTX 5060 Ti black, Ryzen NO VGA white, Ultra 5 NO VGA, RX 6500 XT white, longest names (9950X3D, 4070 Ti SUPER). Container (software GL): 168 frames in about 90 s, no layout error.
+
+**Ported IU's live edits (07:28):** 🔁 with no fault named = same spec again (`command-gotchas.md`), ✅/🔁 → `decide --text` (router), chips gone after a reload + keep the old raw of a regen (`flow-browser-env.md`).
+**First real job after the ten gates:** deli-ir-thermo (🧑 🤖 Omni 360p, 06:48-07:33): 1 regen by Fix, delivered, no gate in the way.
+**Tests:** Mac 1846 passed / 22 skipped / 0 failed (`opencv<5`), `test_hermes_skills` 8. **Unproven:** both on the next real order.

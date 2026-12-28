@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A 5-6 s 3D look inside the product, cut into the finished review clip (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»).
 
-Eleven fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
-desktop charger), `gpu` (graphics card), `hdd` (external hard drive), `tool` (cordless drill, screwdriver, wrench), `fan` (floor / desk / wall fan), `mainboard` (desktop mainboard). 0 credits: headless Chrome in this container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
+Twelve fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
+desktop charger), `gpu` (graphics card), `hdd` (external hard drive), `tool` (cordless drill, screwdriver, wrench), `fan` (floor / desk / wall fan), `mainboard` (desktop mainboard), `pcset` (a desktop PC built to order). 0 credits: headless Chrome in this container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
 
   python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line (🧊❓ = a number is
                                                  missing). --fact mah=20000 = that number, off a listing photo or from Fix;
@@ -166,6 +166,14 @@ NOT_MB = re.compile(r"โน้?ตบุ๊?[คก]|notebook|laptop|computer\s
                     r"(?:\+|&|พร้อม|แถม|with)\s*(?:intel\s*|amd\s*)?(?:cpu|ซีพียู|ryzen|core\s*(?:i\d|ultra)|i[3579]-\d|ram|แรม)", re.I)
 MB_BEFORE = re.compile(r"สาย|(?<![A-Za-z])(?:cables?|case|cooler|fan|ram|cpu|ssd|screws?|stand|bracket|for)(?![A-Za-z])|เคส|พัดลม|ซิงค?์|แรม|ซีพียู|การ์ด|น็อต|สกรู|ถ่าน|แบต|แผ่น|ถาด|กล่อง|แปลง|adapt|"
                        r"สำหรับ|ใช้กับ|รองรับ|ติด|ต่อ", re.I)
+# a desktop PC sold as a set («คอมประกอบ», "Computer Set"): the CPU is what every such title prints, so a title without one CPU has no scene. "case" in the
+# title is no reason against it (amd-5500gt: "Cold Cool Case M8 white"); what is made for a set is told by the words before it
+SET_RE = re.compile(r"computer\s*set|คอมประกอบ|คอมเซ็?ต|เซ็?ตคอม|คอมพิวเตอร์ตั้งโต๊ะ|(?<![A-Za-z])gaming\s*pc(?![A-Za-z])|desktop\s*pc(?![A-Za-z])", re.I)
+NOT_SET = re.compile(r"โน้?ตบุ๊?[คก]|notebook|laptop|mini\s*pc|มินิพีซี|all[- ]in[- ]one|handheld|เกมพกพา|อะไหล่|(?<![A-Za-z])nuc(?![A-Za-z])", re.I)
+SET_BEFORE = re.compile(r"สำหรับ|ใช้กับ|รองรับ|โต๊ะ|เก้าอี้|เคส\s*$|ชั้นวาง|สาย|พัดลม|จอ\s*$|(?<![A-Za-z])(?:for|cooler|fan|desk|chair|cables?|stand|case)(?![A-Za-z])", re.I)
+SET_CPU = re.compile(r"(?<![A-Za-z0-9])i([3579])[\s-]*(\d{4,5}(?:KF|KS|[KFTS])?)(?![A-Za-z0-9])|(?<![A-Za-z])ultra\s*([3579])[\s-]*(\d{3}(?:KF|[KFT])?)(?![A-Za-z0-9])|"
+                     r"(?<![A-Za-z])(?:ryzen|R(?=[3579][\s-]))\s*([3579])[\s-]*(\d{4}(?:X3D|XT|GT|GE|[XGFE])?)(?![A-Za-z0-9])", re.I)
+NO_VGA = re.compile(r"(?:no|without)\s*(?:vga|gpu)(?![A-Za-z])|ไม่(?:มี|รวม)\s*การ์ดจอ", re.I)
 DDR_RE = re.compile(r"(?<![A-Za-z])DDR\s*([345])(?!\d)", re.I)
 USB_RE = re.compile(r"usb[\s-]*(3\.[0-2]|2\.0)(?!\d)", re.I)
 EFF_RE = re.compile(r"80\s*(?:\+|plus)\s*(titanium|platinum|gold|silver|bronze|white)?|(cybenetics)\s+(titanium|platinum|gold|silver|bronze)", re.I)
@@ -187,9 +195,10 @@ SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
           "hdd": {"need": ("gb",), "steps": ("store", "seek")},
           "tool": {"need": ("nm",), "steps": ("motor", "drive")},             # nm or volt: either one is enough, see missing()
           "fan": {"need": ("inch",), "steps": ("spin", "blow")},
-          "mainboard": {"need": ("ddr",), "steps": ("seat", "link")}}
-THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green", "hdd": "blue", "tool": "red", "fan": "blue", "mainboard": "blue", "RTX": "green", "GTX": "green", "GT": "green", "RX": "red", "Arc": "blue"}
-FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger, a graphics card, an external hard drive, an electric drill / screwdriver / wrench, a floor / desk / wall fan, a desktop mainboard"
+          "mainboard": {"need": ("ddr",), "steps": ("seat", "link")},
+          "pcset": {"need": ("cpu",), "steps": ("parts", "boot")}}
+THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green", "hdd": "blue", "tool": "red", "fan": "blue", "mainboard": "blue", "pcset": "blue", "RTX": "green", "GTX": "green", "GT": "green", "RX": "red", "Arc": "blue"}
+FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger, a graphics card, an external hard drive, an electric drill / screwdriver / wrench, a floor / desk / wall fan, a desktop mainboard, a desktop PC set"
 
 
 class Stop(Exception):
@@ -232,6 +241,8 @@ def scene_of(title):
         return "fan"
     if mainboard_of(t):
         return "mainboard"
+    if pcset_of(t):
+        return "pcset"
     if PC_RE.search(t):
         return None
     if PSU_RE.search(t):
@@ -256,6 +267,32 @@ def fan_of(title):
 def mainboard_of(title):
     m = MB_RE.search(title)
     return bool(m and MB_CUE.search(title) and not NOT_MB.search(title) and not MB_BEFORE.search(title[:m.start()]))
+
+
+def pcset_of(title):
+    m = SET_RE.search(title)
+    return bool(m and set_cpu(title) and not NOT_SET.search(title) and not SET_BEFORE.search(title[:m.start()]))
+
+
+def set_cpus(text):
+    """Every CPU a text names, one spelling each: "i7 14700" = "Core i7-14700", "ULTRA 5 225" = "Core Ultra 5 225", "R5 5600" = "Ryzen 5 5600"."""
+    return {f"Core i{a}-{b.upper()}" if a else f"Core Ultra {c} {d.upper()}" if c else f"Ryzen {e} {f.upper()}" for a, b, c, d, e, f in SET_CPU.findall(text or "")}
+
+
+def set_cpu(text):
+    hit = set_cpus(text)
+    return hit.pop() if len(hit) == 1 else None
+
+
+def set_card(text):
+    """-> (graphics card, its GB) of a PC set. NO VGA = none, whatever else the title names; the GB count only right behind the card's name, for a
+    set's "RAM 16GB" is no graphics memory."""
+    gpu = None if NO_VGA.search(text or "") else gpu_of(text)
+    if not gpu:
+        return "", None
+    near = (re.match(r"[\s,/()-]*(\d{1,2})\s*GB?(?![A-Za-z0-9])", text[x.end():], re.I) for x in GPU_RE.finditer(text))
+    gb = {int(m.group(1)) for m in near if m} & VRAMS
+    return gpu, gb.pop() if len(gb) == 1 else None
 
 
 def sizes_ddr(text):
@@ -442,6 +479,9 @@ def facts_from(scene, text):
     if scene == "mainboard":
         ddr = sizes_ddr(text)
         return {"ddr": min(ddr) if len(ddr) == 1 else None, "slots": None, "colour": colour}
+    if scene == "pcset":
+        gpu, gb = set_card(text)
+        return {"cpu": set_cpu(text), "gpu": gpu, "vram_gb": gb, "colour": colour}
     mah = sizes_mah(text)
     return {"mah": int(float(min(mah))) if len(mah) == 1 else None, "ports": [], "wireless_w": None, "colour": colour}
 
@@ -450,6 +490,10 @@ def missing(scene, facts):
     if scene == "tool" and facts.get("volt"):
         return []
     return [k for k in SCENES[scene]["need"] if not facts.get(k)]
+
+
+def card_text(facts):
+    return facts["gpu"] + (f" {facts['vram_gb']} GB" if facts.get("vram_gb") else "")
 
 
 def board_line(scene, facts, mode):
@@ -477,6 +521,8 @@ def board_line(scene, facts, mode):
         what = f"เปิดฝาหลังพัดลมดูข้างใน → มอเตอร์หมุน{' ' + str(facts['blades']) + ' ' if facts.get('blades') else ''}ใบพัด → ลมพุ่งผ่านตะแกรง ขนาด {facts['inch']} นิ้ว"
     elif scene == "mainboard":
         what = f"เปิดฝาซ็อกเก็ตเมนบอร์ด → แรมตัวอย่างเสียบลงช่อง DDR{facts['ddr']} → เส้นไฟวิ่งเชื่อมซีพียู แรม SSD การ์ดจอ"
+    elif scene == "pcset":
+        what = f"เปิดฝาข้างคอมดูข้างใน → ซีพียู {facts['cpu']} แรม{' การ์ดจอ ' + card_text(facts) if facts.get('gpu') else ''} ประกอบเข้าที่ทีละชิ้น → เปิดเครื่อง ลมไหลผ่านเคส"
     else:
         what = f"เปิดฝาพาวเวอร์แบงค์ดูข้างใน → ไฟเติมจนเต็ม {facts['mah']:,} mAh" + (" → ช่องจ่ายไฟ" if facts.get("ports") else "")
     how = "ทับภาพช่วงที่พูดเรื่องข้างใน ความยาวคลิปเท่าเดิม" if mode == "presenter" else "คลิปยาวขึ้นจากช็อตรวม ~6 วิ"
@@ -587,6 +633,12 @@ def claims(scene, facts):
         out.append((f"{facts['inch']} นิ้ว", lambda t: facts["inch"] in sizes_fan(t)))
     if scene == "mainboard":                     # `slots` and `colour` are read off the product picture
         out.append((f"DDR{facts['ddr']}", lambda t: facts["ddr"] in sizes_ddr(t)))
+    if scene == "pcset":                         # `colour` is the case on the product picture
+        out.append((facts["cpu"], lambda t: facts["cpu"] in set_cpus(t)))
+        if facts.get("gpu"):
+            out.append((f"การ์ดจอ {facts['gpu']}", lambda t: facts["gpu"] in gpus_in(t) and not NO_VGA.search(t)))
+        if facts.get("vram_gb"):
+            out.append((f"การ์ดจอ {facts['vram_gb']} GB", lambda t: set_card(t)[1] == facts["vram_gb"]))
     if scene == "powerbank":
         out.append((f"{facts['mah']} mAh", spec("MAH", facts["mah"])))
         for name, w in facts.get("ports") or []:
@@ -605,7 +657,7 @@ def shape_problem(scene, facts):
              "charger": {"out_w", "gan", "usb_c", "usb_a", "desk", "colour"},
              "gpu": {"model", "vram_gb", "mem", "fans", "colour"}, "hdd": {"gb", "usb", "colour"},
              "tool": {"nm", "volt", "brushless", "body", "tip", "colour"}, "fan": {"inch", "blades", "colour"},
-             "mainboard": {"ddr", "slots", "colour"}}[scene]
+             "mainboard": {"ddr", "slots", "colour"}, "pcset": {"cpu", "gpu", "vram_gb", "colour"}}[scene]
     if odd := set(facts) - known:
         return f"facts {', '.join(sorted(odd))} are not read by the {scene} scene (it knows {', '.join(sorted(known))})"
     if lack := missing(scene, facts):
@@ -650,6 +702,11 @@ def shape_problem(scene, facts):
             return "facts: ddr = 4 | 5, the memory generation the listing prints"
         if type(facts.get("slots")) is not int or facts["slots"] not in (2, 4):
             return "facts.slots is missing: count the memory slots on ref1.jpg (2 or 4), the board is drawn with that many; colour = the heatsinks on that picture"
+    if scene == "pcset":
+        if set_cpu(facts["cpu"]) != facts["cpu"]:
+            return "facts.cpu = \"Core i5-14400F\" | \"Core Ultra 5 225\" | \"Ryzen 5 5500GT\" (written like that)"
+        if facts.get("gpu") and gpu_of(facts["gpu"]) != facts["gpu"] or facts.get("vram_gb") and (not facts.get("gpu") or type(facts["vram_gb"]) is not int or facts["vram_gb"] not in VRAMS):
+            return "facts: gpu = \"RTX 5060 Ti\" (written like that; left out = the set has no card), vram_gb = whole GB of that card"
     if scene == "powerbank":
         ports = facts.get("ports") or []
         if len(ports) > 3 or any(len(p) != 2 or p[0] not in ("USB-C", "USB-A", "Lightning") for p in ports):
@@ -690,7 +747,7 @@ def scene_steps(scene, facts):
     """The steps this product's scene has: only an X3D part has a slab to stack, a badge needs a rating, ports need ports."""
     c = CPUS.get(facts.get("model") or "", {})
     have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w") or usb_ports(facts),
-            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1, "memory": 1, "cool": 1, "store": 1, "seek": 1, "motor": 1, "drive": 1, "spin": 1, "blow": 1, "seat": 1, "link": 1}
+            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1, "memory": 1, "cool": 1, "store": 1, "seek": 1, "motor": 1, "drive": 1, "spin": 1, "blow": 1, "seat": 1, "link": 1, "parts": 1, "boot": 1}
     return [s for s in SCENES[scene]["steps"] if have[s]]
 
 
@@ -698,7 +755,7 @@ def window(scene, facts, steps, phrases):
     """-> (t0, t1, beats) on the clock of `phrases` [(start, end)]; the insert opens before its first step and ends after its last
     phrase, so a cut never lands in a word."""
     want = scene_steps(scene, facts)
-    optional = {"badge", "ports", "read", "cool", "seek", "link"} | (set() if facts.get("nm") else {"drive"})        # the torque counts up in `drive`
+    optional = {"badge", "ports", "read", "cool", "seek", "link", "boot"} | (set() if facts.get("nm") else {"drive"})        # the torque counts up in `drive`
     got = [s for s in want if s in steps]
     if lack := [s for s in want if s not in steps and s not in optional]:
         raise Stop(f"steps.{lack[0]} is missing: the {scene} scene of this product has {', '.join(want)}")
@@ -803,13 +860,15 @@ def texts_of(scene, facts):
         return ["พัดลม", f"มอเตอร์หมุน {facts['blades']} ใบพัด", f"พัดลมขนาด {facts['inch']} นิ้ว", "ลมพุ่งผ่านตะแกรง"]
     if scene == "mainboard":
         return ["เมนบอร์ด", f"รองรับแรม DDR{facts['ddr']}", *([f"ช่องแรม {facts['slots']} ช่อง"] if facts.get("slots") else []), "ช่องซีพียู", "ช่องการ์ดจอ", "SSD M.2", "เชื่อมทุกชิ้น"]
+    if scene == "pcset":
+        return ["คอมประกอบ", f"ซีพียู {facts['cpu']}", "แรม", *([f"การ์ดจอ {card_text(facts)}"] if facts.get("gpu") else []), "เปิดเครื่อง", "ลมไหลผ่านเคส"]
     return [f"ความจุ {facts['mah']:,} mAh"] + [f"{n} {w}W" if w else n for n, w in facts.get("ports") or []] + \
         ([f"ไร้สาย {facts['wireless_w']}W"] if facts.get("wireless_w") else [])
 
 
 def scene_spec(scene, facts, beats, t0, dur, fps):
     f = dict(CPUS[facts["model"]]) if scene == "chip" else {"ports": [], **facts}
-    return {"template": scene, "theme": THEME.get(f["model"].split()[0] if scene == "gpu" else f.get("brand") or scene), "fps": fps, "dur": round(dur, 4),
+    return {"template": scene, "theme": THEME.get(f["model"].split()[0] if scene == "gpu" else "AMD" if scene == "pcset" and f["cpu"].startswith("Ryzen") else f.get("brand") or scene), "fps": fps, "dur": round(dur, 4),
             "beats": {k: round(v - t0, 3) for k, v in beats.items()}, "facts": f}
 
 
@@ -903,7 +962,7 @@ def mux(d, spec):
         "scale=in_range=pc:out_range=tv:in_color_matrix=bt601:out_color_matrix=bt709,format=yuv420p,"
         "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709:range=tv", "-c:v", "libx264", "-preset", "fast", "-crf", "13", "-threads", "3", tmp])
     beats, dur = spec["beats"], spec["dur"]
-    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill", "refresh", "memory", "store", "blow", "seat", *(("drive", "motor") if spec["facts"].get("nm") else ("motor",))) if b in beats), 1.0)
+    hit = beats["stack"] + 0.5 if "stack" in beats else next((beats[b] for b in ("cache", "power", "fill", "refresh", "memory", "store", "blow", "seat", "parts", *(("drive", "motor") if spec["facts"].get("nm") else ("motor",))) if b in beats), 1.0)
     fx = os.path.join(GP, "assets", "sfx")
     sh(["ffmpeg", "-y", "-v", "error", "-i", os.path.join(fx, "whoosh.wav"), "-i", os.path.join(fx, "impact.wav"), "-filter_complex",
         f"[0:a]aformat=channel_layouts=stereo,volume=0.5,adelay=150:all=1[a];[1:a]aformat=channel_layouts=stereo,volume=0.55,adelay={int(hit * 1000)}:all=1[b];"

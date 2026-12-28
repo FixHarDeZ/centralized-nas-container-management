@@ -14,7 +14,6 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
 
 @pytest.mark.parametrize("title,kind", [
     ("เลื่อยไฟฟ้าไร้สาย 21V แบต 2 ก้อน", "cutter"), ("เครื่องเจียรไร้สาย 4 นิ้ว", "cutter"),
-    ("คอมประกอบ Advice : Computer Set intel #i441 i7 14700 NO VGA - A0184385", "pcset"),
     ("ACER Notebook Aspire Lite 15 AL15-44P-R4S1/T001 (Lunar Grey)", "notebook"),
     ("พัดลมพกพา ปรับแรงลม 3 ระดับ", "handfan"),
     ("Markura เครื่องเป่าลม พัดลมเทอร์โบเจ็ท 500W แบตเตอรี่ลิเธียมแท้ 21V", "turbine"),
@@ -73,6 +72,12 @@ def test_titles_the_survey_of_1228_did_not_know(title, kind):
     assert (v["fit"], v.get("kind")) == ("fits" if kind else "no", kind)
 
 
+def test_a_pc_set_has_its_scene_and_without_a_cpu_the_reason():
+    assert sf.verdict("คอมประกอบ Advice : Computer Set intel #i441 i7 14700 NO VGA - A0184385") == {"fit": "scene", "scene": "pcset"}
+    v = sf.verdict("คอมประกอบ ราคาถูก สเปคตามสั่ง")
+    assert v["fit"] == "no" and "ซีพียู" in v["why"]
+
+
 def test_every_kind_is_complete():
     assert len({k["key"] for k in sf.KINDS}) == len(sf.KINDS)
     for k in sf.KINDS:
@@ -90,14 +95,14 @@ def saws(n=3):
 
 def test_the_survey_counts_products_not_clips_and_days_not_batches():
     rows = saws() + [job("sawa-2", "12-20", "เลื่อยไร้สาย A2 21V"), job("sawa-again", "12-21", "เลื่อยไร้สาย อื่น", link="https://s.shopee.co.th/sawa")]
-    rows += [job(f"pc{'abcd'[i]}", "12-14", f"คอมประกอบ {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "ของฝากปริศนา"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
+    rows += [job(f"pc{'abcd'[i]}", "12-14", f"โน้ตบุ๊ก {'abcd'[i]}") for i in range(4)] + [job("x", "12-01", "ของฝากปริศนา"), job("m", "12-01", "MONITOR 27'' IPS 180Hz จอคอม")]
     res = sf.survey(rows, {j["job"]: j["product"] for j in rows}, NOW)
     saw, pc = res["kinds"]
     assert (saw["kind"], saw["products"], saw["clips"], saw["days"], saw["recent"]) == ("cutter", 3, 5, 5, 2)          # saw b came on 12-11 10:00, 14 days and two hours ago
-    assert (pc["kind"], pc["products"], pc["days"], pc["printed"]) == ("pcset", 4, 1, 0) and pc["points"] < saw["points"]
+    assert (pc["kind"], pc["products"], pc["days"], pc["printed"]) == ("notebook", 4, 1, 0) and pc["points"] < saw["points"]
     assert res["scenes"] == {"monitor": 1} and len(res["unknown"]) == 1 and res["clips"] == 11
     said = sf.text(res)
-    assert said.index("เครื่องเจียร") < said.index("คอมประกอบ") and "ต้องถามฟิกบ่อย" in said and "ยังไม่มีตัวเลขว่าช่วยยอดขาย" in said
+    assert said.index("เครื่องเจียร") < said.index("โน้ตบุ๊ก") and "ต้องถามฟิกบ่อย" in said and "ยังไม่มีตัวเลขว่าช่วยยอดขาย" in said
 
 
 def test_titles_in_one_pass_are_the_titles_of_the_board_gate(tmp_path, monkeypatch):

@@ -25,7 +25,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
 @pytest.mark.parametrize("title,scene", [
     (X3D, "chip"), (PSU, "psu"), (BANK, "powerbank"),
     ("CPU INTEL CORE I5-12400F 2.5 GHz", "chip"),
-    ("COMPUTER SET คอมประกอบ Ryzen 5 5600 RTX 4060", None),             # a whole PC
+    ("COMPUTER SET คอมประกอบ Ryzen 5 5600 RTX 4060", "pcset"),             # a whole PC
     ("CPU COOLER ซิงค์ลม รองรับ Ryzen 5 5600", None),                       # a cooler names the CPUs it fits
     ("โน้ตบุ๊ค Ryzen 7 7700 แรม 16GB", None),
     ("AMD Ryzen 7 9800X3D", None), ("CPU Ryzen 5 5600 / 5600X", None),    # not in the table, two models
@@ -58,7 +58,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("DAHUA จอคอมพิวเตอร์ MONITOR 23.8 LM24-B221YS (IPS, ,VGA,HDMI, SPK) 144Hz", "monitor"), ("จอคอมพิวเตอร์ 24 นิ้ว พร้อมสาย HDMI ต่อ Notebook ได้", "monitor"),
     ("ขาตั้งจอคอมพิวเตอร์ 17-32 นิ้ว", None), ("Monitor Arm 27 inch", None), ("Monitor Light Bar โคมไฟแขวนจอคอม 24 นิ้ว", None), ("ฟิล์มกันรอยจอคอม 27 นิ้ว", None),
     ("สาย HDMI ต่อจอคอม 4K 120Hz", None), ("ลำโพงมอนิเตอร์ Studio Monitor 50Hz-20kHz", None), ("In-Ear Monitor 20Hz-20kHz", None), ("Baby Monitor 5 นิ้ว HDMI", None),
-    ("Portable Monitor 15.6 นิ้ว IPS HDMI", None), ("จอคอม OLED 27 นิ้ว 240Hz", None), ("COMPUTER SET Ryzen 5 5600 พร้อมจอคอม 24 นิ้ว", None), ("โน้ตบุ๊ค + Monitor 24 นิ้ว", None),
+    ("Portable Monitor 15.6 นิ้ว IPS HDMI", None), ("จอคอม OLED 27 นิ้ว 240Hz", None), ("COMPUTER SET Ryzen 5 5600 พร้อมจอคอม 24 นิ้ว", "pcset"), ("โน้ตบุ๊ค + Monitor 24 นิ้ว", None),
     ("การ์ดจอ RTX 4060 ต่อ 4 Monitor HDMI DP", "gpu"), ("เครื่องวัดความดัน Blood Pressure Monitor จอ 24 นิ้ว", None), ("USB-C Hub Dual Monitor HDMI 4K 60Hz", None),
     ("CUKTECH AD653U GaN AVS 65W (สูงสุด100W) หัวชาร์จเร็ว มีจอแสดงผล for iPhone 18 PD 3.2 , QC 3.0, MiPP -24M", "charger"),
     ("CUKTECH AD1204U หัวชาร์จ 120W 4 พอร์ต เชื่อมต่อแอป Xiaomi Home รองรับ PD3.0 , PPS (รับประกัน 2 ปี)", "charger"),
@@ -72,9 +72,9 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("Lenovo Notebook IPS 144Hz USB-C Adapter GaN 65W", None),
     (STRIX, "gpu"), ("VGA (การ์ดแสดงผล) ASUS DUAL GEFORCE RTX 5060 TI O8G - 8GB GDDR7", "gpu"), ("การ์ดจอ MSI RTX 4060 VENTUS 2X BLACK 8G OC", "gpu"),
     ("SAPPHIRE PULSE RADEON RX 9070 XT 16GB GDDR6", "gpu"), ("การ์ดจอ RTX 5060 / RTX 5070", None), ("Notebook Gaming RTX 4050 16GB", None),
-    ("ASUS TUF Gaming A15 Ryzen 7 RTX 4050 6GB", None), ("Advice Computer Set AMD #A298 Ryzen 5 5600 RTX3060 12GB", None), ("ขาค้ำการ์ดจอ RTX 4090", None),
+    ("ASUS TUF Gaming A15 Ryzen 7 RTX 4050 6GB", None), ("Advice Computer Set AMD #A298 Ryzen 5 5600 RTX3060 12GB", "pcset"), ("ขาค้ำการ์ดจอ RTX 4090", None),
     ("สาย Riser PCIe 4.0 การ์ดจอ RTX 4080", None), ("พัดลมการ์ดจอ RTX 3060 อะไหล่", None), ("Power Supply 850W รองรับ RTX 5070", None), ("SONY RX100 VII กล้อง", None),
-    ("COMPUTER SET Intel i7-14700 NO VGA", None), ("เคสคอม รองรับการ์ดจอ RTX 5090", None), ("RTX 4060 DDR5 32GB gaming", None)])
+    ("COMPUTER SET Intel i7-14700 NO VGA", "pcset"), ("เคสคอม รองรับการ์ดจอ RTX 5090", None), ("RTX 4060 DDR5 32GB gaming", None)])
 def test_scene_of_a_title(title, scene):
     assert i3.scene_of(title) == scene
 
@@ -348,10 +348,53 @@ def test_a_mainboard_shows_the_memory_of_its_listing_and_the_slots_of_its_pictur
     assert i3.scene_steps("mainboard", good) == ["seat", "link"] and "ช่องแรม 4 ช่อง" in i3.texts_of("mainboard", good)
 
 
+SET = "ลองดู คอมประกอบ Advice : Computer Set intel #i439 i5 14400F RTX5060 8GB MSI VENTUS 2X V1 (OC/D7)"
+BARE = "Computer Set AMD #A293 Ryzen 5 5500GT no VGA (Cold Cool Case M8 white)"
+
+
+@pytest.mark.parametrize("title,cpu,gpu,gb", [
+    (SET, "Core i5-14400F", "RTX 5060", 8), (BARE, "Ryzen 5 5500GT", "", None),
+    ("คอมประกอบ Advice : Computer Set intel #i443 ULTRA 5 225 NO VGA - A0184387", "Core Ultra 5 225", "", None),
+    ("คอมประกอบ Advice : Computer Set AMD #A294 RYZEN 5 5500 AMD RX 6500XT 4GB POWER COLOR FIGHTER V3 (D6)", "Ryzen 5 5500", "RX 6500 XT", 4),
+    ("Advice Computer Set Intel i7-14700 NO VGA (เคสคอมเซต)", "Core i7-14700", "", None),
+    ("คอมประกอบ R5 5600 RTX 3060 RAM 16GB SSD M.2 512GB", "Ryzen 5 5600", "RTX 3060", None),                  # 16 GB is the memory of the set, not of the card
+    ("Gaming PC Ryzen 7 9800X3D / RTX 5070 Ti 16GB พร้อมจอ 27 นิ้ว IPS 180Hz", "Ryzen 7 9800X3D", "RTX 5070 Ti", 16),
+    ("คอมประกอบ i5 12400F ไม่รวมการ์ดจอ รองรับ RTX 4060", "Core i5-12400F", "", None)])
+def test_a_pc_set_is_its_cpu_and_the_card_only_when_the_title_sells_one(title, cpu, gpu, gb):
+    assert i3.scene_of(title) == "pcset"
+    f = i3.facts_from("pcset", title)
+    assert (f["cpu"], f["gpu"], f["vram_gb"]) == (cpu, gpu, gb)
+    o = i3.offer(title, "presenter")
+    assert o["ready"] and cpu in o["board_line"] and ("การ์ดจอ" in o["board_line"]) == bool(gpu) == any("การ์ดจอ" in x for x in i3.texts_of("pcset", f))
+    i3.check_facts("pcset", {k: v for k, v in f.items() if v}, [title])
+
+
+@pytest.mark.parametrize("title", [
+    "คอมประกอบ ราคาถูก สเปคตามสั่ง", "คอมประกอบ i5 12400F / i7 12700F เลือกได้", "Notebook Gaming PC i7-13620H RTX 4060", "ASUS Mini PC NUC i5-1240P desktop pc",
+    "HANDHELD GAMING PC ASUS ROG XBOX ALLY Ryzen 7 7840", "โต๊ะคอมประกอบ i5 14400", "พัดลมเคส สำหรับ คอมประกอบ i5 14400F", "CPU Cooler for Gaming PC Ryzen 5 5600", "เคส คอมประกอบ รองรับ Ryzen 5 5600"])
+def test_what_is_no_pc_set_or_names_no_single_cpu_gets_no_pc_scene(title):
+    assert i3.scene_of(title) != "pcset"
+
+
+def test_the_facts_of_a_pc_set_are_the_listings():
+    good = {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8, "colour": "white"}
+    i3.check_facts("pcset", good, [SET])
+    for bad, why in (({"cpu": "Core i7-14700"}, "i7-14700"), ({"cpu": "i5 14400F"}, "written like that"), ({"gpu": "RTX 5070"}, "RTX 5070"), ({"vram_gb": 16}, "16 GB"),
+                     ({"gpu": ""}, "vram_gb"), ({"ram_gb": 16}, "not read")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("pcset", {**good, **bad}, [SET])
+    with pytest.raises(i3.Stop, match="RTX 5060"):
+        i3.check_facts("pcset", {"cpu": "Ryzen 5 5500GT", "gpu": "RTX 5060"}, [BARE + " RTX 5060"])
+    spec = i3.scene_spec("pcset", good, {"parts": 3.0, "boot": 5.5}, 2.0, 5.6, 30)
+    assert spec["theme"] == "blue" and spec["beats"] == {"parts": 1.0, "boot": 3.5} and i3.scene_spec("pcset", {"cpu": "Ryzen 5 5500GT"}, {}, 0, 5, 30)["theme"] == "red"
+    assert i3.window("pcset", good, {"parts": 1}, [(0, 2), (2.2, 4.4), (4.8, 6)])[2] == {"parts": 2.2}                    # `boot` may be left out
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
-             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4}}
+             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4},
+             "pcset": {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -359,7 +402,7 @@ def test_every_scene_is_wired():
         assert scene == "chip" or i3.claims(scene, f)                      # without a claim any number IU types is on screen
         assert os.path.exists(os.path.join(i3.ASSETS, f"{scene}.js"))
         for need in i3.SCENES[scene]["need"]:
-            assert scene == "chip" or i3.ask_line(need, "")
+            assert scene in ("chip", "pcset") or i3.ask_line(need, "")          # these two have no scene at all without their CPU
 
 
 def test_offer_takes_the_number_iu_found_or_fix_gave(tmp_path, monkeypatch, capsys):
@@ -428,7 +471,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js", "pcset.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 
