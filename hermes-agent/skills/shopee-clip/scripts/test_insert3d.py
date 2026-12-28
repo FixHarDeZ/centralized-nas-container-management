@@ -402,7 +402,9 @@ DELI_VAC = "[แถมฟรีถุงมือล้างรถ] Deli เค
     (YOOLE, "dryer", ("watts", 1600)), (TIXX, "carpet", ("pa", 17000)), (MARKURA, "blower", ("watts", 500)), (DELI_VAC, None, None),
     ("เครื่องทำความสะอาดพรม สำหรับบ้านมีสัตว์เลี้ยง 17000Pa ซักโซฟา พรม เบาะรถ ถังน้ำคู่ ดูดคราบลึก H8", "carpet", ("pa", 17000)),
     ("เครื่องเป่าลมไร้สาย 21V แบตสำรอง 2 ก้อน", "blower", ("volt", 21)), ("เครื่องเป่าลมไร้สาย 48V เป่าคีย์บอร์ด โน้ตบุ๊ค เมนบอร์ด", "blower", ("volt", 48)),
-    ("เครื่องดูดฝุ่นในรถ ไร้สาย 17kPa 120W พร้อมหัวแปรง 3 หัว", None, ("pa", 17000)), ("[แถมหัวดูด 5 หัว] เครื่องดูดฝุ่นไร้สาย 22,000 Pa", None, ("pa", 22000))])
+    ("เครื่องดูดฝุ่นในรถ ไร้สาย 17kPa 120W พร้อมหัวแปรง 3 หัว", None, ("pa", 17000)), ("[แถมหัวดูด 5 หัว] เครื่องดูดฝุ่นไร้สาย 22,000 Pa", None, ("pa", 22000)),
+    ("ส่งฟรี เครื่องดูดฝุ่นไร้สาย 12000Pa", None, ("pa", 12000)), ("【ส่งฟรี】เครื่องเป่าลมไร้สาย 21V", "blower", ("volt", 21)), ("พร้อมส่งเครื่องดูดฝุ่นไร้สาย 12000Pa", None, ("pa", 12000)),
+    ("มีของแถม เครื่องดูดฝุ่นไร้สาย 120W", None, ("watts", 120)), ("เครื่องดูดฝุ่นในรถยนต์ 12V portable", None, None), ("Markura 21V เครื่องเป่าลมพกพา", "blower", ("volt", 21))])
 def test_an_air_machine_has_its_scene(title, body, number):
     o = i3.offer("ลองดู " + title, "hands")
     assert o["scene"] == "turbine" and o["facts"]["body"] == body and o["ready"] == bool(number)
@@ -434,6 +436,8 @@ def test_the_air_machine_shows_only_what_is_printed():
         i3.check_facts("turbine", dryer, [YOOLE])
     i3.check_facts("turbine", {**dryer, "intake": "grip"}, [YOOLE])
     assert "กำลังไฟตามสเปกร้าน 1600W" in i3.texts_of("turbine", dryer) and not any("ไอออน" in x or "มอเตอร์ 1600" in x for x in i3.texts_of("turbine", dryer))
+    with pytest.raises(i3.Stop, match="ไร้สาย"):                                                               # a battery nobody promised
+        i3.check_facts("turbine", {**good, "cordless": True}, [TIXX])
     assert i3.missing("turbine", {"body": "dryer", "volt": 21}) == ["watts"]                                  # a dryer is not sold by its volts
     assert "หลายเลข (12,000 / 20,000 Pa)" in i3.ask_line("pa", "เครื่องดูดฝุ่นไร้สาย 12000Pa / 20000Pa") and "1,600 / 1,800" in i3.ask_line("watts", "ไดร์เป่าผม 1600W/1800W")
 
@@ -451,7 +455,8 @@ def test_the_body_names_match_the_drawing():
     ("[11.20 | ลดสูงสุด 10%] HONMA × HUAWEI WATCH GT 6 Pro | อุปกรณ์สวมใส่ | Masterful Craftmanship", None, None, False),
     ("[11.25 - 11.30 | ลดสูงสุด 25%] HUAWEI WATCH FIT 5 Series | สมาร์ทวอทช์ l ไทเทเนียมและกระจกแซฟไฟร์ 2.5D***", None, None, False),
     ("[ใหม่] OPPO Watch 5 | นาฬิกาสมาร์ทวอทช์ ดีไซน์บาง เบา จอ AMOLED ใช้นาน10วัน กันน้ำ IP69 เชื่อมต่อได้ทั้ง iOS, Android", 10, None, False),
-    ("Amazfit GTR 4 สมาร์ทวอทช์ GPS แบตเตอรี่ใช้งานได้ 14 วัน กันน้ำ 5 ATM รับประกัน 365 วัน", 14, 5, True), ("Xiaomi Watch S4 แถมฟิล์ม พร้อมแท่นชาร์จ ส่งภายใน 2 วัน", None, None, False)])
+    ("Amazfit GTR 4 สมาร์ทวอทช์ GPS แบตเตอรี่ใช้งานได้ 14 วัน กันน้ำ 5 ATM รับประกัน 365 วัน", 14, 5, True), ("Xiaomi Watch S4 แถมฟิล์ม พร้อมแท่นชาร์จ ส่งภายใน 2 วัน", None, None, False),
+    ("ส่งฟรี Garmin Forerunner 965", None, None, False), ("สมาร์ทวอทช์ แบตอึด รับประกัน 30 วัน", None, None, False), ("HUAWEI WATCH D3 Smartwatch with Blood Pressure Monitoring, Gold with White Strap", None, None, False), ("สมาร์ทวอทช์ ประกัน 7 วัน แบต 14 วัน", 14, None, False)])
 def test_a_smartwatch_has_its_scene_without_a_number(title, days, atm, gps):
     o = i3.offer(title, "presenter")
     f = o["facts"]
@@ -476,7 +481,7 @@ def test_the_watch_shows_only_what_is_printed():
     for bad, why in (({"shape": None}, "facts.shape"), ({"days": 14}, "ใช้งาน 14 วัน"), ({"atm": 5}, "กันน้ำ 5 ATM"), ({"gps": True}, "GPS"), ({"bpm": 72}, "bpm"), ({"frame": "wood"}, "facts.frame")):
         with pytest.raises(i3.Stop, match=why):
             i3.check_facts("watch", {**good, **bad}, ["HUAWEI Watch D3 (Mocha) ประกัน 14 วัน"])
-    assert i3.sizes_days("แบตเตอรี่ 7 วัน") == {7} and not i3.sizes_days("ส่งภายใน 2 วัน คืนสินค้าใน 15 วัน ใช้โค้ดได้ถึงวันที่ 31")
+    assert i3.sizes_days("ประกัน 1 ปี แบตเตอรี่ 7 วัน") == {7} == i3.sizes_days("up to 7 days of battery life") and not i3.sizes_days("ประกัน 7 วัน แบตทน") and not i3.sizes_days("ส่งภายใน 2 วัน คืนสินค้าใน 15 วัน ใช้โค้ดได้ถึงวันที่ 31")
     with pytest.raises(i3.Stop, match="steps.cell is missing"):
         i3.window("watch", good, {"sense": 1}, [(0, 2), (2.2, 5)])
 
@@ -604,6 +609,20 @@ def test_make_writes_a_plan_product_build_takes(tmp_path, monkeypatch):
     assert "again" in product_build.insert_problem(ins3, out["shots"], durs, 0.04, [*tl[:-1], {"start": 10, "end": 13.0}], [])
     assert "again" in product_build.insert_problem(ins3, out["shots"], [3.0, *durs[1:]], 0.04, tl, [])
     assert "first or the last" in product_build.insert_problem(ins3, out["shots"][:2], durs[:2], 0.04, tl, [])
+
+
+@pytest.mark.parametrize("title, steps, facts, said", [
+    (TIXX, {"rotor": 2, "flow": 3}, {"body": "carpet", "colour": "gray"}, "17,000 Pa"), ("HUAWEI Watch D3 (Mocha) - A0189249", {"sense": 2, "cell": 3}, {"shape": "square", "frame": "gold"}, "แบตเตอรี่"),
+    (YOOLE, {"rotor": 2, "flow": 3}, {"intake": "grip"}, "1600W")])
+def test_make_takes_the_scenes_of_1228(tmp_path, monkeypatch, title, steps, facts, said):
+    plan = {"shots": ["a.mp4", "b.mp4"], "from_take": "t.wav", "xfade": 0.04}
+    got, _ = fake(tmp_path, monkeypatch, plan, {"after_shot": 1, "steps": steps, "facts": facts}, title=title)
+    ins3 = json.load(open(got["plan"]))["insert3d"]
+    assert said in " ".join(ins3["texts"])
+    if title == TIXX:                                                                                         # its title says the body
+        return
+    with pytest.raises(i3.Stop, match="look at ref1.jpg|on ref1.jpg"):                                        # what only the picture tells
+        fake(tmp_path, monkeypatch, plan, {"after_shot": 1, "steps": steps}, title=title)
 
 
 def test_make_splits_a_one_shot_clip_and_needs_the_voice_first(tmp_path, monkeypatch):

@@ -198,7 +198,8 @@ AIR_BEFORE = re.compile(r"สำหรับ|ใช้กับ|รองรั�
                         r"(?<![A-Za-z])(?:for|filters?|bags?|hose|brush|holder|stand|rack|battery|motor|parts?)(?![A-Za-z])", re.I)
 AIR_NUMBERS = ("pa", "watts", "volt")            # either one is enough, see missing(); the scene shows the first its body has a use for
 BODIES = ("dryer", "blower", "vacuum", "stick", "carpet")
-CORDLESS = re.compile(r"ไร้สาย|แบต|ชาร์จ|cordless|rechargeable|portable", re.I)
+CORDLESS = re.compile(r"ไร้สาย|แบต|ชาร์จ|cordless|rechargeable", re.I)
+SHIPPING = re.compile(r"(?:จัด)?ส่งฟรี|ฟรี\s*(?:ค่า)?(?:จัด)?ส่ง|พร้อม(?:จัด)?ส่ง|พร้อมใช้(?:งาน)?|(?:มี)?ของแถม|free\s*shipping|ready\s*to\s*ship", re.I)
 # a smartwatch with a screen. นาฬิกา alone is a wall clock, a plain watch or ถ่านนาฬิกา; a chest strap, a band without a screen and a ring look different; a child's watch
 # often has no light sensor, which is what the scene shows
 WATCH_RE = re.compile(r"smart\s*watch|สมา(?:ร์)?[ทต]?\s?วอ[ทต]?[ชซ]|(?<![A-Za-z])(?:huawei|honor|galaxy|samsung|apple|oppo|xiaomi|redmi|oneplus|realme|pixel|mi)\s+watch(?!es)(?![A-Za-z])|"
@@ -206,7 +207,8 @@ WATCH_RE = re.compile(r"smart\s*watch|สมา(?:ร์)?[ทต]?\s?วอ[ท
 NOT_WATCH = re.compile(r"ถ่าน|(?<![A-Za-z])(?:hrm|ring|kids?)(?![A-Za-z])|คาดหน้าอก|แหวน|นาฬิกาเด็ก|เด็ก|imoo|watch\s*phone|อะไหล่|ของเล่น|ฟิล์ม|เคส(?!\s*(?:ไทเท|เซรามิ|สแตน|อะลู|อลู))|แท่นชาร์จ|ที่ชาร์จ|สายชาร์จ|สายนาฬิกา|สายสำหรับ|"
                        r"watch(?:\s+(?!with)\S+){0,3}?\s+(?:straps?|bands?|bracelets?|cases?|chargers?|charging|films?|protectors?|docks?|stands?)(?![A-Za-z])", re.I)
 WATCH_BEFORE = re.compile(r"สำหรับ|ใช้กับ|รองรับ|สาย|ฟิล์ม|เคส|แท่น|ที่วาง|ที่ชาร์จ|ชาร์จ|กล่อง|กระจก|หูฟัง|มือถือ|เครื่องชั่ง|พาวเวอร์|(?<![A-Za-z])(?:for|straps?|bands?|cases?|chargers?|films?|stands?|docks?|iphone|phone|with|bank)(?![A-Za-z])", re.I)
-DAYS_RE = re.compile(r"(?:แบต\S{0,14}|battery|ใช้(?:งาน)?(?:ได้)?(?:นาน|ต่อเนื่อง|สูงสุด)|ชาร์จครั้งเดียว\S{0,14})[^\d|]{0,24}?(\d{1,3})\s*(?:วัน|days?)(?![A-Za-z])|(\d{1,3})[\s-]*(?:วัน|days?)\s*(?:of\s*)?(?:battery|แบต)", re.I)
+DAYS_RE = re.compile(r"(?:แบต\S{0,14}|battery|ใช้(?:งาน)?(?:ได้)?(?:นาน|ต่อเนื่อง|สูงสุด)|ชาร์จครั้งเดียว\S{0,14})[^\d|]{0,24}?(\d{1,3})\s*(?:วัน|days?)(?![A-Za-z])|(\d{1,3})[\s-]*(?:วัน|days?)(?=\s*(?:of\s*)?(?:battery|แบต))", re.I)
+OTHER_DAYS = re.compile(r"ประกัน|คืน|เปลี่ยน|ส่ง|ภายใน|warranty|return|deliver|ship", re.I)
 ATM_RE = re.compile(r"(?<![\d.])(\d{1,2})\s*atm(?![A-Za-z])", re.I)
 GPS_RE = re.compile(r"(?<![A-Za-z])gps(?![A-Za-z])|จีพีเอส", re.I)
 BROWN = re.compile(r"mocha|(?<![A-Za-z])brown|มอ[คก]ค่า|น้ำตาล", re.I)
@@ -294,7 +296,13 @@ def tool_of(title):
 
 def no_gifts(title):
     """The title without what comes with the product: «[แถมฟรีถุงมือล้างรถ] Deli เครื่องดูดฝุ่น», «พร้อมแท่นชาร์จ», "with White Strap"."""
-    return re.sub(r"\[[^\]]*แถม[^\]]*\]|(?:แถม(?:ฟรี)?|ฟรี|พร้อม|(?<![A-Za-z])(?:with|free)(?![A-Za-z]))\s*[^\s|,\]]{1,30}", " ", title or "", flags=re.I)
+    title = SHIPPING.sub(" ", title or "")      # first: «ส่งฟรี เครื่องดูดฝุ่น …» gives nothing away
+    return re.sub(r"\[[^\]]*แถม[^\]]*\]|(?:แถม(?:ฟรี)?|ฟรี|พร้อม|(?<![A-Za-z])(?:with|free)(?![A-Za-z]))\s*[^\s|,\]]{1,30}(?:\s+(?:straps?|bands?|cases?|films?|chargers?)(?![A-Za-z]))?", " ", title, flags=re.I)
+
+
+def cordless_of(text):
+    """Runs on a battery: the words say so, or the volts do. 12V and 24V are a car's socket."""
+    return bool(CORDLESS.search(text or "")) or any(v >= 14 and v != 24 for v in sizes_v(text))
 
 
 def air_of(title):
@@ -317,7 +325,7 @@ def air_number(facts):
     """-> the one number the turbine scene counts up: suction for what sucks, then watts, then the battery. A dryer has its watts only."""
     body = facts.get("body")
     use = ("watts",) if body == "dryer" else ("watts", "volt") if body == "blower" else ("pa", "watts") if body == "carpet" else AIR_NUMBERS
-    return next((k for k in use if facts.get(k)), None)
+    return next((k for k in use if facts.get(k) and (k != "volt" or facts.get("cordless"))), None)
 
 
 def fan_of(title):
@@ -472,7 +480,12 @@ def sizes_power(text):
 
 def sizes_days(text):
     """Days a watch runs: only where the words speak of the battery or of use. A warranty, a sale and a delivery are days too."""
-    return {int(a or b) for a, b in DAYS_RE.findall(text or "") if 1 <= int(a or b) <= 60}
+    out = set()
+    for m in DAYS_RE.finditer(text or ""):
+        k = 1 if m.group(1) else 2
+        if not OTHER_DAYS.search(re.split(r"[\d|]", text[:m.start(k)])[-1]) and 1 <= int(m.group(k)) <= 60:       # «แบตอึด รับประกัน 30 วัน» is a warranty
+            out.add(int(m.group(k)))
+    return out
 
 
 def sizes_atm(text):
@@ -565,7 +578,7 @@ def facts_from(scene, text):
     if scene == "turbine":
         one = {k: whole(min(n)) if len(n) == 1 else None for k, n in (("pa", sizes_pa(text)), ("watts", sizes_power(text)), ("volt", sizes_v(text)))}
         body = air_of(text) or None
-        return {"body": body, **({"intake": None} if body == "dryer" else {}), **one, "cordless": bool(CORDLESS.search(text)), "colour": colour}
+        return {"body": body, **({"intake": None} if body == "dryer" else {}), **one, "cordless": cordless_of(text), "colour": colour}
     if scene == "watch":
         days, atm = sizes_days(text), sizes_atm(text)
         return {"shape": None, "days": days.pop() if len(days) == 1 else None, "atm": atm.pop() if len(atm) == 1 else None, "gps": bool(GPS_RE.search(text)),
@@ -636,7 +649,7 @@ ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could g
 ASKS = {"gb": (sizes_gb, "ความจุ", "GB / TB", 100), "mah": (sizes_mah, "ความจุ", "mAh", 1000), "watts": (sizes_w, "กำลังไฟ", "วัตต์", 200),
         "hz": (sizes_hz, "รีเฟรชเรต", "Hz", 50), "out_w": (sizes_out, "กำลังไฟ", "วัตต์", 10),
         "vram_gb": (sizes_vram, "แรมการ์ดจอ", "GB", 1), "nm": (sizes_nm, "แรงบิดหรือโวลต์", "N.m / V", 1),
-        "inch": (sizes_fan, "ขนาดพัดลม", "นิ้ว", 6), "ddr": (sizes_ddr, "รุ่นแรม", "DDR", 3), "pa": (sizes_pa, "แรงดูดหรือกำลังไฟ", "Pa / W / V", 1000)}
+        "inch": (sizes_fan, "ขนาดพัดลม", "นิ้ว", 6), "ddr": (sizes_ddr, "รุ่นแรม", "DDR", 3), "pa": (sizes_pa, "แรงดูดหรือกำลังไฟ", "Pa / W", 1000)}
 
 
 def ask_line(lack, text):
@@ -750,6 +763,8 @@ def claims(scene, facts):
         for key, unit, find in (("pa", " Pa", sizes_pa), ("watts", "W", sizes_power), ("volt", "V", sizes_v)):
             if facts.get(key):
                 out.append((f"{facts[key]}{unit}", lambda t, k=key, g=find: facts[k] in g(t)))
+        if facts.get("cordless"):                # a battery is drawn
+            out.append(("ไร้สาย", cordless_of))
     if scene == "watch":                         # `shape`, `colour` and `frame` are read off the product picture
         for key, what, find in (("days", "ใช้งาน {} วัน", sizes_days), ("atm", "กันน้ำ {} ATM", sizes_atm)):
             if facts.get(key):
@@ -1001,7 +1016,7 @@ def texts_of(scene, facts):
     if scene == "turbine":
         name = {"dryer": "ไดร์เป่าผม", "blower": "เครื่องเป่าลม", "carpet": "เครื่องซักพรม"}.get(facts["body"], "เครื่องดูดฝุ่น")
         tags = {"dryer": ["ขดลวดความร้อน", "ลมเข้า", "ลมออก"], "carpet": ["ถังน้ำดี", "ถังน้ำเสีย"],
-                "blower": ["ลมเข้า", "ลมออก", *([f"แบตเตอรี่ {facts['volt']}V"] if facts.get("volt") and facts.get("watts") else [])]}.get(facts["body"], ["ฝุ่นตกในกล่องเก็บ", "ลมออก"])
+                "blower": ["ลมเข้า", "ลมออก", *([f"แบตเตอรี่ {facts['volt']}V"] if facts.get("volt") and facts.get("watts") and facts.get("cordless") else [])]}.get(facts["body"], ["ฝุ่นตกในกล่องเก็บ", "ลมออก"])
         return [name, "มอเตอร์หมุนใบพัด", air_text(facts), *tags]
     if scene == "watch":
         return ["สมาร์ทวอทช์", "เซนเซอร์แสง ใต้ตัวเรือน", "ไฟเซนเซอร์", "ตัวรับแสง", f"ใช้งานนานสุดตามสเปกร้าน {facts['days']} วัน" if facts.get("days") else "จ่ายไฟทุกส่วน แบตเตอรี่",

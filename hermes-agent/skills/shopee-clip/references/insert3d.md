@@ -56,7 +56,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`;
    mainboard `เสียบแรมดีดีอาร์ห้าได้สี่ช่อง` / `เชื่อมซีพียู การ์ดจอ ครบบนบอร์ดเดียว`;
    PC set `ไอไฟว์ คู่อาร์ทีเอ็กซ์` / `เปิดเครื่อง ลมผ่านทั้งเคส`, NO VGA `ข้างในใช้ไรเซนไฟว์` (never a word about a graphics card);
-   dryer `มอเตอร์ในด้ามหมุนใบพัด` / `ลมผ่านขดลวดร้อนพุ่งออกมา`; vacuum `มอเตอร์หมุนใบพัดดูดลม` / `ฝุ่นตกในกล่อง ไม่ผ่านไส้กรอง`; carpet washer `มอเตอร์หมุนสร้างแรงดูด` / `น้ำสกปรกแยกลงถังน้ำเสีย`;
+   dryer `มอเตอร์ในด้ามหมุนใบพัด` (`intake` rear: `มอเตอร์ข้างในหมุนใบพัด`) / `ลมผ่านขดลวดร้อนพุ่งออกมา`; vacuum `มอเตอร์หมุนใบพัดดูดลม` / `ฝุ่นตกในกล่อง ลมออกด้านหลัง`; carpet washer `มอเตอร์หมุนสร้างแรงดูด` / `น้ำสกปรกแยกลงถังน้ำเสีย`;
    smartwatch `ใต้ตัวเรือนมีเซนเซอร์แสง` / `แบตเตอรี่จ่ายไฟทั้งเรือน` (days printed: `ร้านระบุใช้ได้สิบวัน`). A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.
    **The two phrases must be short:** each runs about 1.5-2.5 s (≤ ~22 Thai characters). A phrase that runs 3 s+ pushes the insert past 7 s and `make` refuses it, and shortening after a Gemini take costs another take; write them short on the board. `steps` are 0-based phrase indices of the whole VO, so with a hook first, the layers step is index 1, refresh index 2.
@@ -74,7 +74,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`; fan `inch, blades, colour`; mainboard `ddr (4 | 5), slots, colour`;
    pcset `cpu ("Core i5-14400F"), gpu ("RTX 5060 Ti"), vram_gb, colour`: all but `colour` come from the title, `colour` = the case on `ref1.jpg` (`white` or left out). «NO VGA» = no card is drawn. The size of
    the memory and the drive is shown nowhere. The case is a neutral tower, not the listing's: never say «เคสรุ่นนี้» over it.
-   turbine `body, intake, pa (17kPa = 17000), watts, volt, cordless, colour`: one number is enough (a dryer: watts). **`body` is needed by `make`: look at `ref1.jpg`**, also when `offer` filled it in from
+   turbine `body, intake, pa (17kPa = 17000), watts, volt, cordless, colour`: one number is enough (a dryer: watts; volts count only with `cordless` true, 12V alone is a car's socket). No word about how well it filters. **`body` is needed by `make`: look at `ref1.jpg`**, also when `offer` filled it in from
    the title: `"dryer"` | `"blower"` | `"vacuum"` (hand-held) | `"stick"` (long tube) | `"carpet"` (box, two tanks, hose). A dryer needs **`intake`** too: `"grip"` = air holes round the foot of the
    handle (the motor is drawn in the handle), `"rear"` = the back of the barrel. The product looks like none of them, or no photo shows the holes = no insert, tell Fix. Watts are the whole
    machine's: never «มอเตอร์ 1600W». Nothing about ions, noise or motor speed over it; numbers are «ร้านระบุ».

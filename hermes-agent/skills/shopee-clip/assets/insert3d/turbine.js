@@ -1,6 +1,6 @@
 // Machines that move air with one motor and one impeller: hair dryer, cordless blower, hand vacuum, stick vacuum, carpet washer. The near half of the
 // shell lifts off, the motor lights up and turns the impeller, then the air runs its real way through that body while the number counts up.
-// spec.facts: {body, intake, pa, watts, volt, cordless, colour}. `intake` (dryer) = where the holes are on the product picture: "grip" = the foot of
+// spec.facts: {body, intake, pa, watts, volt, cordless (a battery is drawn; without it the volts may be a car's socket), colour}. `intake` (dryer) = where the holes are on the product picture: "grip" = the foot of
 // the handle, the motor sits in the handle; "rear" = the back of the barrel, the motor sits in there. Dirt stops in the cup, dirty water in its tank:
 // only air reaches the impeller. How the motor is wound, its speed and ions are not drawn or named. No brand print.
 import { rnd, cl, lerp, seg, fade, out, mesh, camera, steel, matte, glowTex } from './lib.js';
@@ -61,7 +61,7 @@ export function build(k, spec) {
   } else if (body === 'blower') {
     const bar = axis(PI / 2, 0, .5), han = axis(-.16, .5, -1.2);
     half(bar, .8, .8, 1.3, -.35); half(bar, .5, .8, .75, .675); half(bar, .46, .5, .5, 1.3, dark, lidDark); half(bar, .8, .92, .22, -1.11, dark, lidDark); ring(bar[0], .46, .035, 1.55, chrome); ring(bar[0], .9, .04, -1.22, dark); grille(bar[0], .9, -1.2);
-    half(han, .34, .36, 1.6, .05); mesh(new T.RoundedBoxGeometry(.16, .34, .2, 3, .05), dark, han[0], -.36, .45); if (f.cordless || f.volt) { const b = battery(.38, -2.15); if (f.volt && f.watts) extra = [[`แบตเตอรี่ ${f.volt}V`, V(0, .1, .4), 470, 640, b]]; } else mesh(new T.RoundedBoxGeometry(.8, .3, .7, 4, .1), shell, still, .38, -2.05);
+    half(han, .34, .36, 1.6, .05); mesh(new T.RoundedBoxGeometry(.16, .34, .2, 3, .05), dark, han[0], -.36, .45); if (f.cordless) { const b = battery(.38, -2.15); if (f.volt && f.watts) extra = [[`แบตเตอรี่ ${f.volt}V`, V(0, .1, .4), 470, 640, b]]; } else mesh(new T.RoundedBoxGeometry(.8, .3, .7, 4, .1), shell, still, .38, -2.05);
     place(.3, .5, PI / 2, 1.42); stream([[3.6, .5], [1.7, .5], [.3, .5], [-1.3, .5], [-3.8, .5]], 76, u => u < .3 ? .95 - u * .8 : u < .62 ? .62 - (u - .3) * .6 : .4 + (u - .62) * .6, [k.c2, k.hot, k.c2], 1, .6);
     inP = V(1.35, .5); outP = V(-1.6, .5); look = [[0, .1], [.25, .35], [-.05, .35]];
   } else if (!carpet) {
@@ -71,7 +71,7 @@ export function build(k, spec) {
     cyl(.66, .66, 1.3, -.75, glass('#a9c4da', .2), bar[0]).castShadow = false; for (const y of [-1.4, -.1]) ring(bar[0], .665, .035, y, shell);
     const pleat = matte('#e6e2d6', .85); cyl(.3, .3, .85, -.5, pleat, bar[0]); for (let i = 0; i < 22; i++) { const a = i * PI / 11, m = mesh(new T.BoxGeometry(.03, .82, .1), pleat, bar[0], Math.sin(a) * .33, -.5, Math.cos(a) * .33); m.rotation.y = a; }
     half(bar, .66, .66, 1.25, .55); half(bar, .5, .66, .3, 1.32); half(bar, .5, .5, .1, 1.5, dark, lidDark); grille(bar[0], .5, 1.54);
-    half(han, .3, .32, 1.5, .1); mesh(new T.RoundedBoxGeometry(.14, .3, .18, 3, .05), dark, han[0], -.31, .5); if (f.cordless || f.volt) battery(1.1, -1.8); else mesh(new T.RoundedBoxGeometry(.7, .26, .62, 4, .1), shell, still, 1.1, -1.72);
+    half(han, .3, .32, 1.5, .1); mesh(new T.RoundedBoxGeometry(.14, .3, .18, 3, .05), dark, han[0], -.31, .5); if (f.cordless) battery(1.1, -1.8); else mesh(new T.RoundedBoxGeometry(.7, .26, .62, 4, .1), shell, still, 1.1, -1.72);
     place(.62, .45, -PI / 2, 1.1);
     stream([[-3.4, .4], [-2.2, .45], [-1.3, .62], [-.6, .72], [-.1, .5], [.7, .45], [1.6, .45], [2.7, .75]], 60, u => u < .3 ? .16 : u < .5 ? .2 : u < .8 ? .4 : .35 + (u - .8), [k.c2, k.c2, k.hot], .8, .42);
     // dirt: in through the mouth, round the filter, down to the bottom of the cup. It never gets behind the filter
