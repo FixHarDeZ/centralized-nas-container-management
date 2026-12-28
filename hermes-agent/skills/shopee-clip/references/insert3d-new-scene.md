@@ -9,7 +9,7 @@ Which kind next, with its steps and number: `scenefit.py survey` (rank = how oft
 ## Order of work
 1. `git pull --ff-only`, `sync.sh --pull`. Register the order (`intake`, `photo`, `size`) and send Fix one status line first: the scene and its
    tests take a while and he sees nothing of it.
-2. **Decide the facts before drawing.** One needed number that titles print (`need`), at most two steps, each step one spoken phrase. What a
+2. **Decide the facts before drawing.** One needed number that titles print (`need`; titles rarely print any = `()`, the scene stands without one and shows it when printed: `watch`), at most two steps, each step one spoken phrase. What a
    listing does not say (chip count, brand logo, inner layout) is drawn neutral and never named.
 3. **`assets/insert3d/<scene>.js`**: start from the nearest scene (`ssd.js` board + chips, `psu.js` shell + fan). `build(kit, spec)` returns
    `render(t)`; everything is a function of `t` alone, because a killed render resumes in the middle.

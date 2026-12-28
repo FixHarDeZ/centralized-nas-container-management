@@ -1,6 +1,7 @@
 """insert3d.py: the 5-6 s 3D look inside a CPU / power supply / power bank, cut into the review clip (Fix 2026-12-24)."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -390,11 +391,102 @@ def test_the_facts_of_a_pc_set_are_the_listings():
     assert i3.window("pcset", good, {"parts": 1}, [(0, 2), (2.2, 4.4), (4.8, 6)])[2] == {"parts": 2.2}                    # `boot` may be left out
 
 
+# ---------------------------------------------------------------- air machines and smartwatches (Fix 2026-12-28 «ทำฉาก 3D watch และ turbine»)
+YOOLE = "【New】Yoole SE High-speed Hair Dryer ไดร์เป่าผม ยูเลอร์ รุ่นเอสอี ดูแลเส้นผมด้วยไอออนลบ 200 ล้าน 1600W"
+TIXX = "Tixx เครื่องทำความสะอาดผ้า 17000PA ทำความสะอาดพรมได้ ทำความสะอาดเชิงลึกเบาะผ้า/เฟอร์นิเจอร์ผ้า ถังน้ำคู่"
+MARKURA = "Markura เครื่องเป่าลม พัดลมเทอร์โบเจ็ท 500W แบตเตอรี่ลิเธียมแท้ 21V รุนแรงพัดลม แบบพกพาฝุ่น พัดลม"
+DELI_VAC = "[แถมฟรีถุงมือล้างรถ] Deli เครื่องดูดฝุ่นไร้สาย เครื่องดูดฝุ่นพกพา แรงดูด Portable vacuum cleaner"
+
+
+@pytest.mark.parametrize("title, body, number", [
+    (YOOLE, "dryer", ("watts", 1600)), (TIXX, "carpet", ("pa", 17000)), (MARKURA, "blower", ("watts", 500)), (DELI_VAC, None, None),
+    ("เครื่องทำความสะอาดพรม สำหรับบ้านมีสัตว์เลี้ยง 17000Pa ซักโซฟา พรม เบาะรถ ถังน้ำคู่ ดูดคราบลึก H8", "carpet", ("pa", 17000)),
+    ("เครื่องเป่าลมไร้สาย 21V แบตสำรอง 2 ก้อน", "blower", ("volt", 21)), ("เครื่องเป่าลมไร้สาย 48V เป่าคีย์บอร์ด โน้ตบุ๊ค เมนบอร์ด", "blower", ("volt", 48)),
+    ("เครื่องดูดฝุ่นในรถ ไร้สาย 17kPa 120W พร้อมหัวแปรง 3 หัว", None, ("pa", 17000)), ("[แถมหัวดูด 5 หัว] เครื่องดูดฝุ่นไร้สาย 22,000 Pa", None, ("pa", 22000))])
+def test_an_air_machine_has_its_scene(title, body, number):
+    o = i3.offer("ลองดู " + title, "hands")
+    assert o["scene"] == "turbine" and o["facts"]["body"] == body and o["ready"] == bool(number)
+    if number:
+        assert i3.air_number(o["facts"]) == number[0] and o["facts"][number[0]] == number[1] and "ตามสเปกร้าน" in o["board_line"]
+    else:
+        assert o["ask_line"].startswith("🧊❓") and "แรงดูด" in o["ask_line"]
+
+
+@pytest.mark.parametrize("title", [
+    "ที่นอนเป่าลม PVC ผิวกำมะหยี่ นุ่มสบาย พกพาสะดวก เตียงเป่าลมสำหรับบ้านและแคมป์ปิ้ง", "โซฟาเป่าลมเดี่ยวพร้อมแป้นเหยียบและปั๊มลมไฟฟ้าเก้าอี้พักผ่อน",
+    "แฟลชไดร์ฟ 64GB USB 3.0", "ไดร์เวอร์ไขควง 21V", "ฮาร์ดไดร์ฟพกพา", "ที่วางไดร์เป่าผม ติดผนัง", "ไส้กรองเครื่องดูดฝุ่น Dyson V8", "ถุงเก็บฝุ่น สำหรับเครื่องดูดฝุ่น", "แบตเตอรี่เครื่องดูดฝุ่น 21V",
+    "หุ่นยนต์ดูดฝุ่น 5000Pa", "เครื่องดูดฝุ่นที่นอน 12000Pa กำจัดไรฝุ่น", "ปืนเป่าลมร้อน 2000W", "เครื่องเป่าลมร้อน 1800W หดท่อ", "Deli เครื่องเป่าแอลกอฮอล์ Digital เครื่องวัดแอลกอฮอล์",
+    "พัดลมพกพา เทอร์โบ 100 ระดับ", "น้ำยาซักพรม สำหรับเครื่องซักพรม", "หวีไดร์เป่าผม 3in1 1000W", "ฮันเซ่ 35ล ยูวี ตู้ฆ่าเชื้อเครื่องเป่าบนโต๊ะอาหาร"])
+def test_what_only_sounds_like_an_air_machine(title):
+    assert i3.scene_of(title) != "turbine"
+
+
+def test_the_air_machine_shows_only_what_is_printed():
+    good = {"body": "carpet", "pa": 17000, "colour": "white"}
+    i3.check_facts("turbine", good, [TIXX])
+    i3.check_facts("turbine", good, ["เครื่องทำความสะอาดพรม 17kPa"])                                     # the box prints kPa
+    for bad, why in (({"pa": 20000}, "20000 Pa"), ({"body": None}, "facts.body"), ({"body": "robot"}, "facts.body"), ({"pa": 17}, "17kPa = 17000"), ({"rpm": 9}, "rpm"),
+                     ({"pa": None}, "facts.pa is missing"), ({"intake": "rear"}, "dryer only")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("turbine", {**good, **bad}, [TIXX])
+    dryer = {"body": "dryer", "watts": 1600}
+    with pytest.raises(i3.Stop, match="intake"):
+        i3.check_facts("turbine", dryer, [YOOLE])
+    i3.check_facts("turbine", {**dryer, "intake": "grip"}, [YOOLE])
+    assert "กำลังไฟตามสเปกร้าน 1600W" in i3.texts_of("turbine", dryer) and not any("ไอออน" in x or "มอเตอร์ 1600" in x for x in i3.texts_of("turbine", dryer))
+    assert i3.missing("turbine", {"body": "dryer", "volt": 21}) == ["watts"]                                  # a dryer is not sold by its volts
+    assert "หลายเลข (12,000 / 20,000 Pa)" in i3.ask_line("pa", "เครื่องดูดฝุ่นไร้สาย 12000Pa / 20000Pa") and "1,600 / 1,800" in i3.ask_line("watts", "ไดร์เป่าผม 1600W/1800W")
+
+
+def test_the_body_names_match_the_drawing():
+    js = open(os.path.join(i3.ASSETS, "turbine.js"), encoding="utf-8").read()
+    for body in i3.BODIES:
+        assert re.search(rf"\b{body}: '", js), body
+        name = i3.texts_of("turbine", {"body": body, "watts": 100})[0]
+        assert f"{body}: '{name}'" in js
+
+
+@pytest.mark.parametrize("title, days, atm, gps", [
+    ("GARMIN FORERUNNER 965 นาฬิกา สมาร์วอทซ์ จอ AMOLED ไตรกีฬา GPS กันน้ำ ประกันศูนย์ไทย 2 ปี", None, None, True), ("HUAWEI Watch D3 (Mocha) - A0189249", None, None, False),
+    ("[11.20 | ลดสูงสุด 10%] HONMA × HUAWEI WATCH GT 6 Pro | อุปกรณ์สวมใส่ | Masterful Craftmanship", None, None, False),
+    ("[11.25 - 11.30 | ลดสูงสุด 25%] HUAWEI WATCH FIT 5 Series | สมาร์ทวอทช์ l ไทเทเนียมและกระจกแซฟไฟร์ 2.5D***", None, None, False),
+    ("[ใหม่] OPPO Watch 5 | นาฬิกาสมาร์ทวอทช์ ดีไซน์บาง เบา จอ AMOLED ใช้นาน10วัน กันน้ำ IP69 เชื่อมต่อได้ทั้ง iOS, Android", 10, None, False),
+    ("Amazfit GTR 4 สมาร์ทวอทช์ GPS แบตเตอรี่ใช้งานได้ 14 วัน กันน้ำ 5 ATM รับประกัน 365 วัน", 14, 5, True), ("Xiaomi Watch S4 แถมฟิล์ม พร้อมแท่นชาร์จ ส่งภายใน 2 วัน", None, None, False)])
+def test_a_smartwatch_has_its_scene_without_a_number(title, days, atm, gps):
+    o = i3.offer(title, "presenter")
+    f = o["facts"]
+    assert (o["scene"], o["ready"], f["days"], f["atm"], f["gps"]) == ("watch", True, days, atm, gps)
+    assert "ไม่โชว์ค่าวัดสุขภาพ" in o["board_line"] and ("GPS" in o["board_line"]) == gps and (f"{days} วัน" in o["board_line"]) == bool(days)
+    shown = " ".join(i3.texts_of("watch", f))
+    assert not re.search(r"ชีพจร|หัวใจ|ความดัน|ออกซิเจน|bpm|spo2|ecg|แม่นยำ", shown, re.I) and ("GPS" in shown) == gps
+    i3.check_facts("watch", {**{k: v for k, v in f.items() if v}, "shape": "round"}, [title])
+
+
+@pytest.mark.parametrize("title", [
+    "Garmin HRM 200 สายคาดหน้าอกวัดชีพจรและ HRV แบบเรียลไทม์ กันน้ำ 3 ATM", "Garmin Cirqa สายรัดข้อมือ ตรวจสุขภาพ แบตสูงสุด 10วัน", "Amazfit Helio Ring แหวนอัจฉริยะ",
+    "Deli ถ่านกระดุม ถ่านลิเธียม CR2032/CR2025 ถ่านรีโมทรถยนต์ 3V ถ่านนาฬิกา", "สาย Apple Watch ซิลิโคน", "ฟิล์มกันรอย HUAWEI WATCH FIT 5", "Apple Watch Band 44mm", "HUAWEI WATCH FIT 5 Case ซิลิโคน",
+    "3-in-1 Magnetic Wireless Charger Stand for iPhone, Apple Watch SE", "imoo Watch Phone Z7 นาฬิกาเด็ก กันน้ำ", "นาฬิกาแขวนผนัง 12 นิ้ว", "นาฬิกาข้อมือ CASIO", "HONOR WATCHES"])
+def test_what_only_goes_with_a_watch(title):
+    assert i3.scene_of(title) != "watch"
+
+
+def test_the_watch_shows_only_what_is_printed():
+    good = {"shape": "square", "colour": "brown", "frame": "gold"}
+    i3.check_facts("watch", good, ["HUAWEI Watch D3 (Mocha)"])
+    for bad, why in (({"shape": None}, "facts.shape"), ({"days": 14}, "ใช้งาน 14 วัน"), ({"atm": 5}, "กันน้ำ 5 ATM"), ({"gps": True}, "GPS"), ({"bpm": 72}, "bpm"), ({"frame": "wood"}, "facts.frame")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("watch", {**good, **bad}, ["HUAWEI Watch D3 (Mocha) ประกัน 14 วัน"])
+    assert i3.sizes_days("แบตเตอรี่ 7 วัน") == {7} and not i3.sizes_days("ส่งภายใน 2 วัน คืนสินค้าใน 15 วัน ใช้โค้ดได้ถึงวันที่ 31")
+    with pytest.raises(i3.Stop, match="steps.cell is missing"):
+        i3.window("watch", good, {"sense": 1}, [(0, 2), (2.2, 5)])
+
+
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
              "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4},
-             "pcset": {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8}}
+             "pcset": {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8}, "turbine": {"body": "carpet", "pa": 17000},
+             "watch": {"shape": "round", "days": 10, "atm": 5, "gps": True}}
     assert set(facts) == set(i3.SCENES)
     for scene, f in facts.items():
         assert not i3.shape_problem(scene, f) and i3.texts_of(scene, f) and i3.board_line(scene, f, "hands") and i3.scene_steps(scene, f)
@@ -471,7 +563,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js", "pcset.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

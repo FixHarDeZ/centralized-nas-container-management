@@ -16,12 +16,12 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
     ("เลื่อยไฟฟ้าไร้สาย 21V แบต 2 ก้อน", "cutter"), ("เครื่องเจียรไร้สาย 4 นิ้ว", "cutter"),
     ("ACER Notebook Aspire Lite 15 AL15-44P-R4S1/T001 (Lunar Grey)", "notebook"),
     ("พัดลมพกพา ปรับแรงลม 3 ระดับ", "handfan"),
-    ("Markura เครื่องเป่าลม พัดลมเทอร์โบเจ็ท 500W แบตเตอรี่ลิเธียมแท้ 21V", "turbine"),
+    ("หุ่นยนต์ดูดฝุ่นถูพื้น 5000Pa", "vacuum"), ("เครื่องดูดฝุ่นที่นอน 12000Pa กำจัดไรฝุ่น", "vacuum"),
     ("อินเวอร์เตอร์พกพา 220V เครื่องแปลงไฟ AC ใช้กับพัดลม ชาร์จมือถือ", "inverter"),
     ("Deli ถ่านกระดุม ถ่านลิเธียม CR2032/CR2025 ถ่านรีโมทรถยนต์ 3V ถ่านนาฬิกา", "cell"),
     ("4G AKAM 12MPกล้องวงจรปิดโซล่าเซลล์2เลนส์3จอ เชื่อมดูผ่านมือถือ", "camera"),
     ("เครื่องตีฟองนมไฟฟ้า แบบมือถือ ไร้สาย ปรับความเร็วได้ 3 ระดับ", "heater"),
-    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", "drive"), ("HUAWEI Watch D3 (Mocha) - A0189249", "watch"),
+    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", "drive"), ("Garmin HRM 200 สายคาดหน้าอกวัดชีพจรและ HRV แบบเรียลไทม์ กันน้ำ 3 ATM", "band"), ("Garmin Cirqa สายรัดข้อมือ ตรวจสุขภาพ แบตสูงสุด 10วัน", "band"),
     ("เครื่องล้างแว่น อัลตราซาวนด์ 47KHz 3 ระดับ USB ชาร์จ แปรงแต่งหน้า", "ultrasonic")])
 def test_a_kind_without_a_scene_fits(title, kind):
     v = sf.verdict("ลองดู " + title)
@@ -52,8 +52,7 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
 
 
 @pytest.mark.parametrize("title, kind", [
-    ("Tixx เครื่องทำความสะอาดผ้า 17000PA ทำความสะอาดพรมได้ ถังน้ำคู่", "turbine"),
-    ("เครื่องทำความสะอาดพรม สำหรับบ้านมีสัตว์เลี้ยง 17000Pa ซักโซฟา พรม เบาะรถ ถังน้ำคู่ ดูดคราบลึก H8", "turbine"), ("HANDHELD GAMING PC (เครื่องเล่นเกมพกพา) ASUS ROG XBOX ALLY 2025 RC73YA", "handheld"),
+    ("HANDHELD GAMING PC (เครื่องเล่นเกมพกพา) ASUS ROG XBOX ALLY 2025 RC73YA", "handheld"),
     ("[พร้อมส่ง] Retroid Pocket Duo 8/128GB เครื่องเกมพกพา 2 หน้าจอ", "handheld"), ("ACER Predator Atlas PA08-I51-G5XU/T002 (Shale Black)", "handheld"),
     ("[Damaged Box] GameSir X3 Pro Deadpool Edition ลิขสิทธิ์แท้จาก Marvel", "pad")])
 def test_titles_the_survey_of_1226_did_not_know(title, kind):
@@ -162,7 +161,14 @@ def test_broken_advice_still_closes_the_job(tmp_path, monkeypatch):
     assert "3D" not in close(tmp_path, monkeypatch, "เลื่อยไร้สาย ME 21V")
 
 
-def test_a_watch_says_what_may_not_be_shown(tmp_path, monkeypatch):
-    watches = [job(f"w{'ab'[i]}", "12-20", f"HUAWEI WATCH {'AB'[i]}") for i in range(2)]
-    assert "⚠️ ห้ามโชว์ค่าวัดสุขภาพ" in (said := close(tmp_path, monkeypatch, "HUAWEI Watch D3 (Mocha)", others=watches))
-    assert said.endswith('"ทำฉาก 3D สมาร์ทวอทช์"')
+@pytest.mark.parametrize("title, scene", [
+    ("Tixx เครื่องทำความสะอาดผ้า 17000PA ทำความสะอาดพรมได้ ถังน้ำคู่", "turbine"), ("HUAWEI Watch D3 (Mocha) - A0189249", "watch"),
+    ("Markura เครื่องเป่าลม พัดลมเทอร์โบเจ็ท 500W แบตเตอรี่ลิเธียมแท้ 21V", "turbine")])
+def test_the_scenes_of_1228_left_the_list(title, scene):
+    assert sf.verdict("ลองดู " + title) == {"fit": "scene", "scene": scene}
+
+
+def test_a_health_band_says_what_may_not_be_shown(tmp_path, monkeypatch):
+    bands = [job(f"w{'ab'[i]}", "12-20", t) for i, t in enumerate(("Garmin Cirqa สายรัดข้อมือ", "Amazfit Helio Ring แหวนอัจฉริยะ"))]
+    assert "⚠️ ห้ามโชว์ค่าวัดสุขภาพ" in (said := close(tmp_path, monkeypatch, "Garmin HRM 200 สายคาดหน้าอก", others=bands))
+    assert said.endswith('"ทำฉาก 3D สายรัด"')
