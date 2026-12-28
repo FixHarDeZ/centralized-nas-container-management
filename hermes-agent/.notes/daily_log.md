@@ -5846,3 +5846,4 @@ as a 10 s board and passes at 8 s. Not foldables: «เคสฝาพับ», 
 **Ported IU's live edits (07:28):** 🔁 with no fault named = same spec again (`command-gotchas.md`), ✅/🔁 → `decide --text` (router), chips gone after a reload + keep the old raw of a regen (`flow-browser-env.md`).
 **First real job after the ten gates:** deli-ir-thermo (🧑 🤖 Omni 360p, 06:48-07:33): 1 regen by Fix, delivered, no gate in the way.
 **Tests:** Mac 1846 passed / 22 skipped / 0 failed (`opencv<5`), `test_hermes_skills` 8. **Unproven:** both on the next real order.
+**LIVE 2026-12-28 08:49** at `4dc6fff6`: no job open, sync tests 2047 passed / 11 skipped, no restart. Checked live: 🧊 line for a NO VGA and an RTX set; on the real moft job the buttons are Lite only and Omni is refused. Scratch deleted.
