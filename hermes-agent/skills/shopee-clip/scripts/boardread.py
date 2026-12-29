@@ -37,6 +37,33 @@ def drawn(text):
     return [q.strip() for ln in norm(text).splitlines() for q in QUOTE_RE.findall(VO_RE.sub(" ", ln))]
 
 
+PILL_FIELD_RE = re.compile(r"กราฟิก\s*[:：]\s*([^—\n]*)")
+PILL_NO_RE = re.compile(r"^\s*\d\s*[-.)]\s*")
+
+
+def pills(text):
+    """The quoted pills of the กราฟิก fields that a build can draw (English, 2 words at most), in order."""
+    out = []
+    for field in PILL_FIELD_RE.findall(norm(text)):
+        for part in re.split(r"\b(?=(?:pill|headline)\b)|(?=สติกเกอร์)", field, flags=re.I):
+            if re.match(r"pill\b", part, re.I):
+                out += [q.strip() for q in QUOTE_RE.findall(part) if q.strip().isascii() and len(q.split()) <= 2]
+    return list(dict.fromkeys(out))
+
+
+def pills_lost(text, drawn_texts):
+    """-> the board's pills that are in none of `drawn_texts`. Its number may go (`1-VYLON FLEX` = `VYLON FLEX`), the words may not. adda-butterbear-slipper
+    2026-12-28: 3-SIZE 4-7 became «Slip On» one slot later, and the size she names was nowhere; 7 of 12 clips with pills on the board had lost one."""
+    flat = lambda t: re.sub(r"[\W_]+", "", PILL_NO_RE.sub("", str(t or ""))).lower()                 # noqa: E731
+    seen = [flat(t) for t in drawn_texts]
+    return [p for p in pills(text) if flat(p) and not any(flat(p) in t for t in seen)]
+
+
+def pills_why(lost, where):
+    return (f"pill(s) of the board Fix passed that are not on the clip: {', '.join('«' + p + '»' for p in lost)}. Put them in {where} as written, at the moment they "
+            "are said (no room beside her head = the script moves it by itself). PILL_OK=1 only when Fix dropped them")
+
+
 def unread(text, mode=""):
     """-> [why] for shot lines whose voice no gate can read."""
     out = []

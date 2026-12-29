@@ -77,6 +77,7 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py wait JOB "..."                         # the turn is about to end on a question only Fix can answer: starts the
                                                     # wait clock and holds the turn gate (🎬: a turn budget too);
                                                     # the next clipjob event stops it (resume with `note JOB "resumed"`)
+  clipjob.py rename JOB "<product>"                 # the short product name was wrong (a misread model number)
   clipjob.py reopen JOB --reason "..."              # a delivered job gets a revision; the next deliver logs a REVISED row
 
 Exit codes: 0 ok · 1 refused by a rule (message printed) · 2 setup/usage error · 4 pacing (wait_s printed).
@@ -2922,7 +2923,7 @@ def need_flow(j):
         raise Refused(f"mode {j['mode']} has no Flow shots")
 
 
-INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin", "pick-recipe", "remode")
+INTAKE_CMDS = ("note", "wait", "cancel", "status", "board", "spec", "size", "photo", "twin", "pick-recipe", "remode", "rename")
 
 
 def intake_job(job, product, link="", mode=None, workdir=None):
@@ -4103,7 +4104,8 @@ def ingest(j, k, path, credits=None, tries=None):
             s["attempts"][-1]["abandoned"] = "Fix sent his own file"
         log(j, f"shot {k}: Fix sent his own file while it was {s['state']} in IU's Flow — his file is used")
     elif s["state"] not in ("pending", "packed", "regen_approved", "in_review"):
-        raise Refused(f"shot {k} is {s['state']}; cannot take a file for it")
+        raise Refused(f"shot {k} is {s['state']}; cannot take a file for it" + (f": his file is in already. He turned it down = `clipjob.py decide {j['job']} {k} regen` "
+                      "first, then this one" if own_file(s) else ""))
     if s["state"] == "in_review":
         raise Refused(f"shot {k} already has a file in review — Fix taps 🔁 first, then sends the new one")
     n = len(s["attempts"]) + 1
@@ -5460,6 +5462,47 @@ def title_in(txt, key):
     return lines[-1] if lines else ""          # above it: Hermes' description of his picture
 
 
+def model_problems(j, texts):
+    """modelno.py on (where, words) pairs: a model number of the listing's own family that the listing does not print (comset-mkt-02g2, 12-28)."""
+    import modelno
+    if os.environ.get("MODEL_OK"):
+        return []
+    title = order_title(j)
+    seen = {}
+    for where, text in texts:
+        for ours, theirs in modelno.wrong(title, text):
+            seen.setdefault((ours.strip(), theirs), []).append(where)
+    return [f"model number {ours!r} ({', '.join(dict.fromkeys(where))}): the listing Fix sent says {theirs!r}. Copy it from his message, letters on a picture are "
+            "misread (0/G, 6/G, 8/B). MODEL_OK=1 only when the other number is meant (a comparison)" for (ours, theirs), where in seen.items()]
+
+
+def model_board_check(j):
+    txt = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    if probs := model_problems(j, [("the board", txt), ("the job's product name", j.get("product"))]):
+        raise Refused("board refused:\n- " + "\n- ".join(probs) + f"\nThe job's own name: `clipjob.py rename {j['job']} \"<product>\"`")
+
+
+def rename(j, product):
+    """The short product name on the job: search words, log row, cover check and Fix's messages all read it."""
+    need_open(j)
+    product = " ".join((product or "").split())
+    if not product:
+        raise Refused("rename needs the new product name")
+    if probs := model_problems(j, [("the new name", product)]):
+        raise Refused(probs[0])
+    log(j, f"product {j['product']!r} -> {product!r}")
+    j["product"] = product
+
+
+def model_deliver_problems(j, a, report, gfx):
+    texts = [("caption", a.caption), ("post hook", a.post_hook), ("comment", a.comment), ("hashtags", a.hashtags), ("cover", cover_words(a.cover)),
+             ("search words", search_words(j, a.keyword)), ("the job's product name: `clipjob.py rename`", j.get("product"))]
+    texts += [("graphics", x) for x in _texts(gfx)]
+    texts += [("3D insert", x) for x in (report.get("insert3d") or {}).get("texts") or []]
+    texts += [(kind, r[2]) for kind in ("pills", "subs") for r in report.get(kind) or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    return model_problems(j, [(w, x) for w, x in texts if x])
+
+
 def listing_problems(j, a):
     """re-requiem-anniv-sw2 / -ps5 and the-duskbloods 2026-12-23: pre-orders for March (one a key card), and not a word of it in what Fix
     posts. A pre-order whose date is past is on sale."""
@@ -5567,7 +5610,10 @@ def decide(j, k, decision):
         s["state"] = "approved"
         s.pop("chain_stale", None)           # Fix keeps it despite the regenerated start frame
     elif decision == "regen":
-        if s["state"] not in ("in_review", "failed") and not (stale and s["state"] == "approved"):
+        # Fix's own file (📝) is in no review: `ready` passes it by itself. shio-uncle-boss 12-28 «ช็อต 1 มือเกินตอนแรก» came with the shot `submitted`,
+        # 🔁, `pack` and a second `ingest` all refused, and the way round it approved the shot he had just turned down
+        his = own_file(s) and s["state"] in ("submitted", "approved")
+        if s["state"] not in ("in_review", "failed") and not his and not (stale and s["state"] == "approved"):
             raise Refused(f"shot {k} is {s['state']}; nothing to regenerate")
         s["state"] = "regen_approved"
         s.pop("chain_stale", None)
@@ -5903,6 +5949,18 @@ def lost_pills(report, gfx):
     return [h["text"] for h in report.get("headlines") or [] if h.get("text") not in drawn]
 
 
+def pill_board_problems(j, report, gfx):
+    """The builders refuse this before the work; here for a report made by hand. A pill post found no room for (report `headlines`, gfx `no_place`) was tried:
+    Fix hears of that one in the delivery message."""
+    if j.get("mode") not in HANDS_MODES or not report or os.environ.get("PILL_OK"):
+        return []
+    seen = [r[2] for r in report.get("pills") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    seen += [h.get("text") for h in [*(gfx.get("headlines") or []), *(report.get("headlines") or []), *(gfx.get("no_place") or [])] if isinstance(h, dict)]
+    lost = boardread.pills_lost(_read(os.path.join(j.get("workdir") or "", "board.txt")), seen)
+    where = "the scene's `pills` in the post_presenter plan" if j["mode"] == "presenter" else "`pills` in the product_build plan"
+    return [boardread.pills_why(lost, where) + ", then build again"] if lost else []
+
+
 def headline_shot_problems(j, report, gfx):
     """headshot.py: big letters in the shot whose board line has them, and a dropped pill handed on to autogfx."""
     import claimrule
@@ -5960,6 +6018,10 @@ def post_line(j):
 def flow_voice_problems(j, report):
     """tixx-water-dispenser-10b + tixx-desk-fan-35w 12-26: two ✋ clips built by post_presenter.py with every scene `silent`, delivered with no voice and no subs
     («ทำไม 2 คลิปล่าสุดไม่ใส่เสียงพากให้ผม»). Every report lists the subs it burned; the gate was for 🎬 only. A revision hands in a report too."""
+    if report and j["mode"] == "presenter" and not report.get("scenes") and not os.environ.get("VOICE_OVER_OK"):
+        # adda-butterbear-slipper 12-28: product_build.py muted her own voice and a Gemini one went over her lips («เสียงกับปากเลยไม่ตรง»)
+        return ["this report is not from post_presenter.py: a 🧑 clip keeps the voice Flow gave her, the other builder lays a voice over her lips. "
+                "Build it again with post_presenter.py (references/presenter-single-scene-post.md). VOICE_OVER_OK=1 only when Fix asked for a voice-over on top of her"]
     if report.get("subs") or kit.said_no_voice([t for _, t in job_words(j, job_start(j))]):
         return []
     how = BUILD_VOICE if j["mode"] != "presenter" else ("a scene marked `silent` has none: give it its `prompt` / `script` in the post_presenter plan and run it again")
@@ -6053,6 +6115,7 @@ def kit_items(j, report, gfx, footage=False):
                                    "plan and rerun post (pills and subs must stay off the child's face too)"))
     out += [("3D insert", p) for p in insert_problems(j, report)]
     out += [("board headline", p) for p in [*headline_board_problems(j, report, gfx), *headline_shot_problems(j, report, gfx)]]
+    out += [("board pills", p) for p in pill_board_problems(j, report, gfx)]
     out += [("product sticker", p) for p in sticker_problems(j, gfx, footage)]
     out += [("own picture", p) for p in borrowed_problems(j, gfx)]
     out += [("voice + subs", p) for p in voice_problems(j, report)]
@@ -7671,6 +7734,7 @@ def cmd_deliver(j, a):
         probs += link_text_problems(report, gfx)
     probs += spec_deliver_problems(j, a, report, gfx)
     probs += listing_problems(j, a)
+    probs += model_deliver_problems(j, a, report, gfx)
     probs += claim_deliver_problems(j, a, report, gfx)
     probs += health_deliver_problems(j, a, report, gfx)
     probs += identity_problems(j, a.identity)
@@ -7978,6 +8042,7 @@ def main(argv=None):
     s.add_argument("--unique", type=float, help="unique clean seconds when windows.py counted one film twice")
     s.add_argument("--fix", help="Fix's own words asking for 🧑")
     s = sub.add_parser("note"); s.add_argument("job"); s.add_argument("text")
+    s = sub.add_parser("rename", help="the job's short product name (a misread model number)"); s.add_argument("job"); s.add_argument("product")
     s = sub.add_parser("link"); s.add_argument("job"); s.add_argument("url")      # Fix moved the clip to another listing
     s.add_argument("--product", help="the new listing's title"); s.add_argument("--not-mine", help="Fix's words: that link is not for this clip")
     s = sub.add_parser("vision-gate", help=argparse.SUPPRESS)        # the clip-vision-gate plugin's question
@@ -8099,6 +8164,8 @@ def main(argv=None):
             if os.path.exists(path_of(a.job)):
                 raise Refused(f"job {a.job} exists (pick another slug, or `status {a.job}` to resume it)")
             j = intake_job(a.job, a.product, a.link, a.mode, a.workdir)
+            if probs := model_problems(j, [("--product", a.product)]):
+                raise Refused(probs[0])
             os.makedirs(j["workdir"], exist_ok=True)
             j["started"] = iso(workdir_started(j["workdir"], now(), lookback=INTAKE_LOOKBACK_S))
             log(j, "intake")
@@ -8178,6 +8245,7 @@ def main(argv=None):
                 cast_board_check(j)
                 vo = vo_board_check(j)
                 board_numbers_check(j)
+                model_board_check(j)
                 cta_board_check(j)
                 credits_board_check(j)
                 particle_board_check(j)
@@ -8227,6 +8295,7 @@ def main(argv=None):
             cast_board_check(j)
             vo_board_check(j)
             board_numbers_check(j)
+            model_board_check(j)
             cta_board_check(j)
             credits_board_check(j)
             particle_board_check(j)
@@ -8317,6 +8386,9 @@ def main(argv=None):
                                 + ". Do it in this turn, without asking")}
             return out({**summary(j), **nxt, **({"board": j["board"]} if j.get("board") else {}),
                         "vo_rate": {k: f"{r[0]} chars / {r[1]} s = {r[2]}/s" for k, r in rates.items() if r}})
+        if a.cmd == "rename":
+            j = load(a.job); rename(j, a.product); save(j)
+            return out({"job": a.job, "product": j["product"], "next": "the same name in the board, cover_spec.json, caption and search words"})
         if a.cmd == "link":
             j = load(a.job); set_link(j, a.url, a.product, a.not_mine); save(j)
             return out({"job": a.job, "link": j["link"], "product": j["product"],

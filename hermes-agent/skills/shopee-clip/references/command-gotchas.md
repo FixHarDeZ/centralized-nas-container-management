@@ -196,6 +196,9 @@
   coin cell, sunglasses, gamepad, shoes).** Use it for the `size` words; a figure on the listing or the box wins. A shot off it is ⚠️, never a fail.
 - **A `s.shopee.co.th` short link is walled** (verify page, no listing text): one `web_extract` try, then `size --unknown` and
   say so on the board; no retry loop.
+- **Model number = the listing title's, letter for letter** (comset 12-28: «MKT-02G2» on the cover, the board and the copy text, the shop prints MKT-0262). `intake --product`, `board --check` and `deliver`
+  refuse a number that differs from the one in the title Fix sent; a picture misreads 0/G, 6/G, 8/B, so take it from the title. The job already carries the wrong one:
+  `clipjob.py rename JOB "<product>"`, then board and cover again. `MODEL_OK=1` only when another number is meant (a comparison).
 
 ## Order sequence and refusals (presenter / twin)
 - **Command order for a 🧑 job:** `intake` → `photo --use` → `pick-recipe --mode presenter` → `pick-character` (a job-less run) →

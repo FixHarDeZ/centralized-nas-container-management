@@ -144,6 +144,7 @@ only the post chain has to be rebuilt; nothing is re-timed.
 1. Raw scenes copied into one workdir as `scene1_raw.mp4`, `scene2_raw.mp4`, with the matching `prompt_s1.txt` / `prompt_s2.txt` next to them (the Audio line is the script).
 2. `plan.json`: `scenes[{video, prompt, pills}]`, `xfade: 0.25`, `seam_whoosh: true`, `model: auto`, `trim: auto`. Pill `start`/`end` are scene-LOCAL seconds, EN only, ≤2 words, never a link pill (Fix 2026-12-04).
 3. Run it with `--workdir` and `--out` both set. Read the per-scene line: `match=N/N`, `pause_err max` under ~1 s, and `CER` (unprompted ASR CER of ~0.17–0.20 on Thai is normal; judge repetition by the unprompted probe, not by CER).
+   The board's pills must all be in the plan as written, else the build is refused (`PILL_OK=1` only when Fix dropped one; adda 12-28 lost «3-SIZE 4-7»). A range («ไซส์ 4 ถึง 7») stays in one sub phrase.
 4. `out.mp4` is the candidate. Check three frames (~4.5 s, mid, last 1 s) for subs and pills, then `verify-clip.py` on that exact file.
 
 ### Chaining scene 2 (verified 2026-11-08)

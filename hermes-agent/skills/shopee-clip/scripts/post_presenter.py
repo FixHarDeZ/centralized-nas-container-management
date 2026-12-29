@@ -450,13 +450,34 @@ def auto_ok(phr, ins):
     return okp, oki, notes
 
 
+RANGE_NOUN = {"ไซส์", "ขนาด", "อายุ", "วัย", "เบอร์", "ระดับ", "ช่วง", "วันที่", "size"}
+
+
+def glue_ranges(phr):
+    """«ไซส์ 4 ถึง 7» is one thing: adda-butterbear-slipper 2026-12-29 was built with «ไซส์ 4 ถึง» in one subtitle and «7 ใส่ได้ทั้งบ้าน» in the next."""
+    out, i = [], 0
+    while i < len(phr):
+        three = phr[i:i + 3]
+        if (len(three) == 3 and all(p["status"] != "SKIPPED" for p in three) and three[1]["text"].strip() in ("ถึง", "-", "–")
+                and thainum.is_number(three[0]["text"]) and thainum.is_number(three[2]["text"])):
+            if out and out[-1]["status"] != "SKIPPED" and out[-1]["text"].strip().lower() in RANGE_NOUN:
+                three.insert(0, out.pop())
+            out.append(dict(three[0], text=" ".join(p["text"].strip() for p in three), t1=three[-1]["t1"],
+                            status=max((p["status"] for p in three), key=lambda s: RANK.get(s, 9))))
+            i = i + 3
+            continue
+        out.append(phr[i])
+        i += 1
+    return out
+
+
 def glue_numbers(phr):
     """Subtitle phrases with numbers as viewers read them: digits, and a count never split from its unit.
     cal-d-protein-1mo 2026-11-25: "…8 ปีขึ้นไป 20" / "กรัมโปรตีน" landed in two sub events. A phrase that is only
     a number joins the next phrase (t0 of the number, t1 of the unit); every text goes through display_numbers.
     Returns new dicts: the report keeps the script's own phrases."""
     out = []
-    for p in phr:
+    for p in glue_ranges(phr):
         q = dict(p, text=thainum.display_numbers(p["text"]))
         prev = out[-1] if out else None
         if (prev and prev.get("_num") and q["status"] != "SKIPPED" and prev["status"] != "SKIPPED"):
@@ -639,6 +660,17 @@ def wrong_builder(wd):
     return next((f"{j['job']} is a {j['mode']} job: {p}" for p in clipjob.voice_problems(j, {"subs": []})), None)
 
 
+def board_pills_problem(pdir, plan):
+    """The board's pills that no scene of the plan carries (boardread.pills_lost) -> what to do, "" when all are there."""
+    import boardread
+    path = next((p for d in (pdir, os.path.dirname(pdir)) if os.path.exists(p := os.path.join(d, "board.txt"))), None)
+    if not path or os.environ.get("PILL_OK"):
+        return ""
+    with open(path, encoding="utf-8") as f:
+        lost = boardread.pills_lost(f.read(), [p.get("text") for sc in plan.get("scenes") or [] for p in sc.get("pills") or []])
+    return boardread.pills_why(lost, "the scene's `pills` in the plan") if lost else ""
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("plan")
@@ -659,6 +691,8 @@ def main():
     pdir = os.path.dirname(os.path.abspath(a.plan))
     wd = os.path.abspath(a.workdir or pdir)
     if why := wrong_builder(wd):
+        sys.exit("REFUSED: " + why)
+    if why := board_pills_problem(pdir, plan):
         sys.exit("REFUSED: " + why)
     import heavylock
     heavylock.acquire("post_presenter")

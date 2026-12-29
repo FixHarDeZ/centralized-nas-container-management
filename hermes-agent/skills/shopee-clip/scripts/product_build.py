@@ -288,7 +288,7 @@ BOARD_SECS_RE = re.compile(r"\[[^\]]*?(\d{1,2})(?:\s*[–-]\s*\d{1,2})?\s*วิ
 
 def board_of(base):
     try:
-        with open(os.path.join(base, "board.txt"), encoding="utf-8") as f:
+        with open(near(base, "board.txt") or "", encoding="utf-8") as f:
             return f.read()
     except OSError:
         return ""
@@ -307,6 +307,51 @@ def unsaid(board, timeline):
             if len(t) >= 6 and sum(x in said for x in tri) < 0.1 * len(tri):
                 out.append(ph)
     return out
+
+
+def _tri(text):
+    t = re.sub(r"[^\u0e00-\u0e7f]", "", str(text or ""))
+    return {t[i:i + 3] for i in range(len(t) - 2)}
+
+
+OPENER_KEPT = 0.25        # 14 hands clips of December: the dropped opener shares 0.10 with the nearest line, a reworded one 0.42 or more
+LEAD_MAX = 1.0            # s a line may start before its shot: a voice that leads the cut a little is fine (0.2-0.9 on clips Fix passed)
+SAME_LINE = 0.4
+
+
+def opener_problem(board, timeline):
+    """imou-sd32 2026-12-28: «ถ่ายวิดีโอกล้องค้างกระตุกบ่อยไหม», the hook Fix passed, was not in the voice, which then ended at 7.3 of 10 s."""
+    first = next((p for ln in boardread.voice(board)[:1] for p in re.split(r"[\s,.!?…]+", ln) if len(_tri(p)) >= 4), None)
+    if not first or os.environ.get("OPENER_OK"):
+        return ""
+    want = _tri(first)
+    if max((len(want & (_tri(e.get("say")) | _tri(e.get("sub")))) / len(want) for e in timeline), default=1) >= OPENER_KEPT:
+        return ""
+    return (f"the board opens with «{first}» and the voice does not say it: Fix passed that hook. Put it back as the first phrase (shorter words are fine) and make the "
+            "voice again. OPENER_OK=1 only when Fix changed the opening")
+
+
+def lead_problem(board, timeline, spans, total):
+    """imou-sd32 / moo-daeddiao-1kg 2026-12-28: «แน่นพอดี» was said 2.2 s and «ส้อมจิ้มขึ้นมาดู» 2.5 s before the shot that shows it."""
+    lines = [_tri(" ".join(boardread.voice(ln))) for ln in boardread.shots(board)]
+    if len(lines) < 2 or len(lines) != len(spans) or os.environ.get("LEAD_OK"):
+        return ""
+    for i, e in enumerate(timeline):
+        mine = _tri(e.get("say")) | _tri(e.get("sub"))
+        got = [len(mine & t) / len(mine) for t in lines] if mine else []
+        k = max(range(len(got)), key=got.__getitem__) if got else 0
+        if not k or got[k] < SAME_LINE or sorted(got)[-2] > got[k] / 1.5:
+            continue
+        early = spans[k]["start"] - e["start"]
+        if early <= LEAD_MAX:
+            continue
+        wait, end = round(early - 0.1, 1), timeline[-1]["end"] + early - 0.1
+        line = " ".join(str(e.get("sub") or e.get("say")).split())
+        room = (f"add {wait} s to `gap_after` of the phrase before it" if end <= total else
+                f"add {wait} s to `gap_after` of the phrase before it and take {end - total + 0.2:.1f} s of words out after it (or put a phrase of shot {k} there instead)")
+        return (f"«{line}» starts at {e['start']:.1f} s, its shot {spans[k]['k']} only comes at {spans[k]['start']:.1f} s: it is said before anybody sees it. In the voice plan "
+                f"{room}, then the voice again with `from_take` (--from-take), 0 Gemini requests while the words stay. LEAD_OK=1 only when the picture of shot {k} shows it too")
+    return ""
 
 
 def shown_flags(durs, xf, total, board="", missing=(), skip=None):
@@ -548,16 +593,39 @@ def insert_problem(ins3, shots, durs, xf, timeline, pills):
     return ""
 
 
-def job_recipe(wd):
-    """The board recipe of the job whose workdir (or a folder in it) this is, None when unknown."""
+def job_record(wd):
+    """The job whose workdir (or a folder in it) this is, {} when unknown."""
     jobs = os.environ.get("CLIPJOB_DIR", "/opt/data/clips/jobs")
     for name in (os.path.basename(wd), os.path.basename(os.path.dirname(wd))):
         try:
             with open(os.path.join(jobs, f"{name}.json"), encoding="utf-8") as f:
-                return (json.load(f).get("board") or {}).get("recipe")
-        except (OSError, ValueError, AttributeError):
+                j = json.load(f)
+        except (OSError, ValueError):
             continue
-    return None
+        if isinstance(j, dict):
+            return j
+    return {}
+
+
+def job_recipe(wd):
+    """The board recipe of the job, None when unknown."""
+    return (job_record(wd).get("board") or {}).get("recipe")
+
+
+def builder_problem(j):
+    """adda-butterbear-slipper 2026-12-28: a 🧑 clip was built here. Her own voice was found in the bed and muted, as it should be on a ✋ shot, and a
+    Gemini voice went over her moving lips (Fix: «เสียงกับปากเลยไม่ตรง»)."""
+    if j.get("mode") != "presenter" or os.environ.get("VOICE_OVER_OK"):
+        return ""
+    return (f"job {j.get('job')} is a 🧑 clip: she speaks in Flow's own audio, and this builder mutes it and lays another voice over her lips. Build it with "
+            "post_presenter.py (references/presenter-single-scene-post.md; several scenes: presenter-post.md). VOICE_OVER_OK=1 only when Fix asked for a "
+            "voice-over on top of her")
+
+
+def near(base, name):
+    """`name` next to the plan, else one folder up: a plan in <workdir>/post found neither the board nor the listing picture (imou-sd32, moo-daeddiao-1kg
+    12-28: «subtitles not checked against the product»). -> path or None"""
+    return next((p for d in (base, os.path.dirname(base)) if os.path.exists(p := os.path.join(d, name))), None)
 
 
 def seam(plan, recipe_id):
@@ -587,9 +655,14 @@ def main():
     def P(p):
         return p if os.path.isabs(p) else os.path.join(base, p)
 
+    if why := builder_problem(job_record(wd)):
+        sys.exit(why)
     plan["xfade"], why = seam(plan, job_recipe(wd))
     if why:
         sys.exit(why)
+    lost = boardread.pills_lost(board_of(base), [p.get("text") for p in plan.get("pills", [])])
+    if lost and not os.environ.get("PILL_OK"):
+        sys.exit(boardread.pills_why(lost, f"`pills` in {a.plan}"))
     shots = [P(s) for s in plan["shots"]]
     if not shots or any(not os.path.exists(s) for s in shots):
         sys.exit(f"missing shot files: {[s for s in shots if not os.path.exists(s)]}")
@@ -673,6 +746,8 @@ def main():
     board = board_of(base)
     missing = unsaid(board, timeline) if marks is None else []
     ins_at = (plan.get("insert3d") or {}).get("index")
+    if marks is None and (why := opener_problem(board, timeline) or lead_problem(board, timeline, shot_spans(shots, durs, xf, total, ins_at), footage)):
+        sys.exit(why)
     shown = shown_flags(durs, xf, total, board, missing, ins_at) if marks is None else []      # 🎬 film cuts cost nothing, the last one is trimmed
     flags += shown or fit_flags                              # the same cut, named by shot
     if missing and not shown:
@@ -701,7 +776,7 @@ def main():
             sys.exit(why)
     real = [s for k, s in enumerate(shots) if not ins3 or k != ins3["index"]]        # the shots Flow made
 
-    ref = plan.get("product") or ("ref1.jpg" if os.path.exists(os.path.join(base, "ref1.jpg")) else None)
+    ref = plan.get("product") or near(base, "ref1.jpg")
     sub_rects = None
     if ref and not os.environ.get("NO_SUB_CLEAR"):
         with open(vo_ass, encoding="utf-8") as f:

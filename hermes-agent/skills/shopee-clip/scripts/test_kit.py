@@ -118,7 +118,8 @@ def test_a_flow_clip_without_a_voice_is_refused(tmp_path, says, mode):
     j = flow_job(tmp_path, mode)
     for k in (j, {**j, "revision": "add Thai VO + subs"}):
         assert any("no Thai voice-over" in p for p in cj.deliver_problems(k, SILENT, KIRBY, tc.TAGS))
-        assert not any("voice-over" in p for p in cj.deliver_problems(k, SPOKEN, KIRBY, tc.TAGS))
+        spoken = {**SPOKEN, "scenes": [{"video": "shot1_a1.mp4"}]} if mode == "presenter" else SPOKEN          # post_presenter.py's report
+        assert not any("voice-over" in p for p in cj.deliver_problems(k, spoken, KIRBY, tc.TAGS))
     assert ("product_build.py" in cj.voice_problems(j, SILENT)[0]) is (mode != "presenter")
     says.append((cj.now(), "ทำไม 2 คลิปล่าสุดไม่ใส่เสียงพากให้ผม"))
     assert cj.voice_problems(j, SILENT)

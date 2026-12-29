@@ -118,7 +118,10 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
 `plan.json`: `{"shots": [<assemble-check files>], "vo": "vo_plan.json", "pills": [...], "xfade": 0.25}`. rc-8 (hard cut): `"xfade": 0.04` or leave the key out, 0.25 is refused.
 - **Never for a 🧑 clip.** She speaks inside Flow, a voice laid over it no longer fits her lips (adda-butterbear 12-28, Fix: «เสียงกับปากเลยไม่ตรง»). 🧑 = `post_presenter.py`
   (`presenter-single-scene-post.md`): it keeps her voice and times subs and pills on it. `bed_speech_ok: true` with a voice cut out of the Flow file is no way round:
-  that revision lost «ไซส์ 4-7» from the subs and the third pill.
+  that revision lost «ไซส์ 4-7» from the subs and the third pill. `product_build.py` refuses a 🧑 job itself, `deliver` a 🧑 report without `scenes` (`VOICE_OVER_OK=1` only when Fix asked for a voice over her).
+- **What the build refuses** (12-29). Before the voice: a board pill that is not in `pills` as written (`PILL_OK=1` only when Fix dropped it). Once the times are known: a board opening
+  that no phrase says (`OPENER_OK=1` only when he changed the opening), a phrase that starts more than 1 s before the shot that shows it (`LEAD_OK=1` only when the picture already shows it).
+  `board.txt` and `ref1.jpg` are found one folder up as well: a plan in `post/` is read like one in the workdir.
 - **The voice of a shot starts in that shot** (`shot_spans` in report.json): «เสียบใส่กล้องแล้วแน่นพอดี» at 3.7 s and «ส้อมจิ้มขึ้นมาดู» at 3.5 s ran over shot 1, the camera slot and the fork came at 6-7 s (12-28).
 - **Post order that passed on a 10 s hands clip:** (1) ASR the take with `uv run --with faster-whisper --with numpy python
   /opt/data/skills/gameplay-clips/scripts/asr_th.py vo.mp3` (the shopee-clip copy does not exist); (2) copy the verified
