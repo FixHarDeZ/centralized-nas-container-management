@@ -6098,3 +6098,21 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
 - **Replays:** every shot prompt of the 🧑/✋/📦 specs on disk (140 builds, with and without `footwear`) byte-identical to HEAD; 365 orders read the same; 24 real 🧑 specs through `cmd_shots` as rc-9: 18 wrote the prompt with the home card and the same gate results as in their own recipe; 5 are refused in both (older specs, newer gates); 1 has a studio set.
   It caught `led wall` inside "tiLED WALL" (kai-yang's kitchen), fixed with word borders.
 - **Next:** the first order with those words = the trial. Passed by Fix → `auto: True`. Until the sync the live reader takes «ตัวละครผู้หญิง รีวิวบ้านๆ» for the บ้านๆ cast. The post part ran on made-up frames only, never on a clip.
+
+## 2026-12-30 (4) 🛠 sync (rc-9 + proposals 2-5 live), two revisions sent, A/B of a composed scene still (Fix: «DEWALIT เสร็จแล้ว ทำต่อได้เลย»)
+- **Sync 01:16** at `0b117620` with 0 open jobs, after IU's live rules of 01:00 were pulled and ported (tabs, chips, lookalike brand at `ready`, insert phrases on the board). Live read: «ตัวละครผู้หญิง รีวิวบ้านๆ» = rc-9.
+- **Revisions, both sent to Secretary and IU:** `cuktech-bf02-fan-2` (01:20:12: «แม่เหล็ก» now belongs to the extension cable in the voice, sub, cover and caption; new cover from 0.3 s where the clamp is right) and
+  `yy-balance-bike` (01:20:37: new cover + caption). The clamp in the cuktech VIDEO still changes at 2.4 s: Flow's footage was not shot again.
+- **Gate bug the cuktech revision found:** `clipjob.new_voice` judged `vo_plan.json` though the clip was read from `vo_plan2.json`; now the plan whose subs are on the clip (`9a074685`, test). Worked round by hand for this job.
+- **A/B (6 credits, balance 286 → 280; Image tab read `0 credits`):** cuktech shot 1, still made from the listing photo (Nano Banana 2.1), then Frames mode, Omni 1.2 Flash 360p 6 s, same prompt but its reference line. One take each.
+  | | normal take (photo as ingredient) | still as start frame |
+  |---|---|---|
+  | clamp | turns into another part at 2.4 s | one shape for 6 s |
+  | blades | change (wide, then thin slats) | wide, some change of detail |
+  | beat "clamp rests on the desk edge" | done | **not done**, she only holds it |
+  | brand on the bar | «CUKTECH» readable | gone, already in the still |
+  | ring colour | grey-green | flat light blue (listing: clear to blue) |
+  | `look` | minor | minor |
+  First frame = the still. Not a clean win: the clamp may have held BECAUSE it was never put on the desk (the change came with that move), and `look` cannot tell the two apart.
+  What it says: a still fixes the look of the start, not what comes after a move, and the video inherits the still's errors. **Not adopted** (`scene-plate.md`); rule "never a product image" stands.
+- Flow left as found (Ingredients, 10 s, 360p, x1), Chrome closed; the A/B clip was not sent to Fix's chats.

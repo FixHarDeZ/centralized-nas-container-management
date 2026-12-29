@@ -66,3 +66,9 @@ The gate stops once one delivered job used a plate (Fix's verdict decides the re
 - Clip-log `--notes`: `plate: used|skipped|refused (<why>)`.
 - Delivery message, one line: plate used or skipped, and what to compare (her face shot 1↔2, room/light,
   product drift). Fix's verdict decides adoption; then link this file from router step 9 and drop "TRIAL".
+
+## A still WITH the product as start frame: one trial, not adopted (2026-12-30)
+Fix's OK for one take only (cuktech-bf02-fan-2 shot 1, Frames mode, 6 credits; the still cost 0). The product kept one shape
+for all 6 s, where the normal take turned the clamp into another part at 2.4 s. But the beat "clamp rests on the desk edge"
+never happened (she only held it), and the still had already lost the brand on the bar and changed the ring's colour: the
+video cannot be better than its still. So: the rule above stands ("never a product image") until Fix says otherwise.
