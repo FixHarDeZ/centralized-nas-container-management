@@ -141,6 +141,7 @@ only the post chain has to be rebuilt; nothing is re-timed.
   first and gc before loading the second — the probe script's loop is the usual place this bites.
 
 ## Two-scene recipe (the delivered build)
+One `plan.json` holds every scene, `post_presenter` takes them in one run. `flow_upscale.py <shotK_raw.mp4>` writes over the raw file at 720×1280: the name stays the same.
 1. Raw scenes copied into one workdir as `scene1_raw.mp4`, `scene2_raw.mp4`, with the matching `prompt_s1.txt` / `prompt_s2.txt` next to them (the Audio line is the script).
 2. `plan.json`: `scenes[{video, prompt, pills}]`, `xfade: 0.25`, `seam_whoosh: true`, `model: auto`, `trim: auto`. Pill `start`/`end` are scene-LOCAL seconds, EN only, ≤2 words, never a link pill (Fix 2026-12-04).
 3. Run it with `--workdir` and `--out` both set. Read the per-scene line: `match=N/N`, `pause_err max` under ~1 s, and `CER` (unprompted ASR CER of ~0.17–0.20 on Thai is normal; judge repetition by the unprompted probe, not by CER).

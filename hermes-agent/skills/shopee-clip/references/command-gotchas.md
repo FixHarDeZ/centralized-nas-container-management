@@ -373,4 +373,5 @@
 - `decide --text` wants the exact button text (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅ ผ่าน` is refused.
 - `drop-shot` today accepts «เอาแค่ช็อต K», «ตัดช็อต K ออก» or «จบที่ shot แรก» in his words (or two refusals on record). He said it another way: ask once for that phrase.
 - `send_status.py` takes the message as its one positional argument; a flag such as `--help` is refused as a line for Fix.
+- **Lookalike brand after the render:** Flow may print the famous spelling. Read the printed brand on every tile at `ready`; another spelling than the reference = `--identity "drift:brand text <name>"`, Fix decides, never passed in silence.
 - **A lookalike brand on the reference (DEWALIT for DeWalt):** name both to Fix, ask whether to go on before the board goes out. Never write the imitated name in voice, pills, prompt or caption, never show its logo.

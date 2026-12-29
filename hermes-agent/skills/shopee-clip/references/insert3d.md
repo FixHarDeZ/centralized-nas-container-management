@@ -55,7 +55,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    always hears that a 3D insert is possible, the job never waits for it. No answer = no insert, nothing to say. He sends the number =
    `INSERT_FACTS_OK=1 insert3d.py offer JOB --fact …` (his bare «20000» is in no source `make` reads, so `make` needs it too), the 🧊 line
    in place of the question, the two voice phrases, and the board goes to him once more before any gen.
-2. **Voice budget: two phrases over the insert, about 40-45 Thai characters together** (5-6 s with the pauses), one fact each:
+2. **Voice budget: two phrases over the insert, about 40-45 Thai characters together** (5-6 s with the pauses), one fact each, written on the board's 🧊 line
+   BEFORE it goes to Fix (a phrase written after his tap is one he never saw):
    `ข้างในหกคอร์ สิบสองเธรด` / `ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก`; monitor `แสงวิ่งผ่านผลึกเหลวแบบไอพีเอส` / `ภาพลื่น ร้อยห้าสิบห้าเฮิรตซ์`;
    charger `ข้างในใช้ชิปแกน จ่ายไฟร้อยวัตต์` / `ยูเอสบีซีสี่ช่อง เอสองช่อง`;
    graphics card `แรมการ์ดจอสิบหกกิ๊ก` / `สามพัดลมช่วยระบายความร้อน`;
