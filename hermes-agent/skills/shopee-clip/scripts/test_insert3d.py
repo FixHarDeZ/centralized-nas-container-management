@@ -293,6 +293,10 @@ def test_flash_shows_only_what_the_listing_prints():
     assert f(S560) == {"gb": 1000, "ssd": True, "usb": "3.2", "plugs": "ac"}      # an SSD in the shape of a stick: the picture says so
     assert f(IMOU) == {"gb": 32, "body": "microsd", "read_mbs": 85}
     assert i3.offer(IMOU, "hands")["ready"] and "32 GB" in i3.offer(IMOU, "hands")["board_line"] and "ทางหน้าสัมผัส" in i3.offer(IMOU, "hands")["board_line"]
+    assert "USB SSD" in i3.offer(S560, "hands")["board_line"] and "ออกทาง USB 3.2" in i3.offer(S560, "hands")["board_line"]          # before anyone looked at the picture
+    card = i3.offer("เมมโมรี่การ์ด 64GB ของแท้", "hands")["board_line"]
+    assert "การ์ดความจำ" in card and "ออกทางหน้าสัมผัส" in card and "แฟลชไดรฟ์" not in card
+    assert "ออกทางขั้วต่อ" in i3.offer("SSD 480GB 2.5 นิ้ว", "hands")["board_line"]
     two = i3.offer("SanDisk Ultra microSD Card 32GB/64GB/128GB", "hands")
     assert two["missing"] == ["gb"] and "32 GB / 64 GB / 128 GB" in two["ask_line"]
     assert i3.offer("SanDisk Ultra microSD Card 32GB/64GB", "hands", says=["SanDisk microSD 64GB"])["facts"]["gb"] == 64

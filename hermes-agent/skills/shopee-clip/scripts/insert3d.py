@@ -493,16 +493,16 @@ def flash_of(title):
 
 
 def flash_name(facts):
-    return {"box": "SSD", "microsd": "microSD", "sd": "SD Card"}.get(facts.get("body")) or ("USB SSD" if facts.get("ssd") else "แฟลชไดรฟ์")
+    return {"box": "SSD", "microsd": "microSD", "sd": "SD Card"}.get(facts.get("body")) or ("USB SSD" if facts.get("ssd") else "แฟลชไดรฟ์" if facts.get("body") else "การ์ดความจำ")
 
 
 def drive_link(facts):
     """What the data runs out through, as far as the listing names it."""
     if facts.get("sata"):
         return "SATA"
-    if facts.get("body") == "stick":
+    if facts.get("body") == "stick" or facts.get("ssd") and not facts.get("body"):          # the board line is written before `body` is read off the picture
         return f"USB {facts.get('usb') or ''}".strip()
-    return "หน้าสัมผัส" if facts.get("body") in ("microsd", "sd") else "ขั้วต่อ"
+    return "ขั้วต่อ" if facts.get("internal") or facts.get("body") == "box" else "หน้าสัมผัส"
 
 
 def cpu_of(text):
@@ -814,7 +814,7 @@ def board_line(scene, facts, mode):
     elif scene == "hdd" and facts.get("internal"):
         what = f"เปิดฝา HDD ดูข้างใน → จานหมุน ข้อมูลเติมจนเต็ม {size_text(facts['gb'])} → หัวอ่านวิ่งหาข้อมูล ส่งออกทาง{'ช่อง SATA' if facts.get('sata') else 'ขั้วต่อ'}"
     elif scene == "flash":
-        what = f"เปิดฝา {flash_name(facts)} ดูข้างใน → ชิปเก็บข้อมูลติดไฟจนเต็ม {size_text(facts['gb'])} → ส่งข้อมูลออกทาง{'' if facts.get('body') in ('microsd', 'sd') else ' '}{drive_link(facts)}" \
+        what = f"เปิดฝา {flash_name(facts)} ดูข้างใน → ชิปเก็บข้อมูลติดไฟจนเต็ม {size_text(facts['gb'])} → ส่งข้อมูลออกทาง{' ' if drive_link(facts).isascii() else ''}{drive_link(facts)}" \
             + (f" สูงสุด {facts['read_mbs']} MB/s ตามสเปกร้าน" if facts.get("read_mbs") else "")
     elif scene == "hdd":
         what = f"เปิดฝา External HDD ดูข้างใน → จานหมุน ข้อมูลเติมจนเต็ม {size_text(facts['gb'])} → หัวอ่านวิ่งหาข้อมูล ส่งออกทาง USB{' ' + facts['usb'] if facts.get('usb') else ''}"
