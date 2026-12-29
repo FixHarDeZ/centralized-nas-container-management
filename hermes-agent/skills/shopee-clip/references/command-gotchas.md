@@ -349,3 +349,16 @@
   of `shots.json` after it passes.
 - **A start frame can drop a defining profile of the product** (a corrugated slat became a flat slab on shot 2 with the prompt that held the
   ridges on shot 1): name that profile again in the shot's own product block and in `shape`, and run `idcheck` on every shot.
+
+## Moved from the router (12-29, size budget)
+- Never pass `--mode` to `intake` on your own: the mode word in his order decides (คลิปมือ / มือ+สินค้า = `hands`, ตัวละคร / presenter = `presenter`). A wrong `--mode` costs a cancel + re-intake under a new slug.
+- **The gateway's picture description can name the wrong product** (a fan read as a medical device). Read the picture yourself with `vision_analyze` before naming it on any board; a true mismatch with the listing = one `clarify` with the picture's name and the listing's as buttons, before any spend.
+- A board with a 🧊 line on a ✋ clip: its first phrase must hold shot 1 (see `insert3d.md` → Order of work, step 2).
+- `new` takes no `--recipe`: the recipe is set by the board stamp (`board --hook-id … --recipe …`), and `new` errors on it.
+- **Re-sending one shot's prompt after an edit:** `shots --spec` rewrites the file, then `pack <job> --shot K` (a plain `pack` refuses already-packed shots). Flow refusals of a prompt: remove brand and character names from the spec first, and drop the attached picture that can trigger them before a second send (`flow-driver/references/pitfalls.md` → prominent people).
+- `--hook-id` = the id `perf.py pick-hook --category <cat>` prints for this clip, not a default like `home-1` (a gadget clip stamped `home-1` on the board was an off-section hook). `deliver` refuses a post hook that repeats an earlier clip's line: grep `clip-log.jsonl` for its `post_hook` and write a new one from this product's own fact.
+- A link in his message that no open job holds blocks `deliver` of the current job: `intake` the other order first, then deliver.
+- **A shot that fails with no defect named: ask for the failing mp4 or the one defect before a third prompt rewrite.** Rewording blind burned rounds without a diagnosis; the clip file shows the defect (logo, hand count, grip).
+- **Reference pictures Fix sends from another app are product checks, not just art:** vision-read the model name on them against the order link before using them for a spend (a mismatched brand shows up only after the credits are gone).
+- A `cancelled` clarify means no answer: re-ask the open question in plain text rather than looping the same buttons.
+- `intake … --order "<his order text>"` when state.db lacks his message.
