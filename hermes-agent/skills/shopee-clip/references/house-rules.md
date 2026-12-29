@@ -179,6 +179,7 @@ newest); `new` refuses others unless `CLIPJOB_CHAR_OK=1` (Fix named the person).
   subs. Crop claim text out of attached art; when label and ad disagree, follow the label and keep the number out.
 - **คำของฟิกก็ผ่านเกต label:** attribute ที่ label ขัด ("แผ่นล็อตใหม่" แต่เป็นโค้ดในกล่อง) → เปลี่ยนแค่คำนั้น
   คงเจตนา แล้วบอกใน delivery — ห้ามพูดคำที่ label ปฏิเสธ ห้ามเปลี่ยนเงียบ.
+- **A brand that imitates a known trademark (DEWALIT / DeWalt) = ask Fix before the board.** Detail: `command-gotchas.md`.
 - **Shopee listing links usually hit a login wall.** Build the brief from Fix's text and images; never take price, stock
   or spec from an unreadable listing.
 - **A product-only photo beats an ad screenshot.** Vision-check every image for price, QR,

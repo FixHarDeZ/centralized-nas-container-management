@@ -148,6 +148,12 @@ over her own voice, the clip keeps its length.
   (`gen_vo_natural.py` without `--from-take`), then `make` again. Each step's index counts from the first phrase of the whole VO
   (hook = 0), so after an added phrase, recount every `steps` value.
 - **`make` refuses with `shot 1 would keep 0.0 s before the insert`:** an `open` step in `insert.json` sits on the hook. Take `open` out, the insert opens 1 s before its first step by itself (x870e-dark-hero 12-29 lost its insert to `"open": 0`; its voice was right). Without `open`: the first step stands on too early a phrase, give it a later one.
+- **✋ / 📦: `plan_3d.json` from a `from_take` plan stops `product_build.py` with `KeyError: 'vo_mp3'`.** Copy `vo.mp3`, `subs.ass`, `subs.timeline.json` to names of their own and give plan.json `vo_mp3` + `vo_ass`.
+- **A phrase spoken over the insert can be refused as «before its shot»** (`product_build.py` does not count the insert as a picture). First give the insert the phrase that names what it draws; `LEAD_OK=1` only when the insert itself shows
+  that thing, and say so in `--notes`.
+- **`INSERT_OK=1` needs Fix's word.** He approved the 🧊 line (board or answer) and `make` refuses = move `open` / the steps, or one line to him BEFORE `deliver` (x870e-dark-hero 12-29: dropped six minutes after he answered «+ แทรก 3D», he found out from the clip).
+- 🧑 with a short line: the window can come out under 3.5 s. `"open": [0, <s>]` late in the hook opens it earlier, and a negative offset (`[3, -0.18]`) gives the last step its 0.9 s.
+- **Fix asks why a clip has no 3D: check the scene list and that job's `--notes` before building anything.** The scene may exist and the insert have been dropped; then `clipjob.py reopen`, `make`, build, `deliver`.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
 - **A pill or headline must end before the insert window opens** (`make` prints the window, e.g. 2.39-7.52 s): give the pill a time ending before its start, or it is refused at `product_build`. Set the pill in plan.json BEFORE `make`, and set `plan_3d.json`'s pill again after `make` copies it.

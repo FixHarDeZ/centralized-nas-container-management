@@ -6030,3 +6030,44 @@ Tests: 2,317 passed, 34 skipped (Mac); 2,340 passed, 11 skipped in the container
 - Looked at: stills of both bodies. The jet body was rendered in full in the container, the round one only as stills (its bigger motor checked by pixels, vision gate). No real clip with the scene yet.
 
 **Watch:** first clip with `handfan`: does IU read `form` right.
+
+## 2026-12-30 🔎 review of 12-29 09:06 → 12-30 00:17 (8 delivered: 1 ✅ 6 ⚠ 1 ❌) · live edits ported with corrections · proposals NOT built
+**Pull:** 9 live files against `53de8bec` (IU's own commits of 12-29: scene `handfan`, router back under budget). Router additions went to `command-gotchas.md`, Flow steps to the new `flow-driver/references/run-mechanics.md`, IU's `flow_agent_helpers.py` is in the repo now.
+**Corrected, not taken as written:** "a child in the start frame is the usual cause" (the shot was refused without the start frame too) · two bullets IU had already pushed from the gigabyte case ("ask for the failing mp4", "reference pictures Fix sends from another app"): there was no mp4 and no reference picture,
+Fix had sent screenshots of Flow's refused tile · `LEAD_OK=1` over an insert as the normal way.
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| rs3-destinies-r2 | 🧑📝 Omni 10 | 49 | ⚠ game title on the case unreadable (`look` named only the small line); voice «เลือกตัวละครหญิงที่ชอบเล่นได้เลย» = the presenter instruction of the order («ตัวละครผู้หญิง») turned into a selling point; board pill PRE-ORDER on neither pill nor headline |
+| cuktech-bf02-fan-2 | ✋📝 Omni 6+4 | 64 | ❌ the clamp changes from a short block to a wide grey plate inside shot 1, blades change, barrel gone; cover «ตัวหนีบแม่เหล็ก» (the title: the extension CABLE is magnetic, the clamp has a spring); voice «ใช้ทั้งวัน» and cover chip `USB-C` in neither title nor picture; no voice from 8.2 s |
+| plier-25in1 | ✋📝 Omni 6+4 | 76 | ⚠ «พับเก็บได้» and the LED are said, never shown (the listing picture has the folded one); markings garbled; no voice from 7.4 s |
+| asus-x870e-dark-hero | ✋📝 Omni 6+4 | 59 + rev 19 | ⚠ part of her face in a no-face clip (~1.5-3.5 s); CROSSHAIR garbled; first delivery without the 3D insert Fix had asked for six minutes earlier |
+| gigabyte-rx9070gre | ✋📝 Omni 6+4 | 87 | ⚠ GIGABYTE reads BCASIN / MO-SIO on the fans, in both shots; shot 2 refused by Flow three times, 32 min of blind rewrites |
+| asus-x870f-strix | 🧑🤖 Omni 6+4 | 72 | ✅ small print off; Flow left out «ในตัว ตัวนี้เลย»; the board hides half her face for a moment |
+| msi-claw-8-a2vm | 🧑🤖 Omni 10+10 | 40 | ⚠ «สีฟ้า Glacier Blue สวยมาก» over grey grips (Fix was told, passed it); first line not spoken, headline instead (Fix's choice) |
+| yy-balance-bike | 🧑🤖→📝 Omni 6 | 74 | ⚠ ends on a sulking child (the happy end was shot 2, refused by Flow); cover «ล้อใหญ่ไม่ลื่น» / «ล้อกันลื่น», the listing says «ขับลื่น มั่นคง» |
+
+cuktech-bf02-fan = cancelled in a minute (wrong `--mode`). genrate since 12-29: 10 shots, 10 gens, 4 without a count; since 11-30 Omni 360p 1.11 gens per shot.
+**Findings**
+1. Refusals read wrong. yy: the card says harmful content involving minors, IU told Fix copyright and, before that, logged "no 4s tile" twice without opening the failed tile (35 min, 3 submits, 0 credits). gigabyte: «prompt shot 2 ไม่ผ่าน» + two screenshots of the refused tile were read as a product photo, then as an MSI card.
+   The turn gate named the right path only after «Gen ไม่ผ่านแต่แรกเลย»; with the names and the artwork picture out it passed.
+2. Dropped insert: Fix answered «ใส่พากย์ไทย + ซับ + แทรก 3D» 18:12, IU typed `INSERT_OK=1` 18:18. The refusal text itself says «It failed twice = INSERT_OK=1» (`clipjob.py` 4837). Fix thought the scene did not exist.
+3. Three of the four ✋ boards said «(ไม่มีเสียงพูด)» (cuktech, plier, dark hero): Fix signed no words, was asked about a voice after the shots, and the new claims came in there. `hands-mode.md` forbids it, no gate does.
+4. Cover words and voice lines written after the board are not compared with the listing (magnetic clamp, all day, non-slip).
+5. Pill gate: a pill that is in the plan and then DROPPED, with no room as a headline either, is nowhere on the clip and nothing says so (rs3).
+6. `drop-shot`: Fix said «จบที่ shot แรกพอ» and had to type a set phrase.
+**Watch items:** new gates of 12-29 (`MODEL_OK`, `PILL_OK`, `VOICE_OVER_OK`, `OPENER_OK`, `LEAD_OK`): no override typed; `LEAD_OK` came up in IU's notes only · dropped pill → headline = proven (strix, two), broken when there is no room (rs3) · `handheld` = proven (msi) · `mainboard` twice, `gpu` once = good ·
+no case yet: `flash`, bare HDD, 🔁 on Fix's own file, `handfan` on a real clip, `chipask`.
+
+**Fix's question: is a picture per scene the best way against drift?** Half true.
+- We are not on text only: every shot has the product picture (and the character chip), shot ≥ 2 also the last frame. What is missing is a composed picture of shot 1.
+- Google documents references for keeping characters and objects the same and a visual storyboard as input; no page read says it gives the least drift, and none says a start frame can go together with ingredients (separate modes in Flow).
+- Ours goes in as an ingredient, and shots do not open on it (SSIM 0.10-0.51, log 12-09). Frames mode was never measured.
+- Of the 23 shots `look` called wrong so far, about 14 are a part / shape / count, about 9 only print or artwork (sorted by hand; clean shots are not stored, so this is no rate). A picture can help the first kind, small print hardly. In 7 of the 9 wrong shots ≥ 2 shot 1 was wrong too:
+  a wrong picture may carry on (or the product is hard in both). So the picture has to pass `look` before a credit is spent.
+- `scene-plate.md` forbids the product in a generated picture (Fix 11-24 context: the image model redraws labels). A composed still breaks that rule: his decision. Plates without a product: 3 jobs (rushbag, hoodie, scotchbrite), no verdict recorded.
+**Proposed, not built:** (1) A/B of a scene still on cuktech shot 1: still from the image tab with the real photo + `look`, then Frames mode, 6 credits per take · (2) refusal reader: «ไม่ผ่าน» with a prompt out and no mp4 = refusal; the failed tile's text goes into `submit-failed`; minors = stop at once ·
+(3) `INSERT_OK` only with Fix's own words, refusal text changed · (4) a ✋ board without voice lines is refused unless the order says silent · (5) `claimrule` on cover words and on voice lines that are not on the board, against title + listing picture ·
+(6) a dropped pill with no headline = flag at `deliver` · (7) `drop-shot` accepts plain words («จบที่ shot แรก», «shot เดียวพอ») · (8) `product_build` counts the insert as a picture.
+**For Fix (0 credits):** cuktech new cover + one voice line, yy new cover, before posting. 3D next by count: `pump`, `phone`, `earbuds`.
+**State:** docs + one template only, no gate changed. **NOT synced:** `dewalit-impact-wrench` is open (shot 1 waits for Fix: the tool came out as «DEWALT»). Before the next sync: pull again, then clean `hermes-agent/skills` in the NAS clone. Next review starts at the mark of 12-30.

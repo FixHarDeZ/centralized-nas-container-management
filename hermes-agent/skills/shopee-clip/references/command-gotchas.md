@@ -358,7 +358,18 @@
 - **Re-sending one shot's prompt after an edit:** `shots --spec` rewrites the file, then `pack <job> --shot K` (a plain `pack` refuses already-packed shots). Flow refusals of a prompt: remove brand and character names from the spec first, and drop the attached picture that can trigger them before a second send (`flow-driver/references/pitfalls.md` → prominent people).
 - `--hook-id` = the id `perf.py pick-hook --category <cat>` prints for this clip, not a default like `home-1` (a gadget clip stamped `home-1` on the board was an off-section hook). `deliver` refuses a post hook that repeats an earlier clip's line: grep `clip-log.jsonl` for its `post_hook` and write a new one from this product's own fact.
 - A link in his message that no open job holds blocks `deliver` of the current job: `intake` the other order first, then deliver.
-- **A shot that fails with no defect named: ask for the failing mp4 or the one defect before a third prompt rewrite.** Rewording blind burned rounds without a diagnosis; the clip file shows the defect (logo, hand count, grip).
-- **Reference pictures Fix sends from another app are product checks, not just art:** vision-read the model name on them against the order link before using them for a spend (a mismatched brand shows up only after the credits are gone).
+- **«prompt ไม่ผ่าน» / «ไม่ผ่าน» while Fix holds a prompt and no mp4 came back = Flow refused it, there is no clip to look at.** Do not ask what is wrong with the clip. Take brand and character names out of the spec, leave out the picture that
+  carries the artwork, `shots --spec`, `pack --shot K` (gigabyte-rx9070gre 12-29: three blind rewrites and 32 minutes before that, then it passed on the first try).
+- **A phone screenshot of the Flow grid is no product photo:** a grey tile with ⚠️ `ล้มเหลว … ได้รับเครดิตคืน` = refused, the tiles beside it are his earlier shots. Read the tile text first (gigabyte 12-29: two such screenshots were read as a reference photo and as an MSI card).
 - A `cancelled` clarify means no answer: re-ask the open question in plain text rather than looping the same buttons.
 - `intake … --order "<his order text>"` when state.db lacks his message.
+
+## Notes from live runs (12-29 evening, moved out of the router)
+- `pick-recipe <job> --mode presenter`: a job without a mode refuses without `--mode`. The board carries the recipe's `board_line` verbatim, every shot line `— กล้อง: <move>` (closed list), one `✂️ ตัดต่อ` line; the same `--recipe` goes to `--check`, the stamp and the send check.
+- `pick-character` once per job: each call advances the rotation, a second call gives another name than the one on the board.
+- 🧑 line lengths by seconds: 8 s = 76–92 chars, 6 s = 57–72, 4 s = 38–46. `short` = one more selling point, never filler.
+- `shots.json`: `size` takes words only ("3-year-old" counts as a digit: "small child"); `camera` takes the closed-list move alone, the cut trick stays on the board's ✂️ line.
+- `decide --text` wants the exact button text (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅ ผ่าน` is refused.
+- `drop-shot` today accepts only «เอาแค่ช็อต K» in his words (or two refusals on record). He said it another way: ask once for that phrase.
+- `send_status.py` takes the message as its one positional argument; a flag such as `--help` is refused as a line for Fix.
+- **A lookalike brand on the reference (DEWALIT for DeWalt):** name both to Fix, ask whether to go on before the board goes out. Never write the imitated name in voice, pills, prompt or caption, never show its logo.

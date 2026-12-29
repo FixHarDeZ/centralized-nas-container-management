@@ -160,6 +160,15 @@ one line to Fix (~28 min, "เอาเร็ว" = `… skip W/scene1_raw.mp4`)
 go on). `send_clip.py` refuses a file under 540p, Shopee does too. His sharper option: the clip again from Flow as `720p Upscaled`.
 No graphic fits (pill DROPPED, headline gives `events=0`) = send it and say so. Deliver with `send_clip.py`, one-line caption: no job row is open.
 
+## One clip in two halves: presenter, then hands
+An order that splits its seconds ("20 วิ แบ่ง presenter 10 วิ และคลิปมือ 10 วิ") makes `intake` report a mode conflict. Ask once: one clip in two halves, or two clips. One clip =
+1. `remode <job> presenter --fix "<his answer>"`: one 🧑 job, one board, `[P 10 วิ]` + `[H 10 วิ]`, both with a พากย์ she speaks in Flow (one voice; `product_build` would change it halfway).
+2. The 🧊 insert lies over the presenter half, so the hands half keeps its full demo. Say on the board which half pays for it.
+3. Shot 1's push-in seldom loses her face, so shot 2 starts on a frame that shows her. Its first action is `(0-1 วิ) start exactly on the attached last-frame image … the camera pushes in fast until the
+   frame holds only the console and her two hands`; the close-up beats follow. Attach start frame + product + character. Tell Fix her face shows for under a second.
+4. A back or side photo is a cut-out over the sentence that names it, never a turn on camera. `gfx` finds no wall in a close-up: crop the photo to its content, add it to gfx.json `image_stickers`
+   (`cut: flood`) between the sub and the band, then `graphics_layer.py --check`.
+
 ## Mode cues (router Q1, IU live edit 2026-12-10)
 Two cues that point to different modes — a footage word AND a presenter/character cue, e.g. "gameplay + graphic"
 with "ตัวละครผู้หญิง Present" — make the order ambiguous: ask Q1, never skip it. Pick the mode by what the order asks

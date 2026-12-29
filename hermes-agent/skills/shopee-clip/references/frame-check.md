@@ -240,6 +240,11 @@ question is a coordinate.
 - `ready` with `pass=false` (scale, identity, face) still went to Fix with its ✅/🔁: no second `clarify` with the same flags (his ✅ cancels it). End the turn, act on his tap.
 - The scale gate compares with the LARGEST size on the job: a range (S–XL) gets the XL figure and a smaller one fails. Give `clipjob.py size` the size the board shows.
 
+- **Listen to every 🧑 shot before `ready`: no gate and no frame sheet sees a dropped line.** Run `gameplay-clips/scripts/asr_th.py <raw>` and compare with the board's
+  พากย์: first phrase there? last word whole? Flow can leave the opening seconds silent or cut the last phrase mid-word, and `ready` still says `pass: true`. A first
+  phrase the ASR lacks: check the loudness of those seconds (a steady level far under the speech = nobody speaks; near the speech level = the ASR misheard).
+  A missing line goes into the review message, before Fix taps: after his ✅ it can only be patched in post (`presenter-single-scene-post.md` step 2).
+
 The frame checks above first. `clipjob.py idcheck
 <job> K --raw <file>` → ONE vision call on its sheet: its `ask_vision` + the frame-check questions (Flow
 text, sub band, scale, planned action). Then `clipjob.py ready <job> K --raw <file> --frame pass|flag:<what>
