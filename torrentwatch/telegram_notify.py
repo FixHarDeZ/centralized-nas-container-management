@@ -77,6 +77,15 @@ async def notify_all_free(count: int):
     )
 
 
+async def notify_scrape_failed(problems: list[str]):
+    """Say once that listings cannot be read (scheduler re-arms it after a clean run)."""
+    lines = "\n".join(f"• {p[:300]}" for p in problems)
+    await _send(
+        f"⚠️ bearbit: อ่านรายการไม่ได้\n\n{lines}\n\n"
+        f"ลองเปิดเว็บดูว่ามีข้อความใหม่ในกล่องไหม · จะไม่แจ้งซ้ำจนกว่าจะกลับมาอ่านได้\n🕒 {_now()}",
+    )
+
+
 async def notify_hr(body: str):
     """Push the Hit & Run risk digest (body built by hr.format_message)."""
     await _send(f"{body}\n\n🕒 {_now()}")

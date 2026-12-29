@@ -114,6 +114,7 @@ async def _scrape_once(box: dict):
     total_found = 0
     total_new = 0
     source_errors = 0
+    problems: list[str] = []
     free_today = 0  # pre-filter count of today's non-sticky rows that are 100% free
     rows_today = (
         0  # pre-filter count of all today's non-sticky rows (sitewide-free signal)
@@ -172,6 +173,7 @@ async def _scrape_once(box: dict):
                 print(f"[scheduler] scrape error {source_url}: {e}")
                 entries, seen_sticky_ids = [], set()
                 source_errors += 1
+                problems.append(f"{source_display}: {e}")
 
             new_keyword_matches: list[dict] = []
             for entry in entries:
@@ -266,6 +268,13 @@ async def _scrape_once(box: dict):
                 else:
                     print("[scheduler] auto-dl: /downloads not mounted, skipping")
 
+        if problems:
+            box["error"] = " | ".join(problems)
+        try:
+            await _alert_scrape_health(problems)
+        except Exception as e:
+            print(f"[scheduler] scrape health notify error: {e}")
+
         # Sitewide free event: notify once/day when every torrent today is 100% free
         try:
             await _maybe_notify_all_free(today, rows_today, free_today)
@@ -286,6 +295,18 @@ async def _scrape_once(box: dict):
         print(
             f"[scheduler] scrape done — {total_found} entries across {len(sources)} sources",
         )
+
+
+async def _alert_scrape_health(problems: list[str]):
+    """One Telegram message per outage: on the first failing run, re-armed by a clean one."""
+    if not problems:
+        if db.get_meta("scrape_failing") == "1":
+            db.set_meta("scrape_failing", "")
+        return
+    if db.get_meta("scrape_failing") == "1":
+        return
+    await telegram_notify.notify_scrape_failed(problems)
+    db.set_meta("scrape_failing", "1")
 
 
 async def _maybe_notify_all_free(today: str, rows_today: int, free_today: int):
@@ -341,7 +362,7 @@ async def _check_hr_once(force: bool = False) -> dict:
     empty = not rows and hr.is_empty_page(html)
     if not rows and not empty:
         print(f"[scheduler] H&R: myhr.php has no rows and is not recognisably empty ({len(html)} chars)")
-        return {"ok": False, "error": "อ่านหน้า myhr.php ไม่ออก (หน้าเว็บอาจเปลี่ยน)"}
+        return {"ok": False, "error": hr.UNREADABLE}
     summary = hr.summarize(rows, float(settings.get("hr_slack_hours") or 24))
     # Both phases run before the dedup early-return below: the at-risk set stays
     # identical for days, so anything behind the digest check would never fire.
@@ -415,6 +436,11 @@ async def send_hr_report(force: bool = False) -> dict:
             return {"ok": False, "error": box["error"]}
         settings = db.get_settings()
         rows = db.attach_badges(hr.parse_hr(html))
+        if not rows and not hr.is_empty_page(html):
+            # "0 รายการ" would read as all clear — say the page could not be read.
+            await telegram_notify.notify_hr(f"⚠️ รายงาน H&R: {hr.UNREADABLE}\nเช็คเองที่ {scraper.HR_URL}")
+            box["error"] = hr.UNREADABLE
+            return {"ok": False, "error": box["error"]}
         summary = hr.summarize(rows, float(settings.get("hr_slack_hours") or 24))
         await telegram_notify.notify_hr(hr.format_report(summary))
         result = {

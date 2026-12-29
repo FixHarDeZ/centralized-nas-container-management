@@ -37,13 +37,17 @@ def _num(text: str) -> float | None:
     return float(m.group(0)) if m else None
 
 
+# "t gd" is the File Guardian game table printed above the H&R one (since 2026-12-29).
+_HR_TABLE = "table.t:not(.gd)"
+
+
 def parse_hr(html: str) -> list[dict]:
     """Parse myhr.php into row dicts. Columns (verified 2026-07-26):
     0 title (+details.php?id=) · 1 finished · 2 "3.0 ชม. / 48.0 ชม." ·
     3 remaining · 4 "180.4 ชม. ที่แล้ว" · 5 status badge span.bd.<state>
     """
     soup = BeautifulSoup(html, "html.parser")
-    table = soup.find("table", class_="t")
+    table = soup.select_one(_HR_TABLE)
     if not table:
         return []
 
@@ -120,16 +124,21 @@ def is_empty_page(html: str) -> bool:
     changed layout, and the two must not be confused: one means every file cleared,
     the other means nothing. So the page has to prove itself — heading above the
     table and section below it both present — and hold no torrent link at all, which
-    is what a table we merely failed to parse would still have.
+    is what a table we merely failed to parse would still have. File Guardian links do not count:
+    that table lists files the user helps seed, whether or not they owe anything.
 
     Matched on extracted text: the site sends its Thai as numeric entities. Its
     "ไม่มี H&R ค้าง" banner is no use here, it shows while files are still listed.
     """
     soup = BeautifulSoup(html or "", "html.parser")
-    if any(_TORRENT_LINK.search(a["href"]) for a in soup.find_all("a", href=True)):
+    links = (a for a in soup.find_all("a", href=True) if not a.find_parent("table", class_="gd"))
+    if any(_TORRENT_LINK.search(a["href"]) for a in links):
         return False
     text = soup.get_text(" ")
     return bool(_PAGE_HEAD.search(text) and _PAGE_TAIL.search(text)) and not parse_hr(html)
+
+
+UNREADABLE = "อ่านหน้า myhr.php ไม่ออก (หน้าเว็บอาจเปลี่ยน)"
 
 
 def summarize(rows: list[dict], slack_threshold_h: float = 24.0) -> dict:
@@ -419,6 +428,16 @@ if __name__ == "__main__":
     assert not is_empty_page(_page(_html.replace('class="t"', 'class="new"')))  # layout changed
     assert not is_empty_page(_page("", tail=""))  # body cut off
     assert not is_empty_page("<html>502 Bad Gateway</html>") and not is_empty_page("")
+    # 2026-12-29: a File Guardian table (class "t gd") now sits above the real one and
+    # links torrents that carry no H&R debt. It must be neither parsed nor counted.
+    _gd = (
+        '<table class="t gd"><tr><th>ไฟล์</th></tr><tr><td><a href="details.php?id=9">g</a></td>'
+        "<td>388</td><td>6</td><td>7 / 24 ชม.</td><td>อีก 17 ชม.</td></tr></table>"
+    )
+    assert [r["site_id"] for r in parse_hr(_page(_gd + _html))] == [r["site_id"] for r in _parsed]
+    assert is_empty_page(_page(_gd))
+    assert not is_empty_page(_page(_gd + _html))
+    assert not is_empty_page(_page(_gd + _html.replace('class="t"', 'class="new"')))
     assert "H&R" in format_message(_s)
     # badges are injected by db.attach_badges; the risky lines must carry them
     # through without disturbing the rest of the block

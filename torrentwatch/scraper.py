@@ -500,6 +500,10 @@ def _page_url(base_url: str, page: int) -> str:
     return urlunparse(p._replace(query=urlencode(params)))
 
 
+class ListingUnreadable(RuntimeError):
+    """The first listing page came back without a single torrent row."""
+
+
 async def scrape_source(
     url: str,
     seed_min: int,
@@ -516,6 +520,9 @@ async def scrape_source(
     (before any seed/threshold filter) so the caller can sync sticky state in the DB.
     today_total/today_free are pre-filter counts of today's non-sticky rows so the
     caller can detect a sitewide freeleech event (today_free == today_total > 0).
+    Raises ListingUnreadable when page 0 has no rows at all: a real listing always
+    has some, so that is a block page, not a quiet day (2026-12-29 lost a whole day
+    of listings to runs that reported success with 0 found).
     """
     today = datetime.now(_TZ).strftime("%Y-%m-%d")
     all_items = []
@@ -527,6 +534,13 @@ async def scrape_source(
     for page in range(max_pages):
         page_url = _page_url(url, page)
         html = await _fetch(page_url)
+        if page == 0:
+            if not html:
+                raise ListingUnreadable("โหลดหน้ารายการไม่สำเร็จ")
+            if not BeautifulSoup(html, "html.parser").select_one(ROW_SELECTOR):
+                raise ListingUnreadable(
+                    "หน้ารายการไม่มีไฟล์เลยสักแถว (เว็บอาจกั้นด้วยข้อความที่ยังไม่อ่าน หรือเปลี่ยนหน้าเว็บ)",
+                )
         if not html:
             print(f"[scraper] page {page}: fetch failed, stopping")
             break
@@ -902,6 +916,27 @@ if __name__ == "__main__":
         finally:
             globals()["_login"] = original
             await close()
+
+        # A page with no rows at all must fail loudly; one whose rows are merely old
+        # or filtered out is an ordinary empty result.
+        original_fetch = globals()["_fetch"]
+        page = ""
+
+        async def fake_fetch(url):
+            return page
+
+        globals()["_fetch"] = fake_fetch
+        try:
+            for page in ("", "<html>You have unread mail</html>"):
+                try:
+                    await scrape_source("https://x/view.php", 1, 1, [])
+                    raise AssertionError("unreadable listing must raise")
+                except ListingUnreadable:
+                    pass
+            page = '<table><tr data-category-id="1"><td>x</td></tr></table>'
+            assert await scrape_source("https://x/view.php", 1, 1, []) == ([], set(), 0, 0)
+        finally:
+            globals()["_fetch"] = original_fetch
         print("scraper self-check OK")
 
     _asyncio.run(_selfcheck())

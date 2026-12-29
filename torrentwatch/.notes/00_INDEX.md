@@ -1,6 +1,6 @@
 # TorrentWatch — Project Index (Memory Blueprint)
 
-> อัปเดตล่าสุด: 2026-12-25 (H&R แจ้งพ้นช้า 7 วัน: แยกหน้า myhr ว่างจริงออกจากหน้าพัง + แจ้งไฟล์ที่เว็บยกเว้น; เพดาน `HR_CAP` 22; deployed + pushed `a7e8f3c8`; ค้าง: ยืนยัน `is_empty_page` กับหน้าว่างจริงของเว็บ) — ก่อนหน้า 2026-11-22 (H&R ❌ ข้ามแล้วเปลี่ยนใจได้: ↩️ fix / 🗑 ดูไฟล์ก่อนลบ แม้ไม่มี task ใน DS; auto-fix ถามซ้ำเฉพาะ `_REASK`; deployed, `4cbecde`+`b66c5ec`) — ก่อนหน้า 2026-10-28 (UI polish + แท็บประวัติเปิดวันล่าสุดก่อนวันนี้เอง + h1 รอบทำงาน "ประวัติการทำงาน"; deployed, `a41137d`) — ก่อนหน้า 2026-10-10 (แท็บประวัติ: ปุ่มกรอง KW)
+> อัปเดตล่าสุด: 2026-12-30 (bearbit reset passkey → ย้าย key ใน DS tasks ผ่าน `BT.Tracker` API; `hr.py` เลือก `table.t:not(.gd)` เพราะหน้า myhr มีตาราง "ผู้พิทักษ์ไฟล์" แทรก; หน้ารายการไม่มีแถวเลย = `ListingUnreadable` → run error + Telegram ครั้งเดียวต่อเหตุ; deployed) — ก่อนหน้า 2026-12-25 (H&R แจ้งพ้นช้า 7 วัน: แยกหน้า myhr ว่างจริงออกจากหน้าพัง + แจ้งไฟล์ที่เว็บยกเว้น; เพดาน `HR_CAP` 22; deployed + pushed `a7e8f3c8`; ค้าง: ยืนยัน `is_empty_page` กับหน้าว่างจริงของเว็บ) — ก่อนหน้า 2026-11-22 (H&R ❌ ข้ามแล้วเปลี่ยนใจได้: ↩️ fix / 🗑 ดูไฟล์ก่อนลบ แม้ไม่มี task ใน DS; auto-fix ถามซ้ำเฉพาะ `_REASK`; deployed, `4cbecde`+`b66c5ec`) — ก่อนหน้า 2026-10-28 (UI polish + แท็บประวัติเปิดวันล่าสุดก่อนวันนี้เอง + h1 รอบทำงาน "ประวัติการทำงาน"; deployed, `a41137d`) — ก่อนหน้า 2026-10-10 (แท็บประวัติ: ปุ่มกรอง KW)
 > ใช้ไฟล์นี้เป็น cold-start memory ก่อนเริ่มงานทุกครั้ง
 
 > **2026-06-24 — Notifier:** `line_notify._push` / `telegram_notify._send` สลับ body เป็น
@@ -20,6 +20,10 @@ TorrentWatch เป็น FastAPI app สำหรับ monitor torrent ให�
 > `.tw-stats-grid` จัดคอลัมน์ตามจำนวนการ์ดด้วย `:has()` (3/4=2×2/5=3+2) เพิ่มการ์ดแล้วเช็คว่ามีกฎรองรับ.
 > label ยาวที่ prefix ซ้ำกัน (หมวดหมู่) ใช้ `.tw-stats-bars--stacked`.
 > แท็บประวัติ: `state.historyDate` `null` = auto-pick วันใหม่สุดก่อนวันนี้, `""` = ทุกวัน (global search) ที่ user เลือกเอง — อย่ารวมสองค่านี้. Verify หน้าตา: mock server + fixture จาก container + iframe 390/360 (ดู daily_log 2026-10-28).
+
+> **2026-12-30 — passkey โดน reset ทำยังไง:** repo ไม่เก็บ passkey (ฝังใน .torrent, แอปโหลดสดทุกครั้ง) ที่ต้องแก้คือ task เดิมใน Download Station.
+> ใช้ `SYNO.DownloadStation2.Task.BT.Tracker` v2 (`entry.cgi`, param JSON-encode: `task_id`, `tracker`=list) `list` → `add` URL เดิมที่สลับ key ใหม่ (เอาจาก .torrent ที่โหลดสด) → `dsm.nudge_task` (ไม่ nudge = ไม่ announce) → ขึ้น `Success` แล้วค่อย `delete` URL เก่า.
+> ช่วง pause `list` ตอบ 1913 ชั่วคราว ให้ retry. ห้ามลบ/เพิ่ม task ใหม่ และห้ามพิมพ์ key ลง log/notes.
 
 ## Tech Stack
 
@@ -140,6 +144,7 @@ Default settings:
 **Internal meta keys** (settings table, ไม่ผ่าน UI, อ่าน/เขียนด้วย `get_meta`/`set_meta`):
 - `tg_last_update_id` — offset ล่าสุดของ getUpdates long-poll (hr_fix.poll_loop)
 - `hr_last_digest` — sha1 (16 ตัว) ของ set ที่ actionable (risky+hit) รอบล่าสุด — เท่ากันแปลว่าไม่มีอะไรเปลี่ยน ข้าม push. เคลียร์เป็น "" เมื่อไม่มีรายการเสี่ยงเลย
+- `scrape_failing` — "1" = แจ้ง Telegram แล้วว่าอ่านรายการไม่ได้ ไม่แจ้งซ้ำ; รอบที่อ่านได้ครบทุก source ล้างเป็น ""
 - `free_all_notified_date` — วันที่ push "ทุก torrent ฟรี 100%" ไปแล้ว (กัน notify ซ้ำต่อวัน). Sitewide-free notify ทำงานเสมอ (ไม่มี toggle): scheduler นับ pre-filter `today_total`/`today_free` ต่อรอบ scrape → ยิงเมื่อ `today_free == today_total > 0`
 
 ### `runs`
