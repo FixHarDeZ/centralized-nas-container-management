@@ -264,3 +264,9 @@ data. Also update the Kuma webhook URL to include `?secret=…` if it doesn't.
 - เพิ่ม: pause ค้างถ้าพลาด UP ตอน ops-bot restart → ตอน paused probe ทุก tick เจอ node ตอบ = resume (`2b28186`, 103 passed). Redeploy จาก worktree สะอาด. Smoke test ใน container: POST Mesh Node DOWN → state `down_since` ถูกตั้ง, UP → เคลียร์, ไม่มี incident ใหม่/ไม่มี Telegram. ไม่มี IP จริงใน diff
 - Kuma: stop → backup `kuma.db.bak-20261005-meshheal` → INSERT `monitor_notification (3,3)` ผ่าน `docker run --rm louislam/uptime-kuma:2` (host sqlite ต้อง root) → integrity ok → start (ดับ 16:11:22–16:11:33). Kuma healthy, Mesh Node UP. Push `e63d88e..0d8a84b` แล้ว. ค้าง: รอ outage จริงยืนยัน, user เปลี่ยนสาย backhaul
 - ปิดงาน 05/10: deploy + Kuma link + push ครบ (HEAD `97c6110` + notes commit นี้). เทสต์ 103 passed. Gap ที่เจอ (ไม่ได้แก้): uvicorn access log พิมพ์ `?secret=` ของ Kuma webhook เต็มๆ ใน `docker logs`. ค้าง: outage จริงยืนยัน path restart, user เปลี่ยนสาย backhaul eth2
+
+## 2026-12-29 — เวลาไทยใน dashboard + ปุ่ม manual heal
+- เวลา: พบว่า DB จริงเก็บ UTC ทุกตาราง → แปลงตอนแสดงผล (filter `bangkok`), schema ใหม่ใช้ `CURRENT_TIMESTAMP` ให้ตรงของจริง, แก้สถิติ 24 ชม. ที่เทียบผิด timezone. ไม่ migrate ข้อมูล
+- Manual heal: panel + ปุ่ม 2 จังหวะบน overview, รายละเอียดใน 00_INDEX. action ที่ `success` เป็น NULL แสดง "รอผล" (เดิม "ไม่สำเร็จ")
+- ตรวจ: 110 passed (+7), กดจริงใน browser กับ router ปลอม, ภาพ desktop + จอแคบ. จาก container จริง connect+auth ไป router ผ่าน 3/3 (ไม่ได้ exec) — ไม่ได้สั่ง restart จริง, node ยังล่มตอนเช็ค ~15:30
+- ค้าง: commit + deploy, ตัดสินใจเรื่อง connect failed นับเข้า cap

@@ -105,3 +105,55 @@ async def test_latest_report_and_query_bounds():
         assert 'new-result' in page.text
         for path in ('/dashboard?page=0', '/dashboard?severity=unknown'):
             assert (await client.get(path)).status_code == 422
+
+
+@pytest.mark.asyncio
+async def test_times_show_in_bangkok_and_recent_counts_a_full_day():
+    db = await get_db()
+    await db.execute("INSERT INTO incidents (id, service_name, status, created_at) VALUES (1, 'fixed', 'down', '2026-12-29 18:13:53')")
+    await db.execute("INSERT INTO diagnostics (incident_id, step_name, created_at) VALUES (1, 'step', '2026-12-29 18:14:00')")
+    await db.execute("INSERT INTO actions (incident_id, action_type, executed_at) VALUES (1, 'router_restart', '2026-12-29 18:15:00')")
+    await db.execute("INSERT INTO incidents (service_name, status, created_at) VALUES ('a', 'down', datetime('now', '-23 hours'))")
+    await db.execute("INSERT INTO incidents (service_name, status, created_at) VALUES ('b', 'down', datetime('now', '-25 hours'))")
+    await db.commit()
+    from app.dashboard import bangkok
+    assert bangkok(0) == '1970-01-01 07:00:00'
+    assert bangkok(None) == '—'
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        await db.execute("UPDATE incidents SET created_at = '2020-01-01 18:13:53' WHERE id = 1")
+        await db.commit()
+        assert '<strong>1</strong><small>เหตุการณ์ที่เข้ามาล่าสุด' in (await client.get('/dashboard')).text
+        await db.execute("UPDATE incidents SET created_at = '2026-12-29 18:13:53' WHERE id = 1")
+        await db.commit()
+        page = await client.get('/dashboard?q=fixed')
+        assert '2026-12-30 01:13:53' in page.text
+        detail = (await client.get('/dashboard/incident/1')).text
+        for shown in ('2026-12-30 01:13:53', '2026-12-30 01:14:00', '2026-12-30 01:15:00', 'รอผล'):
+            assert shown in detail
+
+
+@pytest.mark.asyncio
+async def test_mesh_panel_and_heal_endpoint(tmp_path, monkeypatch):
+    from unittest.mock import AsyncMock, patch
+    from app import mesh_heal
+    async with AsyncClient(transport=ASGITransport(app=app), base_url='http://test') as client:
+        url = '/dashboard/api/mesh/heal'
+        assert 'mesh-panel' not in (await client.get('/dashboard')).text
+        assert (await client.post(url, json={}, headers=HEADERS)).status_code == 404
+        import app.config as config
+        monkeypatch.setenv('MESH_NODE_HOST', '10.0.0.172')
+        monkeypatch.setenv('ROUTER_SSH_HOST', '10.0.0.1')
+        monkeypatch.setenv('MESH_STATE_FILE', str(tmp_path / 'mesh.json'))
+        monkeypatch.setattr(config, '_config', None)
+        monkeypatch.setattr(mesh_heal, '_state_cache', None)
+        monkeypatch.setattr(mesh_heal, '_manual', None)
+        assert 'id="mesh-heal"' in (await client.get('/dashboard')).text
+        assert (await client.get('/dashboard/api/mesh')).json()['state'] == 'ok'
+        with patch('app.mesh_heal.manual_heal', AsyncMock(return_value='started')) as heal:
+            assert (await client.post(url, json={})).status_code == 403
+            assert (await client.post(url, json={}, headers={**HEADERS, 'Origin': 'https://evil.test'})).status_code == 403
+            heal.assert_not_called()
+            assert (await client.post(url, json={}, headers=HEADERS)).status_code == 202
+            for refusal in ('busy', 'up'):
+                heal.return_value = refusal
+                assert (await client.post(url, json={}, headers=HEADERS)).status_code == 409

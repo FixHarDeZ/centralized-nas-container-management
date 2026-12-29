@@ -14,7 +14,11 @@ State lives in a JSON file on the data volume, not only in memory: Kuma only
 notifies on change, so a DOWN lost to an ops-bot restart would never fire.
 A stale down_since (UP missed while restarting) is caught by the probe right
 before acting — ARP/bridge state is not a liveness check, both looked healthy
-while the node was broken."""
+while the node was broken.
+
+manual_heal() is the dashboard button: a person decided, so it ignores the
+pause, the daily cap, the cooldown and the threshold, and does not use up the
+cap. A manual run that fails while paused goes straight back to paused."""
 from __future__ import annotations
 
 import asyncio
@@ -39,6 +43,10 @@ _state_cache: Optional[dict] = None
 _group_skipped = False  # group DOWN skipped, so its UP is skipped too
 _task: Optional[asyncio.Task] = None
 _sends: set[asyncio.Task] = set()
+_manual: Optional[asyncio.Task] = None
+_fixing = False  # a command is being sent right now
+# tick, Kuma's UP and the button all change the same state across awaits
+_lock = asyncio.Lock()
 
 
 def enabled() -> bool:
@@ -170,18 +178,24 @@ def on_down(now: Optional[float] = None) -> None:
 
 
 async def _healed(state: dict, now: float, how: str) -> None:
-    since = state["last_fix_at"] or now
     if state["action_id"] is not None:
         await _db_exec("UPDATE actions SET success = 1 WHERE id = ?", (state["action_id"],))
     if state["incident_id"] is not None:
         await _db_exec("UPDATE incidents SET status = 'healed' WHERE id = ?", (state["incident_id"],))
-    await say(f"✅ Mesh Node กลับมาแล้ว {how} — {int(now - since)} วินาทีหลัง restart", retry=True)
+    # No action_id: the last command never reached the router, so the node
+    # came back by itself
+    after = f" — {int(now - state['last_fix_at'])} วินาทีหลัง restart" if state["action_id"] is not None else ""
+    await say(f"✅ Mesh Node กลับมาแล้ว {how}{after}", retry=True)
     _end_outage(state)
     _save(state)
 
 
 async def on_up(now: Optional[float] = None) -> None:
-    now = now if now is not None else time.time()
+    async with _lock:
+        await _on_up(now if now is not None else time.time())
+
+
+async def _on_up(now: float) -> None:
     state = _load()
     if state["awaiting_until"] is not None:
         await _healed(state, now, "(Kuma UP)")
@@ -201,15 +215,29 @@ async def _give_up(state: dict, why: str) -> None:
     await say(f"🆘 Mesh Node ยังล่ม — {why}\nหยุด auto-heal จนกว่า node จะกลับมา ช่วยเช็คสาย LAN/node ด้วย", retry=True)
 
 
-async def _fix(state: dict, now: float) -> None:
+async def _fix(state: dict, now: float, manual: bool = False) -> None:
+    global _fixing
+    _fixing = True
+    try:
+        await _send_fix(state, now, manual)
+    finally:
+        _fixing = False
+
+
+async def _send_fix(state: dict, now: float, manual: bool) -> None:
     cfg = get_config()
     recent = [t for t in state["fixes"] if now - t < DAY]
-    if len(recent) >= cfg.mesh_daily_cap:
+    if not manual and len(recent) >= cfg.mesh_daily_cap:
         await _give_up(state, f"restart ครบ {cfg.mesh_daily_cap} ครั้งใน 24 ชม. แล้ว")
         return
 
+    if state["down_since"] is None:  # button pressed before Kuma noticed
+        state["down_since"] = now
     minutes = int((now - state["down_since"]) / 60)
-    round_note = f" (รอบ {state['failures'] + 1})" if state["failures"] else ""
+    if manual:
+        round_note = " (สั่งจาก dashboard)"
+    else:
+        round_note = f" (รอบ {state['failures'] + 1})" if state["failures"] else ""
     await say(
         f"🔧 Mesh Node ล่ม {minutes} นาที — กำลัง restart เครือข่าย router{round_note}\n"
         f"เน็ตบ้านจะกระตุก ~1 นาที"
@@ -217,11 +245,14 @@ async def _fix(state: dict, now: float) -> None:
     if state["incident_id"] is None:
         state["incident_id"] = await _db_exec(
             "INSERT INTO incidents (service_name, container_name, status, alert_message) VALUES (?, ?, ?, ?)",
-            (cfg.mesh_monitor_name, "mesh-node", "down", f"ล่ม {minutes} นาที → auto-heal"),
+            (cfg.mesh_monitor_name, "mesh-node", "down", f"ล่ม {minutes} นาที → {'manual' if manual else 'auto'}-heal"),
         )
+    else:
+        await _db_exec("UPDATE incidents SET status = 'down' WHERE id = ?", (state["incident_id"],))
     maintenance.quiet(now + cfg.mesh_quiet_minutes * 60)
     # Saved before SSH: a crash mid-command must not resend right away
-    state["fixes"] = recent + [now]
+    previous_fix_at = state["last_fix_at"]
+    state["fixes"] = recent if manual else recent + [now]
     state["last_fix_at"] = now
     _save(state)
 
@@ -229,8 +260,14 @@ async def _fix(state: dict, now: float) -> None:
     state["action_id"] = await _db_exec(
         "INSERT INTO actions (incident_id, action_type, commands_executed, result_output, success) "
         "VALUES (?, ?, ?, ?, ?)",
-        (state["incident_id"], "router_restart", router_client.COMMAND, result.output, None if result.ok else 0),
+        (state["incident_id"], "router_restart_manual" if manual else "router_restart", router_client.COMMAND, result.output, None if result.ok else 0),
     )
+    if not result.sent:
+        # Nothing restarted: no cap, no cooldown, no credit if the node returns.
+        # mesh_max_failures still bounds the attempts per outage.
+        state["fixes"] = recent
+        state["last_fix_at"] = previous_fix_at
+        state["action_id"] = None
     if result.ok:
         state["awaiting_until"] = now + cfg.mesh_verify_minutes * 60
     else:
@@ -242,7 +279,11 @@ async def _fix(state: dict, now: float) -> None:
 async def tick(now: Optional[float] = None) -> None:
     if not enabled():
         return
-    now = now if now is not None else time.time()
+    async with _lock:
+        await _tick(now if now is not None else time.time())
+
+
+async def _tick(now: float) -> None:
     cfg = get_config()
     state = _load()
 
@@ -256,6 +297,9 @@ async def tick(now: Optional[float] = None) -> None:
         state["awaiting_until"] = None
         if state["action_id"] is not None:
             await _db_exec("UPDATE actions SET success = 0 WHERE id = ?", (state["action_id"],))
+        if state["paused"]:  # only the button sends a command while paused
+            await _give_up(state, "สั่ง restart จาก dashboard แล้วไม่กลับ")
+            return
         if state["failures"] >= cfg.mesh_max_failures:
             await _give_up(state, f"restart {state['failures']} รอบแล้วไม่กลับ")
             return
@@ -266,7 +310,7 @@ async def tick(now: Optional[float] = None) -> None:
         # The UP that ends a pause can be lost (Kuma doesn't retry a 502 while
         # ops-bot restarts); without this the next outage is never handled
         if await probe():
-            await on_up(now)
+            await _on_up(now)
         return
     if state["down_since"] is None:
         return
@@ -280,6 +324,56 @@ async def tick(now: Optional[float] = None) -> None:
     if state["last_fix_at"] is not None and now - state["last_fix_at"] < cfg.mesh_cooldown_minutes * 60:
         return
     await _fix(state, now)
+
+
+def busy() -> bool:
+    return (_fixing or _load()["awaiting_until"] is not None
+            or (_manual is not None and not _manual.done()))
+
+
+async def manual_heal() -> str:
+    """Dashboard button. Returns "started", "busy" or "up" without waiting for
+    the command: restarting the LAN can cut the browser's own connection."""
+    global _manual
+    if busy():
+        return "busy"
+    if await probe():
+        return "up"
+    if busy():  # something started during the probe
+        return "busy"
+    _manual = asyncio.create_task(_run_manual())
+    return "started"
+
+
+async def _run_manual() -> None:
+    try:
+        async with _lock:
+            state = _load()
+            if state["awaiting_until"] is None:
+                await _fix(state, time.time(), manual=True)
+    except Exception:
+        logger.exception("Manual mesh heal failed")
+
+
+def status() -> dict:
+    """For the dashboard panel. Last known state, no probe."""
+    state = _load()
+    now = time.time()
+    if busy():
+        name = "healing"
+    elif state["paused"]:
+        name = "paused"
+    elif state["down_since"] is not None:
+        name = "down"
+    else:
+        name = "ok"
+    return {
+        "state": name,
+        "down_since": state["down_since"],
+        "last_fix_at": state["last_fix_at"],
+        "auto_fixes": len([t for t in state["fixes"] if now - t < DAY]),
+        "auto_cap": get_config().mesh_daily_cap,
+    }
 
 
 async def _watch() -> None:
@@ -298,5 +392,6 @@ def start() -> None:
 
 
 async def stop() -> None:
-    if _task is not None:
-        _task.cancel()
+    for task in (_task, _manual):
+        if task is not None:
+            task.cancel()

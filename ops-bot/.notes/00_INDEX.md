@@ -57,7 +57,6 @@ Python 3.12, FastAPI, Paramiko, OpenAI SDK, python-telegram-bot, aiosqlite, Jinj
 - Uptime Kuma webhook: Optional models for null fields (test + Docker Container monitor)
 - LLM: strip markdown code block wrapping before JSON parse
 - Telegram: retry without Markdown on 400, no crash
-- Timezone: `datetime('now', 'localtime')` in SQLite schema
 - Container mapping: expanded `SERVICE_CONTAINER_MAP` for all services
 
 ## NAS Prerequisite (installed 2026-07-24)
@@ -68,7 +67,7 @@ Python 3.12, FastAPI, Paramiko, OpenAI SDK, python-telegram-bot, aiosqlite, Jinj
 ## Verified Working (2026-07-24)
 - End-to-end: Kuma webhook → SSH diagnostics (real docker output) → LLM analysis → dashboard (incident #13)
 - `MIMO_BASE_URL` fixed to `/v1` in vault
-- Timezone: tzdata added to Dockerfile — SQLite `localtime` now GMT+7 (incidents ≤13 stored in UTC, cosmetic)
+- Timezone: DB เก็บ **UTC ทุกแถว** (ตารางจริงใช้ `CURRENT_TIMESTAMP`; schema แบบ `localtime` เดิมไม่เคยมีผลเพราะ `IF NOT EXISTS`) — แสดงผลผ่าน Jinja filter `bangkok` ใน `app/dashboard.py`
 
 ## External Access (2026-07-26)
 DSM Control Panel → Login Portal → Advanced → Reverse Proxy: `<NAS_DOMAIN>:15070`
@@ -142,3 +141,8 @@ Local CSS/template follow-up: main body and controls 16px, secondary text minimu
 - Kuma: ผูก notification `ops-bot` (id 3) ↔ monitor Mesh Node (id 3) แล้ว 05/10 16:11 ผ่าน sqlite (stop Kuma 11 วิ, backup `/volume2/docker/uptime-kuma/kuma.db.bak-20261005-meshheal`).
 - Gap: uvicorn access log พิมพ์ `?secret=` ของ Kuma webhook ใน `docker logs` (มีมาก่อน ยังไม่แก้).
 - **ค้าง**: ยืนยัน probe ฝั่งพังกับ outage จริงรอบหน้า; เปลี่ยนสาย/พอร์ต backhaul (user).
+
+## Manual mesh heal + เวลาไทย — 2026-12-29
+- Dashboard panel Mesh Node (โชว์เมื่อ `mesh_heal.enabled()`): ปุ่มกด 2 จังหวะ → `POST /dashboard/api/mesh/heal` (202/409/403), `GET /dashboard/api/mesh` = สถานะ. `mesh_heal.manual_heal()` ข้าม pause/cap/cooldown/threshold, ไม่กินโควตา `fixes`, action `router_restart_manual`; node ตอบอยู่ = ไม่สั่ง; กดตอน paused แล้วไม่กลับ = paused ต่อ ไม่ auto-retry. `_lock` คุม tick/on_up/manual.
+- เวลาในเว็บ = GMT+7 ทุกจุด, สถิติ 24 ชม. แก้แล้ว (เดิมนับแค่ ~17 ชม.).
+- โควตา: `RouterResult.sent=False` (connect ไม่ผ่าน) ไม่นับ cap/cooldown และไม่ให้เครดิต restart ถ้า node กลับเอง; ยังจำกัด 2 ครั้ง/outage. ที่มา: 29/12 ทั้ง 3 ครั้งไม่ถึง router (No existing session / host key mismatch / timed out) แต่บอทบอก "restart ครบ 3 ครั้ง". Host key ที่ไม่รู้จัก `wpEXRw…` โผล่ครั้งเดียวที่ IP router 10:57 — ห้าม pin.

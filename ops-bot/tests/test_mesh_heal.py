@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import asyncio
+import time
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -28,6 +30,9 @@ async def env(tmp_path, monkeypatch):
     maintenance._quiet_until = 0.0
     mesh_heal._group_skipped = False
     mesh_heal._state_cache = None
+    mesh_heal._manual = None
+    mesh_heal._fixing = False
+    mesh_heal._lock = asyncio.Lock()
     probe = AsyncMock(return_value=False)
     restart = AsyncMock(return_value=RouterResult(True, "Done."))
     said: list[str] = []
@@ -238,3 +243,110 @@ async def test_pause_clears_when_node_answers_without_up(env):
     mesh_heal.on_down(T0 + 60 * MIN)  # next outage is handled again
     await mesh_heal.tick(T0 + 65 * MIN)
     assert restart.call_count == 3
+
+
+async def _paused_by_cap():
+    now = time.time()
+    state = mesh_heal._load()
+    state.update(down_since=now - 600, fixes=[now - 300] * 3, last_fix_at=now - 300, paused=True)
+    return state
+
+
+@pytest.mark.asyncio
+async def test_manual_bypasses_pause_cap_and_cooldown_then_heals(env):
+    probe, restart, said = env
+    state = await _paused_by_cap()
+    assert mesh_heal.status()["state"] == "paused"
+    assert await mesh_heal.manual_heal() == "started"
+    assert mesh_heal.status()["state"] == "healing"
+    assert await mesh_heal.manual_heal() == "busy"  # double click
+    await mesh_heal._manual
+    restart.assert_called_once()
+    assert len(state["fixes"]) == 3  # does not use the automatic budget
+    assert await mesh_heal.manual_heal() == "busy"  # waiting for the result
+    assert await _rows("select action_type, success from actions") == [("router_restart_manual", None)]
+    await mesh_heal.on_up()
+    assert mesh_heal.status()["state"] == "ok"
+    assert await _rows("select status from incidents") == [("healed",)]
+    assert await _rows("select success from actions") == [(1,)]
+
+
+@pytest.mark.asyncio
+async def test_manual_failure_while_paused_pauses_again_without_auto_retry(env):
+    probe, restart, said = env
+    await _paused_by_cap()
+    restart.return_value = RouterResult(False, "connect failed: timed out")
+    await mesh_heal.manual_heal()
+    await mesh_heal._manual
+    await mesh_heal.tick()
+    restart.assert_called_once()
+    assert mesh_heal.status()["state"] == "paused"
+    assert "dashboard" in said[-1] and "ครบ" not in said[-1]
+    assert await mesh_heal.manual_heal() == "started"  # can press again
+    await mesh_heal._manual
+
+
+@pytest.mark.asyncio
+async def test_manual_refuses_when_node_answers(env):
+    probe, restart, said = env
+    probe.return_value = True
+    assert await mesh_heal.manual_heal() == "up"
+    restart.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_manual_works_before_kuma_reports_down(env):
+    probe, restart, said = env
+    assert await mesh_heal.manual_heal() == "started"
+    await mesh_heal._manual
+    restart.assert_called_once()
+
+
+@pytest.mark.asyncio
+async def test_up_during_command_is_kept_until_it_is_sent(env):
+    probe, restart, said = env
+    await _paused_by_cap()
+    gate, entered = asyncio.Event(), asyncio.Event()
+
+    async def slow():
+        entered.set()
+        await gate.wait()
+        return RouterResult(True, "Done.")
+
+    restart.side_effect = slow
+    await mesh_heal.manual_heal()
+    await entered.wait()
+    up = asyncio.create_task(mesh_heal.on_up())
+    await asyncio.sleep(0)
+    gate.set()
+    await up
+    assert await _rows("select status from incidents") == [("healed",)]
+    assert mesh_heal.status()["state"] == "ok"
+
+
+@pytest.mark.asyncio
+async def test_failed_connect_does_not_use_cap_or_cooldown(env):
+    probe, restart, said = env
+    restart.return_value = RouterResult(False, "connect failed: timed out", sent=False)
+    for n in range(3):  # 6 failed connects over three outages
+        start = T0 + n * 10 * MIN
+        mesh_heal.on_down(start)
+        await mesh_heal.tick(start + 5 * MIN)
+        await mesh_heal.tick(start + 5 * MIN + 30)  # retry
+        await mesh_heal.tick(start + 6 * MIN)       # two failures: give up
+        assert restart.call_count == 2 * (n + 1)
+        assert "ครบ" not in said[-1]
+        await mesh_heal.on_up(start + 7 * MIN)
+    assert mesh_heal._load()["fixes"] == []
+    assert mesh_heal._load()["last_fix_at"] is None
+
+
+@pytest.mark.asyncio
+async def test_node_back_after_failed_connect_is_not_credited_to_restart(env):
+    probe, restart, said = env
+    restart.return_value = RouterResult(False, "connect failed: timed out", sent=False)
+    mesh_heal.on_down(T0)
+    await mesh_heal.tick(T0 + 5 * MIN)
+    await mesh_heal.on_up(T0 + 6 * MIN)
+    assert "หลัง restart" not in said[-1]
+    assert await _rows("select success from actions") == [(0,)]

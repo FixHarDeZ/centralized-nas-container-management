@@ -67,3 +67,69 @@
     } finally { setBusy(false); }
   });
 })();
+
+// Mesh Node: manual router restart (overview page)
+(() => {
+  const panel = document.getElementById('mesh-panel');
+  if (!panel) return;
+  const heal = document.getElementById('mesh-heal');
+  const cancel = document.getElementById('mesh-cancel');
+  const note = document.getElementById('mesh-message');
+  const label = heal.textContent;
+  const POLL_MS = 5000;
+  const WAIT_MS = 10 * 60 * 1000;
+  let armed = false;
+  function message(text, error = false) {
+    note.textContent = text;
+    note.classList.toggle('error', error);
+  }
+  function arm(value) {
+    armed = value;
+    heal.textContent = value ? 'ยืนยัน restart' : label;
+    heal.classList.toggle('danger', value);
+    heal.classList.toggle('secondary', !value);
+    cancel.hidden = !value;
+  }
+  // The restart cuts this page's own connection, so a failed poll is expected.
+  function watch() {
+    const deadline = Date.now() + WAIT_MS;
+    heal.disabled = true;
+    async function poll() {
+      try {
+        const response = await fetch('/dashboard/api/mesh', { cache: 'no-store', signal: AbortSignal.timeout(POLL_MS) });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.state !== 'healing') { location.reload(); return; }
+          message('สั่งแล้ว กำลังรอ Mesh Node กลับมา (รอได้ถึง ~5 นาที)');
+        }
+      } catch { message('การเชื่อมต่อหลุดระหว่าง restart กำลังรอเน็ตกลับมา…'); }
+      if (Date.now() < deadline) setTimeout(poll, POLL_MS);
+      else { message('ยังไม่ทราบผล รีเฟรชหน้าเพื่อดูสถานะ', true); heal.disabled = false; }
+    }
+    setTimeout(poll, POLL_MS);
+  }
+  cancel.addEventListener('click', () => { arm(false); message(''); });
+  heal.addEventListener('click', async () => {
+    if (!armed) {
+      arm(true);
+      message('เน็ตทั้งบ้านจะหลุด ~1 นาที กดยืนยันเพื่อสั่ง restart');
+      return;
+    }
+    arm(false);
+    heal.disabled = true;
+    message('กำลังเช็ค Mesh Node แล้วสั่ง router…');
+    let response;
+    try {
+      response = await fetch('/dashboard/api/mesh/heal', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Ops-Settings': '1' },
+        body: '{}',
+      });
+    } catch { watch(); return; }
+    if (response.ok) { watch(); return; }
+    const data = await response.json().catch(() => ({}));
+    message(typeof data.detail === 'string' ? data.detail : 'สั่งไม่สำเร็จ ลองใหม่อีกครั้ง', true);
+    heal.disabled = false;
+  });
+  if (panel.dataset.state === 'healing') watch();
+})();

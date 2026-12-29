@@ -75,6 +75,14 @@ main{max-width:1520px;padding:40px;margin:auto;min-height:calc(100vh - 134px)}
 .model-strip>div:not(.model-icon){min-width:0;flex:1}
 .brand>span:last-child{min-width:0}
 .sidebar{overflow-y:auto}
+.mesh-panel{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:16px;padding:20px 22px;margin-bottom:30px}
+.mesh-info{flex:1 1 320px;min-width:0}
+.mesh-title{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:8px}
+.mesh-panel .form-status{margin-top:8px;min-height:0}
+.mesh-actions{display:flex;flex-wrap:wrap;gap:10px}
+.button[hidden]{display:none}
+.button.danger{background:#3c282b;border-color:#7a474d;color:#f3b9b9}
+.button.danger:hover{background:#4a3034}
 .service-cell>div{min-width:0}
 .service-cell small{overflow-wrap:anywhere}
 .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}

@@ -29,6 +29,7 @@ COMMAND = "service restart_net_and_phy"
 class RouterResult:
     ok: bool
     output: str
+    sent: bool = True  # False = never got past connect, so nothing restarted
 
 
 def fingerprint(key: paramiko.PKey) -> str:
@@ -55,7 +56,7 @@ class PinnedFingerprint(paramiko.MissingHostKeyPolicy):
 def _run() -> RouterResult:
     cfg = get_config()
     if not os.path.exists(cfg.router_ssh_key_path):
-        return RouterResult(False, f"router SSH key not found at {cfg.router_ssh_key_path}")
+        return RouterResult(False, f"router SSH key not found at {cfg.router_ssh_key_path}", sent=False)
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(PinnedFingerprint(cfg.router_ssh_host_key_sha256))
     try:
@@ -70,7 +71,7 @@ def _run() -> RouterResult:
         )
     except Exception as e:
         client.close()
-        return RouterResult(False, f"connect failed: {e}")
+        return RouterResult(False, f"connect failed: {e}", sent=False)
     try:
         _, stdout, stderr = client.exec_command(COMMAND, timeout=20)
         try:

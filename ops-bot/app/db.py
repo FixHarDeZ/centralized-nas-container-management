@@ -8,6 +8,7 @@ from app.config import get_config
 
 _db: Optional[aiosqlite.Connection] = None
 
+# Timestamps are stored in UTC; app/dashboard.py converts to Thai time for display.
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
@@ -22,7 +23,7 @@ CREATE TABLE IF NOT EXISTS incidents (
     status TEXT NOT NULL,
     alert_message TEXT,
     is_watchtower_update BOOLEAN DEFAULT FALSE,
-    created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS diagnostics (
@@ -30,7 +31,7 @@ CREATE TABLE IF NOT EXISTS diagnostics (
     incident_id INTEGER REFERENCES incidents(id),
     step_name TEXT NOT NULL,
     raw_output TEXT,
-    created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS analyses (
@@ -42,7 +43,7 @@ CREATE TABLE IF NOT EXISTS analyses (
     fix_commands TEXT,
     report_json TEXT,
     llm_tokens_used INTEGER,
-    created_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 CREATE TABLE IF NOT EXISTS actions (
@@ -52,7 +53,7 @@ CREATE TABLE IF NOT EXISTS actions (
     commands_executed TEXT,
     result_output TEXT,
     success BOOLEAN,
-    executed_at TIMESTAMP DEFAULT (datetime('now', 'localtime'))
+    executed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 """
 
