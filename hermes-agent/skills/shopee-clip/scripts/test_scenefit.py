@@ -21,7 +21,7 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
     ("Deli ถ่านกระดุม ถ่านลิเธียม CR2032/CR2025 ถ่านรีโมทรถยนต์ 3V ถ่านนาฬิกา", "cell"),
     ("4G AKAM 12MPกล้องวงจรปิดโซล่าเซลล์2เลนส์3จอ เชื่อมดูผ่านมือถือ", "camera"),
     ("เครื่องตีฟองนมไฟฟ้า แบบมือถือ ไร้สาย ปรับความเร็วได้ 3 ระดับ", "heater"),
-    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", "drive"), ("Garmin HRM 200 สายคาดหน้าอกวัดชีพจรและ HRV แบบเรียลไทม์ กันน้ำ 3 ATM", "band"), ("Garmin Cirqa สายรัดข้อมือ ตรวจสุขภาพ แบตสูงสุด 10วัน", "band"),
+    ("Samsung T7 Portable SSD 1TB USB 3.2", "drive"), ("Garmin HRM 200 สายคาดหน้าอกวัดชีพจรและ HRV แบบเรียลไทม์ กันน้ำ 3 ATM", "band"), ("Garmin Cirqa สายรัดข้อมือ ตรวจสุขภาพ แบตสูงสุด 10วัน", "band"),
     ("เครื่องล้างแว่น อัลตราซาวนด์ 47KHz 3 ระดับ USB ชาร์จ แปรงแต่งหน้า", "ultrasonic")])
 def test_a_kind_without_a_scene_fits(title, kind):
     v = sf.verdict("ลองดู " + title)
@@ -66,7 +66,7 @@ def test_titles_the_survey_of_1226_did_not_know(title, kind):
     ("แผ่นแก้ปวด tiger baim แผ่นแปะ เสือ 2สูตร ร้อน-เย็น", None), ("ม้แคะหูอัจฉริยะ HD กําจัดขี้หู ไฟLED ซิลิโคนอ่อนนุ่ม", None),
     ("Deli เครื่องเป่าแอลกอฮอล์ Digital เครื่องวัดแอลกอฮอล์ จอLCD", None), ("Deli เครื่องวัดอากาศ เครื่องวัดอุณหภูมิ เครื่องวัดความชื้น LED", None),
     ("หมูแดดเดียว (แพ็ค 1 กิโลกรัม) สดใหม่ เนื้อนุ่ม ไม่ใส่สารกันบูด รสชาติกลมกล่อม", None),
-    ("ไส้กรอก Shio Arabiki_Uncle Boss", None), ("IMOU 32GB Micro SD Card S1 (85MB/s.) - A0152361", "drive"),
+    ("ไส้กรอก Shio Arabiki_Uncle Boss", None), ("External SSD 2TB USB 3.2 Gen 2", "drive"),
     ("🎮(PC/PS2) เล่นผ่าน HDDแท้ ลงพร้อมเกมส์ 175เกมส์ เสียบเล่นได้เลย", None)])
 def test_titles_the_survey_of_1228_did_not_know(title, kind):
     v = sf.verdict("ลองดู " + title)

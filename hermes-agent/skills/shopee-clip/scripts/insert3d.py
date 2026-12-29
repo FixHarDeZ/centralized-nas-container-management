@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """A 5-6 s 3D look inside the product, cut into the finished review clip (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»).
 
-Sixteen fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
-desktop charger), `gpu` (graphics card), `hdd` (external hard drive), `tool` (cordless drill, screwdriver, wrench), `fan` (floor / desk / wall fan), `mainboard` (desktop mainboard), `pcset` (a desktop PC built to order),
+Seventeen fixed scenes (assets/insert3d): `chip` (CPU), `psu` (power supply), `powerbank`, `ssd` (M.2 NVMe), `monitor` (LCD), `charger` (USB wall /
+desktop charger), `gpu` (graphics card), `hdd` (hard drive, external or bare), `flash` (2.5" SATA SSD, USB stick, memory card), `tool` (cordless drill, screwdriver, wrench), `fan` (floor / desk / wall fan), `mainboard` (desktop mainboard), `pcset` (a desktop PC built to order),
 `turbine` (hair dryer, blower, vacuum, carpet washer), `watch` (smartwatch), `handheld` (hand-held game console), `notebook`. 0 credits: headless Chrome in this container draws it, about 4 minutes in the background. IU never writes 3D code, only insert.json:
 
   python3 insert3d.py offer JOB                  the scene that fits the product, its facts and the 🧊 board line (🧊❓ = a number is
@@ -129,7 +129,7 @@ NOT_GPU = re.compile(r"computer\s*set|คอมประกอบ|คอมเ�
 GDDR_RE = re.compile(r"(?<![A-Za-z])GDDR\s*(\d)\s*(X)?(?![A-Za-z0-9])", re.I)
 FANS_RE = ((3, re.compile(r"(?<!\d)3\s*(?:พัดลม|fans?(?![A-Za-z]))|triple[\s-]*fan", re.I)), (2, re.compile(r"(?<!\d)2\s*(?:พัดลม|fans?(?![A-Za-z]))|dual[\s-]*fan", re.I)))
 VRAMS = {1, 2, 3, 4, 5, 6, 8, 10, 11, 12, 16, 20, 24, 32, 48}
-# external hard drives: the drive itself, not a box, dock, cable or bag for one, nor an internal drive. What comes with it («แถมกระเป๋า») is taken out first
+# external hard drives: the drive itself, not a box, dock, cable or bag for one, nor (here) an internal drive, see bare_hdd. What comes with it («แถมกระเป๋า») is taken out first
 HDD_RE = re.compile(r"(?<![A-Za-z])HDD(?![A-Za-z])|hard\s*(?:disk|drive)|ฮาร์ดดิ[สก][กค]?์?|ฮาร์ดไดร[ฟว]์?|my\s*passport", re.I)
 HDD_EXT = re.compile(r"external|(?<![A-Za-z])ext(?![A-Za-z])|portable|ภายนอก|พกพา|my\s*passport", re.I)
 HDD_GIFT = re.compile(r"(?:แถม|ฟรี|พร้อม|(?<![A-Za-z])free|(?<![A-Za-z])with|\+)\s*(?:hdd\s*)?(?:กระเป๋า|ซอง|เคส|สาย|กล่อง|case|bag|pouch|(?:usb\s*)?cable)[^\s,/|()]*", re.I)
@@ -141,6 +141,27 @@ NOT_HDD = re.compile(r"(?<![A-Za-z])ssd(?![A-Za-z])|nvme|enclosure|(?<![A-Za-z])
 HDD_SLOT = re.compile(r"(?<=[|,(])\s*รองรับ\s*(?:M\.?2\s*)?NVMe(?:\s*SSD)?(?=\s*(?:[|,)]|$))", re.I)
 HDD_SIZED = re.compile(r"\d+\s*TB\s+External\s+(?:HDD|hard\s*(?:disk|drive))", re.I)
 HDD_BEFORE = re.compile(r"โน้?ตบุ๊?[คก]|notebook|laptop|computer|คอมพิวเตอร์|คอมประกอบ|mini\s*pc|(?<![A-Za-z])tv(?![A-Za-z])|ทีวี|playstation|(?<![A-Za-z])ps\s*\d(?![A-Za-z])|เพลย์สเตชัน|xbox|เครื่องเกม|เราเตอร์|router", re.I)
+# the same drive without its plastic case: the bare 3.5" one that goes into a PC, a NAS or a camera recorder (wd-purple-hdd 12-18). What it is for («สำหรับกล้องวงจรปิด», "NAS HDD")
+# is no other product; a drive sold for the games on it is
+HDD_INT = re.compile(r"(?<![A-Za-z])sata(?![A-Za-z])|3\.5\s*(?:''|’’|[\"”″]|-?\s*(?:inch|in(?![A-Za-z])|นิ้ว))|internal|ภายใน|\d\s*rpm|surveillance", re.I)
+HDD_USE = re.compile(r"(?:(?:สำหรับ|ใช้กับ|รองรับ|เหมาะกับ|(?<![A-Za-z])for)\s*)?(?:ระบบ\s*)?(?:กล้องวงจรปิด|กล้อง\s*(?:cctv|ip)|(?<![A-Za-z])(?:cctv|nas|dvr|nvr)(?![A-Za-z]))", re.I)
+HDD_BOX = re.compile(r"(?<![A-Za-z])(?:synology|qnap|asustor|terramaster|bays?|server|เซิร์ฟเวอร์)(?![A-Za-z])|\d\s*(?:ช่อง|bay)|เครื่องบันทึก|games?(?![A-Za-z])|เกม|ชุดกล้อง", re.I)
+# storage on chips that is no M.2 stick: a 2.5" SATA drive, a USB stick, a memory card. The noun that comes first is the product: a camera «แถม microSD 32GB», a phone «รองรับ microSD
+# 1TB» and a card reader are none. A portable SSD in its own box (Samsung T7) looks like none of the bodies this scene draws
+CARD_RE = re.compile(r"micro[\s-]*sd(?:hc|xc)?(?![A-Za-z])|(?<![A-Za-z])(?:tf|sd(?:hc|xc)?)\s*card|เมม(?:โม)?รี่?\s*การ์ด|memory\s*card|การ์ดหน่วยความจำ|การ์ดความจำ", re.I)
+MICRO_RE = re.compile(r"micro[\s-]*sd|(?<![A-Za-z])tf\s*card", re.I)
+SDCARD_RE = re.compile(r"(?<![A-Za-z])sd(?:hc|xc)?\s*card", re.I)
+STICK_RE = re.compile(r"flash\s*drive|(?:thumb|pen)\s*drive|แฟลช?ช?\s*ไดร[ฟว]์?|handy\s*drive|แฮนดี้\s*ไดร[ฟว]์?", re.I)
+USB_WORD = re.compile(r"(?<![A-Za-z])usb(?![A-Za-z])|type[\s-]*c(?![A-Za-z])", re.I)
+DUAL_RE = re.compile(r"(?<![A-Za-z])dual(?![A-Za-z])|(?<![A-Za-z])otg(?![A-Za-z])|(?:2|สอง)\s*หัว|2\s*in\s*1", re.I)
+NOT_FLASH = re.compile(r"enclosure|(?<![A-Za-z])box(?![A-Za-z])|กล่อง|เคส|(?<![A-Za-z])case(?![A-Za-z])|กระเป๋า|ซอง|pouch|(?<![A-Za-z])bag(?![A-Za-z])|ถาด|caddy|bracket|ขายึด|adapt[eo]r|อะแด๊?ปเตอร์|ตัวแปลง|"
+                       r"การ์ดแปลง|convert|dock|ด็อก|(?<![A-Za-z])hub(?![A-Za-z])|ฮับ|สาย|(?<![A-Za-z])cables?(?![A-Za-z])|reader|รีดเดอร์|เครื่องอ่าน|ตัวอ่าน|duplicat|cloner|เครื่องโคลน|อะไหล่|กู้ข้อมูล|"
+                       r"games?(?![A-Za-z])|เกม|เพลง|mp3|karaoke|คาราโอเกะ|windows|วินโดว์|ลงโปรแกรม|บูต|พวงกุญแจเปล่า", re.I)
+NOT_BOXED = re.compile(r"external|ภายนอก|พกพา|portable", re.I)                   # only for a drive that is called SSD: «แฟลชไดรฟ์พกพา» is a stick
+FLASH_BEFORE = re.compile(r"กล้อง|camera|(?<![A-Za-z])cam(?![A-Za-z])|cctv|dash|โดรน|drone|gopro|insta360|โทรศัพท์|มือถือ|phone|แท็บเล็ต|tablet|(?<![A-Za-z])pad(?![A-Za-z])|เครื่อง|ลำโพง|speaker|วิทยุ|radio|หูฟัง|"
+                          r"player|printer|ปริ้น|(?<![A-Za-z])tv(?![A-Za-z])|ทีวี|router|เราเตอร์|(?<![A-Za-z])nas(?![A-Za-z])|synology|qnap|switch|steam\s*deck|playstation|(?<![A-Za-z])ps\s*\d|xbox|handheld|จอ|monitor|"
+                          r"keyboard|คีย์บอร์ด|นาฬิกา|watch|(?<![A-Za-z])pi(?![A-Za-z])|ช่อง|slot|รองรับ|สำหรับ|ใช้กับ|ใส่|แถม|พร้อม|ฟรี|(?<![A-Za-z])(?:with|for|free|support)(?![A-Za-z])|\+", re.I)
+FLASH_BODIES = ("box", "stick", "microsd", "sd")
 # electric drills, screwdrivers and wrenches: the machine, not a hand tool, a bit, a socket, a battery or a bag for one. No grinder, saw or nail gun: the
 # scene ends in a chuck. "ไฟฟ้า" counts only right behind the noun (ไขควงช่างไฟฟ้า / ไขควงวัดไฟ are hand tools), "บล็อกไฟฟ้า" alone is a wall box
 TOOL_RE = re.compile(r"สว่าน|ไขควง|ประแจ|บล็อก\s*(?=กระแทก|ไฟ้?ฟ้า|ไร้สาย)|(?<![A-Za-z])(?:drill(?!\s*bit)|screw\s*driver|impact\s*(?:wrench|driver)|(?:electric|cordless)\s*(?:ratchet\s*)?wrench)(?![A-Za-z])", re.I)
@@ -247,6 +268,7 @@ SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
           "charger": {"need": ("out_w",), "steps": ("power", "ports")},
           "gpu": {"need": ("vram_gb",), "steps": ("memory", "cool")},
           "hdd": {"need": ("gb",), "steps": ("store", "seek")},
+          "flash": {"need": ("gb",), "steps": ("fill", "read")},
           "tool": {"need": ("nm",), "steps": ("motor", "drive")},             # nm or volt: either one is enough, see missing()
           "fan": {"need": ("inch",), "steps": ("spin", "blow")},
           "mainboard": {"need": ("ddr",), "steps": ("seat", "link")},
@@ -255,8 +277,8 @@ SCENES = {"chip": {"need": ("model",), "steps": ("core", "stack", "cache")},
           "watch": {"need": (), "steps": ("sense", "cell")},                  # titles print no number (1 of 6): the scene stands without one
           "handheld": {"need": (), "steps": ("logic", "supply")},             # the same: memory, inches, Hz and mAh are shown when printed
           "notebook": {"need": (), "steps": ("logic", "vent")}}
-THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green", "hdd": "blue", "tool": "red", "fan": "blue", "mainboard": "blue", "pcset": "blue", "turbine": "blue", "watch": "blue", "handheld": "blue", "notebook": "blue", "RTX": "green", "GTX": "green", "GT": "green", "RX": "red", "Arc": "blue"}
-FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger, a graphics card, an external hard drive, an electric drill / screwdriver / wrench, a floor / desk / wall fan, a desktop mainboard, a desktop PC set, a hair dryer / blower / vacuum / carpet washer, a smartwatch, a hand-held game console, a notebook"
+THEME = {"AMD": "red", "Intel": "blue", "psu": "green", "powerbank": "blue", "ssd": "blue", "monitor": "blue", "charger": "green", "hdd": "blue", "flash": "blue", "tool": "red", "fan": "blue", "mainboard": "blue", "pcset": "blue", "turbine": "blue", "watch": "blue", "handheld": "blue", "notebook": "blue", "RTX": "green", "GTX": "green", "GT": "green", "RX": "red", "Arc": "blue"}
+FITS = "a CPU of insert3d.py's table, a power supply, a power bank, an M.2 NVMe SSD, an LCD monitor, a USB charger, a graphics card, a hard drive (external or bare), a 2.5\" SATA SSD / USB stick / memory card, an electric drill / screwdriver / wrench, a floor / desk / wall fan, a desktop mainboard, a desktop PC set, a hair dryer / blower / vacuum / carpet washer, a smartwatch, a hand-held game console, a notebook"
 
 
 class Stop(Exception):
@@ -302,6 +324,8 @@ def scene_of(title):
     if (m := SSD_RE.search(t)) and (NVME_RE.search(t) or M2_RE.search(t) and not BOX_SSD.search(t)) and not (NOT_SSD.search(ssd_words(t)) or CPU_WORD.search(t) or PC_RE.search(t[:m.start()])
                                                               or HEATSINK.search(t) and not sizes_gb(t)):
         return "ssd"
+    if flash_of(t) is not None:
+        return "flash"
     if (m := CHG_RE.search(t) or GAN_RE.search(t)) and ("หัวชาร์จ" in t or sizes_out(t) and (GAN_RE.search(t) or CHG_WORD.search(t) and CHG_KIND.search(t))):
         ok = not (PSU_RE.search(t) or MON_RE.search(t[:m.start()]) or NOT_CHG.search(t) or CHG_EXTRA.search(t) or CHG_BEFORE.search(t[:m.start()]) or PC_RE.search(t[:m.start()]))
         if ok or "หัวชาร์จ" in t[:m.end()]:
@@ -438,7 +462,47 @@ def hdd_of(title):
     if HDD_SIZED.search(t):
         t = HDD_SLOT.sub(" ", t)
     m = HDD_RE.search(t)
-    return bool(m and HDD_EXT.search(t) and not NOT_HDD.search(t) and not HDD_BEFORE.search(t[:m.start()]))
+    return bool(m and HDD_EXT.search(t) and not NOT_HDD.search(t) and not HDD_BEFORE.search(t[:m.start()])) or bare_hdd(title)
+
+
+def bare_hdd(title):
+    """An internal hard drive: the same platter and head, no plastic case round it and no USB."""
+    t = HDD_USE.sub(" ", no_gifts(HDD_GIFT.sub(" ", title or "")))
+    m = HDD_RE.search(t)
+    return bool(m and HDD_INT.search(t) and not (HDD_EXT.search(t) or USB_WORD.search(t) or NOT_HDD.search(t) or HDD_BOX.search(t) or HDD_BEFORE.search(t[:m.start()])))
+
+
+def flash_of(title):
+    """-> the body the title gives away: "box" (2.5" SATA) | "stick" | "microsd" | "sd", "" = one of them, ref1.jpg says which; None = not this scene."""
+    t = no_gifts(title)
+    if NOT_FLASH.search(t):
+        return None
+    hits = sorted((m.start(), kind) for kind, pat in (("card", CARD_RE), ("stick", STICK_RE), ("ssd", SSD_RE)) if (m := pat.search(t)))
+    if not hits or (w := t[:hits[0][0]]) and (FLASH_BEFORE.search(w) or PC_RE.search(w) or NOTE_RE.search(w) or CPU_WORD.search(w)):
+        return None
+    kind = "stick" if any(k == "stick" for _, k in hits) else hits[0][1]
+    if kind == "card":
+        return "microsd" if MICRO_RE.search(t) else "sd" if SDCARD_RE.search(t) else ""
+    if kind == "stick":
+        return "stick"
+    if NOT_BOXED.search(t) or M2_RE.search(t) or NVME_RE.search(t) or HEATSINK.search(t):
+        return None
+    if SATA_RE.search(t) or BOX_SSD.search(t):
+        return None if USB_WORD.search(t) else "box"
+    return "" if USB_WORD.search(t) and sizes_flash(t) else None
+
+
+def flash_name(facts):
+    return {"box": "SSD", "microsd": "microSD", "sd": "SD Card"}.get(facts.get("body")) or ("USB SSD" if facts.get("ssd") else "แฟลชไดรฟ์")
+
+
+def drive_link(facts):
+    """What the data runs out through, as far as the listing names it."""
+    if facts.get("sata"):
+        return "SATA"
+    if facts.get("body") == "stick":
+        return f"USB {facts.get('usb') or ''}".strip()
+    return "หน้าสัมผัส" if facts.get("body") in ("microsd", "sd") else "ขั้วต่อ"
 
 
 def cpu_of(text):
@@ -504,7 +568,12 @@ def sizes_w(text):
 def sizes_gb(text):
     """Drive sizes in GB, 1 TB = 1000: "512GB/1TB" is two. "6Gb/s" is a speed."""
     end = r"(?!\s*(?:/\s*s|ps)(?![A-Za-z]))"
-    return sizes(text, "gb" + end, lambda n: n >= 100) | {1000 * n for n in sizes(text, "tb(?!w)" + end, lambda n: n <= 16)}
+    return sizes(text, "gb" + end, lambda n: n >= 100) | {1000 * n for n in sizes(text, "tb(?!w)" + end, lambda n: n <= 30)}
+
+
+def sizes_flash(text):
+    """Sizes of a card or a stick in GB: they start far below a drive's."""
+    return sizes(text, r"gb(?!\s*(?:/\s*s|ps)(?![A-Za-z]))", lambda n: n in (4, 8, 16, 32, 64)) | sizes_gb(text)
 
 
 def sizes_hz(text):
@@ -672,7 +741,13 @@ def facts_from(scene, text):
                 "fans": next((n for n, p in FANS_RE if p.search(text)), None), "colour": colour}
     if scene == "hdd":
         gb, usb = sizes_gb(text), set(USB_RE.findall(text))
-        return {"gb": int(min(gb)) if len(gb) == 1 else None, "usb": usb.pop() if len(usb) == 1 else "", "colour": colour}
+        out = {"gb": int(min(gb)) if len(gb) == 1 else None, "usb": usb.pop() if len(usb) == 1 else "", "colour": colour}
+        return {**out, "usb": "", "colour": "", "internal": True, "sata": bool(SATA_RE.search(text))} if bare_hdd(text.split("\n")[0]) else out
+    if scene == "flash":
+        gb, usb, speed = sizes_flash(text), set(USB_RE.findall(text)), sizes(text, r"mb\s*(?:/|p)\s*s")
+        body = next((b for ln in text.splitlines() if (b := flash_of(ln)) is not None), None) or None
+        return {"gb": int(min(gb)) if len(gb) == 1 else None, "body": body, "ssd": bool(SSD_RE.search(text)), "sata": body == "box" and bool(SATA_RE.search(text)),
+                "usb": usb.pop() if len(usb) == 1 else "", "plugs": "ac" if body in (None, "stick") and DUAL_RE.search(text) else None, "read_mbs": int(min(speed)) if len(speed) == 1 else None, "colour": colour}
     if scene == "tool":
         nm, v = sizes_nm(text), sizes_v(text)
         return {"nm": whole(min(nm)) if len(nm) == 1 else None, "volt": whole(min(v)) if len(v) == 1 else None, "brushless": bool(BRUSHLESS.search(text)),
@@ -736,6 +811,11 @@ def board_line(scene, facts, mode):
         what += " → " + " + ".join(f"{n} {name}" for name, n in usb_ports(facts)) if usb_ports(facts) else ""
     elif scene == "gpu":
         what = f"ยกชุดพัดลม {facts['model']} ดูข้างใน → แรมการ์ดจอติดไฟจนครบ {facts['vram_gb']} GB{' ' + facts['mem'] if facts.get('mem') else ''} → พัดลมเป่าระบายความร้อน"
+    elif scene == "hdd" and facts.get("internal"):
+        what = f"เปิดฝา HDD ดูข้างใน → จานหมุน ข้อมูลเติมจนเต็ม {size_text(facts['gb'])} → หัวอ่านวิ่งหาข้อมูล ส่งออกทาง{'ช่อง SATA' if facts.get('sata') else 'ขั้วต่อ'}"
+    elif scene == "flash":
+        what = f"เปิดฝา {flash_name(facts)} ดูข้างใน → ชิปเก็บข้อมูลติดไฟจนเต็ม {size_text(facts['gb'])} → ส่งข้อมูลออกทาง{'' if facts.get('body') in ('microsd', 'sd') else ' '}{drive_link(facts)}" \
+            + (f" สูงสุด {facts['read_mbs']} MB/s ตามสเปกร้าน" if facts.get("read_mbs") else "")
     elif scene == "hdd":
         what = f"เปิดฝา External HDD ดูข้างใน → จานหมุน ข้อมูลเติมจนเต็ม {size_text(facts['gb'])} → หัวอ่านวิ่งหาข้อมูล ส่งออกทาง USB{' ' + facts['usb'] if facts.get('usb') else ''}"
     elif scene == "tool":
@@ -782,6 +862,8 @@ def ask_line(lack, text):
         find, name = (sizes_nm, "N.m") if len(sizes_nm(text)) > 1 else (sizes_v, "V") if len(sizes_v(text)) > 1 else (find, name)
     if lack == "watts" and air_of(text) is not None:
         find, least = sizes_power, 20
+    if lack == "gb" and flash_of(text) is not None:
+        find, least = sizes_flash, 4
     if lack == "pa":
         find, name = next(((g, n) for g, n in ((sizes_pa, "Pa"), (sizes_power, "W"), (sizes_v, "V")) if len(g(text)) > 1), (find, name))
         least = min(find(text), default=least)
@@ -801,6 +883,7 @@ def named_size(lack, title, says):
     """The one number of a listing with several that this clip already names (product name, then the board Fix reads). gan-ai-charger-67w 12-26: the title
     has 67W and 45W, the job is called «หัวชาร์จ 67W …», and the clip lost its insert to a question nobody answered."""
     find = ASKS[lack][0] if lack in ASKS and lack != "nm" else None
+    find = sizes_flash if lack == "gb" and flash_of(title) is not None else find
     listed = find(title) if find else set()
     for t in says:
         hit = find(t or "") & listed if len(listed) > 1 else set()
@@ -865,6 +948,16 @@ def claims(scene, facts):
         out.append((size_text(facts["gb"]), lambda t: facts["gb"] in sizes_gb(t)))
         if facts.get("usb"):
             out.append((f"USB {facts['usb']}", lambda t: facts["usb"] in USB_RE.findall(t)))
+        if facts.get("internal"):
+            out.append(("HDD แบบใส่ในเครื่อง", lambda t: any(map(bare_hdd, t.splitlines()))))
+        if facts.get("sata"):
+            out.append(("SATA", lambda t: bool(SATA_RE.search(t))))
+    if scene == "flash":                         # `body`, `plugs` and `colour` are read off the product picture
+        out.append((size_text(facts["gb"]), lambda t: facts["gb"] in sizes_flash(t)))
+        for key, what, test in (("usb", f"USB {facts.get('usb')}", lambda t: facts["usb"] in USB_RE.findall(t)), ("sata", "SATA", SATA_RE.search), ("ssd", "SSD", SSD_RE.search),
+                                ("read_mbs", f"{facts.get('read_mbs')} MB/s", lambda t: facts["read_mbs"] in sizes(t, r"mb\s*(?:/|p)\s*s"))):
+            if facts.get(key):
+                out.append((what, lambda t, f=test: bool(f(t))))
     if scene == "tool":                          # `body`, `tip` and `colour` are read off the product picture
         if facts.get("nm"):
             out.append((f"{facts['nm']} N.m", lambda t: facts["nm"] in sizes_nm(t)))
@@ -915,7 +1008,8 @@ def shape_problem(scene, facts):
     known = {"chip": {"model"}, "psu": {"watts", "eff", "modular", "fan_mm", "colour"}, "powerbank": {"mah", "ports", "wireless_w", "colour"},
              "ssd": {"gb", "pcie", "read_mbs"}, "monitor": {"hz", "inch", "panel"},
              "charger": {"out_w", "gan", "usb_c", "usb_a", "desk", "colour"},
-             "gpu": {"model", "vram_gb", "mem", "fans", "colour"}, "hdd": {"gb", "usb", "colour"},
+             "gpu": {"model", "vram_gb", "mem", "fans", "colour"}, "hdd": {"gb", "usb", "colour", "internal", "sata"},
+             "flash": {"gb", "body", "ssd", "sata", "usb", "plugs", "read_mbs", "colour"},
              "tool": {"nm", "volt", "brushless", "body", "tip", "colour"}, "fan": {"inch", "blades", "colour"},
              "mainboard": {"ddr", "slots", "colour"}, "pcset": {"cpu", "gpu", "vram_gb", "colour"},
              "turbine": {"body", "intake", *AIR_NUMBERS, "cordless", "colour"}, "watch": {"shape", "days", "atm", "gps", "colour", "frame"},
@@ -945,6 +1039,19 @@ def shape_problem(scene, facts):
             return "facts.fans is missing: count the big fans on ref1.jpg (1, 2 or 3), the card is drawn with that many"
     if scene == "hdd" and (type(facts["gb"]) is not int or not 100 <= facts["gb"] <= 30000 or not re.fullmatch(r"(?:3\.[0-2]|2\.0)?", facts.get("usb") or "")):
         return "facts: gb = a whole number (1 TB = 1000), usb = \"3.0\" | \"3.2\" as the listing prints it, or left out"
+    if scene == "hdd" and (any(facts.get(k) not in (None, True, False) for k in ("internal", "sata")) or facts.get("internal") and facts.get("usb") or facts.get("sata") and not facts.get("internal")):
+        return "facts: internal = true for a bare drive that goes into the machine (no usb), sata = true only when the listing says SATA"
+    if scene == "flash":
+        if type(facts["gb"]) is not int or not 4 <= facts["gb"] <= 16000 or not re.fullmatch(r"(?:3\.[0-2]|2\.0)?", facts.get("usb") or "") or any(facts.get(k) not in (None, True, False) for k in ("ssd", "sata")) \
+                or facts.get("read_mbs") and not (type(facts["read_mbs"]) is int and 10 <= facts["read_mbs"] <= 4000):
+            return "facts: gb = a whole number (1 TB = 1000), usb = \"3.2\" and read_mbs = the speed in MB/s as the listing prints them, ssd / sata = true only when it says so"
+        if facts.get("body") not in FLASH_BODIES:
+            return ("facts.body is missing: look at ref1.jpg. \"box\" (a flat 2.5\" drive) | \"stick\" (a USB stick) | \"microsd\" | \"sd\" (the big card with one cut corner). "
+                    "None of them looks like it (a portable SSD in its own box) = leave the insert out and say so to Fix. colour = the shell on that picture")
+        if facts["body"] == "stick" and facts.get("plugs") not in ("a", "c", "ac"):
+            return "facts.plugs is missing: which USB plugs show on the listing photos? \"a\" (the wide one) | \"c\" (the small oval one) | \"ac\" (one at each end)"
+        if facts["body"] != "stick" and (facts.get("plugs") or facts.get("usb")) or facts["body"] != "box" and facts.get("sata"):
+            return "facts: usb and plugs belong to a stick, sata to a box"
     if scene == "tool":
         num = lambda v, a, b: v in (None, "") or type(v) in (int, float) and a <= v <= b
         if not num(facts.get("nm"), 0.5, 10000) or not num(facts.get("volt"), 3, 199) or facts.get("brushless") not in (None, True, False):
@@ -1041,7 +1148,7 @@ def scene_steps(scene, facts):
     """The steps this product's scene has: only an X3D part has a slab to stack, a badge needs a rating, ports need ports."""
     c = CPUS.get(facts.get("model") or "", {})
     have = {"core": 1, "cache": 1, "stack": c.get("base_l3"), "power": 1, "badge": facts.get("eff"), "ports": facts.get("ports") or facts.get("wireless_w") or usb_ports(facts),
-            "fill": 1, "read": facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1, "memory": 1, "cool": 1, "store": 1, "seek": 1, "motor": 1, "drive": 1, "spin": 1, "blow": 1, "seat": 1, "link": 1, "parts": 1, "boot": 1, "rotor": 1, "flow": 1, "sense": 1, "cell": 1, "logic": 1, "supply": 1, "vent": 1}
+            "fill": 1, "read": scene == "flash" or facts.get("pcie") or facts.get("read_mbs"), "layers": 1, "refresh": 1, "memory": 1, "cool": 1, "store": 1, "seek": 1, "motor": 1, "drive": 1, "spin": 1, "blow": 1, "seat": 1, "link": 1, "parts": 1, "boot": 1, "rotor": 1, "flow": 1, "sense": 1, "cell": 1, "logic": 1, "supply": 1, "vent": 1}
     return [s for s in SCENES[scene]["steps"] if have[s]]
 
 
@@ -1145,6 +1252,10 @@ def texts_of(scene, facts):
         return [f"กำลังไฟ {facts['out_w']}W", *(["ชิป GaN"] if facts.get("gan") else []), *(f"{name} {n} ช่อง" for name, n in usb_ports(facts))]
     if scene == "gpu":
         return [facts["model"], f"แรมการ์ดจอ {facts['vram_gb']} GB", *([facts["mem"]] if facts.get("mem") else []), *([f"ระบายความร้อน {facts['fans']} พัดลม"] if facts.get("fans") else [])]
+    if scene == "hdd" and facts.get("internal"):
+        return ["HDD", f"ความจุ {size_text(facts['gb'])}", f"ส่งข้อมูลผ่าน {drive_link(facts)}"]
+    if scene == "flash":
+        return [flash_name(facts), f"ความจุ {size_text(facts['gb'])}", f"ความเร็วสูงสุดตามสเปกร้าน {facts['read_mbs']:,} MB/s" if facts.get("read_mbs") else f"ส่งข้อมูลผ่าน {drive_link(facts)}"]
     if scene == "hdd":
         return ["External HDD", f"ความจุ {size_text(facts['gb'])}", f"ส่งข้อมูลผ่าน USB {facts.get('usb') or ''}".strip()]
     if scene == "tool":
@@ -1176,6 +1287,8 @@ def texts_of(scene, facts):
 
 def scene_spec(scene, facts, beats, t0, dur, fps):
     f = dict(CPUS[facts["model"]]) if scene == "chip" else {"ports": [], **facts}
+    if scene == "flash" or facts.get("internal"):                             # one wording for the scene and for texts_of
+        f |= {"link": drive_link(facts), **({"name": flash_name(facts)} if scene == "flash" else {})}
     return {"template": scene, "theme": THEME.get(f["model"].split()[0] if scene == "gpu" else "AMD" if scene == "pcset" and f["cpu"].startswith("Ryzen") else f.get("brand") or scene), "fps": fps, "dur": round(dur, 4),
             "beats": {k: round(v - t0, 3) for k, v in beats.items()}, "facts": f}
 
@@ -1428,7 +1541,7 @@ def make(plan_path, ins_path, wait_s=150):
     kind = ins.get("scene_name") or next((s for t in texts if (s := scene_of(t))), None)
     if kind not in SCENES:
         raise Stop(f"no 3D scene fits this product ({FITS})")
-    facts = {k: v for k, v in {**facts_from(kind, " ".join(texts[:2])), **(ins.get("facts") or {})}.items() if v not in (None, "", [])}
+    facts = {k: v for k, v in {**facts_from(kind, "\n".join(texts[:2])), **(ins.get("facts") or {})}.items() if v not in (None, "", [])}
     if not os.environ.get("INSERT_FACTS_OK"):
         check_facts(kind, facts, texts, photos, ocr_cached(base))
     elif why := shape_problem(kind, facts):
@@ -1483,7 +1596,7 @@ def make(plan_path, ins_path, wait_s=150):
     spec = scene_spec(kind, facts, beats, t0, dur, fps)
     note = ""
     if at is None:                                   # before the render: the terminal kills a call at 180 s
-        at, note = ring_point(*under, P(plan.get("product") or "ref1.jpg"), d)
+        at, note = ring_point(*under, P(plan["product"]) if plan.get("product") else next((p for x in (base, os.path.dirname(base)) if os.path.exists(p := os.path.join(x, "ref1.jpg"))), None), d)
     got = render(d, spec, max(5, wait_s - (time.time() - began)))
     if got["state"] != "done":
         return {**got, "next": ("rerun the same make command (the render goes on by itself; other heavy jobs wait for it)" if got["state"] == "rendering" else
@@ -1555,6 +1668,7 @@ def main(argv=None):
                     texts, photos = sources(j, j["workdir"])
                     # with what the title says; what is counted on the picture (fans, the shape of a tool) is asked for by `make`, not here
                     look = {"gpu": {"fans": 1}, "tool": {"body": "pistol", "tip": "chuck"}, "fan": {"blades": 3}, "mainboard": {"slots": 4}, "watch": {"shape": "round"}, "handheld": {"form": "wide"},
+                            "flash": {"body": (fb := flash_of(title) or "stick"), **({"plugs": "a"} if fb == "stick" else {"plugs": None})},
                             "turbine": {"body": (b := air_of(title) or "vacuum"), **({"intake": "rear"} if b == "dryer" else {})}}.get(kind, {})
                     check_facts(kind, {**facts_from(kind, title), **given, **look}, texts, photos, ocr_cached(j["workdir"]))
             res = offer(title, j.get("mode"), j.get("product") or "", given, clipjob.insert_says(j)) or {"scene": None, "why": "no 3D scene fits this product"}

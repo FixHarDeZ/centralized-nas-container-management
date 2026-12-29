@@ -93,6 +93,7 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - Compare the model number on cover / caption / 🔎 words with the order title letter by letter: ad-card lettering is misread (12-28 MKT-0262 → 02G2).
 - ✋ with two shots: `subs` start times against `shot_spans` in report.json: a line of shot 2 spoken over shot 1 = the picture does not show it yet (12-28, 2 of 3).
 - A rule ported from live edits is only words: try its command on the state the job was in (`decide 🔁` on `submitted` is refused, 12-28).
+- Gates of 12-29 with an override: `MODEL_OK`, `PILL_OK`, `VOICE_OVER_OK`, `OPENER_OK`, `LEAD_OK`. grep IU's calls for them: an override without Fix's word for it is a finding.
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

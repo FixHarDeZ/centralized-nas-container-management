@@ -317,7 +317,7 @@ def test_the_clips_own_name_settles_a_listing_with_two_numbers():
 
 
 @pytest.mark.parametrize("title,scene", [("WD 1 TB SSD M.2 SATA BLUE (S100T3B0B)", "ssd"), ("SSD SATA M.2 2280 512GB", "ssd"),
-                                         ("HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", None), ("SSD 2.5\" SATA 1TB (ไม่ใช่ M.2)", None),
+                                         ("SSD 2.5\" SATA 1TB (ไม่ใช่ M.2)", None), ("SSD M.2 SATA USB 3.0 Docking", None),
                                          ("กล่อง SSD M.2 SATA NVMe enclosure", None)])
 def test_an_m2_sata_stick_gets_the_ssd_scene(title, scene):
     assert i3.scene_of(title) == scene

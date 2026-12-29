@@ -53,7 +53,7 @@ def pills(text):
 
 def pills_lost(text, drawn_texts):
     """-> the board's pills that are in none of `drawn_texts`. Its number may go (`1-VYLON FLEX` = `VYLON FLEX`), the words may not. adda-butterbear-slipper
-    2026-12-28: 3-SIZE 4-7 became «Slip On» one slot later, and the size she names was nowhere; 7 of 12 clips with pills on the board had lost one."""
+    2026-12-28: 3-SIZE 4-7 became «Slip On» one slot later, and the size she names was nowhere; 9 of 11 clips with pills on the board had lost one."""
     flat = lambda t: re.sub(r"[\W_]+", "", PILL_NO_RE.sub("", str(t or ""))).lower()                 # noqa: E731
     seen = [flat(t) for t in drawn_texts]
     return [p for p in pills(text) if flat(p) and not any(flat(p) in t for t in seen)]

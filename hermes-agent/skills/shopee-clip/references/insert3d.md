@@ -3,7 +3,8 @@
 Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย». For products whose selling point is inside, where no camera can go: a **CPU**
 (the models in `insert3d.py` `CPUS`), a **power supply**, a **power bank**, an **M.2 SSD** (NVMe or SATA; not a 2.5" one), an
 **LCD monitor** (not OLED, portable or a TV), a **USB charger** (wall or desktop; not wireless or car), a **graphics card** (the card itself, not a PC, a notebook or a bracket),
-an **external hard drive** (the drive itself, not an internal one, a box/dock/cable/bag for one, or a drive named as another device's accessory),
+a **hard drive**, external or bare 3.5" / 2.5" SATA (the drive itself; not a box/dock/cable/bag for one, a NAS or recorder, a drive sold for the games on it),
+**storage on chips** (2.5" SATA SSD, USB stick, microSD, SD card; not a portable SSD in its own box, a reader, or the card that comes with a camera or a phone),
 an **electric drill, screwdriver or wrench** (the machine; not a hand tool, a bit, a socket, a battery or bag for one, a grinder or a saw),
 a **floor, desk, wall or industrial fan** (a grille and a motor behind it; not hand-held, rechargeable, turbo, tower, ceiling, mist, or a part of one),
 a **desktop mainboard** (the board itself; not a bundle with CPU or memory, nor a notebook's, a TV's or an appliance's),
@@ -12,7 +13,7 @@ a **smartwatch** (with a screen; not a band without one, a ring, a chest strap, 
 a **hand-held game console** (a PC one, an Android or a Linux one; not a game, case, dock, drive or controller for one), a **notebook** (a clamshell with a fan; not a mini PC, a tablet with a
 keyboard such as Surface Pro, a MacBook Air, nor a bag, stand, memory or battery for one),
 a **desktop PC set** (คอมประกอบ / Computer Set whose title names one CPU; not a mini PC, a notebook, or a thing made for a PC). 0 credits, 0 Gemini requests beyond the clip's own voice,
-drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the sixteen scenes are fixed,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the seventeen scenes are fixed,
 you give `insert.json`. Only when Fix orders a scene for a new kind of product: `references/insert3d-new-scene.md`.
 
 | scene | what it shows | steps |
@@ -24,7 +25,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 | `monitor` | panel comes apart: back light, liquid crystal (IPS / VA), RGB filter; closes, picture runs, Hz counts up | `layers`, `refresh` |
 | `charger` | shell off, power runs chip → transformer → front, watts count up, ports light up | `power`, `ports` (when `usb_c` / `usb_a` are given) |
 | `gpu` | cooler with the fans lifts off, graphics chip and memory light up, GB count up; the cooler closes, air runs through the fans | `memory`, `cool` |
-| `hdd` | case and steel lid lift off, the platter spins up and its tracks fill while the capacity counts up, the head jumps between tracks, data runs out through the USB socket | `store`, `seek` |
+| `hdd` | case and steel lid lift off, the platter spins up and its tracks fill while the capacity counts up, the head jumps between tracks, data runs out through the USB socket. A bare drive (`internal`): no case, a label on the steel lid, a SATA plug | `store`, `seek` |
+| `flash` | the lid lifts off, the memory fills up while the capacity counts up, data runs through the controller and out of the plug (MB/s when printed); drawn as a 2.5" drive, a USB stick, a microSD or an SD card | `fill`, `read` |
 | `tool` | the near half of the body lifts off, power runs up the grip and the motor turns, volts count up; the gear stage slides apart, the tip turns, N.m count up | `motor`, `drive` (must be there when `nm` is known) |
 | `fan` | the fan turns its back, the motor cover slides off, the motor lights up and turns the blades; it turns round again, air runs out through the grille, inches count up | `spin`, `blow` |
 | `mainboard` | the socket cover lifts off, glass memory sticks drop into the slots one by one, then light runs from the CPU socket to memory, SSD and graphics card slot | `seat`, `link` |
@@ -55,7 +57,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    `ข้างในหกคอร์ สิบสองเธรด` / `ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก`; monitor `แสงวิ่งผ่านผลึกเหลวแบบไอพีเอส` / `ภาพลื่น ร้อยห้าสิบห้าเฮิรตซ์`;
    charger `ข้างในใช้ชิปแกน จ่ายไฟร้อยวัตต์` / `ยูเอสบีซีสี่ช่อง เอสองช่อง`;
    graphics card `แรมการ์ดจอสิบหกกิ๊ก` / `สามพัดลมช่วยระบายความร้อน`;
-   external hard drive `จานหมุนเก็บข้อมูลจนเต็มสองเทราไบต์` / `หัวอ่านวิ่งหาข้อมูลส่งผ่านยูเอสบี`;
+   external hard drive `จานหมุนเก็บข้อมูลจนเต็มสองเทราไบต์` / `หัวอ่านวิ่งหาข้อมูลส่งผ่านยูเอสบี` (bare drive: `ส่งผ่านซาต้า`);
+   SSD / USB stick / memory card `ชิปเก็บข้อมูลเต็มสองเทราไบต์` / `ส่งข้อมูลผ่านซาต้า` (stick `ออกทางหัวยูเอสบี`, card `ออกทางหน้าสัมผัสทอง`; never how fast it feels);
    electric tool `ไฟวิ่งเข้ามอเตอร์ไร้แปรงถ่าน` / `ส่งแรงผ่านเฟือง ร้านระบุสี่พันห้าร้อยแปดสิบนิวตันเมตร`;
    fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`;
    mainboard `เสียบแรมดีดีอาร์ห้าได้สี่ช่อง` / `เชื่อมซีพียู การ์ดจอ ครบบนบอร์ดเดียว`;
@@ -75,7 +78,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    `facts` only for what the title does not say: psu `watts, eff, modular ("full"|"semi"), fan_mm, colour`; powerbank
    `mah, ports ([["USB-C", 20], ["USB-A", 0]]), wireless_w, colour`; ssd `gb (1 TB = 1000), pcie ("4.0"), read_mbs`; monitor `hz, inch,
    panel ("IPS"|"VA")`; charger `out_w, gan (true), usb_c, usb_a (how many of each), desk (true = a desktop block), colour`; chip `model`;
-   gpu `model ("RTX 5070 Ti"), vram_gb, mem ("GDDR7"), fans, colour`; hdd `gb (1 TB = 1000), usb ("3.0" | "3.2" as the listing prints it), colour`;
+   gpu `model ("RTX 5070 Ti"), vram_gb, mem ("GDDR7"), fans, colour`; hdd `gb (1 TB = 1000), usb ("3.0" | "3.2" as the listing prints it), colour`, a bare drive `gb, internal (true), sata`: `offer` fills both in;
+   flash `gb, body, plugs, ssd, sata, usb, read_mbs, colour` (below);
    tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`; fan `inch, blades, colour`; mainboard `ddr (4 | 5), slots, colour`;
    pcset `cpu ("Core i5-14400F"), gpu ("RTX 5060 Ti"), vram_gb, colour`: all but `colour` come from the title, `colour` = the case on `ref1.jpg` (`white` or left out). «NO VGA» = no card is drawn. The size of
    the memory and the drive is shown nowhere. The case is a neutral tower, not the listing's: never say «เคสรุ่นนี้» over it.
@@ -90,6 +94,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    grips) | `"tall"` (the screen above the buttons) | `"duo"` (it folds, a screen on each half); it looks like none of them = no insert, tell Fix. `fan` = true only when air slots show on a photo (the
    PC ones: filled in from the title). `colour` = the body on the picture (also `silver`, `beige`). The inside is neutral: never name the chip, its clock, frames per second, battery hours or how many
    fans, on screen or in the voice over it.
+   flash: **`body` is needed by `make`, off `ref1.jpg`**: `"box"` (a flat 2.5" drive) | `"stick"` | `"microsd"` | `"sd"`; most titles give it away, «SSD … USB 3.2» does not (hiksemi-s560 is a stick). A stick needs
+   **`plugs`** too: `"a"` (the wide one) | `"c"` | `"ac"` (one at each end). It looks like none of them = no insert, tell Fix. `read_mbs` = the MB/s the listing prints, shown as «ตามสเปกร้าน»; never name the chip, a speed class or a lifetime.
    **`slots` (2 or 4) is needed by `make`: count the memory slots on `ref1.jpg`**; `colour` = its heatsinks (`white` or left out). No memory is sold with the board: never say so.
    **`blades` (3-7) is needed by `make`: the title's «3 ใบพัด», else count them on `ref1.jpg`**; `colour` = the body on that picture. The foot is not drawn.
    **`body` and `tip` are needed by `make`: look at `ref1.jpg`.** `body` = `"pistol"` (grip at an angle) | `"straight"` (a stick) | `"ratchet"` (a stick with a

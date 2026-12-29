@@ -39,9 +39,9 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("LEXAR 1 TB SSD M.2 PCIe 4.0 NQ780 NVMe M.2 2280 - A0171452", "ssd"), ("KIOXIA 1 TB SSD M.2 PCIe 4.0 (LSF10Z001TG8) NVMe M.2 2280 - A0178222", "ssd"),
     ("SSDแท้ NVMe 500GB Gen4 สำหรับ Notebook และ PC", "ssd"), ("WD_BLACK SN850X 2TB NVMe SSD with Heatsink for PS5", "ssd"),
     ("SSD M.2 NVMe Gen4 ความเร็วสูง ประกัน 5 ปี", "ssd"),                                          # no size: the board asks
-    ("HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", None), ("SSD SATA 2.5\" M.2 adapter 512GB", None),               # another object
+    ("HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", "flash"), ("SSD SATA 2.5\" M.2 adapter 512GB", None),               # another object
     ("SSD M.2 SATA 512GB", "ssd"), ("WD 1 TB SSD M.2 SATA BLUE (S100T3B0B)", "ssd"),        # the same stick, another plug (wd-blue 12-25)
-    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", None), ("Samsung T7 External SSD 1TB NVMe", None),
+    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", "hdd"), ("Samsung T7 External SSD 1TB NVMe", None),
     ("กล่องใส่ SSD M.2 NVMe USB 3.2 Gen 2 10Gbps", None), ("M.2 SSD Heatsink ฮีทซิงค์ NVMe 2280", None), ("ฮีทซิงค์ SSD M.2 NVMe", None),
     ("ACER Notebook Aspire Lite 14 SSD 512GB PCIe NVMe", "notebook"), ("ASUS Vivobook 15 Core i5-13420H SSD 512GB NVMe", "notebook"),
     ("Lenovo IdeaPad RAM 16GB SSD 512GB NVMe", "notebook"), ("Adapter PCIe to M.2 NVMe SSD", None),
@@ -200,6 +200,7 @@ def test_a_graphics_card_is_read_off_its_title():
         assert i3.scene_spec("gpu", {**facts, "model": m}, {}, 0, 5, 30)["theme"] == theme
 
 
+PURPLE = "WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR Warranty 3 Years"
 PASSPORT = "WD 2 TB EXT HDD 2.5\'\' MY PASSPORT BLACK (BG6U0020BBK - A0187777"
 
 
@@ -207,7 +208,11 @@ PASSPORT = "WD 2 TB EXT HDD 2.5\'\' MY PASSPORT BLACK (BG6U0020BBK - A0187777"
     (PASSPORT, "hdd"), ("Seagate One Touch External Hard Disk 1TB Portable USB 3.2", "hdd"),
     ("External HDD 2.5 นิ้ว 2TB พกพา ยี่ห้ออะไรก็ได้", "hdd"), ("ฮาร์ดดิสก์ภายนอก 500GB USB 3.0", "hdd"),
     ("MY PASSPORT 4TB BLACK", "hdd"),
-    ("WD HDD (ฮาร์ดดิสก์) WD PURPLE 1TB-8TB SATA 5400RPM CMR", None),          # internal: no external word
+    (PURPLE, "hdd"), ("WD HDD ฮาร์ดดิสก์ 3.5 นิ้ว 1TB/2TB/3TB/4TB", "hdd"),       # the bare drive: the same platter, no case
+    ("Seagate SkyHawk 4TB HDD สำหรับกล้องวงจรปิด SATA 3.5\"", "hdd"), ("Seagate IronWolf 8TB NAS HDD 7200RPM SATA", "hdd"), ("Toshiba Internal Hard Drive 6TB แถมสาย SATA", "hdd"),
+    ("ชุดกล้องวงจรปิด 4 ตัว พร้อม HDD 1TB SATA", None), ("Synology DS224+ 2 bay NAS รองรับ HDD SATA 3.5\"", None), ("เครื่องบันทึก NVR 8 ช่อง HDD 2TB SATA", None),
+    ("HDD 1TB SATA ลงเกม PS2 175 games", None), ("ถาดใส่ HDD 3.5 นิ้ว SATA", None), ("HDD Docking Station SATA 3.5\"", None), ("สาย SATA HDD 3.5 นิ้ว", None),
+    ("คอมประกอบ i5-12400F HDD 1TB SATA", "pcset"),
     ("External SSD T7 1TB NVMe", None), ("HDD enclosure 2.5 USB 3.0", None),   # a box, not the drive
     ("สายต่อ HDD SATA to USB 2.5", None), ("กระเป๋าใส่ HDD พกพา กันกระแทก", None),
     ("ตัวแปลง HDD to USB adapter", None), ("Duplicator หรือ cloner สำหรับ HDD", None),
@@ -235,6 +240,75 @@ def test_an_external_drive_shows_only_what_the_listing_prints():
     for bad in ({"usb": "3.2"}, {"gb": 1.5}, {"gb": 1000, "usb": "4.0"}, {"gb": 50000}, {"gb": 1000, "rpm": 5400}, {}):
         assert i3.shape_problem("hdd", bad), bad
     assert i3.scene_spec("hdd", {"gb": 2000, "usb": "", "colour": "black"}, {"store": 1.0, "seek": 3.1}, 0, 5.4, 30)["theme"] == "blue"
+
+
+def test_the_ring_finds_the_picture_one_folder_up(tmp_path, monkeypatch):
+    seen = []
+    monkeypatch.setattr(i3, "ring_point", lambda v, t, ref, d: seen.append(ref) or ((360, 600), ""))
+    (tmp_path / "post").mkdir()
+    plan = {"shots": ["a.mp4", "b.mp4"], "from_take": "vo_take.wav"}
+    ins = {"after_shot": 1, "steps": STEPS}
+    fake(tmp_path / "post", monkeypatch, plan, ins)
+    (tmp_path / "ref1.jpg").write_bytes(b"x")                                  # imou-sd32 12-29: a plan in post/ got the middle of the frame
+    fake(tmp_path / "post", monkeypatch, plan, ins)
+    assert seen == [None, str(tmp_path / "ref1.jpg")]
+
+
+def test_a_bare_hard_drive_is_the_same_scene_without_case_and_usb():
+    o = i3.offer(PURPLE, "presenter")                                         # wd-purple-hdd 12-18: a range is no size
+    assert o["missing"] == ["gb"] and "1 TB / 8 TB" in o["ask_line"]
+    o = i3.offer(PURPLE, "presenter", given={"gb": 8000})
+    assert o["ready"] and o["facts"]["internal"] and "ช่อง SATA" in o["board_line"] and "External" not in o["board_line"] and "USB" not in o["board_line"]
+    i3.check_facts("hdd", o["facts"], [PURPLE])
+    assert i3.texts_of("hdd", o["facts"]) == ["HDD", "ความจุ 8 TB", "ส่งข้อมูลผ่าน SATA"]
+    assert i3.scene_spec("hdd", o["facts"], {}, 0, 5, 30)["facts"]["link"] == "SATA" and "link" not in i3.scene_spec("hdd", {"gb": 2000}, {}, 0, 5, 30)["facts"]
+    assert i3.facts_from("hdd", "Seagate Exos 24TB HDD SATA 7200RPM")["gb"] == 24000
+    for bad in ({"gb": 8000, "internal": True, "usb": "3.0"}, {"gb": 8000, "sata": True}, {"gb": 8000, "internal": "yes"}):
+        assert i3.shape_problem("hdd", bad), bad
+    with pytest.raises(i3.Stop, match="ใส่ในเครื่อง"):
+        i3.check_facts("hdd", {"gb": 2000, "internal": True}, [PASSPORT])        # his drive has a case: it is drawn with one
+
+
+E100, S560, IMOU = "ลองดู HIKSEMI 2 TB SSD SATA CITY E100 - A0153459", "ลองดู HIKSEMI DUAL USB 3.2 SSD DRIVE RAPIDS S560 1TB WARRANTY 5 YEARS", "ลองดู IMOU 32GB Micro SD Card S1 (85MB/s.) - A0152361"
+
+
+@pytest.mark.parametrize("title,body", [
+    (E100, "box"), ("Samsung 870 EVO 1TB SSD 2.5\" SATA 6Gb/s", "box"), ("SSD SATA 480GB สำหรับ Notebook แถมสาย SATA", "box"),
+    (S560, ""), ("SanDisk Ultra Flash Drive 64GB USB 3.0", "stick"), ("แฟลชไดรฟ์พกพา Kingston 128GB Type-C", "stick"),
+    (IMOU, "microsd"), ("SanDisk Ultra microSDXC 128GB พร้อม Adapter สำหรับกล้อง", "microsd"), ("SanDisk Extreme Pro SD Card 128GB 200MB/s", "sd"), ("เมมโมรี่การ์ด 64GB ของแท้", ""),
+    # another product that has one, takes one or is made for one
+    ("กล้องติดรถยนต์ 4K แถม microSD 32GB", None), ("กล้องวงจรปิด WiFi รองรับ microSD 256GB", None), ("โทรศัพท์ Infinix 256GB รองรับ microSD 1TB", None), ("Card Reader USB 3.0 SD Card", None),
+    ("กล่องใส่ microSD Card 24 ช่อง", None), ("SSD Enclosure 2.5\" SATA USB 3.2", None), ("สายแปลง SSD SATA to USB 3.0", None), ("ถาดแปลง SSD 2.5 นิ้ว SATA", None),
+    ("แฟลชไดรฟ์เพลง 32GB ลูกทุ่ง mp3", None), ("USB Flash Drive 64GB ลง Windows 11", None), ("Notebook Acer i5 RAM 8GB SSD 512GB SATA", None), ("Mini PC N100 SSD 512GB SATA", None),
+    ("ลำโพงบลูทูธ รองรับ USB Flash Drive / TF Card", None), ("Android TV Box 4GB/64GB TF Card", None), ("Nintendo Switch 2 microSD Express 256GB game", None),
+    # a drive of another shape
+    ("Samsung T7 Portable SSD 1TB USB 3.2", None), ("External SSD 1TB USB 3.2", None), ("WD 1 TB SSD M.2 SATA BLUE (S100T3B0B)", None), ("LEXAR 1 TB SSD M.2 PCIe 4.0 NQ780 NVMe M.2 2280", None)])
+def test_chip_storage_is_read_off_its_title(title, body):
+    assert i3.flash_of(title) == body and (i3.scene_of(title) == "flash") == (body is not None)
+
+
+def test_flash_shows_only_what_the_listing_prints():
+    f = lambda t: {k: v for k, v in i3.facts_from("flash", t).items() if v}
+    assert f(E100) == {"gb": 2000, "body": "box", "ssd": True, "sata": True}
+    assert f(S560) == {"gb": 1000, "ssd": True, "usb": "3.2", "plugs": "ac"}      # an SSD in the shape of a stick: the picture says so
+    assert f(IMOU) == {"gb": 32, "body": "microsd", "read_mbs": 85}
+    assert i3.offer(IMOU, "hands")["ready"] and "32 GB" in i3.offer(IMOU, "hands")["board_line"] and "ทางหน้าสัมผัส" in i3.offer(IMOU, "hands")["board_line"]
+    two = i3.offer("SanDisk Ultra microSD Card 32GB/64GB/128GB", "hands")
+    assert two["missing"] == ["gb"] and "32 GB / 64 GB / 128 GB" in two["ask_line"]
+    assert i3.offer("SanDisk Ultra microSD Card 32GB/64GB", "hands", says=["SanDisk microSD 64GB"])["facts"]["gb"] == 64
+    for title, look in ((E100, {}), (S560, {"body": "stick"}), (IMOU, {})):
+        facts = {**i3.facts_from("flash", title), **look}
+        i3.check_facts("flash", facts, [title])
+        assert i3.scene_steps("flash", facts) == ["fill", "read"]
+    assert i3.texts_of("flash", {"gb": 1000, "body": "stick", "ssd": True, "usb": "3.2"}) == ["USB SSD", "ความจุ 1 TB", "ส่งข้อมูลผ่าน USB 3.2"]
+    assert i3.texts_of("flash", {"gb": 32, "body": "microsd", "read_mbs": 85})[1:] == ["ความจุ 32 GB", "ความเร็วสูงสุดตามสเปกร้าน 85 MB/s"]
+    assert i3.scene_spec("flash", {"gb": 64, "body": "stick", "plugs": "a"}, {}, 0, 5, 30)["facts"]["name"] == "แฟลชไดรฟ์"
+    for bad, why in (({"body": None}, "facts.body"), ({"body": "stick"}, "facts.plugs"), ({"body": "sd", "sata": True}, "sata to a box"), ({"body": "box", "usb": "3.2"}, "belong to a stick"),
+                     ({"body": "box", "gb": 2}, "whole number"), ({"body": "box", "gb": 512}, "512 GB")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("flash", {"gb": 2000, **bad}, [E100])
+    js = open(os.path.join(i3.ASSETS, "flash.js"), encoding="utf-8").read()
+    assert all(f"    {b}: {{ L:" in js for b in i3.FLASH_BODIES)
 
 
 MATI = "ลองดู 【รับประกัน10ปี】Matikaili บล็อกไฟฟ้า ประแจไฟฟ้าไร้สาย 21V/48V 4580N.m มอเตอร์ไร้แปรงถ่าน แบต2ก้อน บล็อกไฟฟ้าไร้สาย"
@@ -572,6 +646,7 @@ def test_console_and_notebook_show_only_what_is_printed():
 def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
+             "flash": {"gb": 64, "body": "stick", "plugs": "a", "usb": "3.2"},
              "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4},
              "pcset": {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8}, "turbine": {"body": "carpet", "pa": 17000},
              "watch": {"shape": "round", "days": 10, "atm": 5, "gps": True}, "handheld": {"form": "wide", "fan": True, "ram_gb": 32, "rom_gb": 1000, "inch": 8.8, "hz": 144, "mah": 8000},
@@ -652,7 +727,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "tool.js", "fan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js", "handheld.js", "notebook.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "flash.js", "tool.js", "fan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js", "handheld.js", "notebook.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 

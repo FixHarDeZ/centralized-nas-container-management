@@ -5991,3 +5991,29 @@ headline in its board shot = proven, 3 of 3 ✋ (0.2, 0.5, 3.25 s) · no case ye
 (7) IU's `flow_insert_prompt.py` (live only) into the repo with a test.
 **For Fix:** new cover + caption + search words for the PC set before posting (0 credits); adda: sub and pill for size 4-7 (0 credits). 3D next: `drive` (4 products, all in the last 14 days, number in every title), then `pump`.
 **State:** LIVE 09:10 at `a71b477f`, no job open, sync tests 2,274 passed / 11 skipped, live copy = repo (cmp of every tracked file). No restart. Docs + one `scenefit` row only, no gate changed. Next review starts at 2026-12-29T09:06.
+
+## 2026-12-29 (2) 🛠 Proposals 1-4 of the review + 3D scene for storage, COMSET and ADDA sent again
+
+Fix: «ทำตามแนะ แล้วแก้ปก COMSET กับซับ ADDA เลย». Proposals 5-7 were not recommended and are NOT built.
+
+**Clips sent again** (both chats, mirror ok): `comset-mkt-02g2` with cover, caption and search words MKT-0262 (Fix tapped 🏁 09:27); `adda-butterbear-slipper` built again with
+`post_presenter.py` from her own Flow voice: subs «ไซส์ 4 ถึง 7», pills 1 / 2 / 3 as on the board, 0 credits.
+
+**Gates, live at `706ee5db`:**
+1. `modelno.py`: a model number that differs from the listing title is refused by `intake --product`, `board --check` and `deliver` (`MODEL_OK=1`). New `clipjob.py rename JOB "<product>"`. Replay on 452 jobs: comset and `wellux-swatter-666`, nothing else.
+2. A 🧑 clip cannot go through `product_build.py`, `deliver` refuses its report without `scenes` (`VOICE_OVER_OK=1`). Board pills must be in the plan (`PILL_OK=1`): 9 of the 11 clips on hand
+   with pills on the board had lost one, compared line by line with their `report.json`: eight had no pill at all, adda had others.
+3. `decide JOB K regen` works on a file Fix just sent (`submitted` / `approved`). A second `ingest` without it stays refused on purpose; the refusal names the command.
+4. `product_build.py`: a line more than 1.0 s before its shot (`LEAD_OK=1`), a board opener nobody says (`OPENER_OK=1`), `board.txt` / `ref1.jpg` found one folder up. `post_presenter.py`: a number range stays one sub phrase.
+
+**3D for storage** (4 products in 14 days, 4 shapes):
+- `hdd` also draws the bare 3.5" drive (`internal`: no case, label on the steel lid, SATA plug). The external one is unchanged (stills compared). A dot pattern that showed through the lid is gone.
+- New scene `flash` (steps `fill`, `read`): `body` = box (2.5" SATA) / stick (`plugs` a / c / ac) / microsd / sd. A portable SSD in its own box has no scene (survey kind `drive` stays for it).
+- Replay on 924 titles and names: 9 rows changed, all None -> the new scenes (wd-purple, WD 3.5", hiksemi-e100, hiksemi-s560, imou-sd32). `1TB-8TB` = 🧊❓, never a number.
+- `make` joins title and name by line, not by space; the ring finds `ref1.jpg` one folder up.
+- Looked at: stills of 3 stick variants, box, microSD, SD, bare HDD; one full render in the container on a copy of imou-sd32 (149 frames, layout gate passed, about 3 min).
+
+Tests: 2,317 passed, 34 skipped (Mac).
+
+**Watch:** first job that hits each new gate (does IU fix the cause or type the override?); first 🔁 on Fix's own file; first real clip with `flash` or a bare HDD; board pills on every 🧑/✋/📦 clip.
+**Open:** proposals 5-7 of the review.
