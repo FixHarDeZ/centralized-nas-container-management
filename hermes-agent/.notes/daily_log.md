@@ -6020,3 +6020,4 @@ Tests: 2,317 passed, 34 skipped (Mac); 2,340 passed, 11 skipped in the container
 
 **Watch:** first job that hits each new gate (does IU fix the cause or type the override?); first 🔁 on Fix's own file; first real clip with `flash` or a bare HDD, and where its ring opens; board pills on every 🧑/✋/📦 clip.
 **Open:** proposals 5-7 of the review.
+**State:** LIVE 10:13 at `3c51737c`, no job open, 2,340 passed / 11 skipped in the container, live copy = repo. No restart. NAS scratch deleted.
