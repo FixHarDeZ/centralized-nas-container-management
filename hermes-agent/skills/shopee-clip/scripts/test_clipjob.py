@@ -3800,7 +3800,7 @@ def test_the_size_note_on_his_own_file_is_not_a_question(tmp_path, monkeypatch):
 def test_the_log_says_who_settled_a_flag(monkeypatch):
     """hoco-pm150 2026-12-20: IU cleared the flag by measuring and the log said "accepted by Fix"."""
     j = lite_job(1)
-    monkeypatch.setattr(cj, "job_words", lambda j, since: [(1.0, "clarify: ส่งแบบนี้ (ซับขาดคำว่า 2)"), (2.0, "เสียงพากย์")])
+    monkeypatch.setattr(cj, "job_words", lambda j, since, rows=None: [(1.0, "clarify: ส่งแบบนี้ (ซับขาดคำว่า 2)"), (2.0, "เสียงพากย์")])
     acks = [("frame", "ส่งแบบนี้"), ("VO", "IU evidence: ASR 4/4"), ("sub", "zero-spend default (clarify timed out)"),
             ("pad", "Fix passed shot 1"), ("asr", "เสียงพากย์ครบ วัดแล้ว")]
     assert [cj.ack_source(j, v) for _, v in acks] == [

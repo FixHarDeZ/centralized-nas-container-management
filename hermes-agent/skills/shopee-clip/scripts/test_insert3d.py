@@ -909,7 +909,7 @@ def test_the_board_promises_it_and_deliver_wants_it(tmp_path, monkeypatch):
     j = {"mode": "hands", "workdir": str(tmp_path), "product": X3D, "created": clipjob.iso()}
     monkeypatch.setattr(clipjob, "order_title", lambda j: j["product"])
     his = []
-    monkeypatch.setattr(clipjob, "job_words", lambda j, since: list(his))
+    monkeypatch.setattr(clipjob, "job_words", lambda j, since, rows=None: list(his))
     board = tmp_path / "board.txt"
     board.write_text("🎬 Storyboard: X\n", encoding="utf-8")
     with pytest.raises(clipjob.Refused, match="🧊"):

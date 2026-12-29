@@ -1475,11 +1475,11 @@ PICKED_RE = re.compile(r"(?<!ไม่)(?<!อย่า)(?<!ต้อง)ใช�
 UNPICK_RE = re.compile(r"(?:เปลี่ยน|ส่ง|หา)\s*(?:รูป|ภาพ)|(?:ไม่|อย่า|ไม่ต้อง)ใช้\s*(?:รูป|ภาพ)")
 
 
-def job_words(j, since):
+def job_words(j, since, rows=None):
     """[(epoch, text)] Fix wrote or tapped about THIS job after `since`: up to his next order (a Shopee link). Read without
-    that end, nailgun-1 got «ใช้รูปนี้ได้เลย เครื่องเป่าลม», his answer on the job after it."""
+    that end, nailgun-1 got «ใช้รูปนี้ได้เลย เครื่องเป่าลม», his answer on the job after it. `rows` = board_replies already read."""
     out = []
-    for ts, txt in board_replies(since, cut=4000, j=j) or []:
+    for ts, txt in (board_replies(since, cut=4000, j=j) if rows is None else [r for r in rows if r[0] > since]) or []:
         if BASKET_RE.search(txt) and not txt.startswith("clarify: ") and not (
                 link_key(j.get("link")) and link_key(j["link"]) in txt):              # its own order / its new link
             break
@@ -4861,7 +4861,8 @@ def insert_word(j):
     seller's. job_words ends at his next order, so it is read from the last steps of the job too (as drop_shot does)."""
     import insert3d
     since = [job_start(j), *(_epoch(e["ts"]) for e in j.get("events") or [] if re.match(r"board sent|packed shots|ready shot|delivered|reopened", e["msg"]))]
-    rows = {(ts, own_words(t)) for a in since for ts, t in job_words(j, a)}
+    his = board_replies(min(since), cut=4000, j=j) or []                          # one read of state.db, not one per step
+    rows = {(ts, own_words(t)) for a in since for ts, t in job_words(j, a, his)}
     return insert3d.his_word([t for _, t in sorted(rows)])
 
 

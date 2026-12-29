@@ -27,7 +27,7 @@ def real_voice(monkeypatch):
 def says(monkeypatch):
     """Fix's words on the job, [(epoch, text)]."""
     words = []
-    monkeypatch.setattr(cj, "job_words", lambda j, since: [(ts, t) for ts, t in words if ts >= since])
+    monkeypatch.setattr(cj, "job_words", lambda j, since, rows=None: [(ts, t) for ts, t in words if ts >= since])
     return words
 
 

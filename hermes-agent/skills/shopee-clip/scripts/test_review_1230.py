@@ -16,7 +16,7 @@ cj = tc.cj
 @pytest.fixture
 def says(monkeypatch):
     words = []
-    monkeypatch.setattr(cj, "job_words", lambda j, since: [(ts, t) for ts, t in words if ts >= since])
+    monkeypatch.setattr(cj, "job_words", lambda j, since, rows=None: [(ts, t) for ts, t in words if ts >= since])
     return words
 
 
