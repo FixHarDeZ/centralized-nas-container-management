@@ -2994,7 +2994,9 @@ def read_order(j, text=None):
     length = "" if got["mode"] == "gameplay" else f", {got['seconds']} s" if got.get("seconds") else ", 8 s (his default)"
     return (f"his order settles the mode{' and length' if length else ''}: {say}{length} — do NOT ask mode or length"
             + (f"; บ้านๆ cast: `clipjob.py pick-character --folk{' --' + got['folk'] if got['folk'] != 'any' else ''}`, never the "
-               "normal roll" if got.get("folk") else ""))
+               "normal roll" if got.get("folk") else "")
+            + (f"; he asked for the home-review look: `clipjob.py pick-recipe {j['job']}` gives {got['recipe']}, never another recipe"
+               if got.get("recipe") else ""))
 
 
 # ---------------------------------------------------------------- 🎬 + 🧑 from one order (two jobs, one queue)
@@ -5032,6 +5034,17 @@ def recent_hand_boards(j, n=3):
     return out
 
 
+def recipe_said(j):
+    """The recipe Fix's own words ask for (orderread.look_word: his order, then what he wrote or tapped since), else None."""
+    if j.get("mode") not in (None, "presenter"):
+        return None
+    import orderread
+    was = (j.get("order") or {}).get("recipe")
+    for _, txt in job_words(j, _epoch(j["created"])):
+        was = orderread.look_word(txt, was)
+    return was
+
+
 def recipe_board_check(j, rid):
     """🧑 / ✋ board: a story recipe, a camera move on every shot line, a post-trick line (recipe.py, Fix 2026-12-21:
     «อยากให้ storyboard มีความสร้างสรรค์ขึ้น ไม่ใช่แค่ถือสินค้าพูดเฉยๆ», IU picks, no question)."""
@@ -5047,10 +5060,13 @@ def recipe_board_check(j, rid):
     probs = recipe.board_problems(text, rid, j["mode"], () if os.environ.get(recipe.OVERRIDE) else recent)
     if cp := recipe.cast_problem(rid, j.get("cast")):
         probs.append(cp)
+    if recipe.UGC in (rid, said := recipe_said(j)) and rid != said and not os.environ.get(recipe.OVERRIDE):
+        probs.append(f"Fix asked for the home-review look: `clipjob.py pick-recipe {j['job']}` gives {said}" if said else
+                     f"{rid} ({recipe.RECIPES[rid]['th']}) runs only when Fix asks for it (รีวิวบ้านๆ / UGC): take the one `pick-recipe` prints")
     if rid == "rc-8" and not os.environ.get(recipe.OVERRIDE):
         probs += recipe.standing_board_problems(text, recent_hand_boards(j))
     if os.environ.get(recipe.OVERRIDE):
-        probs = [p for p in probs if "every shot is" not in p]
+        probs = [p for p in probs if "every shot is" not in p and "is a home review" not in p]
     if probs:
         raise Refused(f"{path}: " + "; ".join(probs) + ". Fix the board (templates/storyboard.md → Recipe), then run board again")
 
@@ -6811,7 +6827,9 @@ def cmd_shots(j, spec_path):
         raise Refused("shots is for a Flow job after `new` (🧑/📦/✋ with --shots)")
     sys.path.insert(0, HERE)
     import shotbuild
+    import recipe
     spec = shotbuild.load_spec(spec_path)
+    spec["look"] = recipe.look((j.get("board") or {}).get("recipe"))       # the stamped recipe decides the style card, not the spec
     n = len(j["shots"])
     import footrule
     probs = shotbuild.spec_problems(spec, j["mode"], n) + shotbuild.parts_problems(spec, j.get("product"))
@@ -6838,8 +6856,9 @@ def cmd_shots(j, spec_path):
         probs += [f"shot {k}: no `camera` — copy the board's กล้อง: for this shot (recipe "
                   f"{j['board']['recipe']}, Fix 12-21: not just standing and talking)"
                   for k, sh in enumerate(spec.get("shots") or [], 1) if not str(sh.get("camera") or "").strip()]
+    if spec["look"] == "ugc" and not os.environ.get(recipe.OVERRIDE) and (p := recipe.ugc_set_problem(spec.get("set"))):
+        probs.append(p)
     if (j.get("board") or {}).get("recipe") == "rc-8" and not os.environ.get("RECIPE_OK"):
-        import recipe
         probs += recipe.standing_spec_problems(spec, j.get("real_size"), toolshape.is_soft(j.get("product")))
     if not os.environ.get("COUNT_OK"):
         import countcue
@@ -6847,7 +6866,6 @@ def cmd_shots(j, spec_path):
     probs += outfit_problems(j, spec) + outfit_colour_problems(j, spec)
     can = j["mode"] == "presenter" and not os.environ.get("SPRAY_OK")
     if j["mode"] == "presenter":
-        import recipe
         import sprayrule
         probs += recipe.walk_problems(_read(os.path.join(j["workdir"], "board.txt")), spec)
         probs += sprayrule.spec_problems(spec, j.get("product")) if can else []
@@ -8324,6 +8342,8 @@ def main(argv=None):
             if mode not in HANDS_MODES:
                 raise Refused(f"recipes are for 🧑 / ✋ boards; {a.job} is {mode or 'mode-less'} (--mode presenter|hands)")
             rid, recent = recipe.pick(mode, recipe_uses(exclude=j["job"]), j.get("cast"))
+            if mode == "presenter" and (said := recipe_said(j)):
+                rid = said
             return out({**recipe.card(rid), "recent": recent,
                         "next": f"write board.txt in this recipe: its `board_line` as is, its beats, `กล้อง: <move>` on every "
                                 f"shot line ({' / '.join(recipe.CAMERA)}), one `✂️ ตัดต่อ: <trick> @<วิ>` line; then `board "

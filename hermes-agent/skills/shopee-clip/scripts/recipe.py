@@ -79,7 +79,18 @@ RECIPES = {
                       "(ของใหญ่/ตั้งพื้น: ไม่ยกไม่เอียง มือค้างที่เดิมจากท้ายช็อต 1 กล้องดันเข้าแทน)",
              "camera": "ช็อต 1: ถอยเร็ว → ดันเร็ว · ช็อต 2: ดันเร็ว",
              "cut": "ตัดฉับเข้าช็อต 2 · ข้อความไทยตัวใหญ่ · pill จุดขายทีละอัน"},
+    # Fix 2026-12-30, on another maker's UGC prompt: «เราปรับเอาแบบเขามาใช้กับของเราได้ไหม เน้นว่าปรับให้เข้ากับระบบเรานะ». Only on his
+    # word (orderread.LOOK_RE) until he has passed one clip in it; then `auto` can go True. `look` = its own style card (shotbuild)
+    "rc-9": {"th": "รีวิวบ้านๆ แบบถ่ายเอง", "modes": ("presenter",), "auto": False, "look": "ugc",
+             "beats": "เปิดมาสินค้าอยู่ในมือและกำลังใช้อยู่แล้ว พูดประโยคแรกเลย (ช่วงแรก ~1/5) → ใช้จริงให้เห็นผลทีละอย่าง (~1/3) → "
+                      "ขยับเข้าใกล้ให้เห็นรายละเอียดกับจุดขาย (~1/3) → ชวนแบบเพื่อนบอกเพื่อน ถือโชว์เข้ากล้อง ยิ้ม (ช่วงท้าย ~1/5)",
+             "camera": "มือถือ → ดันเข้า", "cut": "โพสต์เบาๆ: ซับ + pill จุดขาย 1-2 อัน ภาพเดินต่อเนื่องตามจังหวะมือ"},
 }
+UGC = "rc-9"
+# the two things that turn a home review back into an ad: a studio set, and the hard post tricks
+ADSET_RE = re.compile(r"\b(?:studio|show\s?room|soft\s?box|ring light|seamless|plinth|podium|pedestal|spotlight|neon|led wall|luxur\w*)|"
+                      r"สตูดิโอ|โชว์รูม|ซอฟต์บ็อกซ์|แท่นโชว์|นีออน", re.I)
+ADCUT_RE = re.compile(r"(?<!ไม่)(?<!ไม่มี)(?:ซูมกระแทก|สติกเกอร์)", re.I)
 
 
 def fits(rid, mode):
@@ -122,6 +133,31 @@ def pick(mode, uses, cast=None):
     last = {rid: i for i, rid in enumerate(seq)}
     cands = [r for r in pool if r not in recent] or pool
     return sorted(cands, key=lambda r: (last.get(r, -1), int(r.split("-")[1])))[0], recent
+
+
+def look(rid):
+    """The style card a recipe asks for (shotbuild.LOOKS), None = the channel's own."""
+    return (RECIPES.get(rid) or {}).get("look")
+
+
+def ugc_set_problem(text):
+    m = ADSET_RE.search(text or "")
+    return (f"{UGC} is a home review, the set says {m.group(0)!r}: write a real place of its use in daily life (kitchen counter, bedroom, "
+            f"shop, yard), the natural light of that place, two or three plain props by name. {OVERRIDE}=1 only when Fix named that place"
+            if m else None)
+
+
+def ugc_board_problems(text, shots):
+    """rc-9: hand-held from the first shot line, a real place, no hard post trick."""
+    out = [f"shot line {n}: {UGC} is hand-held all the way, its camera starts with `มือถือ` (e.g. `{RECIPES[UGC]['camera']}`)"
+           for n, ln in enumerate(shots, 1) if (m := CAMERA_RE.search(ln)) and not m.group(1).strip().startswith("มือถือ")]
+    if p := ugc_set_problem(board_set(text)):
+        out.append(p)
+    cut = next((ln for ln in text.splitlines() if CUT_LINE_RE.search(ln)), "")
+    if m := ADCUT_RE.search(cut):
+        out.append(f"the ✂️ line has {m.group(0)!r}: that is the ad look {UGC} leaves out. Write `✂️ ตัดต่อ: {RECIPES[UGC]['cut']}` with its "
+                   "second, and build with `autogfx.py fx … --no-punch`")
+    return out
 
 
 def camera_moves(text):
@@ -334,6 +370,8 @@ def board_problems(text, rid, mode, recent=()):
             probs.append(f"{rid} ({RECIPES[rid]['th']}) needs 2 shots, the hard cut is half of it (10 s = Omni 6+4)")
         elif "ถอยเร็ว" not in cams[0] or "ดันเร็ว" not in cams[0]:
             probs.append(f"{rid} ({RECIPES[rid]['th']}): shot 1 is `กล้อง: ถอยเร็ว → ดันเร็ว`")
+    if rid == UGC:
+        probs += ugc_board_problems(text, shots)
     if rid != "rc-0":
         hit = next((n for n, ln in enumerate(shots, 1) if CLICHE_RE.search(ln)), None)
         if hit:

@@ -6083,3 +6083,16 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
 - **Silent ✋ board:** refused unless the order says so. Root cause: `VO_RE` ran past the field and read `headline "…"` as the voice of `พากย์: (ไม่มีเสียงพูด)`. Of the boards on disk 9 ✋ were silent, none ordered so.
 - **Claims:** cover + voice lines that are not on the board are held to the LISTING (title, OCR of the picture), no longer to IU's own board or voice; new words กันลื่น/ไม่ลื่น, ใช้…ทั้งวัน, USB-C, and แม่เหล็ก on another part than in the title. Replay: 4 of 49 clips (cuktech, yy, hiksemi «USB-C», tixx fan «เงียบ»).
   `CLAIM_OK=1` needs the place in `--notes`. OCR reads no Thai: a Thai word that is only on the picture needs that override.
+
+## 2026-12-30 (3) 🛠 rc-9 «รีวิวบ้านๆ แบบถ่ายเอง»: another maker's UGC prompt fitted to our 🧑 system (Fix: «ปรับเอาแบบเขามาใช้กับของเรา … ปรับให้เข้ากับระบบเรา»)
+2,403 passed / 34 skipped on the Mac. New tests: `test_recipe_ugc.py`. NOT live (sync waits for `dewalit-impact-wrench`), no clip made in it yet.
+- **What his prompt has that ours lacked = the look**: everyday natural light, a lived-in place, hand-held for the whole clip, product in use from the first second. Our card said "สว่างสดใส" + "Bright, fun
+  social media aesthetic" in every 🧑 prompt. Everything else of it we had, stricter.
+- **Recipe rc-9** (`recipe.py`, `look: "ugc"`, `auto: False`): only on Fix's word (`orderread.look_word`: «รีวิวบ้านๆ», «แนว UGC», «แบบมือถือถ่าย»; order, then later words / taps; «ไม่เอา…» turns it off). `pick-recipe` gives it,
+  `board --check` refuses it without his word and another recipe against it. «ตัวละครบ้านๆ» stays the cast; `FOLK_RE` no longer reads «ตัวละครผู้หญิง รีวิวบ้านๆ» as `--folk`.
+- **Style card of its own** (`style-card.md`, `shotbuild` by `spec["look"]`, which `shots` sets from the stamped recipe): light, camera, beats differ; no-text / no-price / narrator lines word for word. Board: every กล้อง: starts `มือถือ`,
+  no studio set (`ADSET_RE`, also in `shots`), no punch zoom / sticker on the ✂️ line.
+- **Left out on purpose**: picking the product up (lift rule), "don't ask, write it yourself" (his board tap stays), "like a real customer" (`hookrule`), room ambience words (the Audio line takes no style words, Fix 11-05).
+- **Replays:** 140 prompts of 45 jobs (with and without `footwear`) byte-identical to HEAD; 365 orders read the same; 25 real 🧑 specs through `cmd_shots` as rc-9: same gates as in their own recipe, except one studio set.
+  It caught `led wall` inside "tiLED WALL" (kai-yang's kitchen), fixed with word borders.
+- **Next:** the first order with those words = the trial. Passed by Fix → `auto: True`. No gate checks that the build has no auto punch zoom (`--no-punch` is only in storyboard.md): look at it on that clip.

@@ -35,7 +35,12 @@ FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
 CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
 # Fix 2026-12-28: the บ้านๆ faces run only when he says so; "ฉากบ้านๆ" / "ของใช้ในบ้าน" is a set, not the cast
 FOLK_RE = re.compile(r"(?:ตัวละคร|พรีเซ[็]?น(?:เตอร์|ต์)|presenter|คน|ผู้ชาย|ผู้หญิง|ชาย|หญิง|น้อง|หน้าตา|ลุง|ป้า)"
-                     r"(?:(?!ฉาก|สถานที่)[^\n]){0,16}?(?:แนว|แบบ)?\s*บ้าน\s*(?:ๆ|บ้าน)", re.I)
+                     r"(?:(?!ฉาก|สถานที่|รีวิว|ถ่าย|คลิป|ภาพ)[^\n]){0,16}?(?:แนว|แบบ)?\s*บ้าน\s*(?:ๆ|บ้าน)", re.I)
+# Fix 2026-12-30: the home-review LOOK (recipe rc-9). "ตัวละครบ้านๆ" is the cast, "มือถือ" alone a product, "ถ่ายด้วยมือถือ" a use
+HOMELY = r"\s*(?:(?:แนว|แบบ|สไตล์|ให้|ดู|ออกมา|เป็น)\s*){0,2}บ้าน\s*(?:ๆ|บ้าน)"
+LOOK_RE = re.compile(r"(?<![a-z])ugc(?![a-z])|(?:รีวิว|ถ่าย|คลิป|ภาพ)" + HOMELY +
+                     r"|(?:แนว|แบบ|สไตล์|เหมือน)\s*(?:ใช้|เอา)?\s*(?:ถ่าย\s*(?:ด้วย|จาก)?\s*(?:มือถือ|โทรศัพท์)|(?:มือถือ|โทรศัพท์)\s*ถ่าย)", re.I)
+LOOK_NOT_RE = re.compile(r"(?:ไม่\s*(?:เอา|ใช้|ต้อง|อยาก|ทำ|ชอบ)|อย่า|เลิก)[^\n]{0,12}$")
 SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
 # "omni" = the 720p render, only when he writes 720; a plain "omni" = 360p + Flow's free upscale (Fix 2026-12-19)
 MODEL = (("omni", re.compile(r"omni[^\n]{0,12}720|720\s*p?[^\n]{0,12}omni", re.I)), ("omni360", re.compile(r"omni|360\s*p", re.I)),
@@ -50,6 +55,13 @@ def tail(text):
         return t[hits[-1].end():].strip()
     i = t.find("ทำคลิป")
     return t[i:].strip() if i >= 0 else ("" if hits else t.strip())
+
+
+def look_word(text, was=None):
+    """'rc-9' when his words ask for the home-review look, None when they turn it down, else `was`. The last mention counts."""
+    for m in LOOK_RE.finditer(text or ""):
+        was = None if LOOK_NOT_RE.search(text[:m.start()]) else "rc-9"
+    return was
 
 
 def read(text):
@@ -69,6 +81,8 @@ def read(text):
     if FOLK_RE.search(t):
         man, woman = "ชาย" in t or "ลุง" in t, "หญิง" in t or "ป้า" in t
         out["folk"] = "any" if man == woman else "male" if man else "female"
+    if look_word(t) and "conflict" not in out and out.get("mode", "presenter") == "presenter":
+        out.update(mode="presenter", recipe=look_word(t))        # a review needs its reviewer: the look alone names the mode
     m = SECS_RE.search(t)
     if m and 3 <= int(m.group(1)) <= 60:
         out["seconds"] = int(m.group(1))

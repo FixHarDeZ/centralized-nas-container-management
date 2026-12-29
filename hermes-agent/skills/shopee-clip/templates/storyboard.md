@@ -193,6 +193,15 @@ product rules above stay; the story, the camera and the acting change, one recip
 5. Write the recipe's beats, not rc-0's ลังเล → โชว์ → ยิ้ม under another name (`board --check` refuses it). Lite rules
    still hold: rc-3 "ใช้งานจริง" on Lite = the product used alone, no contact move. The ✏️ answer that changes the recipe =
    a new board in his recipe (`RECIPE_OK=1` when he picked one of the last 3).
+6. **rc-9 «รีวิวบ้านๆ แบบถ่ายเอง» (Fix 2026-12-30, 🧑 only) = when his words ask for that look** («รีวิวบ้านๆ», «แนว UGC», «แบบมือถือถ่าย»): `pick-recipe`
+   gives it by itself, and `board --check` refuses it without his word / another recipe against it. «ตัวละครบ้านๆ» is the cast (`--folk`), not this look;
+   both together are fine. The board still goes to him. What it changes:
+   - The product is in use in her hand from frame 1 (no picking it up off a table: the lift rule) and she talks from the first second; one beat = one
+     thing the listing sells, shown being used; the close is an invitation, no order.
+   - `Set:` a real place of its use with that place's natural light, two or three plain props by name (`shots` refuses a studio / showroom set).
+     Every `กล้อง:` starts with `มือถือ`. `shots` swaps in the home-review style card by itself (`templates/style-card.md`).
+   - พากย์ = a friend telling a friend what it does. Never "ใช้มาแล้ว … ดีจริง": she is no customer (`scripts/hookrule.py`).
+   - ✂️ = subs + one or two pills, no punch zoom, no sticker: `autogfx.py fx … --no-punch`.
 
 ## Running an approved board
 - Each shot is its own independent generation (Settings: Video, Ingredients, 9:16, 720p, the shot's seconds, x1). Shot 2 onward starts from the previous shot's last frame (router step 6; `clipjob.py pack` sends that frame and `reserve` enforces the order). Repeat one continuity block (presenter look, backdrop, lighting) verbatim in every shot prompt.

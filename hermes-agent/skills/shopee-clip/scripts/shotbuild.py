@@ -160,15 +160,16 @@ def _read(path):
 def fixed_blocks():
     """The fixed prompt text, read from the files that own it. A missing block raises: never a stale copy."""
     card = re.search(r"```\n(การ์ดสไตล์ \(.*?)\n```", _read(STYLE_CARD), re.S)
+    ugc = re.search(r"```\n(การ์ดสไตล์รีวิวบ้านๆ \(.*?)\n(Visual style:[^\n]*)\n```", _read(STYLE_CARD), re.S)
     show = re.search(r"```\n(การ์ดสไตล์ภาพสินค้าล้วน \(.*?)\n```", _read(STYLE_CARD), re.S)
     post = re.search(r"```\n(ON-SCREEN TEXT: NONE.*?)\n(Audio \(Thai voiceover\): \"<exact Thai lines>\"(.*?))\n```",
                      _read(PRESENTER_POST), re.S)
     cp = _read(CLIP_PROMPT)
     lines = {k: re.search(rf"^({re.escape(k)}.*)$", cp, re.M) for k in ("Visual style:", "Rules baked in:")}
-    missing = [n for n, m in (("style card", card), ("📦 style card", show), ("ON-SCREEN block", post), *lines.items()) if not m]
+    missing = [n for n, m in (("style card", card), ("📦 style card", show), ("ugc style card", ugc), ("ON-SCREEN block", post), *lines.items()) if not m]
     if missing:
         raise ValueError(f"fixed block(s) not found in the templates: {', '.join(missing)}")
-    return {"card": card.group(1), "show": show.group(1), "onscreen": post.group(1), "vo_suffix": post.group(3),
+    return {"card": card.group(1), "show": show.group(1), "ugc": ugc.groups(), "onscreen": post.group(1), "vo_suffix": post.group(3),
             # the template's "~10 s single scene is enough" is one job's length, not a rule: the job sets its seconds
             "tail": [lines["Visual style:"].group(1),
                      re.sub(r";?\s*~\d+\s*s single scene is enough\.?$", ".", lines["Rules baked in:"].group(1))]}
@@ -289,6 +290,8 @@ def build(spec, k, n, mode, cast=None, kid=None, blocks=None, card=False):
     # 📦: its own card; the 🧑 one asks for soft light, a smile and the product held up (baseus, remax 12-19)
     style, close = ((b["show"], [STAGE, b["tail"][1]]) if mode == "product" else
                     (b["card"], [b["tail"][0], LOCATION, b["tail"][1]]))
+    if mode == "presenter" and spec.get("look") == "ugc":      # set by clipjob from the board's recipe (rc-9)
+        style, close = b["ugc"][0], [b["ugc"][1], LOCATION, b["tail"][1]]
     if mode == "hands":     # nobody to smile or narrate: both lines invite a person / a voice
         style = "\n".join(x.replace(" + ยิ้ม", "") for x in style.splitlines() if not x.startswith("- ผู้บรรยาย"))
     if spec.get("footwear"):     # set by clipjob for a worn shoe: the card ends on the product held up to the camera

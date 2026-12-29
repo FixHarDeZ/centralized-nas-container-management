@@ -53,6 +53,24 @@ above asks for soft light, a smile and the product held up to the camera. The st
 - ห้ามมีในภาพ: ราคา, สกุลเงิน, % ส่วนลด, คูปอง, บาร์โค้ด, โลโก้ร้าน, ชื่อร้าน — QR ที่พิมพ์มากับตัวสินค้าเองไม่นับเป็นข้อห้าม
 ```
 
+## The home-review block (🧑 recipe rc-9 only; since 2026-12-30)
+
+Fix sent another maker's UGC prompt («ปรับเอาแบบเขามาใช้กับของเรา … ปรับให้เข้ากับระบบเรา»). What made that look is the light, the place and the
+hand-held camera, so only those lines differ; the no-text / no-price / narrator lines are the ones above. `shotbuild.py` takes it when the
+board is stamped rc-9 (never by hand), and its `Visual style:` line replaces the "Bright, fun social media aesthetic" one, which pulls to
+an ad. Positive wording only: naming the ad / the studio draws it, and the word phone draws one in her hand.
+
+```
+การ์ดสไตล์รีวิวบ้านๆ (ใช้คงที่ทุกคลิปแบบนี้ ห้ามเปลี่ยน):
+- โทนภาพแบบวิดีโอที่ถ่ายเองในชีวิตประจำวัน แสงธรรมชาติของที่นั้น สีตามจริง — ฉาก พื้นหลัง และแสง เหมือนกันทุกช็อตของคลิปเดียวกัน
+- Camera feel: light, natural hand-held sway through the whole clip, also while the camera moves closer; the product stays sharp and fully in frame.
+- จังหวะคลิป: เปิดด้วยสินค้ากำลังถูกใช้งานอยู่ → ใช้จริงให้เห็นผล → เห็นรายละเอียดชัดๆ ใกล้ๆ → จบด้วยถือสินค้าโชว์เข้ากล้อง + ยิ้ม
+- ภาพทั้งคลิปสะอาด ไม่มีตัวอักษรหรือกราฟิกใดๆ ซ้อนบนภาพ (ตัวหนังสือที่พิมพ์อยู่บนตัวสินค้าเองไม่นับ)
+- ห้ามมีในภาพ: ราคา, สกุลเงิน, % ส่วนลด, คูปอง, บาร์โค้ด, โลโก้ร้าน, ชื่อร้าน — QR ที่พิมพ์มากับตัวสินค้าเอง (เช่น บนแถบ key-card ของกล่องเกม) ไม่นับเป็นข้อห้าม
+- ผู้บรรยาย: พูดเป็นกันเอง ไม่ hard-sell ไม่ตะโกน
+Visual style: Everyday home-video look, natural light of the place, true-to-life colours and skin, a lived-in and tidy real place, clean frame with nothing overlaid on the picture, consistent with the product references. Same room, backdrop and lighting in every shot of the clip.
+```
+
 Notes
 - **No shop watermark — Fix's standing call (2026-10-26):** never put a shop name,
   wordmark or "ร้าน" label on screen in any clip, and never ask him for the shop
