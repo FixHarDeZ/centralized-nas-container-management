@@ -61,7 +61,7 @@ def pills_lost(text, drawn_texts):
 
 def pills_why(lost, where):
     return (f"pill(s) of the board Fix passed that are not on the clip: {', '.join('«' + p + '»' for p in lost)}. Put them in {where} as written, at the moment they "
-            "are said (no room beside her head = the script moves it by itself). PILL_OK=1 only when Fix dropped them")
+            "are said (no room beside her head = the script moves it by itself). PILL_OK=1 only when Fix dropped them or approved a shot whose own burned-in banners stay")
 
 
 def unread(text, mode=""):

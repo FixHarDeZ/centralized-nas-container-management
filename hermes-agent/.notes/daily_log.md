@@ -6011,9 +6011,12 @@ Fix: «ทำตามแนะ แล้วแก้ปก COMSET กับซ�
 - New scene `flash` (steps `fill`, `read`): `body` = box (2.5" SATA) / stick (`plugs` a / c / ac) / microsd / sd. A portable SSD in its own box has no scene (survey kind `drive` stays for it).
 - Replay on 924 titles and names: 9 rows changed, all None -> the new scenes (wd-purple, WD 3.5", hiksemi-e100, hiksemi-s560, imou-sd32). `1TB-8TB` = 🧊❓, never a number.
 - `make` joins title and name by line, not by space; the ring finds `ref1.jpg` one folder up.
-- Looked at: stills of 3 stick variants, box, microSD, SD, bare HDD; one full render in the container on a copy of imou-sd32 (149 frames, layout gate passed, about 3 min).
+- Looked at: stills of 3 stick variants, box, microSD, SD, bare HDD; one full render in the container on a copy of imou-sd32 (149 frames, layout gate passed, about 3 min). Stick, box, SD
+  and bare HDD were never rendered in full. The ring fix is covered by a test only: that render ran before it and opened from the middle of the frame.
+- `offer` on the real jobs showed hiksemi-s560 «ออกทาง ขั้วต่อ» although its title says USB 3.2 (body not read off the picture yet): fixed in `4cf40164`.
+- `PILL_OK=1` is also right when Fix approved a shot whose own Flow banners stay (`pills: []`, `presenter-post.md`).
 
-Tests: 2,317 passed, 34 skipped (Mac).
+Tests: 2,317 passed, 34 skipped (Mac); 2,340 passed, 11 skipped in the container at `783d54cd`. The old clips of these products were not made again.
 
-**Watch:** first job that hits each new gate (does IU fix the cause or type the override?); first 🔁 on Fix's own file; first real clip with `flash` or a bare HDD; board pills on every 🧑/✋/📦 clip.
+**Watch:** first job that hits each new gate (does IU fix the cause or type the override?); first 🔁 on Fix's own file; first real clip with `flash` or a bare HDD, and where its ring opens; board pills on every 🧑/✋/📦 clip.
 **Open:** proposals 5-7 of the review.
