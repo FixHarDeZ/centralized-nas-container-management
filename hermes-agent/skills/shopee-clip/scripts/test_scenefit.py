@@ -65,6 +65,7 @@ def test_titles_the_survey_of_1226_did_not_know(title, kind):
     ("มือตบกล่อมนอน ช่วยในการนอนหลับ มีเพลงในตัว ควบคุมด้วยรีโมท", None), ("(PRE-ORDER 09 DEC 2026) SAVAGE RAVEN : JOYGRIP PRO: JOY-CON BACK-BUTTON", None),
     ("แผ่นแก้ปวด tiger baim แผ่นแปะ เสือ 2สูตร ร้อน-เย็น", None), ("ม้แคะหูอัจฉริยะ HD กําจัดขี้หู ไฟLED ซิลิโคนอ่อนนุ่ม", None),
     ("Deli เครื่องเป่าแอลกอฮอล์ Digital เครื่องวัดแอลกอฮอล์ จอLCD", None), ("Deli เครื่องวัดอากาศ เครื่องวัดอุณหภูมิ เครื่องวัดความชื้น LED", None),
+    ("หมูแดดเดียว (แพ็ค 1 กิโลกรัม) สดใหม่ เนื้อนุ่ม ไม่ใส่สารกันบูด รสชาติกลมกล่อม", None),
     ("ไส้กรอก Shio Arabiki_Uncle Boss", None), ("IMOU 32GB Micro SD Card S1 (85MB/s.) - A0152361", "drive"),
     ("🎮(PC/PS2) เล่นผ่าน HDDแท้ ลงพร้อมเกมส์ 175เกมส์ เสียบเล่นได้เลย", None)])
 def test_titles_the_survey_of_1228_did_not_know(title, kind):

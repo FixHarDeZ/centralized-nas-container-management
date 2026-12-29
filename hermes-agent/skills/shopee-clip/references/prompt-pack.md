@@ -102,6 +102,9 @@ nothing to attach in Ingredients (a job never packed whole has no record of what
   something (ℹ️, no buttons — kiiz/cal-d 2026-11-25 shipped box drift with no product read at all). When every shot is approved, go straight to post.
 - **`ready` approves even when the text he sent names a defect** (`--frame` does not stop it; shio-uncle-boss 12-28 «ช็อต 1 มือเกินตอนแรก»). Read his message first:
   a defect or a redo word = `decide --text "🔁 …"`, never `ready`. A shot approved by mistake: he sends the new file and `ingest` replaces it. Never hand-edit the job JSON.
+  **Known hole:** on a file just ingested (`submitted`) 🔁, `pack` and a second `ingest` are all refused ("nothing to regenerate", 12-28 15:24). Then: tell him the shot is not used and what to change,
+  `ready` the old file only so that his next file can replace it, and start no post before that file is in.
+- **A question about a voice or a picture carries the file:** «ฟังเสียงพากย์ vo.mp3 ในโฟลเดอร์งาน» went to his phone twice with nothing to play («ส่งมาให้ผมฟังหน่อย», 12-28). A garbled ASR alone is no question.
 - A finding (hand count, face, a cut, a time) is told to him only after a vision read of that frame. A frame attached to a message is no read: without one say the check
   has not run yet. A finding that was never read is taken back in the next message.
 - Run `ingest` as `terminal(background=true, notify=true, timeout=1800)`: the terminal tool refuses a shell `&`, a foreground call blocks the turn.

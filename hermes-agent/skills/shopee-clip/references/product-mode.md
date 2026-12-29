@@ -115,7 +115,11 @@ Fix 2026-11-10: the voice copies the gameplay recipe ("ลอกแนวเส�
 uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   python /opt/data/skills/shopee-clip/scripts/product_build.py plan.json --workdir <workdir>
 ```
-`plan.json`: `{"shots": [<assemble-check files>], "vo": "vo_plan.json", "pills": [...], "xfade": 0.25}`.
+`plan.json`: `{"shots": [<assemble-check files>], "vo": "vo_plan.json", "pills": [...], "xfade": 0.25}`. rc-8 (hard cut): `"xfade": 0.04` or leave the key out, 0.25 is refused.
+- **Never for a 🧑 clip.** She speaks inside Flow, a voice laid over it no longer fits her lips (adda-butterbear 12-28, Fix: «เสียงกับปากเลยไม่ตรง»). 🧑 = `post_presenter.py`
+  (`presenter-single-scene-post.md`): it keeps her voice and times subs and pills on it. `bed_speech_ok: true` with a voice cut out of the Flow file is no way round:
+  that revision lost «ไซส์ 4-7» from the subs and the third pill.
+- **The voice of a shot starts in that shot** (`shot_spans` in report.json): «เสียบใส่กล้องแล้วแน่นพอดี» at 3.7 s and «ส้อมจิ้มขึ้นมาดู» at 3.5 s ran over shot 1, the camera slot and the fork came at 6-7 s (12-28).
 - **Post order that passed on a 10 s hands clip:** (1) ASR the take with `uv run --with faster-whisper --with numpy python
   /opt/data/skills/gameplay-clips/scripts/asr_th.py vo.mp3` (the shopee-clip copy does not exist); (2) copy the verified
   files to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`, and each approved shot to `shotK_raw.mp4`)

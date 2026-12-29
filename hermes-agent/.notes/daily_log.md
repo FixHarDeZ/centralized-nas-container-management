@@ -5958,3 +5958,35 @@ No newer run: the clip is the one of 17:56, made before `95ec9f72`. Its job fold
 0 credits, same voice, cover, caption. This is the first real clip with `pcset`. The case drift (mesh front, two front fans, no RGB) is the same as in the first delivery.
 **Session closed (จบงาน) 19:13:** 0 open jobs, live copy = repo, no unported live edit, scratch removed. Commits of the day all pushed; skills LIVE at `a6f4c7eb`.
 **Next:** `/hermes-clip-review`. Watch: the first PC set IU makes alone gets its 3D insert · first clip with `handheld` / `notebook` (does IU read `form` right) · first with `turbine` / `watch`. Next 3D scene, Fix's pick: `drive`, `pump`, `phone`, `earbuds`.
+
+## 2026-12-29 🔎 review of 12-28 14:10 → 12-29 07:22 (5 delivered: 1 ✅ 4 ⚠) · live edits ported with corrections · proposals NOT built
+**Pull:** 4 live files (both `SKILL.md`, `command-gotchas.md`, `product-mode.md`). Both routers were full (1 and 26 bytes free), so everything went into references. comset-mkt-0388 and its revision are covered in (9) of 12-28.
+**Not taken as written:** "🧑 = keep the Flow audio with `bed_speech_ok: true` in `product_build`" (the workaround of finding 1, would have made it permanent) · "not `flow_upload_ref.py`" (that exit = wrong picker pane, already documented) ·
+`pick-character --female` (does nothing without `--folk`) · "three phrases land at ~9.4 s" (outside the 7.0-8.4 window) · "shot K≥2 must open with both hands already hold" (`hands-mode.md` has cases where it is forbidden). Most of the Flow block was in `flow-browser-env.md` already.
+**3D rows:** the 1 unknown title (หมูแดดเดียว) now has its reason.
+
+| job | mode | min | verdict |
+|---|---|---|---|
+| shio-uncle-boss-20261228 | ✋📝 Omni 6+4 | 60 | ✅ inside spongier than the real one (`look` minor) |
+| imou-sd32 | ✋📝 Omni 6+4 | 68 | ⚠ «เสียบใส่กล้องแล้วแน่นพอดี» at 3.7-5.4 s, the card reaches the slot from 6 s and is never seated; the board's opener «ถ่ายวิดีโอกล้องค้างกระตุกบ่อยไหม» left out; no voice from 7.3 s; card looks oversized next to the camera (by eye) |
+| adda-butterbear-slipper | 🧑🤖 Omni 10 | 44 + rev 11 | ⚠ first delivery had a Gemini voice over her moving lips (Fix: «เสียงกับปากเลยไม่ตรง»); the revision has her own voice, but she says «สาม ไซส์ 4-7» and neither sub nor pill shows it |
+| moo-daeddiao-1kg | ✋📝 Omni 6+4 | 62 | ⚠ «ส้อมจิ้มขึ้นมาดู» from 3.5 s while tongs hold the strip, the fork comes at ~7 s; the strip changes shape in shot 2 (`look` minor on the day, wrong in the blind read today) |
+| comset-mkt-02g2 | 🧑🤖 Omni 10 | 26 + 34 (8 h waiting for the tap) | ⚠ **model number wrong on cover, caption and search words: MKT-02G2, the listing says MKT-0262**; Ryzen 5 box beside a Ryzen 7 voice at 7.5-10 s, two extra floor fans (Fix saw that note in the review message and passed it) |
+
+genrate: 6 shots, 8 gens counted (imou shot 2 = 3 tries), 3 without a count.
+**Findings**
+1. adda: a 🧑 clip built with `product_build.py`. IU opened `product-mode.md` right after `todo` (20:04). Router and `post_line` name `post_presenter`, but nothing refuses the wrong builder: `flow_voice_problems` only asks for `subs`. The reports differ (`scenes` against `engine` + `shot_spans`), so a gate can tell.
+   In that build the Flow speech was found and muted, as designed for ✋. Board pills «1-VYLON FLEX / 2-SLIP ON / 3-SIZE 4-7» became «Butterbear / VYLON FLEX / Slip On»: no gate compares pills with the board.
+2. shio «ช็อต 1 มือเกินตอนแรก» (a third hand at 0-1 s, real): the rule ported on 12-28 (`decide --text "🔁 …"`, never `ready`) **does not work**. On a file just ingested the shot is `submitted`: 🔁 = "nothing to regenerate", `pack` refused, a second `ingest` refused.
+   IU then ran `ready`, which approved the rejected shot, asked Fix a second time and set the state through Python. `prompt-pack.md` now says so; the code still does it.
+3. comset: the ad card's block letters were read as 02G2, IU wrote to Fix that it matched what he typed. No gate compares a model number with the listing title. The search words that go with the post do not find the listing's own number.
+4. comset: Fix got two lists. `look` (Opus) was right: Ryzen 5 box, floor fans. IU's own vision call was wrong ("2 front fans instead of 3": picture and clip both show one left, two right) and that one went into the question. The prompt itself allowed "the one orange box"; the poster lays box, card and cooler loose in front of the case.
+5. imou, moo: the voice line of shot 2 starts in shot 1 (2.2 s and 2.5 s early). No gate looks at `shot_spans` against the voice. `unsaid` misses the dropped opener even with the board at hand (replayed: `[]`, three shared letter groups are enough),
+   and a plan in `post/` finds neither `board.txt` nor `ref1.jpg` («subtitles not checked against the product»).
+6. shio: asked twice to judge `vo.mp3 ในโฟลเดอร์งาน`, nothing sent; Fix: «ส่งมาให้ผมฟังหน่อย». 6 min.
+**Watch items:** `pcset` made by IU alone = proven (5.3 s, one refused `boot` step on the way) · `chip_read` = proven twice (adda, comset: 2 in the box, 4-5 grid pictures ignored) · `look` wrong goes to Fix as drift = proven again · `orderact` ทอด read and drawn = proven ·
+headline in its board shot = proven, 3 of 3 ✋ (0.2, 0.5, 3.25 s) · no case yet: health words, `--character none`, dropped pill → headline, `chipask`, `handheld`, `notebook`, `turbine`, `watch`, `shot_why`.
+**Proposed, not built:** (1) `product_build` refuses a 🧑 job, `todo` / `deliver` refuse a 🧑 report without `scenes`, and a board pill that is not on the clip · (2) 🔁 works on a file Fix just sent, then `pack` · (3) a model number on product name, board, cover, caption or search words must be in the listing title ·
+(4) a shot's voice line may not start before its shot, the board's opener may not vanish, `board.txt` / `ref1.jpg` are found from `post/` too · (5) PC set: ref cropped to the case, no loose box / card / cooler in the prompt · (6) a question that names a file is refused until that file was sent ·
+(7) IU's `flow_insert_prompt.py` (live only) into the repo with a test.
+**For Fix:** new cover + caption + search words for the PC set before posting (0 credits); adda: sub and pill for size 4-7 (0 credits). 3D next: `drive` (4 products, all in the last 14 days, number in every title), then `pump`.

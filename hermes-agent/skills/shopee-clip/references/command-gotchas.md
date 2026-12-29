@@ -87,6 +87,12 @@
 - **Fire / strike / cut tools** (nail gun, drill, saw, impact driver; nailgun-1 12-19): on Lite the tool is held, never aimed into a
   surface or at a person. A fired or cut result misstates the product: that beat goes on the ⚠️ line as `ถ้าเลือก Omni: …`,
   and the VO names the spec and the use, not the impact.
+- **Read a spec off a poster from a crop of its panel** (`vision_analyze` with `region=`): a read of the whole poster invented another CPU, graphics card, board and
+  power supply (comset 12-28). The listing text decides when the two differ.
+- **A model number is copied from the listing title, never read off the picture:** the title said «MKT- 0262», the card's block letters were read as «MKT-02G2», and that went
+  into the job name, board, cover, caption and the 🔎 search words, with «ตรงกับที่ฟิกพิมพ์» to Fix (12-28). They look different = ask him once, both as buttons.
+- **`idcheck` says `look: wrong` = a real stop, an ad card as reference too:** `ready --identity drift:<part>`, and the parts named are the ones `look` lists. A second vision call of your own
+  is no better: comset 12-28 told Fix "2 front fans instead of 3" (the picture has the same three) and left out the Ryzen 5 box of `look`.
 - **An ad card as the only reference** (matikaili, nailgun-1 12-19): it is a usable reference, and so is a shop's own CGI render
   (crop a corner watermark off first, the bottom 10 %, and read the crop again). Say the drift risk on the board's ⚠️ line before
   the tap. When the shot comes back as another product, read the prompt first: nailgun-1 ran the same words on two pictures and
@@ -167,10 +173,13 @@
   `ระคายผิวบ้างคะ` from น้องวิน). A line rewritten for the other gender: read every particle again. ผม is not judged (hair).
 - **Order of the board step (12-26):** `clipjob.py pick-recipe <job>` first (a board without a recipe is refused) → `board <job> --check --mode <mode> --recipe rc-N` → `board <job> --hook-id <id>` with the
   same flags, before the send. The hook id is a `hooks.md` id from `perf.py pick-hook --category <section>`, not an invented one. Send with `S/send_status.py "$(cat board.txt)"`: the whole file is one argument.
+- **A recipe on one of the last 3 boards is refused by `board --check`:** take the id `pick-recipe` prints, not a favourite.
 - **`shots.json` gates, in order:** `pitch` (one Thai line); `screen` (`lit: <shapes/colours>` or `off: <why>`) when the product has a screen; `camera` on every shot (the board's `กล้อง`); `set`; `size`; hands with `holds`.
 - **Graphics of the post:** `autogfx.py gfx --product-sticker <packshot>` plus the board's headline (`--headline "<board words>@T0-T1"`, T0-T1 inside the shot the board gives it), run with `--with "opencv-python-headless<4.11"` (else no face cascade, exit 2).
   A packshot comes from this job's product, title read on the picture; never from another job, never an ad card with headline text.
 - **Settle the 🧊 line before the board goes out:** a 3D insert that the board promises and nobody builds blocks `deliver`.
+  A desktop PC set whose title names one CPU is an insert product: `--check` refuses the board until the 🧊 line of its refusal sits under ✂️ ตัดต่อ. Put the CPU and the graphics
+  card into the พากย์ of that shot, so the insert has speech to cover.
 - **Board must carry the recipe's own lines:** `board --check` and the stamp take `--recipe <id>` (the id `pick-recipe` printed). The board holds the recipe's `board_line` as is, `กล้อง: <move>` on every shot line, and a `กราฟิก: headline` on a shot line when the recipe has one (a refusal names which). An LCD monitor (or another scene product) gets a 🧊 insert line under ✂️ ตัดต่อ: take its wording from `scripts/insert3d.py` (the scene branch), never invent it.
 - **`board --check` needs `<workdir>/board.txt`:** write the draft, check, paste `credits_line` + `photo_line`, check again. Run
   `perf.py pick-hook` before writing the opener, not after.
@@ -224,6 +233,9 @@
 ## shots.json and pack
 - **🧑 shot spec:** each shot needs `vo` (the approved พากย์ line) and exactly one `hands` row per `action`, also when she holds the product all the time. Leave `extra` empty: a pill
   there is refused as a style word (pills belong to the post).
+- **`shape` and `product` count what the picture shows:** one sole with one strap = ONE sole. «exactly two» / «a pair» against a one-piece picture is refused, the refusal prints the words to use.
+- **🧑 footwear (`footrule.py`):** worn on her foot from the first frame, or one stands beside her foot and her hand points at it. Never a hand that holds a shoe; a sole = her foot lifted toward the camera.
+- **Finger counts 1-2-3:** one action per count, its seconds start at the spoken number (the gate prints them from the voice: copy). One action over 1-2-3 is refused.
 - **`&` in `terminal` is refused:** a background step = `terminal(background=true, notify_on_complete=true)`. **`write_file` on a file you have not read to its end is refused** (`stale_write_blocked`): read every
   page first, or patch the one line.
 - The product words (colour, grip, parts) match the ONE picture used as `ref1`: read the colour off `ref1.jpg`, not

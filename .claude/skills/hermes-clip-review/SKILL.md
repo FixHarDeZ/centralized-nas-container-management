@@ -89,6 +89,10 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - New bullets IU wrote after a blocked job explain the block as IU saw it: check them against the raw calls before you port them.
 - «รูปค้างในช่อง prompt»: read the job's `chipsK.json` (`in_box`, `grid_pictures_ignored`); the project grid shows old refs with the same alt text (12-28, 37 min lost).
 - A gate regex on long text: replay it on 30 days of `messages` with a timeout before the sync; `(?=.*a)(?=.*b)` with `re.search` is quadratic (12-28).
+- 🧑 report without `scenes` = built by the ✋ builder (`product_build`): Flow's voice was muted and another laid over her lips (12-28 adda). Run `asr_th.py` on the final and compare with subs AND pills.
+- Compare the model number on cover / caption / 🔎 words with the order title letter by letter: ad-card lettering is misread (12-28 MKT-0262 → 02G2).
+- ✋ with two shots: `subs` start times against `shot_spans` in report.json: a line of shot 2 spoken over shot 1 = the picture does not show it yet (12-28, 2 of 3).
+- A rule ported from live edits is only words: try its command on the state the job was in (`decide 🔁` on `submitted` is refused, 12-28).
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).
