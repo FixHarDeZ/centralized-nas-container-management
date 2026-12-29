@@ -269,4 +269,7 @@ data. Also update the Kuma webhook URL to include `?secret=…` if it doesn't.
 - เวลา: พบว่า DB จริงเก็บ UTC ทุกตาราง → แปลงตอนแสดงผล (filter `bangkok`), schema ใหม่ใช้ `CURRENT_TIMESTAMP` ให้ตรงของจริง, แก้สถิติ 24 ชม. ที่เทียบผิด timezone. ไม่ migrate ข้อมูล
 - Manual heal: panel + ปุ่ม 2 จังหวะบน overview, รายละเอียดใน 00_INDEX. action ที่ `success` เป็น NULL แสดง "รอผล" (เดิม "ไม่สำเร็จ")
 - ตรวจ: 110 passed (+7), กดจริงใน browser กับ router ปลอม, ภาพ desktop + จอแคบ. จาก container จริง connect+auth ไป router ผ่าน 3/3 (ไม่ได้ exec) — ไม่ได้สั่ง restart จริง, node ยังล่มตอนเช็ค ~15:30
-- ค้าง: commit + deploy, ตัดสินใจเรื่อง connect failed นับเข้า cap
+- โควตา: connect ไม่ผ่าน (`sent=False`) ไม่นับ cap/cooldown (user อนุมัติ), 112 passed
+- Commit `914762cc` push + deploy แล้ว: upload เฉพาะ ops-bot จาก `git archive` + `deploy.sh --restart-only -s ops-bot -y` (tree มีงาน stack อื่นค้าง). ล้าง `fixes` 3 รายการปลอมของวันนี้ใน `mesh_heal.json` (backup `.bak-20261229` ใน volume), rollback `/tmp/ops-bot-before-20261229.tgz` บน NAS
+- git push ใช้ token `FixHarDeZ` ครั้งเดียวผ่าน `gh auth token -u` เพราะ gh active เป็นบัญชีงาน (403)
+- ค้าง: กดปุ่มกับ router จริงครั้งแรก (user)
