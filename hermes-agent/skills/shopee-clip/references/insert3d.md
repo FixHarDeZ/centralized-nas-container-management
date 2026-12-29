@@ -6,14 +6,15 @@ Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในค�
 a **hard drive**, external or bare 3.5" / 2.5" SATA (the drive itself; not a box/dock/cable/bag for one, a NAS or recorder, a drive sold for the games on it),
 **storage on chips** (2.5" SATA SSD, USB stick, microSD, SD card; not a portable SSD in its own box, a reader, or the card that comes with a camera or a phone),
 an **electric drill, screwdriver or wrench** (the machine; not a hand tool, a bit, a socket, a battery or bag for one, a grinder or a saw),
-a **floor, desk, wall or industrial fan** (a grille and a motor behind it; not hand-held, rechargeable, turbo, tower, ceiling, mist, or a part of one),
+a **floor, desk, wall or industrial fan** (a grille and a motor behind it; not turbo, tower, ceiling, mist, or a part of one),
+a **portable fan** (a barrel «jet fan», or a round grille on a handle; not round the neck, without blades, a phone cooler, or a case or battery for one),
 a **desktop mainboard** (the board itself; not a bundle with CPU or memory, nor a notebook's, a TV's or an appliance's),
 a **machine that moves air** (hair dryer, blower, hand-held or stick vacuum, carpet washer; not a robot, canister or mite vacuum, a heat gun, an air bed, a filter or bag for one),
 a **smartwatch** (with a screen; not a band without one, a ring, a chest strap, a child's watch, a strap or film for one),
 a **hand-held game console** (a PC one, an Android or a Linux one; not a game, case, dock, drive or controller for one), a **notebook** (a clamshell with a fan; not a mini PC, a tablet with a
 keyboard such as Surface Pro, a MacBook Air, nor a bag, stand, memory or battery for one),
 a **desktop PC set** (คอมประกอบ / Computer Set whose title names one CPU; not a mini PC, a notebook, or a thing made for a PC). 0 credits, 0 Gemini requests beyond the clip's own voice,
-drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the seventeen scenes are fixed,
+drawn by headless Chrome in this container in about 5 minutes in the background. You write no 3D code: the eighteen scenes are fixed,
 you give `insert.json`. Only when Fix orders a scene for a new kind of product: `references/insert3d-new-scene.md`.
 
 | scene | what it shows | steps |
@@ -29,6 +30,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 | `flash` | the lid lifts off, the memory fills up while the capacity counts up, data runs through the controller and out of the plug (MB/s when printed); drawn as a 2.5" drive, a USB stick, a microSD or an SD card | `fill`, `read` |
 | `tool` | the near half of the body lifts off, power runs up the grip and the motor turns, volts count up; the gear stage slides apart, the tip turns, N.m count up | `motor`, `drive` (must be there when `nm` is known) |
 | `fan` | the fan turns its back, the motor cover slides off, the motor lights up and turns the blades; it turns round again, air runs out through the grille, inches count up | `spin`, `blow` |
+| `handfan` | the shell opens (`jet`: the near half of the barrel, `round`: the front grille), the motor lights up and turns the blades; then the air runs through while m/s, speed steps or inches count up (none printed = «ด้านหน้า») | `whirl`, `gust` |
 | `mainboard` | the socket cover lifts off, glass memory sticks drop into the slots one by one, then light runs from the CPU socket to memory, SSD and graphics card slot | `seat`, `link` |
 | `pcset` | the side glass slides off, the parts float out; CPU with its cooler, memory and the graphics card (only when the title names one) slot in and light up; the machine starts, air runs front to back | `parts`, `boot` |
 | `turbine` | the near half of the shell lifts off, the motor lights up and turns the impeller; then the air runs its way through this body while Pa, W or V counts up: past the heating wire (dryer), out of the mouth (blower), dust stays in the cup (vacuum), dirty water falls into its own tank (carpet washer) | `rotor`, `flow` |
@@ -61,6 +63,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    SSD / USB stick / memory card `ชิปเก็บข้อมูลเต็มสองเทราไบต์` / `ส่งข้อมูลผ่านซาต้า` (stick `ออกทางหัวยูเอสบี`, card `ออกทางหน้าสัมผัสทอง`; never how fast it feels);
    electric tool `ไฟวิ่งเข้ามอเตอร์ไร้แปรงถ่าน` / `ส่งแรงผ่านเฟือง ร้านระบุสี่พันห้าร้อยแปดสิบนิวตันเมตร`;
    fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`;
+   portable fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ร้านระบุลมแรงสิบเอ็ดเมตรต่อวิ` (no m/s printed: `ดันลมพุ่งออกด้านหน้า`);
    mainboard `เสียบแรมดีดีอาร์ห้าได้สี่ช่อง` / `เชื่อมซีพียู การ์ดจอ ครบบนบอร์ดเดียว`;
    PC set `ไอไฟว์ คู่อาร์ทีเอ็กซ์` / `เปิดเครื่อง ลมผ่านทั้งเคส`, NO VGA `ข้างในใช้ไรเซนไฟว์` (never a word about a graphics card);
    dryer `มอเตอร์ในด้ามหมุนใบพัด` (`intake` rear: `มอเตอร์ข้างในหมุนใบพัด`) / `ลมผ่านขดลวดร้อนพุ่งออกมา`; vacuum `มอเตอร์หมุนใบพัดดูดลม` / `ฝุ่นตกในกล่อง ลมออกด้านหลัง`; carpet washer `มอเตอร์หมุนสร้างแรงดูด` / `น้ำสกปรกแยกลงถังน้ำเสีย`;
@@ -80,7 +83,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    panel ("IPS"|"VA")`; charger `out_w, gan (true), usb_c, usb_a (how many of each), desk (true = a desktop block), colour`; chip `model`;
    gpu `model ("RTX 5070 Ti"), vram_gb, mem ("GDDR7"), fans, colour`; hdd `gb (1 TB = 1000), usb ("3.0" | "3.2" as the listing prints it), colour`, a bare drive `gb, internal (true), sata`: `offer` fills both in;
    flash `gb, body, plugs, ssd, sata, usb, read_mbs, colour` (below);
-   tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`; fan `inch, blades, colour`; mainboard `ddr (4 | 5), slots, colour`;
+   tool `nm, volt (one of the two is enough), brushless (true only when the listing says ไร้แปรงถ่าน), body, tip, colour`; fan `inch, blades, colour`; handfan `form, ms, levels, inch, colour`; mainboard `ddr (4 | 5), slots, colour`;
    pcset `cpu ("Core i5-14400F"), gpu ("RTX 5060 Ti"), vram_gb, colour`: all but `colour` come from the title, `colour` = the case on `ref1.jpg` (`white` or left out). «NO VGA» = no card is drawn. The size of
    the memory and the drive is shown nowhere. The case is a neutral tower, not the listing's: never say «เคสรุ่นนี้» over it.
    turbine `body, intake, pa (17kPa = 17000), watts, volt, cordless, colour`: one number is enough (a dryer: watts; volts count only with `cordless` true, 12V alone is a car's socket). No word about how well it filters. **`body` is needed by `make`: look at `ref1.jpg`**, also when `offer` filled it in from
@@ -94,6 +97,8 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    grips) | `"tall"` (the screen above the buttons) | `"duo"` (it folds, a screen on each half); it looks like none of them = no insert, tell Fix. `fan` = true only when air slots show on a photo (the
    PC ones: filled in from the title). `colour` = the body on the picture (also `silver`, `beige`). The inside is neutral: never name the chip, its clock, frames per second, battery hours or how many
    fans, on screen or in the voice over it.
+   handfan: no number is needed. **`form` is needed by `make`, off `ref1.jpg`**: `"jet"` (a barrel, the air comes out of its end) | `"round"` (a flat round grille on a handle); it looks like neither = no insert, tell Fix.
+   `ms` = the wind speed the listing prints. Never name the battery, the number of blades, rpm or how cold it feels: the grip stays closed.
    flash: **`body` is needed by `make`, off `ref1.jpg`**: `"box"` (a flat 2.5" drive) | `"stick"` | `"microsd"` | `"sd"`; most titles give it away, «SSD … USB 3.2» does not (hiksemi-s560 is a stick). A stick needs
    **`plugs`** too: `"a"` (the wide one) | `"c"` | `"ac"` (one at each end). It looks like none of them = no insert, tell Fix. `read_mbs` = the MB/s the listing prints, shown as «ตามสเปกร้าน»; never name the chip, a speed class or a lifetime.
    **`slots` (2 or 4) is needed by `make`: count the memory slots on `ref1.jpg`**; `colour` = its heatsinks (`white` or left out). No memory is sold with the board: never say so.
@@ -142,7 +147,7 @@ over her own voice, the clip keeps its length.
   board, the clip ships with the insert or a `--notes` line saying why not. Changing a phrase's wording means a new take
   (`gen_vo_natural.py` without `--from-take`), then `make` again. Each step's index counts from the first phrase of the whole VO
   (hook = 0), so after an added phrase, recount every `steps` value.
-- **`make` refuses with `shot 1 would keep 0.0 s before the insert`** when no phrase ends after shot 1's length: the VO phrase that covers shot 1 must run to the insert's start (shot 1's seconds, here 6 s), so write the bridge phrase long enough to fill it, or give the insert a later phrase index. A two-phrase VO that ends at ~6 s cannot host a 6 s shot 1 plus the insert; plan the hook + bridge to fill shot 1 before the board goes out.
+- **`make` refuses with `shot 1 would keep 0.0 s before the insert`:** an `open` step in `insert.json` sits on the hook. Take `open` out, the insert opens 1 s before its first step by itself (x870e-dark-hero 12-29 lost its insert to `"open": 0`; its voice was right). Without `open`: the first step stands on too early a phrase, give it a later one.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
 - **A pill or headline must end before the insert window opens** (`make` prints the window, e.g. 2.39-7.52 s): give the pill a time ending before its start, or it is refused at `product_build`. Set the pill in plan.json BEFORE `make`, and set `plan_3d.json`'s pill again after `make` copies it.
