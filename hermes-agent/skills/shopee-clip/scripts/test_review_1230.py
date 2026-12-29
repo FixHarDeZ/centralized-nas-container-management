@@ -1,6 +1,7 @@
 """Gates of the 2026-12-29 night (review 12-30): Flow's refusal read as one, a child Flow refuses, the 3D insert only Fix drops, a ✋ board without a
 voice, and a cover that promises what the listing does not say."""
 import json
+import os
 
 import boardread
 import claimrule
@@ -184,6 +185,19 @@ def test_deliver_holds_the_cover_to_the_listing_not_to_the_board(tmp_path, monke
     assert "voice line that is not on the board" in run("รถขาไถ")[0]
     monkeypatch.setenv("CLAIM_OK", "1")
     assert run("ล้อกันลื่น") and run("ล้อกันลื่น", "คำว่ากันลื่นกับเล่นได้ทั้งวันอยู่บนรูปในลิสต์ติ้ง") == []
+
+
+def test_the_voice_read_is_the_one_on_the_clip(tmp_path):
+    """cuktech 12-30: the voice was tuned as vo_plan2.json, deliver judged the line of vo_plan.json that is not on the clip."""
+    j = {"workdir": str(tmp_path)}
+    old, new = ({"phrases": [{"say": "หนีบโต๊ะ", "sub": "หนีบโต๊ะ"}, {"say": s, "sub": u}]} for s, u in (("ใช้ทั้งวัน", "ขอบโต๊ะ"), ("จ่ายไฟสามสิบสามวัตต์", "จ่ายไฟ 33W")))
+    report = {"subs": [[0, 1, "หนีบโต๊ะ"], [1, 2, "จ่ายไฟ 33W"]]}
+    for first, second in (("vo_plan2.json", "vo_plan.json"), ("vo_plan.json", "vo_plan2.json")):            # whichever was written last
+        (tmp_path / first).write_text(json.dumps(new), encoding="utf-8"); os.utime(tmp_path / first, (1, 1))
+        (tmp_path / second).write_text(json.dumps(old), encoding="utf-8")
+        assert cj.new_voice(j, report, "") == ["หนีบโต๊ะ", "จ่ายไฟสามสิบสามวัตต์"]
+    (tmp_path / "vo_plan.json").unlink(); (tmp_path / "vo_plan2.json").write_text(json.dumps(old), encoding="utf-8")
+    assert cj.new_voice(j, report, "") == ["หนีบโต๊ะ", "จ่ายไฟ 33W"]                                       # no plan of this voice: the subs
 
 
 def test_kit_reads_his_cut():

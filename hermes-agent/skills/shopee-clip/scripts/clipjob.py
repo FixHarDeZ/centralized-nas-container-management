@@ -5650,9 +5650,14 @@ def new_voice(j, report, board):
     """Lines of the clip's voice that the board Fix passed does not have: [text]."""
     def key(t):
         return re.sub(r"[\W_]+", "", str(t or ""))
-    plan = read_dict(os.path.join(j.get("workdir") or "", "vo_plan.json")) or read_dict(os.path.join(j.get("workdir") or "", "post", "vo_plan.json"))
-    said = [x.get("say") or x.get("sub") for x in plan.get("phrases") or [] if isinstance(x, dict)]
-    said = said or [r[2] for r in report.get("subs") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    subs = [r[2] for r in report.get("subs") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    # vo_plan.json is not always the voice on the clip: cuktech's was tuned as vo_plan2.json, dark-hero's as _b and _c. The one whose subs are burned in
+    wd = j.get("workdir") or ""
+    plans = [[x for x in read_dict(p).get("phrases") or [] if isinstance(x, dict)] for p in
+             sorted(glob.glob(os.path.join(wd, "vo_plan*.json")) + glob.glob(os.path.join(wd, "post", "vo_plan*.json")), key=os.path.getmtime, reverse=True)]
+    burned = key(" ".join(subs))
+    plan = next((p for p in plans if p and all(key(x.get("sub") or x.get("say")) in burned for x in p)), None) if subs else next(filter(None, plans), None)
+    said = [x.get("say") or x.get("sub") for x in plan or []] or subs
     known = key(" ".join(boardread.voice(board)))
     return [t for t in said if t and key(t) not in known]
 
