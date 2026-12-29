@@ -58,7 +58,7 @@ on a face.
    (📦 = ✏️ Other). 🎬+🧑 → `clipjob.py twin <job>` (an order naming both: `intake` did it).
    Kids' product with a child: `"👩‍👧 แม่+ลูก (สินค้าเด็ก)"` for 🎬, 📦 for 🎬+🧑 (`references/kids-mode.md`).
    Never guess from the product type (`references/run-mode-gates.md` → Mode cues).
-   Never pass `--mode` to `intake` on your own (`command-gotchas.md`, last section).
+   Never pass `--mode` to `intake` on your own.
 3. **Length and model are never asked.** Length = the order's, else 8 s. Model = his board tap; not named: 📝 = Omni 360p,
    🤖 = Veo 3.1 Lite (8 s shots), over 8 s = Omni; one his order names = `new --model …`, first button.
    Costs: `house-rules.md` → Credits; `prompt-pack.md` → Omni 360p.
