@@ -123,6 +123,11 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   that no phrase says (`OPENER_OK=1` only when he changed the opening), a phrase that starts more than 1 s before the shot that shows it (`LEAD_OK=1` only when the picture already shows it).
   `board.txt` and `ref1.jpg` are found one folder up as well: a plan in `post/` is read like one in the workdir.
 - **The voice of a shot starts in that shot** (`shot_spans` in report.json): «เสียบใส่กล้องแล้วแน่นพอดี» at 3.7 s and «ส้อมจิ้มขึ้นมาดู» at 3.5 s ran over shot 1, the camera slot and the fork came at 6-7 s (12-28).
+- **10 s hands clip, the numbers that passed:** `vo_end` must land in 7.0–8.4 s (DUR−3 … DUR−1.6). Two phrases of ~35–50 Thai
+  chars each in the first take (lead 0.10, `gap_after` 0.55 then 0.30) landed at 9.0 s; re-time the SAME take with `--from-take`
+  at `tempo` 1.07, `max_inner_pause` 0.18 and gap 0.40–0.65 (0 requests) to bring it inside the window. Too short (<7.0 s):
+  raise only the first gap. A pill longer than two whitespace tokens is a FLAG at build: write it hyphen-joined (`25-IN-1`).
+  `tail` = 10 − `vo_end`, as below; a `tail` over 3 s is the same undershoot problem.
 - **Post order that passed on a 10 s hands clip:** (1) ASR the take with `uv run --with faster-whisper --with numpy python
   /opt/data/skills/gameplay-clips/scripts/asr_th.py vo.mp3` (the shopee-clip copy does not exist); (2) copy the verified
   files to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`, and each approved shot to `shotK_raw.mp4`)

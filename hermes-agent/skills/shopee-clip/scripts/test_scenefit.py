@@ -15,7 +15,7 @@ NOW = datetime.datetime(2026, 12, 25, 12, tzinfo=datetime.timezone(datetime.time
 @pytest.mark.parametrize("title,kind", [
     ("เลื่อยไฟฟ้าไร้สาย 21V แบต 2 ก้อน", "cutter"), ("เครื่องเจียรไร้สาย 4 นิ้ว", "cutter"),
     ("Asus Mini PC NUC Essential RNUC14MNK2500000 (90AR00M2-M00040)", "minipc"), ("MICROSOFT Notebook Surface Pro 12 X2 Plus/16/256 (EP2-76050) Platinum", "minipc"),
-    ("พัดลมพกพา ปรับแรงลม 3 ระดับ", "handfan"),
+    ("พัดลมคล้องคอ พกพา ปรับแรงลม 3 ระดับ", "otherfan"),
     ("หุ่นยนต์ดูดฝุ่นถูพื้น 5000Pa", "vacuum"), ("เครื่องดูดฝุ่นที่นอน 12000Pa กำจัดไรฝุ่น", "vacuum"),
     ("อินเวอร์เตอร์พกพา 220V เครื่องแปลงไฟ AC ใช้กับพัดลม ชาร์จมือถือ", "inverter"),
     ("Deli ถ่านกระดุม ถ่านลิเธียม CR2032/CR2025 ถ่านรีโมทรถยนต์ 3V ถ่านนาฬิกา", "cell"),
@@ -47,7 +47,7 @@ def test_a_scene_that_exists_comes_first_and_an_unknown_title_says_so():
     assert sf.verdict("ASUS MAINBOARD (1851) ROG STRIX B860-A GAMING WIFI DDR5") == {"fit": "scene", "scene": "mainboard"}
     assert sf.verdict("ของฝากปริศนา") == {"fit": "unknown"} == sf.verdict("")
     # his message was a picture: Hermes' description stands where the title should be
-    assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "handfan"
+    assert sf.verdict("This image shows a product page", "Anitech พัดลมเทอร์โบ 8 นิ้ว")["kind"] == "otherfan"
     assert sf.verdict("ปืนยิงตะปูแรงดันสูง", "Matikaili เครื่องเจียรไร้สาย")["kind"] == "nailer"          # the listing wins over a wrong job name
 
 

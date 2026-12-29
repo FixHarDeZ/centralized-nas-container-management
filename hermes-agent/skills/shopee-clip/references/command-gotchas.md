@@ -17,7 +17,8 @@
   (kirby-switch2-2 12-26: `shots` refused them after his tap, the voice changed behind it). They also refuse a price that is not seconds × rate next to a
   model name (hwaoc-1226: 30 เครดิต for 10 s of Omni 360p).
 - **A new slug has no picture:** `intake_images.py <image> <workdir>` first; `photo --use` refuses until the workdir holds `img1.jpg`.
-- **`photo --shape`:** English words, part by part, no digits (a Thai outline with สาม was refused as a digit).
+- **`photo --shape`:** English words, part by part, no digits (a Thai outline with สาม was refused as a digit). A numeral in the
+  product's own name is a digit too: write `Switch Two` for "Switch 2" in `--shape`, in `shots.json` `shape`/`product`, and in the board's 🔎 line.
 - **`decide --text`** takes the button text as it came in, with its `· <job>` part.
 - **📝 files (IU 12-20):** `ready` refuses a shot still `pending` (only `ingest` moves it to `submitted`), so a file already on
   disk, an older job's too, goes through `ingest` first. A cancelled job cannot be reopened (`reopen` = delivered jobs only):
@@ -45,7 +46,14 @@
   No usable footage on the twin = `cancel <job>-ft --reason …` + one line, never `to-presenter` (the 🧑 clip is on its way).
   Both share the product title: every `clarify` names its slug. No duplicate check and no Q1 for the twin.
 - **`intake --mode` bypasses the mode question:** pass it only when Fix's own order names the mode or `intake` already settled it.
-  Otherwise run `intake` bare, so the gateway prints `ask Q1` and the buttons come from there.
+  Otherwise run `intake` bare, so the gateway prints `ask Q1` and the buttons come from there. Map the order's own words first:
+  `คลิปมือ` = `hands`, `presenter`/`คนรีวิว` = presenter, footage = gameplay. Pass `--order "<his text>"` so intake reads them.
+- **A variant pick after the board tap changes the approved board:** the picture can show two editions or colourways (e.g. a
+  standard case and a key-card case) and Fix picks the other one after the tap. Re-check the board with the new outline in its
+  🔎 line, `photo --shape` for the picked one, and the shots' product lines, then re-send and re-ask. Editing shots.json alone
+  leaves the approval standing for a product Fix never approved.
+- **A wrong `--mode` at intake is not fixable in place, and a cancelled slug stays taken:** `cancel` then `intake` on the same slug
+  is refused as `job exists`. Re-intake under a new slug (`<slug>-2`) after cancelling the wrong one.
 - **Same product, another mode, while its job is open = a second clip** (atelier 12-21: «จะทำทั้งคู่ไม่ได้ทำแค่ gameplay»):
   `intake` it as its own job (it queues), or `twin` at intake. `cancel` refuses a job with a paid shot unless Fix wrote
   ยกเลิก / เปลี่ยนเป็น … / ไม่เอา since it started; unclear = one clarify «ทำคลิปใหม่เพิ่ม หรือเลิกอันเดิมคะ».
@@ -59,7 +67,8 @@
   - Still one at a time: Flow's Chrome, the post build, the AI upscale.
 - **He moves the clip to another listing** («เปลี่ยนไปโพสสินค้านี้แทน» + a link, 12-19): `clipjob.py link <job> <url> --product
   "<title>"`. `deliver` refuses while he sent a link no job holds: swap it, `intake` it as its own order, or
-  `link … --not-mine "<his words>"`.
+  `link … --not-mine "<his words>"`. The common case is a NEW order that arrives with its own link while another job is still
+  delivering: `intake` that link first (it queues behind the open job), then re-run the blocked `deliver` — the refusal names the link.
 - **First look at his photo: never name the tool in the vision question** (12-19: "is it an impact wrench or a nail gun?" →
   wrong product, wrong clip). The gate refuses and prints the outline question. «รูปไม่ตรงกับลิงก์» goes to Fix only
   with the outline that was read.
@@ -119,8 +128,9 @@
     contradict the picture: reword them. Never describe a product from memory or from its category.
   - The picture shows another colour, a pack of two, or an option he did not order: `clipjob.py photo <job> --shape "<outline of the ordered
     one, in words, no digits>"`; then write the 🔎 line yourself.
-  - The picture shows several pieces (a twin pack, a stack of rolls): nothing goes into the prompt by itself; `photo` asks you for the outline
-    of ONE piece with the same `--shape`.
+  - The picture shows several pieces (a twin pack, a stack of rolls, a multi-view ad card showing folded and open): nothing goes into the
+    prompt by itself, and `shots` prints "no outline in the prompt" until `photo <job> --shape "<one piece>"` is run; then re-run `shots`
+    and the SHAPE line appears. Write the outline of the view the shot shows, not of all views together.
   - No 🔎 line otherwise = cloth, or the read failed: go on, it never stops a job.
   - `idcheck` also asks for parts the shot left out (`<part>: the picture = has it …; the shot = not there`): corsair-cx750-white 12-23 lost
     its rocker switch and every older check said ok. Look at that spot yourself; really gone = `--identity drift:<part>`.
@@ -175,6 +185,14 @@
   same flags, before the send. The hook id is a `hooks.md` id from `perf.py pick-hook --category <section>`, not an invented one. Send with `S/send_status.py "$(cat board.txt)"`: the whole file is one argument.
 - **A recipe on one of the last 3 boards is refused by `board --check`:** take the id `pick-recipe` prints, not a favourite.
 - **`shots.json` gates, in order:** `pitch` (one Thai line); `screen` (`lit: <shapes/colours>` or `off: <why>`) when the product has a screen; `camera` on every shot (the board's `กล้อง`); `set`; `size`; hands with `holds`.
+- **`set` is one sentence naming 3+ objects of the product's world** (for a fan: a laptop, a power bank, earphones, a charger). A bare
+  "clean light wooden desk" is refused even when the rest is right: put the objects in the same sentence, not in a second line.
+- **Hard-cut shot 2 opens with the hands already holding:** write `both hands already hold the <product> …` as its first action. A
+  "lift / pick up from the table" opening makes Flow start on the product lying there and the cut is lost. For a product that needs
+  two hands (a board, a tool held flat), `both hands already hold` can still be refused: write each hand on its own —
+  `her left hand already holds the <product> underneath and her right hand already holds its edge` — that passes the gate.
+- **A hand that rests a product on a surface is still a holding hand:** `left = holds the <item> with its clamp on the desk edge` passes;
+  `sets the <item> down` in a beat with no other holder is refused as floating. Keep the holder on every beat of the ledger.
 - **Graphics of the post:** `autogfx.py gfx --product-sticker <packshot>` plus the board's headline (`--headline "<board words>@T0-T1"`, T0-T1 inside the shot the board gives it), run with `--with "opencv-python-headless<4.11"` (else no face cascade, exit 2).
   A packshot comes from this job's product, title read on the picture; never from another job, never an ad card with headline text.
 - **Settle the 🧊 line before the board goes out:** a 3D insert that the board promises and nobody builds blocks `deliver`.
@@ -208,6 +226,9 @@
 - **Hook category with no candidates:** `perf.py pick-hook --category <section>` prints `no candidate hook ids` for a
   category without a hook section (a sport/gaming product under `gaming`). Use the nearest section that has one
   (`gadget` for controllers, electronics, accessories) and stamp its id.
+- **Stamp the id `pick-hook` printed for the board's own section, never an id copied from another section:** a `home-*` id stamped
+  on a gadget board passes the stamp but is not the section's hook; the `--check` run does not catch it. Run `pick-hook --category <section>`
+  first and pass the id it returns (`gadget-N` for a gadget).
 - **Twin from his words:** `twin` takes his Q1 tap or typed words naming both (`ทั้งสองแบบ`, footage + presenter, «ทำทั้งคู่»,
   «ฟุตเทจ … อีกคลิป»). Other wording it refuses: ask the «🎬+🧑 ทั้งสองแบบ» button once, then run `twin`.
 - **`note` does not set the mode:** the mode comes from `intake` or `new`; a note saying «mode=presenter» leaves it null.
@@ -232,6 +253,12 @@
   extra 4 s spoke shot 2's line (shot1.txt carried it in the pitch). Since 12-22 `ingest` sends Fix one ℹ️ line (file vs board seconds, credits).
 - **`send_status.py` takes no options:** a flag-only argument (`--help`, `-h`) is refused, nothing sent (12-22); read
   its docstring instead.
+
+- **A desktop mainboard / PC part in ✋ triggers the 🧊 insert gate:** `board --check` refuses until a 🧊 line sits under ✂️ ตัดต่อ, and that insert
+  adds ~5-6 s on top of the ordered 10 s (the shots still total the order; the clip gets longer). Tell Fix that in the board's ⚠️ line before the
+  tap, or take `INSERT_OK=1` only when Fix asks for the clip without the insert.
+- **A silent board is not a script:** a board whose พากย์ says `(ไม่มีเสียงพูด)` has no approved voice. When Fix later asks for a VO, the
+  lines are new text: quote them back to him in one clarify before `gen_vo_natural` spends a take, then build.
 
 ## shots.json and pack
 - **🧑 shot spec:** each shot needs `vo` (the approved พากย์ line) and exactly one `hands` row per `action`, also when she holds the product all the time. Leave `extra` empty: a pill
@@ -264,6 +291,8 @@
 ## Ingest, ready, deliver
 - **`ready` flags:** 📝 (his file, ingested) = `--raw` only, no `--frame`; 🤖 = `--frame pass|flag:<what>` too. A `ready` on a shot
   still `packed` (his file not ingested yet) refuses with `shot K is packed, not submitted`: ingest first.
+- **After an `Orphan recovery: interrupted side-effecting tool may have executed` message, read `status` first:** the step may have
+  run (the shot's `ready` or `ingest` landed) or not. Continue from the state it shows; never re-run the side-effecting command blind.
 - **`ingest` with a reply whose tag is paraphrased or cut:** pass `--shot K` and the same text as `--reply-text`; do not retry the bare form.
 - **Post-production output dir:** `mkdir -p <job>/post` before copying the scene into it. A missing dir makes the shell redirect fail before the script starts, and a `nohup … &` wrapper is refused by the terminal tool: run the post command with `terminal(background=true, notify_on_complete=true)` directly.
 - **`decide --text` takes the FULL button label** (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅` is refused, `ready --approve` does not exist.

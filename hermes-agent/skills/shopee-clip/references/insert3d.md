@@ -142,6 +142,7 @@ over her own voice, the clip keeps its length.
   board, the clip ships with the insert or a `--notes` line saying why not. Changing a phrase's wording means a new take
   (`gen_vo_natural.py` without `--from-take`), then `make` again. Each step's index counts from the first phrase of the whole VO
   (hook = 0), so after an added phrase, recount every `steps` value.
+- **`make` refuses with `shot 1 would keep 0.0 s before the insert`** when no phrase ends after shot 1's length: the VO phrase that covers shot 1 must run to the insert's start (shot 1's seconds, here 6 s), so write the bridge phrase long enough to fill it, or give the insert a later phrase index. A two-phrase VO that ends at ~6 s cannot host a 6 s shot 1 plus the insert; plan the hook + bridge to fill shot 1 before the board goes out.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
 - **A pill or headline must end before the insert window opens** (`make` prints the window, e.g. 2.39-7.52 s): give the pill a time ending before its start, or it is refused at `product_build`. Set the pill in plan.json BEFORE `make`, and set `plan_3d.json`'s pill again after `make` copies it.

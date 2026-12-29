@@ -48,7 +48,7 @@ BANK = "Orsen by Eloop E29 แบตสำรอง 30000mAh Power Bank ชา�
     ("[CCC] AUKEY PB-Y92 Swivel Mini พาวเวอร์แบงค์ 20000mAh 35W Powerbank ชาร์จเร็ว สาย USB-C ในตัว 2 เส้น Digital Display", "powerbank"),
     ("ประกัน1ปี (CCC)Yoobao PD12 PD22.5W 1/20000mah มีสายในตัว2สายC-L 3.0 Powerbank พาวเวอร์แบงค์ แบตสำรอง", "powerbank"),
     ("NEXT CPU AMD AM4 RYZEN 5 5500X3D (NEXT) - A0182468", "chip"),
-    ("CUKTECH BP01 + BF02 พัดลม Jet Fan พัดลมพกพา พร้อมแบตสำรองแบบ Power-Pin 5000mAh ลมแรง 11 m/s", None),
+    ("CUKTECH BP01 + BF02 พัดลม Jet Fan พัดลมพกพา พร้อมแบตสำรองแบบ Power-Pin 5000mAh ลมแรง 11 m/s", "handfan"),
     ("ไฟฉายแรงสูง 4000mAh ใช้เป็น Power Bank ได้", None), ("กระเป๋าใส่พาวเวอร์แบงค์ กันกระแทก", None),
     ("เคสคอมพิวเตอร์ ATX พร้อม Power Supply 550W", None), ("สายต่อ Power Supply 24PIN Extension Cable", None),
     ("Switching Power Supply 12V 10A 120W", None),
@@ -376,7 +376,7 @@ KAISER = "ลองดู พัดลมอุตสาหกรรม 18 น�
 @pytest.mark.parametrize("title,scene", [
     (KAISER, "fan"), ("CREATE GO พัดลมไฟฟ้า 16 นิ้ว ตั้งโต๊ะ ใบพัด 5 ใบ ปรับแรงลม 3 ระดับ ส่าย 120°", "fan"), ("Hatari พัดลมสไลด์ 14 นิ้ว S14M1 (สีขาว)", "fan"),
     ("พัดลมติดผนัง 16/18 นิ้ว", "fan"), ("Industrial Fan 24 inch", "fan"), ("พัดลมตั้งพื้น 16 นิ้ว พร้อมรีโมท", "fan"),
-    ("Anitech พัดลมเทอร์โบ 8 นิ้ว 2-in-1 SMF7200 พร้อมโคมไฟ", None), ("CUKTECH BP01 + BF02 พัดลมพกพา Jet Fan", None), ("พัดลมตั้งโต๊ะ USB 6 นิ้ว", None),
+    ("Anitech พัดลมเทอร์โบ 8 นิ้ว 2-in-1 SMF7200 พร้อมโคมไฟ", None), ("CUKTECH BP01 + BF02 พัดลมพกพา Jet Fan", "handfan"), ("พัดลมตั้งโต๊ะ USB 6 นิ้ว", None),
     ("พัดลมไอเย็น ตั้งพื้น 20 ลิตร", None), ("พัดลมเพดาน 56 นิ้ว", None), ("พัดลมระบายอากาศ ติดผนัง 8 นิ้ว", None), ("ผ้าคลุมพัดลมตั้งพื้น 16 นิ้ว", None),
     ("ใบพัดพัดลมตั้งพื้น 16 นิ้ว", None), ("ตะแกรงพัดลม 18 นิ้ว อุตสาหกรรม", None), ("พัดลมเคส 120mm", None), ("รีโมทพัดลมตั้งพื้น", None)])
 def test_a_fan_is_read_off_its_title(title, scene):
@@ -397,6 +397,44 @@ def test_a_fan_shows_the_inches_of_its_listing_and_the_blades_of_its_picture():
             i3.check_facts("fan", {**good, **bad}, [KAISER])
     with pytest.raises(i3.Stop, match="blow is missing"):                     # the inches count up there
         i3.window("fan", good, {"spin": 1}, [(0, 2), (2.2, 4), (4.3, 6.5), (7, 8)])
+
+
+BF02 = "ลองดู CUKTECH BF02 + BC01 พัดลม Jet Fan พัดลมพกพา พร้อมสายต่อพ่วงแม่เหล็ก Power-Pin ลมแรง 11 m/s จ่ายไฟสูงสุด 33W -1Y"
+
+
+@pytest.mark.parametrize("title,facts", [
+    (BF02, {"form": "jet", "ms": 11}), ("พัดลมพกพา เทอร์โบ 100 ระดับ", {"levels": 100}), ("พัดลมพกพา ปรับแรงลม 3 ระดับ", {"levels": 3}), ("พัดลมมือถือ 4 นิ้ว สีชมพู", {"inch": 4, "colour": "pink"}),
+    ("พัดลมจิ๋ว ชาร์จ USB", {}), ("Portable Fan 5000mAh", {}), ("JISULIFE Handheld Fan Pro1", {}), ("พัดลมพกพา 3 ระดับ / 5 ระดับ", {}), ("พัดลมพกพา ลมแรง 8/11 m/s", {})])
+def test_a_portable_fan_gets_its_scene_and_only_printed_numbers(title, facts):
+    o = i3.offer(title, "hands")
+    assert o["scene"] == "handfan" and o["ready"] and {k: v for k, v in o["facts"].items() if v} == facts
+    assert i3.BOARD_RE.search(o["board_line"]) and (str(facts.get("ms") or facts.get("levels") or facts.get("inch") or "ด้านหน้า") in o["board_line"])
+
+
+@pytest.mark.parametrize("title", [
+    "พัดลมคล้องคอ พกพา ไร้ใบพัด", "Neck Fan พัดลมพกพา", "พัดลมระบายความร้อนมือถือ เล่นเกม", "เคสพัดลมพกพา", "ซองใส่ สำหรับ พัดลมพกพา", "โคมไฟแคมป์ปิ้ง พร้อมพัดลมพกพา", "พัดลมไอเย็น พกพา", "Mini PC Fan 40mm",
+    "พัดลมเคสคอม mini 120mm", "อินเวอร์เตอร์พกพา 220V ใช้กับพัดลม ชาร์จมือถือ", "Power Bank 20000mAh แถมพัดลมพกพา", "แบตเตอรี่พัดลมพกพา", "หมวกติดพัดลม พกพา", "พัดลมไร้ใบพัด mini", "Cooling Fan Notebook portable"])
+def test_what_only_names_a_portable_fan(title):
+    assert i3.scene_of(title) != "handfan"
+
+
+def test_a_portable_fan_needs_its_body_off_the_picture():
+    good = {"form": "jet", "ms": 11, "colour": "white"}
+    i3.check_facts("handfan", good, [BF02])
+    for bad, why in (({"form": None}, "facts.form"), ({"form": "neck"}, "facts.form"), ({"ms": 12}, "12 m/s"), ({"levels": 5}, "5 ระดับ"), ({"mah": 5000}, "not read"), ({"inch": 16}, "facts: ms")):
+        with pytest.raises(i3.Stop, match=why):
+            i3.check_facts("handfan", {**good, **bad}, [BF02])
+    with pytest.raises(i3.Stop, match="gust is missing"):
+        i3.window("handfan", good, {"whirl": 1}, [(0, 2), (2.2, 4), (4.3, 6.5), (7, 8)])
+    js = open(os.path.join(i3.ASSETS, "handfan.js"), encoding="utf-8").read()
+    assert "f.form === 'jet'" in js
+    for facts in (good, {"form": "round", "levels": 5}, {"form": "round", "inch": 4}, {"form": "round"}):             # one wording on screen and in report.json
+        assert i3.handfan_text(facts).split(" ")[0] in js
+
+
+def test_an_open_step_on_the_hook_is_named_as_the_cause():
+    with pytest.raises(i3.Stop, match='take "open" out of steps'):               # asus-x870e-dark-hero 12-29: "open": 0 ate shot 1
+        i3.lay_shots([6, 4], 0.04, 1, 0.0, 9.8)
 
 
 PG = "ลองดู (ส่งด่วน) ASROCK Mainboard B760M PG Lightning DDR5 รับประกัน 3 ปี"
@@ -651,7 +689,7 @@ def test_every_scene_is_wired():
     facts = {"chip": {"model": "5500X3D"}, "psu": {"watts": 750}, "powerbank": {"mah": 20000}, "ssd": {"gb": 1000}, "monitor": {"hz": 144}, "charger": {"out_w": 65},
              "gpu": {"model": "RTX 5070 Ti", "vram_gb": 16, "fans": 3}, "hdd": {"gb": 2000, "usb": "3.2", "colour": "black"},
              "flash": {"gb": 64, "body": "stick", "plugs": "a", "usb": "3.2"},
-             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "mainboard": {"ddr": 5, "slots": 4},
+             "tool": {"nm": 320, "body": "ratchet", "tip": "socket"}, "fan": {"inch": 18, "blades": 3}, "handfan": {"form": "jet", "ms": 11}, "mainboard": {"ddr": 5, "slots": 4},
              "pcset": {"cpu": "Core i5-14400F", "gpu": "RTX 5060", "vram_gb": 8}, "turbine": {"body": "carpet", "pa": 17000},
              "watch": {"shape": "round", "days": 10, "atm": 5, "gps": True}, "handheld": {"form": "wide", "fan": True, "ram_gb": 32, "rom_gb": 1000, "inch": 8.8, "hz": 144, "mah": 8000},
              "notebook": {"ram_gb": 16, "rom_gb": 512, "inch": 15.6, "hz": 165}}
@@ -731,7 +769,7 @@ def test_every_table_cpu_has_a_scene():
         beats = {s: 6.0 for s in i3.scene_steps("chip", {"model": m})}
         s = i3.scene_spec("chip", {"model": m}, beats, 5.0, 5.5, 30)
         assert s["facts"]["name"] == c["name"] and s["theme"] in ("red", "blue")
-    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "flash.js", "tool.js", "fan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js", "handheld.js", "notebook.js"):
+    for f in ("index.html", "three.min.js", "LICENSE-three.txt", "LICENSE-cinetic.txt", "lib.js", "kit.js", "chip.js", "psu.js", "powerbank.js", "ssd.js", "monitor.js", "charger.js", "gpu.js", "hdd.js", "flash.js", "tool.js", "fan.js", "handfan.js", "mainboard.js", "pcset.js", "turbine.js", "watch.js", "handheld.js", "notebook.js"):
         assert os.path.getsize(os.path.join(i3.ASSETS, f)) > 100, f
 
 
@@ -826,7 +864,7 @@ def test_make_builds_the_scene_the_board_promised(tmp_path, monkeypatch):
     monkeypatch.setattr(clipjob, "insert_says", lambda j: ()); monkeypatch.setattr(clipjob, "spec_banned", lambda j: [])
     assert i3.main(["offer", "comset", "--write"]) == 0
     wrote = json.load(open(tmp_path / "insert.json"))
-    assert wrote["scene_name"] == "pcset" and set(wrote["steps"]) == {"open", "parts", "boot"}
+    assert wrote["scene_name"] == "pcset" and set(wrote["steps"]) == {"parts", "boot"}
     real = i3.sources
     (tmp_path / "report.json").write_text(json.dumps({"scenes": [{"dur_s": 14.0, "phrases": [{"t0": a, "t1": b} for a, b in TALK]}]}))
     fake(tmp_path, monkeypatch, {"scenes": [{"video": "s.mp4"}]}, {"scene": 1, "steps": STEPS})                     # the stand-ins, then the job's real texts

@@ -117,6 +117,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **Avoid the word `label`** in any spec line; write `printed text` or `front side`. `shots` refuses the word as a style word.
 - **Shot 2's first action says `already holds`** (the gate looks for `already … hold / held / in` and no lift or pick-up verb): `the right hand already holds the <product> between its fingertips …, then <the action>`.
   `keeps pinching` and `moves it over` are refused.
+- **Use the verb `holds` for every grip in a ledger row and action.** `cradles`, `supports` and `rests on` are not read as holding, so the product is reported as floating in a hand that looks busy. Write `holds the <part> from underneath`, not `cradles`.
+- **A regrip at a shot's start needs a grip shot 1 can show.** If shot 1 ends holding the sides, a shot 2 that must hold the bottom has to get that grip inside shot 1's last beat; otherwise Flow draws a new hand. Prefer keeping the grip shot 1 ends with.
 - **Shot 1 must end in the state shot 2 opens on.** If shot 1 ends with the product set down, shot 2 cannot open with `both hands already hold`; keep both hands holding the product through shot 1's pull-back and push-in so shot 2 can open on it held. A shot 2 that opens with a lift from a bowl or table is refused as a pick-up from the table (the gate reads any lift as the product lying there), so if the product must be set down, write shot 2 as a lift from its first frame with the hand row showing the grip.
 - **Hook category for food:** `perf.py pick-hook --category food` (ids `food-N` in hooks.md). Put the id on the board stamp and in the deliver row.
 
@@ -125,12 +127,19 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 2. `photo --shape "<outline of ONE piece>"` (use one piece even when the picture shows several). Its JSON returns `th: ""`: write the 🔎 line yourself in Thai (`🔎 ทรงจากรูปจริง: …`) and copy its 📎 line verbatim.
 3. `size <job> --unknown "<why>"` when the listing has no dimensions.
 4. Write `shots.json` and `board.txt` in the job workdir (`board` takes no `--file`; it reads `board.txt` there).
-5. `board <job> --check --mode hands --recipe rc-8` → paste its `credits_line` verbatim into board.txt (the check warns otherwise) → `board <job> --hook-id <id> --mode hands --recipe rc-8` (stamp) → `send_status.py "$(cat board.txt)"` → one `clarify` with `approval_question` as printed.
-6. After the tap: `new <job> --mode hands … --shots N --model omni --seconds 6,4 --ref <workdir>/ref1.jpg`, then `shots <job> --spec <workdir>/shots.json`, then `pack <job>` (📝) or `reserve` (🤖).
+5. `board <job> --check --mode hands --recipe rc-8` → paste its `credits_line` and `shape_line` verbatim into board.txt (the check warns `does not quote credits_line` / asks for `shape_line` until they are there; copy the 🔎 line from `shape_line`, never from memory) → re-run `--check` until `warning` is gone → `board <job> --hook-id <id> --mode hands --recipe rc-8` (stamp) → `send_status.py "$(cat board.txt)"` → `--check` again → one `clarify` with `approval_question` as printed.
+   - **3D insert gate on GPU / fan / monitor / PC-part products:** `--check` refuses until a `🧊 แทรก 3D 5-6 วิ: …` line sits under the ✂️ line; copy the `board_line` from its `insert3d` block verbatim. That line adds 5–6 s on top of the ordered length (a 10 วิ order → ~16 s clip). Put the total on the board so Fix's approval covers it.
+6. After the tap: `new <job> --mode hands … --shots N --model omni --seconds 6,4 --ref <workdir>/ref1.jpg` (no `--recipe`: `new` rejects it, the recipe rides on the stamp), then `shots <job> --spec <workdir>/shots.json`, then `pack <job>` (📝) or `reserve` (🤖).
 - `vofit` ranges are in chars: 6 s ≈ 57–69, 4 s ≈ 38–46. Verify each VO line with `clipjob.py vofit --seconds N "<line>"` before the board; a line that reads fine can still be `too long` or `short`.
 - **Shot 1 hand plan:** a row "both hands hold the product" with no side named invites a third hand from the bottom edge (shio-uncle-boss 12-28). Write each hand's side
   ("one hand on each side of the product") and "no other hand or arm in frame" in the 0–1.5 s beat.
 - **`shots --spec` keeps a submitted or approved shot untouched** (`kept`): a changed beat for a shot already rendered needs the 🔁 first.
+
+## Voice on a ✋ board
+- The board's shot lines carry the real `— พากย์: "…"` text, not `(ไม่มีเสียงพูด)`. The Flow prompt stays silent and the voice is laid in post,
+  so a board without พากย์ approves a clip with no voice; Fix then has to ask for one (an extra round trip).
+- Write `(ไม่มีเสียงพูด)` only when Fix's own order says no voice. Otherwise write the VO lines on the board, and check the length
+  with the window in `## 10 s hands post` before sending.
 
 ## Board send and stamp order (✋ and every mode)
 - Stamp before the send: `board <job> --hook-id <id> --mode hands --recipe rc-8`. Then add `photo_line`, `shape_line` and `credits_line` to board.txt verbatim (`board --check` warns until they are there).

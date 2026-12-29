@@ -6021,3 +6021,12 @@ Tests: 2,317 passed, 34 skipped (Mac); 2,340 passed, 11 skipped in the container
 **Watch:** first job that hits each new gate (does IU fix the cause or type the override?); first 🔁 on Fix's own file; first real clip with `flash` or a bare HDD, and where its ring opens; board pills on every 🧑/✋/📦 clip.
 **Open:** proposals 5-7 of the review.
 **State:** LIVE 10:13 at `3c51737c`, no job open, 2,340 passed / 11 skipped in the container, live copy = repo. No restart. NAS scratch deleted.
+
+## 2026-12-29 (3) 🛠 3D scene `handfan` (portable fan), by IU on Fix's order; X870E Dark Hero sent again with its 3D insert
+
+- `handfan` (steps `whirl`, `gust`): `form` = jet (barrel) / round (grille on a handle), off ref1.jpg. No number needed; m/s, speed steps or inches count up when printed. Neck, bladeless and turbo desk fans have no
+  scene (survey kind is now `otherfan`). Replay on the products of clip-log: 2 rows changed, both CUKTECH BF02, None -> `handfan`.
+- asus-x870e-dark-hero lost its insert to `"open": 0` in insert.json, not to its voice: the step made the insert start at 0 s. `offer --write` no longer writes `open`, the refusal names it. Sent again 20:02, 0 credits.
+- Looked at: stills of both bodies. The jet body was rendered in full in the container, the round one only as stills (its bigger motor checked by pixels, vision gate). No real clip with the scene yet.
+
+**Watch:** first clip with `handfan`: does IU read `form` right.
