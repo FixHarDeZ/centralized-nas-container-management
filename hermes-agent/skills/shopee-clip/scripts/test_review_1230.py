@@ -130,7 +130,7 @@ SILENT = ('🎬 Storyboard: X\n1. [✋ 6 วิ] เมนบอร์ดจ่�
 
 
 def test_a_headline_is_no_voice_line():
-    assert boardread.voice(SILENT) == ["ข้างในมีแรมดีดีอาร์ห้า"] and boardread.silent(SILENT) and "ซ็อกเก็ต AM5" in boardread.drawn(SILENT)
+    assert boardread.voice(SILENT) == ["ข้างในมีแรมดีดีอาร์ห้า", "เสียบการ์ดจอได้"] and boardread.silent(SILENT) and "ซ็อกเก็ต AM5" in boardread.drawn(SILENT)
     one = SILENT.replace("พากย์: (ไม่มีเสียงพูด) — กล้อง", 'พากย์: "ใส่แรมได้สี่แถวเลยค่ะ" — กล้อง')
     assert not boardread.silent(one) and not boardread.silent("🎬 Storyboard: X\n")
 

@@ -40,6 +40,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+import insertvoice  # noqa: E402
 import ring  # noqa: E402
 import speccheck  # noqa: E402
 
@@ -880,7 +881,7 @@ def board_line(scene, facts, mode):
     else:
         what = f"เปิดฝาพาวเวอร์แบงค์ดูข้างใน → ไฟเติมจนเต็ม {facts['mah']:,} mAh" + (" → ช่องจ่ายไฟ" if facts.get("ports") else "")
     how = "ทับภาพช่วงที่พูดเรื่องข้างใน ความยาวคลิปเท่าเดิม" if mode == "presenter" else "คลิปยาวขึ้นจากช็อตรวม ~6 วิ"
-    return f"🧊 แทรก 3D 5-6 วิ: {what} (ภาพจำลอง 0 เครดิต, {how})"
+    return f"🧊 แทรก 3D 5-6 วิ: {what} (ภาพจำลอง 0 เครดิต, {how}) — {insertvoice.field(scene, facts)}"
 
 
 BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip gets an insert: a promise deliver holds it to

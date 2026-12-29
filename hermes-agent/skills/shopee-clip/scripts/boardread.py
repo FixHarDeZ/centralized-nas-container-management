@@ -16,6 +16,7 @@ VO_RE = re.compile(r'พากย์[^"“\n—–]*["“]([^"”\n]+)["”]')
 SILENT_RE = re.compile(r"ไม่มี(?:เสียง|บท)?(?:พูด|พากย์)|ไม่พูด|เงียบทั้งช็อต")
 FIELD_RE = re.compile(r"[—–]\s*([^—–:：\"“”]{1,30}?)\s*[:：]\s*[\"“]([^\"”\n]{2,})[\"”]")
 NOT_VOICE_RE = re.compile(r"พากย์|มือ|กราฟิก|กล้อง|สินค้า|ตัดต่อ|ซับ|สติกเกอร์|เอฟเฟกต์|เสียงประกอบ|headline|pill|sfx", re.I)
+INSERT_RE = re.compile(r"\s*(?:🧊(?!\s*❓)|พากย์\s*(?:ช่วง|ท่อน)?\s*3\s*D)", re.I)
 QUOTE_RE = re.compile(r'["“«]([^"“”«»\n]+)["”»]')
 
 
@@ -28,9 +29,16 @@ def shots(text):
     return [ln for ln in norm(text).splitlines() if SHOT_RE.match(ln)]
 
 
+def insert(text):
+    """The phrases over the 3D insert: every quote after พากย์ on the 🧊 line, or on a `พากย์ช่วง 3D:` line of its own."""
+    fields = [m.group(1) for ln in norm(text).splitlines() if INSERT_RE.match(ln) and (m := re.search(r"พากย์[^\"“\n]*[:：](.*)$", ln))]
+    return [q.strip() for f in fields for q in QUOTE_RE.findall(f)]
+
+
 def voice(text):
-    """Every spoken line of the board, the 3D insert's phrases included."""
-    return [m.strip() for m in VO_RE.findall(norm(text))]
+    """Every spoken line of the board, the 3D insert's phrases included (once: 🧑 has them inside a line of her own)."""
+    own = [m.strip() for ln in norm(text).splitlines() if not INSERT_RE.match(ln) for m in VO_RE.findall(ln)]
+    return own + [p for p in insert(text) if not any(p in ln for ln in own)]
 
 
 def silent(text):
@@ -41,7 +49,8 @@ def silent(text):
 
 def drawn(text):
     """Every quoted word outside the voice: headlines, pills, sticker texts."""
-    return [q.strip() for ln in norm(text).splitlines() for q in QUOTE_RE.findall(VO_RE.sub(" ", ln))]
+    said = insert(text)
+    return [q.strip() for ln in norm(text).splitlines() for q in QUOTE_RE.findall(VO_RE.sub(" ", ln)) if not (INSERT_RE.match(ln) and q.strip() in said)]
 
 
 PILL_FIELD_RE = re.compile(r"กราฟิก\s*[:：]\s*([^—\n]*)")

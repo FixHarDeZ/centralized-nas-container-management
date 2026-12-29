@@ -6116,3 +6116,14 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
   First frame = the still. Not a clean win: the clamp may have held BECAUSE it was never put on the desk (the change came with that move), and `look` cannot tell the two apart.
   What it says: a still fixes the look of the start, not what comes after a move, and the video inherits the still's errors. **Not adopted** (`scene-plate.md`); rule "never a product image" stands.
 - Flow left as found (Ingredients, 10 s, 360p, x1), Chrome closed; the A/B clip was not sent to Fix's chats.
+- **Second sync** at `67a58aaa` (01:34, 2,435 passed / 11 skipped on the NAS): `new_voice` fix live.
+
+## 2026-12-30 (5) 🛠 the 3D insert's words are written before the board goes out (Fix: «ต้องมีทำ 3d ทุกที เจอว่า script พูดไม่ได้รวมเรื่อง 3d ไปแต่แรกทำให้ใส่เข้าไปไม่ได้»)
+- **Cause:** `storyboard.md` said `board --check` refuses a 🧊 line without a phrase about the inside; the code only looked for the 🧊 line. 🧑 speaks in the Flow clip, so nothing can be added afterwards.
+  `dewalit-impact-wrench` 12-30: 3D dropped, or 20 credits. Of the 10 boards on disk with a 🧊 line, three 🧑 (dewalit, comset-0388, x870f-strix) and three ✋ (x870e, gigabyte, samsung) had no words marked for it; ✋ got them made up after the tap.
+- **Built:** new `insertvoice.py`: two ready lines for every one of the eighteen scenes from the same facts the insert shows, numbers as Thai words; `insert3d.board_line` prints them on the 🧊 line (`— พากย์ 3D: "…" / "…"`).
+  `board --check` / stamp refuses: no words, words too long or short for the 3.5-7 s window, 🧑 words that are not in ONE shot's พากย์ with speech before and after, ✋ without voice in shot 1 and a later shot.
+  `shots` refuses a 🧑 prompt that lost them (before any credit). Fix's «ไม่เอา 3D» still ends all of it.
+- `boardread.insert`: `voice` reads both phrases (was: the first only), `drawn` no longer takes them for screen text; `repeatrule` leaves them out (two fans open on the same motor).
+- **Replay:** those boards refused except asrock and tixx-stand-fan (words were there); a corrected dewalit board (115 letters, fits 95-115) passes the other board gates. Full suite 2,500 passed / 34 skipped.
+- **Not covered:** 3D ordered after a 🧑 clip was shot still needs new gens. **Watch:** first 🧑 order with a scene: do the words come out of Flow as written, and does `make` place the insert at the first try.

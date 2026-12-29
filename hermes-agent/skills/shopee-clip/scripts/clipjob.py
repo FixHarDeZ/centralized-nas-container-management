@@ -4888,8 +4888,9 @@ def insert_board_check(j):
     if (said or asks) and not o:
         raise Refused(f"{path} speaks of a 3D insert (🧊), and no scene fits this product ({insert3d.FITS}): take the line out")
     if o and o["ready"] and not said:
-        raise Refused(f"{path}: this product gets the 5-6 s 3D insert, add this line under ✂️ ตัดต่อ and plan 2 พากย์ phrases about the inside "
-                      f"(references/insert3d.md): {o['board_line']}. {INSERT_NO_HOW}")
+        raise Refused(f"{path}: this product gets the 5-6 s 3D insert, add this line under ✂️ ตัดต่อ, its two spoken phrases included "
+                      f"({'she says them in the middle of one shot: same words in its พากย์' if j.get('mode') == 'presenter' else 'they are the voice over the insert'}, "
+                      f"references/insert3d.md): {o['board_line']}. {INSERT_NO_HOW}")
     if said and asks:
         raise Refused(f"{path} has both the 🧊 line and the 🧊❓ question: keep the one that is true")
     if o and not o["ready"] and not said and not asks:
@@ -4897,7 +4898,21 @@ def insert_board_check(j):
         raise Refused(f"{path}: this product can have the 3D insert and its {n} is not in the title. Look for it on the listing photos: found = "
                       f"`insert3d.py offer {j.get('job')} --fact {n}=<number>` gives the 🧊 line (references/insert3d.md). Not there = Fix decides, "
                       f"add this line under ✂️ ตัดต่อ and go on, the board does not wait for it: {o['ask_line']}")
+    if said and not (j.get("mode") != "presenter" and boardread.silent(text)):           # a silent ✋ board has its own gate (words_board_check)
+        import insertvoice
+        if probs := insertvoice.board_problems(text, o["scene"], o["facts"] if o["ready"] else None, j["mode"]):
+            raise Refused(f"{path}: {'; '.join(probs)}. {INSERT_NO_HOW}")
     return o
+
+
+def insert_spec_problems(j, spec):
+    """`shots`: 🧑 says her lines in the Flow clip, so the words over the 3D insert are in the prompt or the insert is lost (dewalit 2026-12-30)."""
+    import insert3d
+    text = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    if j.get("mode") != "presenter" or not insert3d.BOARD_RE.search(text) or insert_word(j) == "no":
+        return []
+    import insertvoice
+    return insertvoice.spec_problems(text, spec)
 
 
 def insert_problems(j, report):
@@ -6853,7 +6868,7 @@ def cmd_shots(j, spec_path):
     card = (j.get("photo") or {}).get("verdict") in ("card", "painted")
     written = dict(spec)                          # a `ring` in the read outline is not a part IU has to pose
     shape_probs, shape_note = spec_shape(j, spec)
-    probs += shape_probs + particle_problems(j, spec)
+    probs += shape_probs + particle_problems(j, spec) + insert_spec_problems(j, spec)
     if not os.environ.get(showrule.SHOW_OVERRIDE):
         probs += showrule.show_problems(spec, (j.get("order") or {}).get("show"))
     if not os.environ.get(showrule.SCREEN_OVERRIDE):

@@ -33,10 +33,16 @@ def headlines(board):
     return [h.strip() for h in recipe.HEADLINE_RE.findall(board or "")]
 
 
+def own_voice(board):
+    """The voice without the 3D insert's phrases: two fans open on the same motor, and insertvoice.py writes both boards."""
+    stock = set(boardread.insert(board))
+    return [v for v in boardread.voice(board) if v not in stock]
+
+
 def problems(board, others):
     """others = [(job, board text)], newest first."""
     old = [(job, h) for job, text in others for h in headlines(text)]
-    said = [(job, _letters(v)) for job, text in others for v in boardread.voice(text)]
+    said = [(job, _letters(v)) for job, text in others for v in own_voice(text)]
     out = []
     for h in headlines(board):
         hit = next(((job, o) for job, o in old if recipe.alike(h, o) >= SAME_HEADLINE or _letters(h) == _letters(o)), None)
@@ -44,7 +50,7 @@ def problems(board, others):
         if hit or clan:
             job, o = hit or clan
             out.append(f"headline «{h}» " + (f"was on {job}" if hit else f"is the frame `สาย…ต้อง…` of {job} («{o}»)"))
-    for v in boardread.voice(board):
+    for v in own_voice(board):
         mine = _letters(v)
         hit = next(((job, end) for job, o in said if len(end := _common_end(mine, o)) >= SAME_CLOSE), None)
         if hit:

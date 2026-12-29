@@ -55,23 +55,15 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
    always hears that a 3D insert is possible, the job never waits for it. No answer = no insert, nothing to say. He sends the number =
    `INSERT_FACTS_OK=1 insert3d.py offer JOB --fact …` (his bare «20000» is in no source `make` reads, so `make` needs it too), the 🧊 line
    in place of the question, the two voice phrases, and the board goes to him once more before any gen.
-2. **Voice budget: two phrases over the insert, about 40-45 Thai characters together** (5-6 s with the pauses), one fact each, written on the board's 🧊 line
-   BEFORE it goes to Fix (a phrase written after his tap is one he never saw):
-   `ข้างในหกคอร์ สิบสองเธรด` / `ซ้อนแคชเพิ่ม รวมเก้าสิบหกเม็ก`; monitor `แสงวิ่งผ่านผลึกเหลวแบบไอพีเอส` / `ภาพลื่น ร้อยห้าสิบห้าเฮิรตซ์`;
-   charger `ข้างในใช้ชิปแกน จ่ายไฟร้อยวัตต์` / `ยูเอสบีซีสี่ช่อง เอสองช่อง`;
-   graphics card `แรมการ์ดจอสิบหกกิ๊ก` / `สามพัดลมช่วยระบายความร้อน`;
-   external hard drive `จานหมุนเก็บข้อมูลจนเต็มสองเทราไบต์` / `หัวอ่านวิ่งหาข้อมูลส่งผ่านยูเอสบี` (bare drive: `ส่งผ่านซาต้า`);
-   SSD / USB stick / memory card `ชิปเก็บข้อมูลเต็มสองเทราไบต์` / `ส่งข้อมูลผ่านซาต้า` (stick `ออกทางหัวยูเอสบี`, card `ออกทางหน้าสัมผัสทอง`; never how fast it feels);
-   electric tool `ไฟวิ่งเข้ามอเตอร์ไร้แปรงถ่าน` / `ส่งแรงผ่านเฟือง ร้านระบุสี่พันห้าร้อยแปดสิบนิวตันเมตร`;
-   fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ดันลมพุ่งผ่านตะแกรงออกมา`;
-   portable fan `เปิดดูข้างใน มอเตอร์หมุนใบพัด` / `ร้านระบุลมแรงสิบเอ็ดเมตรต่อวิ` (no m/s printed: `ดันลมพุ่งออกด้านหน้า`);
-   mainboard `เสียบแรมดีดีอาร์ห้าได้สี่ช่อง` / `เชื่อมซีพียู การ์ดจอ ครบบนบอร์ดเดียว`;
-   PC set `ไอไฟว์ คู่อาร์ทีเอ็กซ์` / `เปิดเครื่อง ลมผ่านทั้งเคส`, NO VGA `ข้างในใช้ไรเซนไฟว์` (never a word about a graphics card);
-   dryer `มอเตอร์ในด้ามหมุนใบพัด` (`intake` rear: `มอเตอร์ข้างในหมุนใบพัด`) / `ลมผ่านขดลวดร้อนพุ่งออกมา`; vacuum `มอเตอร์หมุนใบพัดดูดลม` / `ฝุ่นตกในกล่อง ลมออกด้านหลัง`; carpet washer `มอเตอร์หมุนสร้างแรงดูด` / `น้ำสกปรกแยกลงถังน้ำเสีย`;
-   smartwatch `ใต้ตัวเรือนมีเซนเซอร์แสง` / `แบตเตอรี่จ่ายไฟทั้งเรือน` (days printed: `ร้านระบุใช้ได้สิบวัน`);
-   game console `ข้างในมีชิป แรม ที่เก็บข้อมูล` / `แบตเตอรี่จ่ายไฟทั้งเครื่อง`; notebook `ชิปกับแรมทำงานด้วยกัน` / `พัดลมเป่าลมร้อนออก` (memory printed: `แรมสิบหกกิ๊ก`). A phrase comes before them (the clip opens on the product) and one after
+2. **The words over the insert come with the 🧊 line** (`— พากย์ 3D: "…" / "…"`, `insertvoice.py`; Fix 12-30 «script พูดไม่ได้รวมเรื่อง 3d ไปแต่แรกทำให้ใส่เข้าไปไม่ได้»):
+   paste the line whole. ✋ / 📦: they go into `vo_plan.json` as two phrases of their own. **🧑: write the same words into the พากย์ of ONE shot, one after the other, in the middle of what
+   she says** (shot 1 needs about 17 letters before them, the last shot about 10 after): the insert is laid over her own voice, so what she did not say in the Flow clip can only be
+   added with new credits (dewalit-impact-wrench 12-30: 20 credits or no 3D). `board --check` refuses a 🧊 line without them, `shots` a prompt that lost them.
+   Other words are fine when both places have them: one fact each, 26-66 letters together, numbers written as words, a shop's number is `ร้านระบุ…`; never how fast or cold it feels, never a graphics card on a «NO VGA» set.
+   Fix wrote the whole script himself = one question: put the two lines in, or the clip without 3D.
+   A phrase comes before them (the clip opens on the product) and one after
    (it closes on the product or her face). Three phrases run past 7 s and are refused.
-   **The two phrases must be short:** each runs about 1.5-2.5 s (≤ ~22 Thai characters). A phrase that runs 3 s+ pushes the insert past 7 s and `make` refuses it, and shortening after a Gemini take costs another take; write them short on the board. `steps` are 0-based phrase indices of the whole VO, so with a hook first, the layers step is index 1, refresh index 2.
+   **The two phrases must be short:** each runs about 1.5-3 s. A phrase that runs 3 s+ pushes the insert past 7 s and `make` refuses it, and shortening after a Gemini take costs another take; write them short on the board. `steps` are 0-based phrase indices of the whole VO, so with a hook first, the layers step is index 1, refresh index 2.
    ✋ / 📦: the insert opens 1 s before its first step and the shot before it is cut there, so the voice before it must last about as long as
    that shot. A 6 s shot 1 needs TWO phrases (hook + a bridge such as `ถึงเวลาเปลี่ยนการ์ดจอแล้ว`), else its last beat (the push-in, the finger)
    is cut away. Write both on the board: a phrase added after his approval is a line he never saw. Say the real total there too
