@@ -5990,3 +5990,4 @@ headline in its board shot = proven, 3 of 3 ✋ (0.2, 0.5, 3.25 s) · no case ye
 (4) a shot's voice line may not start before its shot, the board's opener may not vanish, `board.txt` / `ref1.jpg` are found from `post/` too · (5) PC set: ref cropped to the case, no loose box / card / cooler in the prompt · (6) a question that names a file is refused until that file was sent ·
 (7) IU's `flow_insert_prompt.py` (live only) into the repo with a test.
 **For Fix:** new cover + caption + search words for the PC set before posting (0 credits); adda: sub and pill for size 4-7 (0 credits). 3D next: `drive` (4 products, all in the last 14 days, number in every title), then `pump`.
+**State:** LIVE 09:10 at `a71b477f`, no job open, sync tests 2,274 passed / 11 skipped, live copy = repo (cmp of every tracked file). No restart. Docs + one `scenefit` row only, no gate changed. Next review starts at 2026-12-29T09:06.
