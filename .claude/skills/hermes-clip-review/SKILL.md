@@ -94,6 +94,8 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - ✋ with two shots: `subs` start times against `shot_spans` in report.json: a line of shot 2 spoken over shot 1 = the picture does not show it yet (12-28, 2 of 3).
 - A rule ported from live edits is only words: try its command on the state the job was in (`decide 🔁` on `submitted` is refused, 12-28).
 - Gates of 12-29 with an override: `MODEL_OK`, `PILL_OK`, `VOICE_OVER_OK`, `OPENER_OK`, `LEAD_OK`. grep IU's calls for them: an override without Fix's word for it is a finding.
+- `INSERT_OK` opens nothing since 12-30 (his words «ไม่เอา 3D» / «ตัดท่อน 3D ออก» do), `CLAIM_OK` only with `--notes` that says where the listing has it. An override in the refusal TEXT is an instruction: IU typed `INSERT_OK=1` because the message offered it.
+- Before you call a gate missing, run its reader on the job's own file: 3 silent boards passed because `VO_RE` took the headline's quote for the พากย์ line (12-30).
 - Open the pictures Fix sent during a «ไม่ผ่าน» exchange: a grey `ล้มเหลว` tile = Flow refused, and the card's words are the reason (12-29: IU read them as product photos, and minors as copyright).
 - Cover words are the last thing written and no gate reads them against the listing: tile all covers on one sheet and check every chip and sub line with the title (12-29: magnetic clamp, non-slip wheels).
 - Look for the order's own words («ตัวละครผู้หญิง», «คลิปมือ») inside the voice line: an instruction can turn into a claim (12-29 rs3).

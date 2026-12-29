@@ -6071,3 +6071,15 @@ no case yet: `flash`, bare HDD, 🔁 on Fix's own file, `handfan` on a real clip
 (6) a dropped pill with no headline = flag at `deliver` · (7) `drop-shot` accepts plain words («จบที่ shot แรก», «shot เดียวพอ») · (8) `product_build` counts the insert as a picture.
 **For Fix (0 credits):** cuktech new cover + one voice line, yy new cover, before posting. 3D next by count: `pump`, `phone`, `earbuds`.
 **State:** docs + one template only, no gate changed. **NOT synced:** `dewalit-impact-wrench` is open (shot 1 waits for Fix: the tool came out as «DEWALT»). Before the next sync: pull again, then clean `hermes-agent/skills` in the NAS clone. Next review starts at the mark of 12-30.
+
+## 2026-12-30 (2) 🛠 proposals 2-5 of the review built (Fix: «ทำตามแนะนำได้เลย»); covers + A/B wait for the open job
+Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1230.py`. Replays: 45 days of messages + 865 clarify answers, 463 job records, 49 workdirs.
+- **Refusal reader** (`turngate.refusals`, `holds_prompt`): why gigabyte's 19:00 «prompt shot 2 ไม่ผ่าน» was silent = the ingest of shot 1 counted as his answer for the whole pack; 19:03 / 19:25 «ไม่ผ่านเหมือนเดิม» = no word the regex knew. Now per shot, and a bare «ไม่ผ่าน»
+  counts only while he holds the prompt, sent no file for it and no other shot is in review. On the replay gigabyte reads 4 refusals (was 2), wd-passport shot 1 no longer gets the one of shot 2. `ask_gate` refuses the question «ผิดตรงไหน» in that state (it was asked three times on 12-29).
+  `clipjob.py refused JOB K --card "<text>"` records what his screenshot says. `submit-failed` after the wait wants the Failed card's text, or «no failed card».
+- **Minors on the card** (`names_minors`): the shot stops. No prompt pack, no 🔁; `reserve` / `pack` refuse it until Fix answered AND no child is left in shot<K>.txt; the turn gate prints the one question. `no_child` on the shot skips `cast_check` after that.
+- `drop-shot` also reads «จบที่ shot แรกพอ» (from proposal 7, one alternative in `CUT_SHOT_RE`: he had to say it twice).
+- **3D insert:** `INSERT_OK` is gone from both gates. `insert3d.his_word` reads his LAST word (no / yes) off messages and taps; a yes to 🧊❓ is a promise too. The refusal text that taught IU the override now names the question to ask.
+- **Silent ✋ board:** refused unless the order says so. Root cause: `VO_RE` ran past the field and read `headline "…"` as the voice of `พากย์: (ไม่มีเสียงพูด)`. Of the boards on disk 9 ✋ were silent, none ordered so.
+- **Claims:** cover + voice lines that are not on the board are held to the LISTING (title, OCR of the picture), no longer to IU's own board or voice; new words กันลื่น/ไม่ลื่น, ใช้…ทั้งวัน, USB-C, and แม่เหล็ก on another part than in the title. Replay: 4 of 49 clips (cuktech, yy, hiksemi «USB-C», tixx fan «เงียบ»).
+  `CLAIM_OK=1` needs the place in `--notes`. OCR reads no Thai: a Thai word that is only on the picture needs that override.
