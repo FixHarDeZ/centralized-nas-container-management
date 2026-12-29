@@ -6085,14 +6085,16 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
   `CLAIM_OK=1` needs the place in `--notes`. OCR reads no Thai: a Thai word that is only on the picture needs that override.
 
 ## 2026-12-30 (3) 🛠 rc-9 «รีวิวบ้านๆ แบบถ่ายเอง»: another maker's UGC prompt fitted to our 🧑 system (Fix: «ปรับเอาแบบเขามาใช้กับของเรา … ปรับให้เข้ากับระบบเรา»)
-2,403 passed / 34 skipped on the Mac. New tests: `test_recipe_ugc.py`. NOT live (sync waits for `dewalit-impact-wrench`), no clip made in it yet.
+2,411 passed / 34 skipped on the Mac. New tests: `test_recipe_ugc.py`. NOT live (sync waits for `dewalit-impact-wrench`), no clip made in it yet.
 - **What his prompt has that ours lacked = the look**: everyday natural light, a lived-in place, hand-held for the whole clip, product in use from the first second. Our card said "สว่างสดใส" + "Bright, fun
   social media aesthetic" in every 🧑 prompt. Everything else of it we had, stricter.
 - **Recipe rc-9** (`recipe.py`, `look: "ugc"`, `auto: False`): only on Fix's word (`orderread.look_word`: «รีวิวบ้านๆ», «แนว UGC», «แบบมือถือถ่าย»; order, then later words / taps; «ไม่เอา…» turns it off). `pick-recipe` gives it,
   `board --check` refuses it without his word and another recipe against it. «ตัวละครบ้านๆ» stays the cast; `FOLK_RE` no longer reads «ตัวละครผู้หญิง รีวิวบ้านๆ» as `--folk`.
 - **Style card of its own** (`style-card.md`, `shotbuild` by `spec["look"]`, which `shots` sets from the stamped recipe): light, camera, beats differ; no-text / no-price / narrator lines word for word. Board: every กล้อง: starts `มือถือ`,
-  no studio set (`ADSET_RE`, also in `shots`), no punch zoom / sticker on the ✂️ line.
+  no studio set (`ADSET_RE`, also in `shots`), no punch zoom / sticker on the ✂️ line, one short Thai headline.
+- **Post:** `autogfx.py` reads the board beside its files: on rc-9 no punch zoom, no hook card, no stickers; the headline is the one graphic every Flow clip must have (Fix 12-15), no room for it = one
+  forced sticker as before. `kit_items` (`todo`, `deliver`) refuses stickers next to a headline and a punch in fx.json.
 - **Left out on purpose**: picking the product up (lift rule), "don't ask, write it yourself" (his board tap stays), "like a real customer" (`hookrule`), room ambience words (the Audio line takes no style words, Fix 11-05).
-- **Replays:** every shot prompt of the 🧑/✋/📦 specs on disk (140 builds, with and without `footwear`) byte-identical to HEAD; 365 orders read the same; 24 real 🧑 specs through `cmd_shots` as rc-9: same gates as in their own recipe, except one studio set.
+- **Replays:** every shot prompt of the 🧑/✋/📦 specs on disk (140 builds, with and without `footwear`) byte-identical to HEAD; 365 orders read the same; 24 real 🧑 specs through `cmd_shots` as rc-9: 18 wrote the prompt with the home card and the same gate results as in their own recipe; 5 are refused in both (older specs, newer gates); 1 has a studio set.
   It caught `led wall` inside "tiLED WALL" (kai-yang's kitchen), fixed with word borders.
-- **Next:** the first order with those words = the trial. Passed by Fix → `auto: True`. No gate checks that the build has no auto punch zoom (`--no-punch` is only in storyboard.md): look at it on that clip.
+- **Next:** the first order with those words = the trial. Passed by Fix → `auto: True`. Until the sync the live reader takes «ตัวละครผู้หญิง รีวิวบ้านๆ» for the บ้านๆ cast. The post part ran on made-up frames only, never on a clip.

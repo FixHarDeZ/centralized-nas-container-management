@@ -710,6 +710,9 @@ def detail_mask(img, thr=5.0):
 
 
 def cmd_fx(a):
+    import recipe
+    if recipe.light_post(headshot.board_near(a.out)) or recipe.light_post(headshot.board_near(a.video)):
+        return {}, ["rc-9 (home review): no punch zoom and no hook card, the scene goes on as it is"]
     probe, dur, fx, skipped, t = lp().probe, duration(a.video), {}, [], 0.6
     if a.hook:
         if not a.product:
@@ -852,11 +855,16 @@ def cmd_gfx(a):
     moved = [(r[0], r[1], tuple(b)) for r, b in zip(rows, rects) if len(rects) == len(rows) and b[1] < SUB_TOP - 10]
     plan, skipped = plan_gfx(wins, hook, moved)
     skipped += notes
+    import recipe
+    light = recipe.light_post(headshot.board_near(a.report))
+    if light:
+        plan["stickers"] = []
+        skipped.append("rc-9 (home review): no stickers, the board's headline is the graphic")
     placed = []
     held = [(w["t0"], w["t1"], b) for w in wins for b in w["product"]]
     if held:                  # graphics_layer --check keeps every headline off these (an edit by hand included)
         plan["product_boxes"] = [{"start": round(t0, 2), "end": round(t1, 2), "rect": list(b)} for t0, t1, b in held]
-    if a.product_sticker:
+    if a.product_sticker and not light:
         from presenter_fx import cut_aspect
         # the product's own aspect as the sticker draws it (cropped to the product), not the photo's: a thin
         # bottle on a square packshot reserved a square and rendered a sliver (moleculogy-oil 2026-12-02)

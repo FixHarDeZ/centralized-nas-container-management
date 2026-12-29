@@ -201,7 +201,8 @@ product rules above stay; the story, the camera and the acting change, one recip
    - `Set:` a real place of its use with that place's natural light, two or three plain props by name (`shots` refuses a studio / showroom set).
      Every `กล้อง:` starts with `มือถือ`. `shots` swaps in the home-review style card by itself (`templates/style-card.md`).
    - พากย์ = a friend telling a friend what it does. Never "ใช้มาแล้ว … ดีจริง": she is no customer (`scripts/hookrule.py`).
-   - ✂️ = subs + one or two pills, no punch zoom, no sticker: `autogfx.py fx … --no-punch`.
+   - ✂️ = subs + ONE short Thai headline (`กราฟิก: headline "…"` on its shot line, the graphic every Flow clip must have) + one or two pills. No punch
+     zoom, no sticker: `autogfx.py` leaves both out by itself on an rc-9 board, `deliver` refuses them.
 
 ## Running an approved board
 - Each shot is its own independent generation (Settings: Video, Ingredients, 9:16, 720p, the shot's seconds, x1). Shot 2 onward starts from the previous shot's last frame (router step 6; `clipjob.py pack` sends that frame and `reserve` enforces the order). Repeat one continuity block (presenter look, backdrop, lighting) verbatim in every shot prompt.

@@ -84,7 +84,7 @@ RECIPES = {
     "rc-9": {"th": "รีวิวบ้านๆ แบบถ่ายเอง", "modes": ("presenter",), "auto": False, "look": "ugc",
              "beats": "เปิดมาสินค้าอยู่ในมือและกำลังใช้อยู่แล้ว พูดประโยคแรกเลย (ช่วงแรก ~1/5) → ใช้จริงให้เห็นผลทีละอย่าง (~1/3) → "
                       "ขยับเข้าใกล้ให้เห็นรายละเอียดกับจุดขาย (~1/3) → ชวนแบบเพื่อนบอกเพื่อน ถือโชว์เข้ากล้อง ยิ้ม (ช่วงท้าย ~1/5)",
-             "camera": "มือถือ → ดันเข้า", "cut": "โพสต์เบาๆ: ซับ + pill จุดขาย 1-2 อัน ภาพเดินต่อเนื่องตามจังหวะมือ"},
+             "camera": "มือถือ → ดันเข้า", "cut": "โพสต์เบาๆ: ซับ + headline 1 อัน + pill จุดขาย 1-2 อัน"},
 }
 UGC = "rc-9"
 # the two things that turn a home review back into an ad: a studio set, and the hard post tricks
@@ -140,6 +140,12 @@ def look(rid):
     return (RECIPES.get(rid) or {}).get("look")
 
 
+def light_post(board):
+    """A board stamped rc-9: autogfx leaves its own punch zoom and stickers out (Fix's «one graphic at least» stays: the headline)."""
+    m = RECIPE_LINE_RE.search(board or "")
+    return bool(m and m.group(1) == UGC) and not os.environ.get(OVERRIDE)
+
+
 def ugc_set_problem(text):
     m = ADSET_RE.search(text or "")
     return (f"{UGC} is a home review, the set says {m.group(0)!r}: write a real place of its use in daily life (kitchen counter, bedroom, "
@@ -156,7 +162,10 @@ def ugc_board_problems(text, shots):
     cut = next((ln for ln in text.splitlines() if CUT_LINE_RE.search(ln)), "")
     if m := ADCUT_RE.search(cut):
         out.append(f"the ✂️ line has {m.group(0)!r}: that is the ad look {UGC} leaves out. Write `✂️ ตัดต่อ: {RECIPES[UGC]['cut']}` with its "
-                   "second, and build with `autogfx.py fx … --no-punch`")
+                   "second")
+    if not HEADLINE_RE.search(text):
+        out.append(f'{UGC} carries one short Thai headline and no sticker (a clip without any graphic is refused at deliver): `กราฟิก: headline '
+                   '"<จุดขายสั้นๆ>"` on the shot line it belongs to')
     return out
 
 

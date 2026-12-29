@@ -5063,6 +5063,8 @@ def recipe_board_check(j, rid):
     if recipe.UGC in (rid, said := recipe_said(j)) and rid != said and not os.environ.get(recipe.OVERRIDE):
         probs.append(f"Fix asked for the home-review look: `clipjob.py pick-recipe {j['job']}` gives {said}" if said else
                      f"{rid} ({recipe.RECIPES[rid]['th']}) runs only when Fix asks for it (รีวิวบ้านๆ / UGC): take the one `pick-recipe` prints")
+        if said:
+            probs[-1] += f" (he picked {rid} himself after that: {recipe.OVERRIDE}=1)"
     if rid == "rc-8" and not os.environ.get(recipe.OVERRIDE):
         probs += recipe.standing_board_problems(text, recent_hand_boards(j))
     if os.environ.get(recipe.OVERRIDE):
@@ -6237,6 +6239,12 @@ def kit_items(j, report, gfx, footage=False):
                                     "it to gfx.json by hand and run graphics_layer --check. RECIPE_OK=1 only when Fix said to leave it out"))
         if (report.get("xfade") or 0) > 0.05:
             out.append(("hard cut", f"recipe rc-8 is a hard cut, the build dissolves over {report['xfade']} s: rebuild with xfade 0.04"))
+    if (j.get("board") or {}).get("recipe") == "rc-9" and not os.environ.get("RECIPE_OK"):
+        if gfx.get("image_stickers") or (gfx.get("stickers") and (gfx.get("headlines") or len(gfx["stickers"]) > 1)):
+            out.append(("stickers", "recipe rc-9 (home review) with stickers: they bring the ad look back. `autogfx.py gfx` leaves them out by itself when "
+                                    "board.txt is beside the report; the graphic of this recipe is the board's headline"))
+        if newest_json(j.get("workdir"), "fx").get("punch"):
+            out.append(("punch zoom", "recipe rc-9 (home review) with a punch zoom in fx.json: rerun `autogfx.py fx` (it leaves it out by itself) and post"))
     if j.get("cast") == "family" and report.get("cast") != "family":
         out.append(("family cast", "family cast but the post report is a solo one: put \"cast\": \"family\" in the post_presenter "
                                    "plan and rerun post (pills and subs must stay off the child's face too)"))
