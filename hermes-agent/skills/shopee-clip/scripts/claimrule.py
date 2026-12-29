@@ -24,11 +24,13 @@ CLAIMS = (
     ("กันฝุ่น", r"กันฝุ่น", r"กันฝุ่น|dust\s*-?\s*proof|\bIP[56]\d"),
     ("กันกระแทก", r"กันกระแทก|กันตก", r"กันกระแทก|กันตก|shock|drop\s*-?\s*proof|military"),
     ("กันรอย", r"กันรอย", r"กันรอย|scratch"),
-    ("กันลื่น", r"กันลื่น", r"กันลื่น|ไม่ลื่น|(?:non|anti)\s*-?\s*slip"),
+    ("กันลื่น", r"กันลื่น|(?<!พื้น)ไม่ลื่น", r"กันลื่น|ไม่ลื่น|(?:non|anti)\s*-?\s*slip"),
     ("กันไฟ", r"กันไฟ(?!ฟ้าสถิต)|ไม่ลามไฟ|ทนไฟ", r"กันไฟ(?!ฟ้าสถิต)|ไม่ลามไฟ|ทนไฟ|fire\s*-?\s*(?:proof|resist)|flame"),
     ("กันสนิม", r"(?:กัน|ทน|ไม่เป็น|ไม่ขึ้น|ไร้)สนิม", r"(?:กัน|ทน|ไม่เป็น|ไม่ขึ้น|ไร้)สนิม|สแตนเลส|stainless|rust"),
     ("ทน", r"(?<!แ)(?<!อด)ทน(?!ไม่|สนิม|ไฟ|ๆ)", r"(?<!แ)(?<!อด)ทน(?!ไม่)|แข็งแรง|durable|heavy\s*-?\s*duty|tough"),
     ("ประกัน", r"ประกัน", r"ประกัน|warranty|guarantee"),
+    ("ทั้งวัน", r"(?:ใช้|เล่น|แบต|ชาร์จ|เปิด|ลม)[^\s,]{0,12}ทั้งวัน", r"ทั้งวัน|\d\s*(?:ชม|ชั่วโมง|hrs?\b|hours?)|\d\s*mAh|all\s*-?\s*day"),
+    ("USB-C", r"(?:USB|Type)\s*-?\s*C(?![A-Za-z])", r"(?:USB|Type)\s*-?\s*C(?![A-Za-z])|(?<![A-Za-z])C\s*(?:to|-)\s*C(?![A-Za-z])|Thunderbolt"),
     ("ปลอดสาร", r"ปลอดสาร", r"ปลอดสาร|ไร้สาร|-free\b|non\s*-?\s*toxic"),
 )
 CLAIMS = tuple((n, re.compile(a, re.I), re.compile(b, re.I)) for n, a, b in CLAIMS)
@@ -53,6 +55,36 @@ def claim_problems(texts, sources):
             + " — not in the listing title, the board Fix passed or the voice: use the board's own words, or a number from the title "
               f"(msi 12-25: «เงียบ»). {OVERRIDE}=1 only when the listing's picture or page says it: name where in --notes"]
 
+
+
+# where the listing says it, in --notes: CLAIM_OK without that is IU's word against the title
+WHERE_RE = re.compile(r"รูป|ภาพ|กล่อง|ฉลาก|หน้า(?:ร้าน|สินค้า|เว็บ|shopee)|สเปก|listing|picture|photo|page|label", re.I)
+
+
+def listing_problems(texts, listing):
+    """The cover, and a voice line that was not on the board: the LISTING says it, or it goes. IU wrote the board, the job's product name and the other
+    voice lines, so none of them is a source here. yy-balance-bike 2026-12-29: «ล้อใหญ่ไม่ลื่น» on the board backed «ล้อกันลื่น» on the cover, the
+    picture says «ล้อใหญ่ ขับลื่น มั่นคง»; cuktech-bf02-fan-2: «USB-C» on the cover, «ลมแรงพอใช้ทั้งวัน» in the voice. texts = [(where, words)]."""
+    found = [(where, flat(t), w) for where, t in texts if (w := unbacked(t, [listing]))]
+    if not found:
+        return []
+    return ["; ".join(f"the {where} «{t[:60]}» promises {', '.join(w)}" for where, t, w in found)
+            + f" — the listing does not say it («{flat(listing)[:90]}»). Use the title's or the picture's own words. {OVERRIDE}=1 only when the listing's picture or page "
+              "has it: --notes says where"]
+
+
+# cuktech-bf02-fan-2 2026-12-29: «สายต่อพ่วงแม่เหล็ก Power-Pin» went on the cover as «ตัวหนีบแม่เหล็ก». The word is in the title, on another part
+PARTS = r"ตัวหนีบ|ที่หนีบ|คลิปหนีบ|ขาตั้ง|ขาหนีบ|ฐาน|ฝา|เคส|สาย(?:ต่อพ่วง|ชาร์จ|ต่อ|คล้อง)?|แท่น|ที่จับ|ที่ยึด|หัว(?:ชาร์จ|ต่อ|ดูด)|ด้าม"
+MAGNET_RE = re.compile(rf"({PARTS})(?:แบบ|เป็น|มี)?\s*แม่เหล็ก")
+
+
+def magnet_problems(title, texts):
+    """แม่เหล็ก said of another part than the one the title gives it to. -> [reason]"""
+    own = MAGNET_RE.findall(flat(title))
+    if not own:
+        return []
+    bad = [f"the {where} «{m.group(0)}»" for where, t in texts for m in MAGNET_RE.finditer(flat(t)) if not any(m.group(1)[:3] == p[:3] for p in own)]
+    return [f"{', '.join(dict.fromkeys(bad))}: in the title the magnet is on «{', '.join(own)}», not there (cuktech 12-29)"] if bad else []
 
 
 # niuyean-inflatable-sofa 2026-12-27: «…พร้อมที่วางเท้าและปั๊มลมไฟฟ้า» was sold as «ปั๊มไฟฟ้าในตัว». Only things that come loose in the box:

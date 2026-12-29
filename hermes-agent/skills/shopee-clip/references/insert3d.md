@@ -49,7 +49,7 @@ you give `insert.json`. Only when Fix orders a scene for a new kind of product: 
 
 ## Order of work
 1. **Board.** `clipjob.py board JOB --check` returns `insert3d` when the product fits, and refuses a board without its line. Paste
-   `board_line` as it is under ✂️ ตัดต่อ and write the voice lines about the inside. Fix can say no: then drop the line, `INSERT_OK=1`.
+   `board_line` as it is under ✂️ ตัดต่อ and write the voice lines about the inside. Fix can say no («ไม่เอา 3D»): then drop the line; the script reads his words.
    `ready: false` = a needed number (`missing`) is not in the title, or the title has two sizes. **Read the listing photos first**: found =
    `insert3d.py offer JOB --fact mah=20000` gives the 🧊 line. Not there = paste `ask_line` (🧊❓ …) under ✂️ ตัดต่อ and go on: Fix
    always hears that a 3D insert is possible, the job never waits for it. No answer = no insert, nothing to say. He sends the number =
@@ -151,11 +151,10 @@ over her own voice, the clip keeps its length.
 - **✋ / 📦: `plan_3d.json` from a `from_take` plan stops `product_build.py` with `KeyError: 'vo_mp3'`.** Copy `vo.mp3`, `subs.ass`, `subs.timeline.json` to names of their own and give plan.json `vo_mp3` + `vo_ass`.
 - **A phrase spoken over the insert can be refused as «before its shot»** (`product_build.py` does not count the insert as a picture). First give the insert the phrase that names what it draws; `LEAD_OK=1` only when the insert itself shows
   that thing, and say so in `--notes`.
-- **`INSERT_OK=1` needs Fix's word.** He approved the 🧊 line (board or answer) and `make` refuses = move `open` / the steps, or one line to him BEFORE `deliver` (x870e-dark-hero 12-29: dropped six minutes after he answered «+ แทรก 3D», he found out from the clip).
+- **Only Fix drops an insert he approved** (the 🧊 line, or a yes to 🧊❓). His last word on it is read off his messages and taps; `INSERT_OK=1` opens nothing since 12-30 (x870e-dark-hero 12-29: dropped six minutes after he tapped «+ แทรก 3D», he found out from the clip). `make` refuses = move `open` / the steps; it will not work = ONE `clarify` before `deliver`: why, «ตัดท่อน 3D ออก ส่งเลย» / «รอท่อน 3D».
 - 🧑 with a short line: the window can come out under 3.5 s. `"open": [0, <s>]` late in the hook opens it earlier, and a negative offset (`[3, -0.18]`) gives the last step its 0.9 s.
 - **Fix asks why a clip has no 3D: check the scene list and that job's `--notes` before building anything.** The scene may exist and the insert have been dropped; then `clipjob.py reopen`, `make`, build, `deliver`.
 - A refusal about a step or the length: move the step (`[phrase, seconds]`), or shorten `gap_after`; both are 0 requests
   (`gen_vo_natural.py --from-take`). A new voice take is the last resort (10 a day).
 - **A pill or headline must end before the insert window opens** (`make` prints the window, e.g. 2.39-7.52 s): give the pill a time ending before its start, or it is refused at `product_build`. Set the pill in plan.json BEFORE `make`, and set `plan_3d.json`'s pill again after `make` copies it.
-- `failed` twice, or no Chrome: build plan.json without the insert, deliver with `INSERT_OK=1` and one line in `--notes` that says it was
-  left out and why. The clip never waits for it.
+- `failed` twice, or no Chrome: the same `clarify`. He takes it out = build plan.json without the insert and say so in `--notes`.

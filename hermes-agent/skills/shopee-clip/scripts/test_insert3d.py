@@ -906,15 +906,20 @@ def test_render_keeps_its_frames_for_the_same_spec_only(tmp_path):
 
 # ---------------------------------------------------------------- the gates around it
 def test_the_board_promises_it_and_deliver_wants_it(tmp_path, monkeypatch):
-    j = {"mode": "hands", "workdir": str(tmp_path), "product": X3D}
+    j = {"mode": "hands", "workdir": str(tmp_path), "product": X3D, "created": clipjob.iso()}
     monkeypatch.setattr(clipjob, "order_title", lambda j: j["product"])
+    his = []
+    monkeypatch.setattr(clipjob, "job_words", lambda j, since: list(his))
     board = tmp_path / "board.txt"
     board.write_text("🎬 Storyboard: X\n", encoding="utf-8")
     with pytest.raises(clipjob.Refused, match="🧊"):
         clipjob.insert_board_check(j)
-    with monkeypatch.context() as m:
-        m.setenv("INSERT_OK", "1")
+    with monkeypatch.context() as m, pytest.raises(clipjob.Refused, match="INSERT_OK no longer opens this"):
+        m.setenv("INSERT_OK", "1")                                                 # IU's word for it, not Fix's (dark-hero 12-29)
         clipjob.insert_board_check(j)
+    his[:] = [(1.0, "ไม่ต้องใส่ 3D นะ")]
+    clipjob.insert_board_check(j)
+    his.clear()
     line = i3.offer(X3D, "hands")["board_line"]
     board.write_text("🎬 Storyboard: X\n" + line + "\n", encoding="utf-8")
     assert clipjob.insert_board_check(j)["scene"] == "chip"
@@ -941,7 +946,17 @@ def test_the_board_promises_it_and_deliver_wants_it(tmp_path, monkeypatch):
     with pytest.raises(clipjob.Refused, match="both"):
         clipjob.insert_board_check(two)
     monkeypatch.setenv("INSERT_OK", "1")
+    assert "«ตัดท่อน 3D ออก ส่งเลย»" in clipjob.insert_problems(j, {})[0]
+    his[:] = [(1.0, "clarify: ใส่พากย์ไทย + ซับ + แทรก 3D")]
+    assert clipjob.insert_problems(j, {})
+    his.append((2.0, "clarify: ตัดท่อน 3D ออก ส่งเลย"))
     assert clipjob.insert_problems(j, {}) == []
+    his.append((3.0, "เปลี่ยนใจ ทำแทรก 3D ด้วย"))                                       # his last word counts
+    assert clipjob.insert_problems(j, {})
+    board.write_text("🎬 Storyboard: X\n" + ask + "\n", encoding="utf-8")               # a yes to the 🧊❓ is a promise too
+    assert clipjob.insert_problems(two, {}) and clipjob.insert_problems(two, {"insert3d": {"start": 5}}) == []
+    his.clear()
+    assert clipjob.insert_problems(two, {}) == []
 
 
 WIN = {"start": 4.7, "end": 10.0}

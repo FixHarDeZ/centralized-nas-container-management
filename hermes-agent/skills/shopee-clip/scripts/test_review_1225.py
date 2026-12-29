@@ -41,7 +41,7 @@ def claim(tmp_path, monkeypatch, headline="สายเกมเฟรมลื�
     cover.write_bytes(b"\xff\xd8\xff\xfe" + f"poster-cover v3 spec={spec}|hero=x".encode() + b"\x00")
     monkeypatch.setattr(cj, "order_title", lambda j: order)
     j = {"job": "msi", "mode": mode, "workdir": str(tmp_path), "product": "MSI RTX 5070 Ti"}
-    return cj.claim_deliver_problems(j, SimpleNamespace(cover=str(cover)), {"subs": [[0, 1, s] for s in subs]}, {"headlines": [{"text": headline}]})
+    return cj.claim_deliver_problems(j, SimpleNamespace(cover=str(cover), caption="", comment="", notes=""), {"subs": [[0, 1, s] for s in subs]}, {"headlines": [{"text": headline}]})
 
 
 def test_the_cover_words_come_from_a_real_poster(tmp_path):
@@ -64,8 +64,9 @@ def test_the_cover_words_come_from_a_real_poster(tmp_path):
 def test_the_headline_and_the_cover_of_msi(tmp_path, monkeypatch):
     assert claim(tmp_path, monkeypatch) == []
     got = claim(tmp_path, monkeypatch, "แรงเย็นเงียบ 3 พัดลม", ("MSI RTX 5070 Ti", "3 พัดลม เย็นเงียบ"))
-    assert len(got) == 1 and "the headline «แรงเย็นเงียบ 3 พัดลม» promises เงียบ" in got[0] and "the cover «" in got[0]
-    assert claim(tmp_path, monkeypatch, "เย็นเงียบ", subs=("พัดลมเงียบมาก",)) == []               # the voice says it
+    assert len(got) == 2 and "the cover «" in got[0] and "the headline «แรงเย็นเงียบ 3 พัดลม» promises เงียบ" in got[1]
+    got = claim(tmp_path, monkeypatch, "เย็นเงียบ", subs=("พัดลมเงียบมาก",))                       # the voice backs the headline, but nobody approved that line (12-30)
+    assert len(got) == 1 and "voice line that is not on the board «พัดลมเงียบมาก»" in got[0]
     assert claim(tmp_path, monkeypatch, "เย็นเงียบ", order=MSI + " พัดลมเงียบ") == []             # the listing says it
     assert claim(tmp_path, monkeypatch, "เย็นเงียบ", mode="gameplay") == []                      # no board to hold it against
     monkeypatch.setenv("CLAIM_OK", "1")

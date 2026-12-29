@@ -138,7 +138,7 @@ on a face.
 12b. **Close-out with no clip** (Fix orders the skip) or 12c. **re-send of a delivered
    package** (`ขอคลิป hashtag และปักตะกร้า`): `references/run-mode-gates.md` → Close-out / Re-send.
 13. Fix calls it off (`เลิกทำ` / `หยุด` / `พอแล้ว`, or `ไม่ผ่าน` + `ยกเลิก`) → `clipjob.py cancel <job> --reason …`,
-    close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed shot review (✅/🔁), never a cancel.
+    close Chrome, report `spent_shots`. `ไม่ผ่าน` alone = a failed review; 📝, no mp4 = Flow refused. No cancel.
 
 **Vision budget per job** = **6 + 1 per auto take** (🎬 = 8); blocked past budget + 2 or at a 3rd re-read since
 Fix's message → ask Fix one line, end the turn (house-rules).

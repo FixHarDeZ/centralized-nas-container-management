@@ -20,8 +20,8 @@ GAME_RE = re.compile(r"switch|\bps ?[45]\b|xbox|nintendo|playstation|แผ่�
 THAI_LINE_RE = re.compile(r"^Dialogue:.*[\u0e01-\u0e59]", re.M)
 VOICE_FILE_RE = re.compile(r"^vo(?:[_.\-\d].*)?\.?(?:wav|mp3|m4a)$", re.I)
 QUESTION_RE = re.compile(r"หรอ|เหรอ|ไหม|มั้ย|ทำไม|\?")
-# he cuts a shot himself: «ตัดช็อต 2 ออก», «เอาช็อตเดียวพอ», «ใช้แค่ช็อต 1»
-CUT_SHOT_RE = re.compile(r"(?:ตัด|ข้าม|ทิ้ง|ไม่ต้อง(?:มี|ทำ|gen|เจน)?|ไม่เอา|ยกเลิก)\s*(?:ช็อต|ช๊อต|shot)|(?:ช็อต|ช๊อต|shot)\s*(?:เดียว|ที่\s*1|1)\s*(?:ก็)?(?:พอ|ได้|ไปเลย)|"
+# he cuts a shot himself: «จบที่ shot แรกพอ gen ยังไงก็ไม่ผ่าน» (yy-balance-bike 12-29, asked again for it), «ตัดช็อต 2 ออก», «เอาช็อตเดียวพอ», «ใช้แค่ช็อต 1»
+CUT_SHOT_RE = re.compile(r"(?:ตัด|ข้าม|ทิ้ง|ไม่ต้อง(?:มี|ทำ|gen|เจน)?|ไม่เอา|ยกเลิก)\s*(?:ช็อต|ช๊อต|shot)|(?:ช็อต|ช๊อต|shot)\s*(?:เดียว|ที่\s*1|1)\s*(?:ก็)?(?:พอ|ได้|ไปเลย)|(?:จบ|หยุด|พอ)\s*(?:ที่|แค่)\s*(?:ช็อต|ช๊อต|shot)\s*(?:แรก|(?:ที่\s*)?1)|"
                          r"(?:ใช้|เอา|ทำ|ส่ง)\s*(?:แค่|แต่|เฉพาะ)\s*(?:ช็อต|ช๊อต|shot)", re.I)
 
 
@@ -31,6 +31,14 @@ def said_no_sticker(texts):
 
 def said_no_voice(texts):
     return next((t for t in texts if NO_VOICE_RE.search(t) and not QUESTION_RE.search(t)), None)
+
+
+# an order for a clip without speech; «ไม่ต้องพูด» alone is about the person on camera, the voice over the clip stays
+SILENT_ORDER_RE = re.compile(r"(?:ไม่(?:ต้องมี|มี|เอา|ใส่|ต้องใส่))\s*(?:เสียง\s*)?(?:พูด|พากย์|เสียง)|ไม่(?:ต้อง)?พากย์|คลิปเงียบ|เงียบๆ\s*ทั้งคลิป", re.I)
+
+
+def said_silent(texts):
+    return said_no_voice(texts) or next((t for t in texts if SILENT_ORDER_RE.search(t) and not QUESTION_RE.search(t)), None)
 
 
 def voice_lacks(wd):

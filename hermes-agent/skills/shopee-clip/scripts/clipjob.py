@@ -31,7 +31,8 @@ This CLI is the only sanctioned way to move a Flow-mode clip forward. It refuses
   clipjob.py reserve JOB K [--wait]                 # BEFORE clicking Start generation; exit 4 = pacing
   clipjob.py submitted JOB K [--edit-id ID] [--credits N]
   clipjob.py edit-id JOB K ID                       # record the real Flow edit id once the tile is opened
-  clipjob.py submit-failed JOB K --reason "..." [--credits-spent]   # unusual activity -> auto fallback
+  clipjob.py submit-failed JOB K --reason "<text of Flow's Failed card>" [--credits-spent]   # unusual activity -> auto fallback
+  clipjob.py refused JOB K --card "<text on the card in Fix's screenshot>"   # 📝: Flow refused the prompt he ran
   clipjob.py trouble JOB --step NAME --reason "..."  # picker/chip/CDP failure; 2nd on a step -> fallback
   clipjob.py fallback JOB --reason "..."            # switch to prompt pack from the first shot not rendered
   # prompt pack (Fix runs Flow, replies to each shot's prompt message with the mp4)
@@ -2690,6 +2691,11 @@ PLUGIN_BLOCK = "timed out or is still running"     # Hermes' pre_tool_call timeo
 PLUGIN_BLOCK_S = 65                                  # it refuses every tool for 60 s after the timeout
 
 
+def said_about(turn, j, others):
+    """Fix's rows of turn_state that are about j."""
+    return [x for x, (raw, tapped) in zip(turn["said"], turn["src"]) if not others or about_job(raw, j, others, tapped)]
+
+
 def turn_gate(session, t=None, db=None, retry=True):
     """The plugin's question at a turn end: may IU stop here? Read-only."""
     jobs = open_jobs(t)
@@ -2706,10 +2712,9 @@ def turn_gate(session, t=None, db=None, retry=True):
     for j in jobs:
         others = [*partners(j, jobs), *ahead_closed(j)]         # delivered a minute ago: his answer about it is still about it
         j["_held"] = held(j)
-        j["_said"] = [x for x, (raw, tapped) in zip(turn["said"], turn["src"]) if not others or about_job(raw, j, others, tapped)]
+        j["_said"] = said_about(turn, j, others)
         rest = [o for o in jobs if o is not j]                  # two packed jobs and a bare «ไม่ผ่าน»: nobody guesses which one
-        j["_refused"] = turngate.refused_prompt(j, [x for x, (raw, tapped) in zip(turn["said"], turn["src"])
-                                                    if not rest or about_job(raw, j, rest, tapped)], _epoch)
+        j["_refused"] = turngate.refused_prompt(j, said_about(turn, j, rest), _epoch)
     return turngate.decide(jobs, turn, turn_log(), _epoch)
 
 
@@ -2731,7 +2736,11 @@ def ask_gate(session, args, db=None, t=None):
     named = [x for x in jobs if names_job(text, x)]
     j = (next((x for x in named if names_slug(text, x["job"])), None) or (named[0] if len(named) == 1 else None)
          or active_job(t) or (named or jobs or [None])[0])     # twins share a title: the slug, else the job being worked on
-    said = (turn_state(session, db) or {}).get("said") or []
+    turn = turn_state(session, db) or {}
+    said = turn.get("said") or []
+    if j and said and turngate.WHAT_WRONG_RE.search(text) and (r := turngate.refused_prompt(j, said_about(turn, j, [o for o in jobs if o is not j]), _epoch)):
+        return (f"Fix said {turngate.his_line(r['text'])[:40]!r} while he holds the prompt of shot {r['k']} and sent no clip: FLOW refused the prompt, there is no "
+                f"picture he could judge. Do not ask what is wrong with it. {turngate.iu_step({**j, '_refused': r})[1]}")
     last = next((x for _, x in said if BASKET_RE.search(x)), None)
     if j and len(jobs) > 1:                                      # his newest order may be the other clip's
         key = link_key(j.get("link"))
@@ -3464,6 +3473,7 @@ def reserve(j, k, last_reserve, t=None, chips=None):
     s = shot(j, k)
     if s["state"] not in ("pending", "regen_approved"):
         raise Refused(f"shot {k} is {s['state']}; a rendered or failed shot needs Fix's 🔁 first")
+    minors_check(j, k)
     cta_order_check(j, k)
     name_check(j, k)
     look_check(j, k)
@@ -3490,6 +3500,7 @@ def reserve(j, k, last_reserve, t=None, chips=None):
     if last_reserve and t - last_reserve < PACING_S:
         raise Pacing(int(PACING_S - (t - last_reserve)) + 1)
     s["state"] = "submitting"
+    card_settled(s)
     s["attempts"].append({"via": "auto", "reserved_at": iso(t), "prompt_sig": ref_sig(os.path.join(j["workdir"], f"shot{k}.txt")),
                           "ref_sigs": ref_sigs(j)})
     log(j, f"reserve shot {k}")
@@ -3696,6 +3707,9 @@ CARD_RE = re.compile(r"^\W*failed\b|(?<!no )(?<!without )(?<!ไม่มี )(?
                      r"ละเมิด|ไม่สำเร็จ", re.I)
 
 
+NO_CARD_RE = re.compile(r"no failed (?:card|tile)|ไม่(?:มี|เห็น|เจอ)\s*(?:การ์ด\s*)?failed", re.I)
+
+
 def early_fail_check(j, s, reason):
     """"No tile yet" is not a failure. crv-toolset 12-18: called failed 5.5 min after the submit with the 8 credits
     already taken, then rendered again = 8 credits + 20 min. Dropping --credits-spent would re-arm the shot the same
@@ -3704,6 +3718,10 @@ def early_fail_check(j, s, reason):
     if not sent or CARD_RE.search(reason or "") or os.environ.get("FAILED_OK"):
         return
     age = now() - dt.datetime.fromisoformat(sent).timestamp()
+    if age >= TILE_WAIT_S and not NO_CARD_RE.search(reason or ""):
+        raise Refused(f"shot {s['k']}: a prompt Flow refuses leaves a tile marked Failed, with the reason on its card. yy-balance-bike 12-29 was reported as «no tile» "
+                      "twice while the card said why, and Fix was told a wrong reason. Open the project, look through ALL its tiles, open the Failed one and "
+                      "give its exact text as --reason. Looked and there is none = say «no failed card» in the reason")
     if age < TILE_WAIT_S:
         raise Refused(f"shot {s['k']} was submitted {age / 60:.1f} min ago: a tile can take 9 min to show, and the credits are gone "
                       f"either way. Keep looking until {iso(now() + TILE_WAIT_S - age)[11:16]}: reload the project, open the NEWEST "
@@ -3720,8 +3738,51 @@ def submit_failed(j, k, reason, credits_spent=False):
     s["attempts"][-1].update({"failed": reason, "credits_spent": bool(credits_spent), "failed_at": iso()})
     s["state"] = "failed" if credits_spent else "pending"
     log(j, f"submit failed shot {k}: {reason} (credits_spent={bool(credits_spent)})")
+    if turngate.names_minors(reason):
+        s["card"] = {"text": reason, "at": iso(), "minors": True}
+        return False                            # a prompt pack would be the same prompt once more, by Fix's hand
     fails = sum(1 for x in j["shots"] for a in x["attempts"] if a.get("failed"))
     return "unusual activity" in reason.lower() or fails >= 2
+
+
+def card_refused(j, k, card):
+    """📝: what Flow's own card said, off Fix's screenshot. -> the next step."""
+    need_open(j); need_flow(j)
+    s = shot(j, k)
+    if s["state"] != "packed":
+        raise Refused(f"shot {k} is {s['state']}: `refused` records the card of a prompt Fix ran himself (packed). A 🤖 shot = submit-failed --reason \"<card text>\"")
+    if len(re.sub(r"\W", "", card or "")) < 12:
+        raise Refused("--card = the words on Flow's card, as his screenshot shows them")
+    s["card"] = {"text": card, "at": iso(), "minors": turngate.names_minors(card)}
+    log(j, f"Flow refused shot {k}: {card[:300]}")
+    if s["card"]["minors"]:
+        return turngate.minors_order(j, k)
+    return (f"tell Fix the card's own reason, take what it names out of shots.json (flow-driver references/pitfalls.md → prominent people), `clipjob.py shots {j['job']} "
+            f"--spec …`, `clipjob.py pack {j['job']} --shot {k}`")
+
+
+CHILD_RE = re.compile(r"\b(?:child(?:ren)?|kids?|toddlers?|bab(?:y|ies)|infants?|son|daughter|little (?:one|boy|girl)|(?:small|young) (?:boy|girl|person|rider)|\d+\s*-?\s*years?\s*-?\s*old)\b|"
+                      r"เด็ก|(?<![ก-๙])ลูก(?:สาว|ชาย|น้อย)?(?![ก-๙])", re.I)
+NO_CHILD_SAID_RE = re.compile(r"\b(?:no|without(?: any| a)?|never a)\s+(?:child(?:ren)?|kids?|people or children)\b|ไม่มี(?:คนหรือ)?เด็ก", re.I)
+
+
+def minors_check(j, k):
+    """Flow refused this shot over a child: it goes out again only when Fix has answered and nobody small is left in the prompt."""
+    card = shot(j, k).get("card") or {}
+    if not card.get("minors"):
+        return
+    with open(os.path.join(j["workdir"], f"shot{k}.txt"), encoding="utf-8") as f:
+        left = CHILD_RE.search(NO_CHILD_SAID_RE.sub(" ", f.read()))
+    if left:
+        raise Refused(f"shot{k}.txt still has {left.group(0)!r}: {turngate.minors_order(j, k)}")
+    if not any(not turngate.bare_go_on(t) for _, t in job_words(j, _epoch(card["at"]))):
+        raise Refused(f"Fix has not chosen yet: {turngate.minors_order(j, k)}")
+
+
+def card_settled(s):
+    """The shot goes out again. `no_child`: Flow refused the child in it, so it is the product alone from here on (cast_check)."""
+    if (s.pop("card", None) or {}).get("minors"):
+        s["no_child"] = True
 
 
 def trouble(j, step, reason):
@@ -4795,6 +4856,19 @@ def insert_offer(j):
     return insert3d.offer(order_title(j), j.get("mode"), j.get("product") or "", says=insert_says(j))
 
 
+def insert_word(j):
+    """Fix's last word on the 3D insert of this clip ("no" / "yes" / None), read off his messages and taps. The words of a share are the
+    seller's. job_words ends at his next order, so it is read from the last steps of the job too (as drop_shot does)."""
+    import insert3d
+    since = [job_start(j), *(_epoch(e["ts"]) for e in j.get("events") or [] if re.match(r"board sent|packed shots|ready shot|delivered|reopened", e["msg"]))]
+    rows = {(ts, own_words(t)) for a in since for ts, t in job_words(j, a)}
+    return insert3d.his_word([t for _, t in sorted(rows)])
+
+
+INSERT_NO_HOW = ("Fix wants the clip without it = his own words or tap say so («ตัดท่อน 3D ออก»), they are read by themselves; INSERT_OK no longer opens this. "
+                 "`make` refuses or fails twice = ONE `clarify` before deliver: why it fails, «ตัดท่อน 3D ออก ส่งเลย» / «รอท่อน 3D»")
+
+
 def insert_board_check(j):
     """A CPU / power supply / power bank / M.2 SSD / monitor / USB charger / graphics card / hard drive / electric drill / electric fan / hair dryer or vacuum / smartwatch / game console / notebook clip carries the 5-6 s 3D insert (Fix 2026-12-24 «ทำเป็นท่อนแทรก 5-6 วิในคลิปรีวิวได้เลย»), and
     the board says so (🧊 line) before he approves the length. -> the offer for the check's output, or None."""
@@ -4806,13 +4880,13 @@ def insert_board_check(j):
         text = f.read()
     said, asks = insert3d.BOARD_RE.findall(text), insert3d.ASK_RE.search(text)
     o = insert_offer(j)
-    if os.environ.get("INSERT_OK"):
+    if insert_word(j) == "no":
         return o
     if (said or asks) and not o:
         raise Refused(f"{path} speaks of a 3D insert (🧊), and no scene fits this product ({insert3d.FITS}): take the line out")
     if o and o["ready"] and not said:
         raise Refused(f"{path}: this product gets the 5-6 s 3D insert, add this line under ✂️ ตัดต่อ and plan 2 พากย์ phrases about the inside "
-                      f"(references/insert3d.md): {o['board_line']}  (INSERT_OK=1 only when Fix wants this clip without it)")
+                      f"(references/insert3d.md): {o['board_line']}. {INSERT_NO_HOW}")
     if said and asks:
         raise Refused(f"{path} has both the 🧊 line and the 🧊❓ question: keep the one that is true")
     if o and not o["ready"] and not said and not asks:
@@ -4824,17 +4898,17 @@ def insert_board_check(j):
 
 
 def insert_problems(j, report):
-    """deliver: he approved a board with the 🧊 line, so the clip has the insert, or he hears why not."""
+    """deliver: he approved a board with the 🧊 line, or said yes to its 🧊❓, so the clip has the insert. asus-x870e-dark-hero 2026-12-29: he tapped
+    «ใส่พากย์ไทย + ซับ + แทรก 3D», `make` refused, and the clip went out without it six minutes later on INSERT_OK=1: he found out by watching it."""
     import insert3d
-    try:
-        with open(os.path.join(j.get("workdir") or "", "board.txt"), encoding="utf-8") as f:
-            said = insert3d.BOARD_RE.search(f.read())
-    except OSError:
+    if report.get("insert3d"):
         return []
-    if not said or report.get("insert3d") or os.environ.get("INSERT_OK"):
+    text = _read(os.path.join(j.get("workdir") or "", "board.txt"))
+    said, asked = insert3d.BOARD_RE.search(text), insert3d.ASK_RE.search(text)
+    word = insert_word(j) if said or asked else None
+    if word == "no" or not (said or asked and word == "yes"):
         return []
-    return ["the board Fix approved has the 3D insert (🧊) and this build has none: insert3d.py make, then build plan_3d.json "
-            "(references/insert3d.md). It failed twice = INSERT_OK=1, and --notes tells Fix it was left out and why"]
+    return [f"the board Fix approved has the 3D insert (🧊) and this build has none: insert3d.py make, then build plan_3d.json (references/insert3d.md). {INSERT_NO_HOW}"]
 
 
 def board_hands_check(j):
@@ -5003,6 +5077,9 @@ def words_board_check(j):
     import repeatrule
     text = _read(path)
     probs = boardread.unread(text, j["mode"])
+    if j["mode"] == "hands" and boardread.silent(text) and not kit.said_silent([own_words(t) for _, t in job_words(j, job_start(j))]):
+        probs.append("no shot has a voice line, and Fix ordered no silent clip: a ✋ clip is spoken over in post, so he approves its words here. Write "
+                     "`— พากย์: \"<the exact Thai line>\"` on the shot lines (3 boards on 12-29 went out silent; one shot without speech among others is fine)")
     if j["mode"] == "presenter" and not os.environ.get(footrule.OVERRIDE):
         probs += footrule.board_problems(text, j.get("product"))
     import claimrule
@@ -5078,8 +5155,8 @@ def cast_new_check(mode, product, cast, kid):
 
 def cast_check(j, k):
     """Family cast shot: the child's recorded look verbatim (one child across chained shots) and a silent child."""
-    if j.get("cast") != "family":
-        return
+    if j.get("cast") != "family" or (shot(j, k).get("card") or {}).get("minors") or shot(j, k).get("no_child"):
+        return                                  # Flow refused the child in this shot: minors_check wants it out
     path = os.path.join(j["workdir"], f"shot{k}.txt")
     if not os.path.exists(path):
         return
@@ -5550,19 +5627,49 @@ def health_deliver_problems(j, a, report, gfx):
     return claimrule.health_problems(order_title(j), [(w, x) for w, x in texts if x]) if j.get("mode") != "gameplay" or a.style == "footage" else []
 
 
+def new_voice(j, report, board):
+    """Lines of the clip's voice that the board Fix passed does not have: [text]."""
+    def key(t):
+        return re.sub(r"[\W_]+", "", str(t or ""))
+    plan = read_dict(os.path.join(j.get("workdir") or "", "vo_plan.json")) or read_dict(os.path.join(j.get("workdir") or "", "post", "vo_plan.json"))
+    said = [x.get("say") or x.get("sub") for x in plan.get("phrases") or [] if isinstance(x, dict)]
+    said = said or [r[2] for r in report.get("subs") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
+    known = key(" ".join(boardread.voice(board)))
+    return [t for t in said if t and key(t) not in known]
+
+
+def listing_words(j, texts):
+    """The listing title, plus the print on its picture when the title alone does not back `texts` (OCR reads Latin and numbers, not Thai)."""
+    import claimrule
+    title = order_title(j)
+    if not any(claimrule.unbacked(t, [title]) for _, t in texts):
+        return title
+    import insert3d
+    read, wd = insert3d.ocr_cached(j.get("workdir") or ""), j.get("workdir") or ""
+    return " ".join([title, *(read(p) for n in ("ref1.jpg", "img1.jpg") if os.path.exists(p := os.path.join(wd, n)))])
+
+
 def claim_deliver_problems(j, a, report, gfx):
-    """claimrule: what the headline and the cover promise is in the title, on the board Fix passed or in the voice."""
+    """claimrule: what the cover and a new voice line promise is on the listing; what a headline promises is in the title, on the board Fix passed or
+    in the voice."""
     import claimrule
     board = _read(os.path.join(j.get("workdir") or "", "board.txt"))
-    if j.get("mode") not in FLOW_MODES or not board or os.environ.get(claimrule.OVERRIDE):
+    if j.get("mode") not in FLOW_MODES or not board:
         return []
-    texts = [("headline", h.get("text")) for h in gfx.get("headlines") or [] if isinstance(h, dict)] + [("cover", cover_words(a.cover))]
+    strict = [(w, t) for w, t in [("cover", cover_words(a.cover)), *(("voice line that is not on the board", t) for t in new_voice(j, report, board))] if t]
+    out = claimrule.magnet_problems(order_title(j), strict + [("caption", a.caption), ("comment", a.comment)])
+    ok = os.environ.get(claimrule.OVERRIDE)
+    if not (ok and claimrule.WHERE_RE.search(a.notes or "")):
+        out += claimrule.listing_problems(strict, listing_words(j, strict))
+    if ok:
+        return out
+    texts = [("headline", h.get("text")) for h in gfx.get("headlines") or [] if isinstance(h, dict)]
     if not any(claimrule.unbacked(t, [board]) for _, t in texts):
-        return []
+        return out
     said = [r[2] for r in report.get("subs") or [] if isinstance(r, (list, tuple)) and len(r) > 2]
     said += [x.get("vo") for x in (read_dict(os.path.join(j["workdir"], "shots.json")).get("shots") or []) if isinstance(x, dict)]
     said += [_read(os.path.join(j["workdir"], "vo_plan.json"))]
-    return claimrule.claim_problems(texts, [board, order_title(j), j.get("product"), *said])
+    return out + claimrule.claim_problems(texts, [board, order_title(j), j.get("product"), *said])
 
 
 def cta_hits(text):
@@ -5650,8 +5757,9 @@ def flow_refusals(j, k):
     """How often Flow refused shot k: failed cards of a 🤖 run, and Fix's «prompt ไม่ผ่าน» / «สร้างไม่ผ่าน» on a 📝 one."""
     s = shot(j, k)
     n = sum(1 for at in s.get("attempts") or [] if at.get("failed") and CARD_RE.search(at["failed"]))       # "no tile after 18 min" is no refusal
-    first = min([_epoch(e["ts"]) for e in j["events"] if e["msg"].startswith("packed shots") and str(k) in re.findall(r"\d+", e["msg"])], default=None)
-    return n + (turngate.times_refused(job_words(j, first)) if first is not None else 0)
+    ev = [(_epoch(e["ts"]), e["msg"]) for e in j["events"]]
+    first = min([ts for ts, m in ev if m.startswith("packed shots") and str(k) in re.findall(r"\d+", m)], default=None)
+    return n + (len(turngate.refusals(job_words(j, first), ev, k)) if first is not None else 0)
 
 
 def drop_shot(j, k, why):
@@ -5669,6 +5777,8 @@ def drop_shot(j, k, why):
     since = [job_start(j), *(_epoch(e["ts"]) for e in j["events"] if e["msg"].startswith("packed shots"))]
     # from the last pack too: job_words ends at his next order, and he sends the next one while this shot is out
     cut, refused = kit.cut_words([t for a in (since[0], since[-1]) for _, t in job_words(j, a)]), flow_refusals(j, k)
+    if not cut and refused < 2 and turngate.minors_shot(j) is s:
+        raise Refused(turngate.minors_order(j, k))
     if not cut and refused < 2:
         raise Refused(f"Flow refused shot {k} {refused} time(s) and Fix did not cut it: rewrite its prompt first (brand and character names out, the "
                       "picture with the artwork out; flow-driver references/pitfalls.md → prominent people) and send it again. Dropped after 2 "
@@ -6961,6 +7071,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
     if missing:
         raise Refused(f"write the prompt files first: {', '.join(f'{wd}/shot{k}.txt' for k in missing)}")
     for k in targets:
+        minors_check(j, k)
         cta_order_check(j, k)
         name_check(j, k)
         look_check(j, k)
@@ -7044,6 +7155,7 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
                 r = tg("sendMessage", {"chat_id": CHAT, "text": text, "parse_mode": "HTML"})
                 mid = mid or r["message_id"]
         s = shot(j, k)
+        card_settled(s)
         s.update({"state": "packed", "pack_msg": mid, "pack_sig": hashlib.sha256(prompt.encode()).hexdigest()[:16]})
         row = {"shot": k, "message_id": mid, **({"refs_sent": refs_out} if refs_out else {})}
         if "แนบรูปเฟรมเริ่ม" in chain and k in no_frame_text:
@@ -7989,6 +8101,7 @@ def main(argv=None):
     s = sub.add_parser("edit-id"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("edit_id")
     s = sub.add_parser("submit-failed"); s.add_argument("job"); s.add_argument("shot", type=int)
     s.add_argument("--reason", required=True); s.add_argument("--credits-spent", action="store_true")
+    s = sub.add_parser("refused"); s.add_argument("job"); s.add_argument("shot", type=int); s.add_argument("--card", required=True)
     s = sub.add_parser("trouble"); s.add_argument("job"); s.add_argument("--step", required=True)
     s.add_argument("--reason", required=True)
     s = sub.add_parser("fallback"); s.add_argument("job"); s.add_argument("--reason", required=True)
@@ -8715,7 +8828,7 @@ def main(argv=None):
             fb = (submit_failed(j, a.shot, a.reason, a.credits_spent) if a.cmd == "submit-failed"
                   else trouble(j, a.step, a.reason))
             asked = None
-            if a.cmd == "submit-failed" and shot(j, a.shot)["state"] == "failed":
+            if a.cmd == "submit-failed" and shot(j, a.shot)["state"] == "failed" and not turngate.minors_shot(j):      # no 🔁 on that one
                 save(j)
                 asked = notify(f"❌ ช็อต {a.shot} · {j['product']}\nFlow ล้มหลังเสียเครดิตไปแล้ว: {a.reason[:300]}\n"
                                "gen ใหม่ = เสียเครดิตอีกรอบ · ไม่ทำต่อพิมพ์ \"เลิกทำ\"",
@@ -8727,7 +8840,11 @@ def main(argv=None):
                             "next": f"stop driving Flow; tell Fix in one line (reason, credits spent, shots left); "
                                     f"flow-driver flow_chrome.py down; clipjob.py pack {a.job}"})
             save(j)
-            return out({**summary(j), "FALLBACK": False, **({"asked_fix_regen": asked} if asked is not None else {})})
+            stop = {"next": turngate.minors_order(j, a.shot)} if a.cmd == "submit-failed" and turngate.minors_shot(j) else {}
+            return out({**summary(j), "FALLBACK": False, **({"asked_fix_regen": asked} if asked is not None else {}), **stop})
+        if a.cmd == "refused":
+            nxt = card_refused(j, a.shot, a.card); save(j)
+            return out({**summary(j), "next": nxt})
         if a.cmd == "fallback":
             todo = fallback(j, a.reason); save(j)
             return out({**summary(j), "pack_shots": todo, "next": f"clipjob.py pack {a.job}"})

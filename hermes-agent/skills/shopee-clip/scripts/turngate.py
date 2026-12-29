@@ -53,6 +53,15 @@ CLIP_TAP_RE = re.compile(r"^\s*(?:🏁|💳|🆓)")
 # 📝: Flow did not take the prompt. «ไม่ผ่าน» alone is a review of a shot, not this
 FLOW_NO_RE = re.compile(r"(?:prompt|พร[อ้]?ม(?:ป์|พ์|พท์|ต์)?|สร้าง|(?<![A-Za-z])gen|เจน|flow)[^\n]{0,14}?(?:ไม่ผ่าน|ไม่สำเร็จ|ไม่ยอม|ไม่ได้|ล้มเหลว|error)|error[^\n]{0,6}เหมือนเดิม|"
                         r"ติด(?:นโยบาย|ลิขสิทธิ์)|violate", re.I)
+# «ไม่ผ่านเหมือนเดิม» and nothing else (gigabyte-rx9070gre 12-29 19:03, 19:25): Flow refused, while he holds the prompt and has sent no file for it
+BARE_NO_RE = re.compile(r"^\W*(?:ก็\s*)?(?:ยัง\s*)?ไม่ผ่าน(?:เหมือนเดิม|เหมือนกัน|อีก|แล้ว|แต่แรก|รอบ|เลย|ครับ|คับ|ค่ะ|คะ|นะ|ๆ|\W)*$")
+SHOT_NAMED_RE = re.compile(r"(?:shot|ช็อต|ช๊อต)\s*(?:ที่\s*)?(\d+)", re.I)
+# Flow's card, or IU's words for it: the refusal is about a child in the picture (yy-balance-bike 12-29). No rewording gets past that
+MINORS_RE = re.compile(r"\bminors\b|under\s*-?\s*age|ผู้เยาว์|เยาวชน|(?:child(?:ren)?|เด็ก)[^\n]{0,40}(?:safety|harm|abus|polic|exploit|อันตราย|นโยบาย|ละเมิด|ปลอดภัย)|"
+                       r"(?:safety|harm|abus|polic|exploit|อันตราย|นโยบาย|ละเมิด)[^\n]{0,40}(?:child|เด็ก)", re.I)
+# a question that asks him what is wrong with a picture he never got (gigabyte 12-29: twice, 24 min)
+WHAT_WRONG_RE = re.compile(r"จุดที่(?:ผิด|ไม่ผ่าน)|(?:ผิด|ไม่ผ่าน|พัง)\s*(?:ตรง|ที่)(?:ไหน|จุดไหน)|ระบุจุด|(?:พบ|เจอ|เห็น)อะไร|(?:ส่งคลิป|คลิป)[^\n]{0,16}ที่ไม่ผ่าน|ไม่ผ่านเพราะ(?:อะไร)?|"
+                           r"(?:อะไร|ส่วนไหน)[^\n]{0,12}ไม่ผ่าน")
 MEDIA_RE = re.compile(r"MEDIA:\s*(\S+\.mp4)", re.I)
 REVISE_RE = re.compile(r"แก้|ยกเลิก|เลิกทำ|พักงาน|ไม่ผ่าน")            # clipjob.REVISE_RE: a board answer that is not a go
 BOARD_GO_RE = re.compile(r"(?<!ไม่)ผ่าน|อนุมัติ|ลุย|เริ่ม|ทำเลย|เอาเลย|โอเค|(?<![a-z])ok(?![a-z])|ได้เลย|จัดไป|📝|🤖|^\W*ต่อ|"
@@ -98,32 +107,74 @@ def intake_step(j, said, epoch, open_names=()):
             f"Fix answered the board ({go[:60]!r}): `clipjob.py new {job} …` now, then what its `next` says")
 
 
-def times_refused(said):
-    """How many times Fix reported it. state.db holds some messages twice (queued, then replayed), a moment apart."""
-    n, seen = 0, {}
+def his_line(text):
+    """His words without the picture attached to them."""
+    return re.sub(r"@image:\S+", " ", text or "").strip()
+
+
+def holds_prompt(ev, ts, k):
+    """At `ts` Fix has the prompt of shot k and sent no clip for it, and no other shot is in review: a bare «ไม่ผ่าน» can only be about Flow.
+    ev: [(epoch, msg)]."""
+    held, review = False, set()
+    for at, m in sorted(ev, key=lambda e: e[0]):                 # stable: `ready` and `decide` of one second keep their order
+        if at > ts:
+            break
+        if m.startswith("packed shots"):
+            held = held or str(k) in re.findall(r"\d+", m)
+        elif m.startswith(f"ingest shot {k}:"):
+            held = False
+        elif r := re.match(r"(ready|decide) shot (\d+)", m):
+            (review.add if r[1] == "ready" else review.discard)(r[2])
+    return held and not review
+
+
+def refusals(said, ev, k):
+    """[(epoch, text)] of the times Fix reported that Flow did not take the prompt of shot k, oldest first. state.db holds some messages twice
+    (queued, then replayed), a moment apart."""
+    out, seen = [], {}
     for ts, t in sorted(said):
-        if FLOW_NO_RE.search(t):
-            n += ts - seen.get(t.strip(), -1e9) > 120
-            seen[t.strip()] = ts
-    return n
+        line = his_line(t)
+        named = SHOT_NAMED_RE.findall(line)
+        if named and str(k) not in named or not (FLOW_NO_RE.search(line) or BARE_NO_RE.match(line) and holds_prompt(ev, ts, k)):
+            continue
+        if ts - seen.get(line, -1e9) > 120:
+            out.append((ts, t))
+        seen[line] = ts
+    return out
 
 
 def refused_prompt(j, said, epoch):
     """A 📝 shot whose prompt Flow refused, in Fix's words after the pack, with no new pack since: {"k", "text", "n"} or None. gamesir-x3-deadpool
-    2026-12-26 10:03 «Prompt ไม่ผ่าน»: `packed` read as his move, and he had to say it again at 11:35. said: newest first."""
+    2026-12-26 10:03 «Prompt ไม่ผ่าน»: `packed` read as his move, and he had to say it again at 11:35. A file for ANOTHER shot of the same pack
+    does not answer it (12-29). said: newest first."""
     if j.get("status") != "open" or j.get("production") != "prompt":
         return None
-    packed = [s["k"] for s in j.get("shots") or [] if s["state"] == "packed"]
-    if not packed:
-        return None
     ev = [(epoch(e["ts"]), e["msg"]) for e in j.get("events") or []]
-    since = max([ts for ts, m in ev if m.startswith("packed shots")], default=0)
-    hits = [t for ts, t in said if ts > since and FLOW_NO_RE.search(t)]
-    if not hits or any(ts > since and m.startswith("ingest") for ts, m in ev):
-        return None
-    first = min([ts for ts, m in ev if m.startswith("packed shots")], default=since)
-    return {"k": packed[0], "text": hits[0], "n": times_refused([(ts, t) for ts, t in said if ts > first]),
-            "last": packed[0] == len(j["shots"]) > 1 and all(s["state"] == "approved" for s in j["shots"][:-1])}
+    for k in [s["k"] for s in j.get("shots") or [] if s["state"] == "packed"]:
+        packs = [ts for ts, m in ev if m.startswith("packed shots") and str(k) in re.findall(r"\d+", m)]
+        hits = refusals([(ts, t) for ts, t in said if ts > max(packs, default=0)], ev, k)
+        if hits:
+            return {"k": k, "text": hits[-1][1], "n": len(refusals([(ts, t) for ts, t in said if ts > min(packs, default=0)], ev, k)),
+                    "last": k == len(j["shots"]) > 1 and all(s["state"] == "approved" for s in j["shots"][:-1])}
+    return None
+
+
+def names_minors(card):
+    return bool(MINORS_RE.search(card or ""))
+
+
+def minors_shot(j):
+    """The shot Flow refused over a child in the picture and Fix has not settled yet, or None."""
+    return next((s for s in j.get("shots") or [] if (s.get("card") or {}).get("minors") and s["state"] != "approved"), None)
+
+
+def minors_order(j, k):
+    only = k > 1 and k == len(j["shots"]) and all(s["state"] == "approved" for s in j["shots"][:-1])
+    first = "«เอาแค่ช็อต 1»" if k == 2 else f"«เอาแค่ช็อต 1-{k - 1}»"
+    return (f"Flow refused shot {k} over a child in the picture. No other wording, no second try: that rule is not ours to get around. ONE `clarify` that quotes the "
+            f"card, with {f'{first}, ' if only else ''}«ช็อต {k} มีแต่สินค้า ไม่มีเด็ก», «ยกเลิกงาน». He answered = "
+            + (f"`clipjob.py drop-shot {j['job']} {k} --why \"Flow: minors\"`, or " if only else "")
+            + f"shots.json of shot {k} without the child (no start frame that shows them), then `{'pack' if j.get('production') == 'prompt' else 'reserve'}`; no answer = `clipjob.py wait`")
 
 
 def raw_final(j, reply):
@@ -156,6 +207,8 @@ def iu_step(j):
         return (f"ฟิกกด ✅ ช็อต {t['k']} แล้ว ยังไม่ได้บันทึก",
                 f"Fix ALREADY tapped ✅ for shot {t['k']} and the tap was lost (another message came in on top of it): `clipjob.py decide "
                 f"{job} {t['k']} approve`, then what its `next` says. It records his own tap; never ask him to tap again")
+    if s := minors_shot(j):
+        return (f"Flow ไม่รับช็อต {s['k']} เพราะมีเด็กในภาพ รอฟิกเลือก", minors_order(j, s["k"]))
     if j["production"] == "prompt" and j.get("_repack"):
         k = j["_repack"][0]
         return (f"แก้ prompt ช็อต {k} แล้ว ยังไม่ได้ส่งให้ฟิก",
@@ -166,7 +219,9 @@ def iu_step(j):
         cut = (f" Refused {r['n']} times and every other shot is approved: `clipjob.py drop-shot {job} {k} --why \"<Flow's reason>\"` finishes the "
                "clip without it, no question." if r["last"] and r["n"] >= 2 else "")
         return (f"ฟิกบอกว่า prompt ช็อต {k} ไม่ผ่าน ยังไม่ได้แก้",
-                f"Fix told you Flow refused the prompt of shot {k} ({r['text'][:60]!r}) and no new one went out: take the brand / character "
+                f"Fix told you Flow refused the prompt of shot {k} ({r['text'][:60]!r}) and no new one went out. No clip came back, so there is no picture to judge: "
+                "never ask him what is wrong with it. He sent a screenshot = read Flow's card on it and record its words, "
+                f"`clipjob.py refused {job} {k} --card \"<the card's text>\"`, it says what to do. No card text: take the brand / character "
                 "names out of shots.json and leave out the picture that carries the artwork (flow-driver references/pitfalls.md → prominent people), `clipjob.py "
                 f"shots {job} --spec …`, `clipjob.py pack {job} --shot {k}`.{cut}")
     if any(s["state"] in FIX_STATES for s in shots):

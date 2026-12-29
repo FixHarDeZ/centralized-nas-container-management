@@ -159,8 +159,9 @@
 - **`deliver` of a game (12-24):** the listing title says PRE-ORDER (date not past) or GAME KEY CARD = the caption, post hook or comment
   says it (`พรีออเดอร์ได้แล้ว`, `เป็น Game Key Card`), no date, no countdown. `LISTING_OK=1` only when it is on sale now.
 - **`deliver` of a Flow clip (12-25, `scripts/claimrule.py`):** a property on the headline or the cover (เงียบ, กันน้ำ, กันกระแทก, ทน, ประกัน …)
-  is in the listing title, on the board Fix passed or in the voice. Take the board's own headline words. `CLAIM_OK=1` only when the listing's
-  picture or page says it; name where in `--notes`.
+  has a source. Headline: the listing title, the board Fix passed or the voice. **Cover, and a voice line that was not on the board (12-30): the
+  LISTING alone** (title, print on its picture): «ล้อใหญ่ไม่ลื่น» on IU's own board backed «ล้อกันลื่น» on the cover (yy-balance-bike). Also read: `USB-C`, `ใช้…ทั้งวัน`,
+  แม่เหล็ก on another part than the title's. `CLAIM_OK=1` only when the listing's picture or page says it, and `--notes` says where, or it opens nothing.
 - **Fever, pain, cure words (12-28, `board --check` and `deliver`):** only when the LISTING TITLE has them; the board, your own product name and the voice are no
   proof. A thermometer that reads surfaces («วัดพื้นผิว», a scale of 100 °C and up) takes no fever word at all, `#วัดไข้` included: sell the pan, the oil, the air
   conditioner. `HEALTH_OK=1` only when Fix says the listing page has it; name where in `--notes`.
@@ -256,7 +257,7 @@
 
 - **A desktop mainboard / PC part in ✋ triggers the 🧊 insert gate:** `board --check` refuses until a 🧊 line sits under ✂️ ตัดต่อ, and that insert
   adds ~5-6 s on top of the ordered 10 s (the shots still total the order; the clip gets longer). Tell Fix that in the board's ⚠️ line before the
-  tap, or take `INSERT_OK=1` only when Fix asks for the clip without the insert.
+  tap. Without the insert = his own words («ไม่เอา 3D»), read by the script (`INSERT_OK` opens nothing since 12-30).
 - **A silent board is not a script:** a board whose พากย์ says `(ไม่มีเสียงพูด)` has no approved voice. When Fix later asks for a VO, the
   lines are new text: quote them back to him in one clarify before `gen_vo_natural` spends a take, then build.
 
@@ -358,7 +359,7 @@
 - **Re-sending one shot's prompt after an edit:** `shots --spec` rewrites the file, then `pack <job> --shot K` (a plain `pack` refuses already-packed shots). Flow refusals of a prompt: remove brand and character names from the spec first, and drop the attached picture that can trigger them before a second send (`flow-driver/references/pitfalls.md` → prominent people).
 - `--hook-id` = the id `perf.py pick-hook --category <cat>` prints for this clip, not a default like `home-1` (a gadget clip stamped `home-1` on the board was an off-section hook). `deliver` refuses a post hook that repeats an earlier clip's line: grep `clip-log.jsonl` for its `post_hook` and write a new one from this product's own fact.
 - A link in his message that no open job holds blocks `deliver` of the current job: `intake` the other order first, then deliver.
-- **«prompt ไม่ผ่าน» / «ไม่ผ่าน» while Fix holds a prompt and no mp4 came back = Flow refused it, there is no clip to look at.** Do not ask what is wrong with the clip. Take brand and character names out of the spec, leave out the picture that
+- **«prompt ไม่ผ่าน» / «ไม่ผ่าน» while Fix holds a prompt and no mp4 came back = Flow refused it, there is no clip to look at.** Do not ask what is wrong with the clip (`clarify` is refused since 12-30). His screenshot = `clipjob.py refused <job> K --card "<text on the card>"`. No card text: take brand and character names out of the spec, leave out the picture that
   carries the artwork, `shots --spec`, `pack --shot K` (gigabyte-rx9070gre 12-29: three blind rewrites and 32 minutes before that, then it passed on the first try).
 - **A phone screenshot of the Flow grid is no product photo:** a grey tile with ⚠️ `ล้มเหลว … ได้รับเครดิตคืน` = refused, the tiles beside it are his earlier shots. Read the tile text first (gigabyte 12-29: two such screenshots were read as a reference photo and as an MSI card).
 - A `cancelled` clarify means no answer: re-ask the open question in plain text rather than looping the same buttons.
@@ -370,6 +371,6 @@
 - 🧑 line lengths by seconds: 8 s = 76–92 chars, 6 s = 57–72, 4 s = 38–46. `short` = one more selling point, never filler.
 - `shots.json`: `size` takes words only ("3-year-old" counts as a digit: "small child"); `camera` takes the closed-list move alone, the cut trick stays on the board's ✂️ line.
 - `decide --text` wants the exact button text (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅ ผ่าน` is refused.
-- `drop-shot` today accepts only «เอาแค่ช็อต K» in his words (or two refusals on record). He said it another way: ask once for that phrase.
+- `drop-shot` today accepts «เอาแค่ช็อต K», «ตัดช็อต K ออก» or «จบที่ shot แรก» in his words (or two refusals on record). He said it another way: ask once for that phrase.
 - `send_status.py` takes the message as its one positional argument; a flag such as `--help` is refused as a line for Fix.
 - **A lookalike brand on the reference (DEWALIT for DeWalt):** name both to Fix, ask whether to go on before the board goes out. Never write the imitated name in voice, pills, prompt or caption, never show its logo.

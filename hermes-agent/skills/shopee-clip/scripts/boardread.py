@@ -11,7 +11,8 @@ import re
 
 SHOT_RE = re.compile(r"^\s*\d+\.\s*\[")
 _SAID = re.compile(r"([—–-]\s*)(?:เสียง|บท)?พูด(?:ภาษา)?(?:ไทย)?\s*((?:\([^)]*\)\s*)?[:：])")
-VO_RE = re.compile(r'พากย์[^"“\n]*["“]([^"”\n]+)["”]')
+# the quote belongs to the พากย์ field itself: «พากย์: (ไม่มีเสียงพูด) — … headline "ซ็อกเก็ต AM5"» was read as a voice line (3 silent boards, 12-29)
+VO_RE = re.compile(r'พากย์[^"“\n—–]*["“]([^"”\n]+)["”]')
 SILENT_RE = re.compile(r"ไม่มี(?:เสียง|บท)?(?:พูด|พากย์)|ไม่พูด|เงียบทั้งช็อต")
 FIELD_RE = re.compile(r"[—–]\s*([^—–:：\"“”]{1,30}?)\s*[:：]\s*[\"“]([^\"”\n]{2,})[\"”]")
 NOT_VOICE_RE = re.compile(r"พากย์|มือ|กราฟิก|กล้อง|สินค้า|ตัดต่อ|ซับ|สติกเกอร์|เอฟเฟกต์|เสียงประกอบ|headline|pill|sfx", re.I)
@@ -30,6 +31,12 @@ def shots(text):
 def voice(text):
     """Every spoken line of the board, the 3D insert's phrases included."""
     return [m.strip() for m in VO_RE.findall(norm(text))]
+
+
+def silent(text):
+    """A board with shot lines and no spoken line on any of them. The 3D insert's own phrases are no voice of a shot."""
+    lines = shots(text)
+    return bool(lines) and not any(VO_RE.search(ln) for ln in lines)
 
 
 def drawn(text):

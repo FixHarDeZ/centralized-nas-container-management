@@ -884,6 +884,23 @@ def board_line(scene, facts, mode):
 
 
 BOARD_RE = re.compile(r"^\s*🧊(?!\s*❓)\s*(.+)$", re.M)         # the clip gets an insert: a promise deliver holds it to
+_THING = r"(?:(?<![A-Za-z0-9])3\s*d(?![A-Za-z0-9])|🧊|ท่อนแทรก|อินเสิร์ต|\binsert\b)"
+NO_WORD_RE = re.compile(rf"(?:ไม่(?:ต้อง|เอา|ใส่|ทำ|อยาก)|อย่า|ตัด|เอา|ข้าม|ลบ|งด|ทิ้ง)[^\n,/·+]{{0,16}}{_THING}[^\n]{{0,8}}(?:ออก|ทิ้ง)|(?:ไม่(?:ต้อง|เอา|ใส่|ทำ|อยาก)|อย่า|ตัด|ข้าม|ลบ|งด|ทิ้ง)[^\n,/·+]{{0,16}}{_THING}|"
+                        rf"{_THING}\s*(?:ไม่ต้อง|ไม่เอา|เอาออก)", re.I)
+YES_WORD_RE = re.compile(rf"(?:\+|ใส่|เพิ่ม|แทรก|ทำ|เอา|มี|รอ|ต้อง|ขอ|อยาก)[^\n]{{0,24}}{_THING}", re.I)
+
+
+def his_word(texts):
+    """Fix's texts, oldest first -> "no" / "yes" / None: his LAST word about the 3D insert. A question is neither."""
+    import kit
+    out = None
+    for t in texts:
+        if kit.QUESTION_RE.search(t):
+            continue
+        out = "no" if NO_WORD_RE.search(t) else "yes" if YES_WORD_RE.search(t) else out
+    return out
+
+
 ASK_RE = re.compile(r"^\s*🧊\s*❓", re.M)                        # it could get one, a number is missing: Fix decides, nothing is promised
 ASKS = {"gb": (sizes_gb, "ความจุ", "GB / TB", 100), "mah": (sizes_mah, "ความจุ", "mAh", 1000), "watts": (sizes_w, "กำลังไฟ", "วัตต์", 200),
         "hz": (sizes_hz, "รีเฟรชเรต", "Hz", 50), "out_w": (sizes_out, "กำลังไฟ", "วัตต์", 10),

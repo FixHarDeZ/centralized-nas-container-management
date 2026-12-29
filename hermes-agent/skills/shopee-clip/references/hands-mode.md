@@ -138,7 +138,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 ## Voice on a ✋ board
 - The board's shot lines carry the real `— พากย์: "…"` text, not `(ไม่มีเสียงพูด)`. The Flow prompt stays silent and the voice is laid in post,
   so a board without พากย์ approves a clip with no voice; Fix then has to ask for one (an extra round trip).
-- Write `(ไม่มีเสียงพูด)` only when Fix's own order says no voice. Otherwise write the VO lines on the board, and check the length
+- `board` refuses a ✋ board without one voice line unless his order says so («ไม่ต้องพากย์», «ไม่มีเสียง»; 12-30, 9 silent boards in four days). Write `(ไม่มีเสียงพูด)` on every shot only then. Otherwise write the VO lines on the board, and check the length
   with the window in `## 10 s hands post` before sending.
 
 ## Board send and stamp order (✋ and every mode)

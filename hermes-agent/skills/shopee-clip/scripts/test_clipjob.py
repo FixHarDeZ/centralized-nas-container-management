@@ -223,7 +223,9 @@ def test_no_tile_yet_is_not_a_failure(monkeypatch):
                 cj.submit_failed(j, 1, text, credits_spent=spent)
         assert cj.shot(j, 1)["state"] == "submitted" and "failed" not in cj.shot(j, 1)["attempts"][-1]
         clock[0] += 6.6 * 60
-        cj.submit_failed(j, 1, why, credits_spent=spent)
+        with pytest.raises(cj.Refused, match="marked Failed"):          # yy-balance-bike 12-29: the card was there, nobody opened it
+            cj.submit_failed(j, 1, why, credits_spent=spent)
+        cj.submit_failed(j, 1, why + ", no failed card in the project", credits_spent=spent)
         assert cj.shot(j, 1)["state"] == ("failed" if spent else "pending")
     for card in ("Failed card: This prompt might violate our policies (refunded)", "policy refusal card: refunded",
                  "Failed: We noticed some unusual activity", "Audio generation failed", "สร้างไม่สำเร็จ"):
