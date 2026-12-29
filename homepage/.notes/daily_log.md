@@ -2,6 +2,10 @@
 
 ---
 
+## 2026-12-26 — ลิงก์ Portainer ไป LAN / Tailscale
+
+ปิดพอร์ต 19000 ที่ router แล้ว การ์ด Portainer เลยใช้ `HOMEPAGE_VAR_PORTAINER_URL` แทน DDNS ส่งเฉพาะ `config/services.yaml` ขึ้น NAS ไม่ restart (webhook ของ n8n วิ่งผ่าน homepage-nginx) รายละเอียดใน `portainer/.notes/daily_log.md`
+
 ## 2026-09-08 (รอบสอง) — homepage-nginx รับ webhook ของ n8n ต่อให้
 
 Telegram รับ webhook เฉพาะพอร์ต 80/88/443/8443 และ router forward แค่ 443

@@ -3,6 +3,7 @@
 แนะนำสินค้า Shopee Affiliate น่าทำคลิป → Telegram 06:00/12:00/16:00. รายละเอียดเต็ม: `../README.md`
 
 ## สถานะ
+- **2026-11-26 ประเมินแอป "เรดาร์สินค้าแอฟฟิลิเอต": ตอบอย่างเดียว ไม่มีโค้ด.** ทำได้ส่วนใหญ่หลังได้ Open API (ขาย 1/7/30 วัน = เพิ่มหน้าต่างใน `rank_products`, ต้อง `retention_days` ≥31); "คู่แข่งน้อย" ได้แค่ proxy จาก YouTube ระดับหลักสิบสินค้า/วัน. omniposthub เองก็ใช้ productOfferV2 + AppID ของผู้ใช้ = ทางเดียวคือขอสิทธิ์. **ยกเลิก**: ผู้ใช้แจ้งว่าขอสิทธิ์ได้เมื่อขายครบ 1,000 ชิ้น/เดือน ยังไม่ถึง
 - **2026-11-03 ประเมินไอเดีย Browser Use/Mobile Use: ตอบอย่างเดียว ไม่มีโค้ด.** ไม่ใช้ (มีแล้ว 3/4 ขั้น, โพสต์ตั้งใจให้คนกด, scrape affiliate หลัง login = เสี่ยงบัญชี). รอผู้ใช้ตัดสินใจ: สะพาน → `/shop` ผ่าน bot shorts-factory, CSV conversion จริง, เตือนป้าย AI ใน caption Studio
 - **2026-11-02 เพิ่มแหล่ง YouTube TH** (`app/clips.py`) เพราะไม่ได้ Open API: คลิปป้ายยา/รีวิวไทยที่วิวขึ้น + mimo แยกชื่อสินค้า (grounded). Dry-run กับ API จริงจาก Mac ผ่าน (97 คลิป → 76 ผ่านกรอง, mimo-v2.6-flash 37 วิ, 5/5 ชื่อ grounded). ดูสถานะ deploy ใน daily_log
 - โควตา YouTube แชร์กับ shorts-factory (OAuth เดียวกัน) ≈402 units/วัน — ถ้าอัปคลิปเจอ `quotaExceeded` ดูตรงนี้ก่อน
@@ -23,6 +24,6 @@
 - `/data`: `snapshots/<UTC>.json` `{item_id:{sales}}`, `sent.json` `{item_id: iso}`, `heartbeat`
 
 ## งานถัดไป
-1. ผู้ใช้เช็คเมนู Open API / ขอสิทธิ์ใน affiliate.shopee.co.th → ได้ App ID + Secret
+1. **ติดเกณฑ์ขอสิทธิ์ Open API: ขายได้ 1,000 ชิ้น/เดือน** (ผู้ใช้แจ้ง 26/11 ยังไม่ถึง) → ถึงเกณฑ์แล้วค่อยขอใน affiliate.shopee.co.th → ได้ App ID + Secret; ตอนนั้นค่อยทำเรดาร์ (ขาย 1/7/30 วัน + คู่แข่งน้อย)
 2. `make edit-vault` → เอาคอมเมนต์ใน manifest ออก → `make secrets` → deploy → `--probe` → แก้ฟิลด์ถ้าไทยต่าง → `--once`
 3. เก็บ 1–2 สัปดาห์ก่อนเชื่อแนวโน้ม; ต่อยอดผูก Sub ID/รายงาน conversion

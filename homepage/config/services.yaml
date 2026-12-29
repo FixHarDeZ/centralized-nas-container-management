@@ -57,8 +57,8 @@
 
     - Portainer:
         icon: portainer.png
-        href: "{{HOMEPAGE_VAR_DDNS_BASE_HTTPS}}:19000"
-        description: Container Manager
+        href: "{{HOMEPAGE_VAR_PORTAINER_URL}}"
+        description: Container Manager (LAN / Tailscale)
         widget:
           type: portainer
           url: "{{HOMEPAGE_VAR_PORTAINER_URL}}"

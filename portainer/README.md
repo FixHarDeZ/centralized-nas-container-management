@@ -5,21 +5,20 @@
 Docker management UI (Community Edition).
 
 **Local URL:** `http://<NAS_IP>:9000`
-**External URL:** `https://<NAS_HOST>:19000` (via Synology Reverse Proxy)
+**External URL:** none. Away from home, turn on Tailscale and open the same Local URL.
 
 ## Setup
 
 Upload via `deploy.sh` from your local machine and register the stack in Container Manager (see root README).
 
-## HTTPS
+## Remote access
 
-HTTPS is handled by **Synology Reverse Proxy** (DSM → Control Panel → Login Portal → Advanced):
+Portainer controls Docker on the whole NAS, so it is not published to the internet. The router forward for port 19000 was removed on 2026-12-26.
 
-| Source | Destination |
-|---|---|
-| `https://<NAS_HOST>:19000` | `http://localhost:9000` |
+The NAS runs Tailscale as a subnet router for the home LAN, so a device signed in to the same tailnet reaches `http://<NAS_IP>:9000` from anywhere. Portainer serves plain HTTP; Tailscale encrypts the traffic outside the LAN.
 
-Portainer itself runs plain HTTP on port 9000. No custom cert configuration needed inside the container.
+- If the link stops working away from home, check that Tailscale is on, then that the NAS key has not expired (Tailscale admin console → Machines).
+- Do not add the router forward back to get around a Tailscale problem. `docker` over SSH still works.
 
 ## Data
 

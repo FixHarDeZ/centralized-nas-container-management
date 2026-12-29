@@ -11,7 +11,7 @@ Docker stacks for Synology DS925+ NAS, managed via Synology Container Manager.
 | `homepage/` | Dashboard UI (gethomepage/homepage) | `3000` (Nginx + HTTPS inside) | `https://…:443` |
 | `jellyfin/` | Media server with NVIDIA GPU transcoding | `8096` | `https://…:18096` |
 | `maid-tracker/` | Household worker attendance & salary tracker | `5055` | `https://…:15055` |
-| `portainer/` | Docker management UI | `9000` | `https://…:19000` |
+| `portainer/` | Docker management UI | `9000` | — (LAN / Tailscale only) |
 | `uptime-kuma/` | Service health monitor | `3001` | `https://…:13001` |
 | `watchtower/` | Auto-update containers + LINE notification sidecar | — | — |
 | `secretary/` | Personal knowledge base — Notion→Qdrant RAG | `5065` (query) | `https://…:15065` |
@@ -37,7 +37,6 @@ All stacks except `watchtower` are exposed externally via **Synology Reverse Pro
 | homepage | `https://…:443` | `http://localhost:3000` → internal Nginx → Homepage |
 | jellyfin | `https://…:18096` | `http://localhost:8096` |
 | maid-tracker | `https://…:15055` | `http://localhost:5055` → internal Nginx → Maid Tracker |
-| portainer | `https://…:19000` | `http://localhost:9000` |
 | uptime-kuma | `https://…:13001` | `http://localhost:3001` |
 | secretary-query | `https://…:15065` | `http://localhost:5065` |
 | n8n | `https://…:15678` | `http://localhost:5678` (moved 2026-09-08 from an `n8n.<NAS_HOST>` subdomain on `:443`) |

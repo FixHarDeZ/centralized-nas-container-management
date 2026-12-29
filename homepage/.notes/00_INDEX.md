@@ -58,6 +58,7 @@ Basic auth ผ่าน nginx:
 
 ## Change Log
 
+- **2026-12-26** — การ์ด Portainer ลิงก์ไป `HOMEPAGE_VAR_PORTAINER_URL` (LAN / Tailscale) เพราะปิดพอร์ต 19000 ที่ router แล้ว — ขึ้น NAS แล้ว ยังไม่ commit
 - **2026-10-16** — เพิ่ม tile Lotto Picker (Tools & Notes, `:15073`) ไม่ใส่ ping/widget เพราะ basic auth ทุก path — deploy แล้ว
 - **2026-09-29** — เพิ่ม background รูปวิวภูเขา/ทะเลหมอก (`settings.yaml` `background` + `cardBlur`, volume `./images`) — ยังไม่ deploy
 - **2026-09-15** — เพิ่มการ์ด Public IP (customapi → `ipinfo.io/json`, ยิงฝั่ง server = IP ของ NAS) + ซ่อม Jellyfin widget ที่พังเพราะ Jellyfin 12 ตัด `/emby` และเลิกรับ `api_key=` query → เปลี่ยนเป็น customapi + header `Authorization: MediaBrowser Token=...`
