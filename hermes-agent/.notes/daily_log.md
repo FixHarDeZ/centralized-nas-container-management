@@ -6093,6 +6093,6 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
 - **Style card of its own** (`style-card.md`, `shotbuild` by `spec["look"]`, which `shots` sets from the stamped recipe): light, camera, beats differ; no-text / no-price / narrator lines word for word. Board: every กล้อง: starts `มือถือ`,
   no studio set (`ADSET_RE`, also in `shots`), no punch zoom / sticker on the ✂️ line.
 - **Left out on purpose**: picking the product up (lift rule), "don't ask, write it yourself" (his board tap stays), "like a real customer" (`hookrule`), room ambience words (the Audio line takes no style words, Fix 11-05).
-- **Replays:** 140 prompts of 45 jobs (with and without `footwear`) byte-identical to HEAD; 365 orders read the same; 25 real 🧑 specs through `cmd_shots` as rc-9: same gates as in their own recipe, except one studio set.
+- **Replays:** every shot prompt of the 🧑/✋/📦 specs on disk (140 builds, with and without `footwear`) byte-identical to HEAD; 365 orders read the same; 24 real 🧑 specs through `cmd_shots` as rc-9: same gates as in their own recipe, except one studio set.
   It caught `led wall` inside "tiLED WALL" (kai-yang's kitchen), fixed with word borders.
 - **Next:** the first order with those words = the trial. Passed by Fix → `auto: True`. No gate checks that the build has no auto punch zoom (`--no-punch` is only in storyboard.md): look at it on that clip.
