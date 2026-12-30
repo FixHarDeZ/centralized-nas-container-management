@@ -6204,4 +6204,4 @@ One question only, not the daily review: no `--pull`, no `mark.py`, clips not lo
   5. hchana `-rev`: subs, headline, cover and comment can be fixed for 0 credits; her voice keeps the wrong word unless shot again (10).
   6. ✋ / cover: «ไม่ต้องถือ…» refused when the hand row holds that thing; «แบบสุ่ม» on the picture = no pattern promised.
   7. 🎬: a colour named in the order is checked against every window.
-- Scratch of this review deleted.
+- **LIVE at `09473f5c`** (sync with 0 open jobs, 2543 tests in the container): the resolve rule is out of the live router. Mark set, scratch of this review deleted.
