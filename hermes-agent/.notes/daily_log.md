@@ -6138,3 +6138,14 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
 - **Next session:** `/hermes-clip-review` from mark 2026-12-30T00:19. First `make hermes-skills ARGS=--pull`: IU edited 6 docs live after 01:43 (flow-driver SKILL / flow-browser-env / pitfalls, shopee-clip SKILL /
   command-gotchas / presenter-single-scene-post). Watch: first 🧑 board with a 🧊 line, first «รีวิวบ้านๆ» order (rc-9).
 - A/B files kept in the container: `/opt/data/cache/scratch/rev1230/keep` (clip, still, two sheets); delete after his answer. The rest of the scratch is gone.
+
+## 2026-12-30 (7) 🔎 «รีวิวบ้านๆ» read as the บ้านๆ cast (Fix: «ไม่ได้หมายความว่าจะใช้ตัวละครบ้านๆ เปลี่ยน keyword หน่อยไหม ไอยูจะได้ไม่สับสน»)
+One question only, not the daily review: no `--pull`, no `mark.py`, clips not looked at. Nothing built. `apron-webb-01-2` was open, so no sync.
+- **Orders:** 5 today, all «ตัวละครผู้หญิง รีวิวบ้านๆ». `orderread` was right 5 of 5 (`recipe: rc-9`, no `folk`). rc-9 trial = passed the reader and the board.
+- **Wrong cast 2 of 5:** toybox-kids (09:09) and apron-webb-01 (10:54) got น้องศรี by `pick-character --folk --female`. Fix changed her both times («เอาตัวละครผู้หญิงคนอื่น», «น้องมุก»).
+  Before any gen, 0 credits; both jobs were redone as `-2`. spicebox, ivorybaby, hchana took the normal roll.
+- **Cause:** `pick-character <job>` is refused (takes no job), IU opens `-h`, and the help of `--folk` says "the order says บ้านๆ". Both wrong picks came straight after `-h`, the other three never opened it.
+  `command-gotchas.md` («บ้านๆ» = `--folk`), the `folk.txt` header and the refusal in `character_check` say the same. No gate: `--folk` never looks at the job's order and stamps the pick `new` accepts.
+- **Proposals (not built, waiting for Fix):** 1 rename rc-9 to «รีวิวถ่ายเอง», the reader takes the new word and still takes «รีวิวบ้านๆ» · 2 `pick-character <job>` reads the order itself, `--folk` and a folk face at `board` / `new`
+  refused unless his words name the บ้านๆ cast · 3 the four texts above say «ตัวละครบ้านๆ», never a bare «บ้านๆ».
+- Live reader today: «แนว UGC» and «แบบมือถือถ่าย» = rc-9 already; «รีวิวถ่ายเอง» = not read yet.
