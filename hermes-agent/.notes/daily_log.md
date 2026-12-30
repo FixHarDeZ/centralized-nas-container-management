@@ -6160,3 +6160,4 @@ One question only, not the daily review: no `--pull`, no `mark.py`, clips not lo
 - **3 Texts:** `--folk` help, refusals, intake line ("the look of the clip, not its cast"), gotchas, storyboard, character-prompt, `folk.txt` header on the NAS.
 - **Checked:** 2342 tests on the Mac (22 skipped, no Raqm). Replay on 384 orders of 30 days, live reader against new: the only change is the new `man` key, on the ตัวละครผู้ชาย orders, all right.
 - **Watch:** first «รีวิวถ่ายเอง» order; first ตัวละครผู้ชาย order through `pick-character <job>`; first «ตัวละครบ้านๆ» order (must still give น้องศรี / น้องชัย).
+- **LIVE at `8608fe16`** (sync with 0 open jobs, 2543 tests in the container). Live check: «รีวิวถ่ายเอง» and «รีวิวบ้านๆ» = rc-9, normal roll, `--folk` refused; «ตัวละครบ้านๆผู้หญิง รีวิวถ่ายเอง» = น้องศรี; ตัวละครผู้ชาย = a man. `folk.txt` header changed on the NAS.
