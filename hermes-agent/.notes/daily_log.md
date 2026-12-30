@@ -6129,3 +6129,12 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
 - **Not covered:** 3D ordered after a 🧑 clip was shot still needs new gens. **Watch:** first 🧑 order with a scene: do the words come out of Flow as written, and does `make` place the insert at the first try.
 - **LIVE since 01:43** at `cf4d2a33` (tests run before the install, stamp written). The Mac's `make` hung on a dead ssh and ended with 255: read `.repo-synced`, not the exit code. Checked 11:42: every script equals the repo;
   6 docs differ = IU's live edits since then, not pulled (`apron-webb-01-2` open).
+
+## 2026-12-30 (6) session closed (Fix: «จบงาน»)
+- Everything built is live at `cf4d2a33`, committed and pushed. No Flow credit spent beyond the A/B (balance was 280 at 01:29).
+- **Waiting for Fix:** (1) cuktech-bf02-fan-2: post the `-rev` clip or shoot shot 1 again (6 credits; the clamp still changes shape at 2.4 s); (2) see the A/B clip or not;
+  (3) one more take with a start AND an end still (6 credits), which tests the clamp-on-desk move; review proposals 6-8.
+- **Found, not built:** `look` said `minor` for the cuktech take and did not name the clamp that turns into another part.
+- **Next session:** `/hermes-clip-review` from mark 2026-12-30T00:19. First `make hermes-skills ARGS=--pull`: IU edited 6 docs live after 01:43 (flow-driver SKILL / flow-browser-env / pitfalls, shopee-clip SKILL /
+  command-gotchas / presenter-single-scene-post). Watch: first 🧑 board with a 🧊 line, first «รีวิวบ้านๆ» order (rc-9).
+- A/B files kept in the container: `/opt/data/cache/scratch/rev1230/keep` (clip, still, two sheets); delete after his answer. The rest of the scratch is gone.
