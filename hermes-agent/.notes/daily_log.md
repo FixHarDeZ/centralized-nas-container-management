@@ -6127,3 +6127,5 @@ Code `c75ed8eb`, 2,384 passed / 34 skipped on the Mac. New tests: `test_review_1
 - `boardread.insert`: `voice` reads both phrases (was: the first only), `drawn` no longer takes them for screen text; `repeatrule` leaves them out (two fans open on the same motor).
 - **Replay:** those boards refused except asrock and tixx-stand-fan (words were there); a corrected dewalit board (115 letters, fits 95-115) passes the other board gates. Full suite 2,500 passed / 34 skipped.
 - **Not covered:** 3D ordered after a 🧑 clip was shot still needs new gens. **Watch:** first 🧑 order with a scene: do the words come out of Flow as written, and does `make` place the insert at the first try.
+- **LIVE since 01:43** at `cf4d2a33` (tests run before the install, stamp written). The Mac's `make` hung on a dead ssh and ended with 255: read `.repo-synced`, not the exit code. Checked 11:42: every script equals the repo;
+  6 docs differ = IU's live edits since then, not pulled (`apron-webb-01-2` open).
