@@ -5,7 +5,7 @@
 each. His order = "ลองดู <title> ในราคา ฿… ที่ Shopee <link> ทำคลิป shopee <what he wants>": only the words after the
 link are his; the title sells "gameplay mouse" and "มีดมือ" too.
 
-  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict", "twin", "folk"} with only the keys he named
+  read(text) -> {"mode", "cast", "seconds", "model", "driver", "conflict", "twin", "folk", "man", "recipe"} with only the keys he named
 
 🎬 footage + 🧑 presenter in one order (Fix 2026-12-21: «ทำคลิปแบบ footage กับ presenter พร้อมกันจากที่สั่งงานทีเดียว») = two
 clips, not a conflict: mode = presenter (its board goes first), twin = gameplay (clipjob.py makes the second job).
@@ -35,10 +35,15 @@ FAMILY_RE = re.compile(r"แม่\s*(?:\+|กับ|และ)?\s*ลูก")
 CHILD_RE = re.compile(r"เด็ก|ลูก(?!ค้า|บล็?อก|เต๋า|กลิ้ง|บิด)|ขวบ")
 # Fix 2026-12-28: the บ้านๆ faces run only when he says so; "ฉากบ้านๆ" / "ของใช้ในบ้าน" is a set, not the cast
 FOLK_RE = re.compile(r"(?:ตัวละคร|พรีเซ[็]?น(?:เตอร์|ต์)|presenter|คน|ผู้ชาย|ผู้หญิง|ชาย|หญิง|น้อง|หน้าตา|ลุง|ป้า)"
-                     r"(?:(?!ฉาก|สถานที่|รีวิว|ถ่าย|คลิป|ภาพ)[^\n]){0,16}?(?:แนว|แบบ)?\s*บ้าน\s*(?:ๆ|บ้าน)", re.I)
-# Fix 2026-12-30: the home-review LOOK (recipe rc-9). "ตัวละครบ้านๆ" is the cast, "มือถือ" alone a product, "ถ่ายด้วยมือถือ" a use
+                     r"(?:(?!ฉาก|สถานที่|รีวิว|ถ่าย|คลิป|ภาพ|ไม่|อย่า)[^\n]){0,16}?(?:แนว|แบบ)?\s*บ้าน\s*(?:ๆ|บ้าน)", re.I)
+# the cast he names is a man: the noun and "ชาย" next to each other ("แม่กับลูกชาย", "ฉากชายหาด" are not)
+GENDER_RE = re.compile(r"(?:ตัวละคร|พรีเซ[็]?น(?:เตอร์|ต์)|presenter)(?:(?!ฉาก|สถานที่|รีวิว|ลูก|แม่|เด็ก|ใส่|ถือ)[^\n]){0,12}?"
+                       r"(?:(ชาย(?!หาด|ทะเล|แดน|เสื้อ|ผ้า|คา))|หญิง)", re.I)
+# Fix 2026-12-30: the home-review LOOK (recipe rc-9). His word for it is «รีวิวถ่ายเอง» («รีวิวบ้านๆ» sent IU to the บ้านๆ faces, 2 of 5
+# orders that day; it still means this look). "ตัวละครบ้านๆ" is the cast, "มือถือ" alone a product, "ถ่ายด้วยมือถือ" a use, and a
+# "ถ่ายเอง" without รีวิว is a picture he took himself
 HOMELY = r"\s*(?:(?:แนว|แบบ|สไตล์|ให้|ดู|ออกมา|เป็น)\s*){0,2}บ้าน\s*(?:ๆ|บ้าน)"
-LOOK_RE = re.compile(r"(?<![a-z])ugc(?![a-z])|(?:รีวิว|ถ่าย|คลิป|ภาพ)" + HOMELY +
+LOOK_RE = re.compile(r"(?<![a-z])ugc(?![a-z])|รีวิว\s*(?:แนว|แบบ|สไตล์)?\s*ถ่าย\s*เอง(?!ได้)|(?:รีวิว|ถ่าย|คลิป|ภาพ)" + HOMELY +
                      r"|(?:แนว|แบบ|สไตล์|เหมือน)\s*(?:ใช้|เอา)?\s*(?:ถ่าย\s*(?:ด้วย|จาก)?\s*(?:มือถือ|โทรศัพท์)|(?:มือถือ|โทรศัพท์)\s*ถ่าย)", re.I)
 LOOK_NOT_RE = re.compile(r"(?:ไม่\s*(?:เอา|ใช้|ต้อง|อยาก|ทำ|ชอบ)|อย่า|เลิก)[^\n]{0,12}$")
 SECS_RE = re.compile(r"(\d{1,2})\s*(?:วิ|วินาที|s\b|sec)", re.I)
@@ -64,6 +69,25 @@ def look_word(text, was=None):
     return was
 
 
+def folk_word(text, was=None):
+    """'male' / 'female' / 'any' when his words ask for the บ้านๆ cast, None when they turn it down, else `was`. The last mention counts."""
+    for m in FOLK_RE.finditer(text or ""):
+        if LOOK_NOT_RE.search(text[:m.start()]):
+            was = None
+            continue
+        man, woman = "ชาย" in text or "ลุง" in text, "หญิง" in text or "ป้า" in text
+        was = "any" if man == woman else "male" if man else "female"
+    return was
+
+
+def man_word(text, was=False):
+    """True when the cast he names is a man, False when it is a woman, else `was`. The last mention counts."""
+    for m in GENDER_RE.finditer(text or ""):
+        if not LOOK_NOT_RE.search(text[:m.start()]):
+            was = bool(m.group(1))
+    return was
+
+
 def read(text):
     t = tail(text)
     out = {}
@@ -78,9 +102,10 @@ def read(text):
         out["conflict"] = got
     elif got and not (got != ["gameplay"] and CHILD_RE.search(t)):     # a child in the clip is a cast he must name
         out["mode"] = got[0]
-    if FOLK_RE.search(t):
-        man, woman = "ชาย" in t or "ลุง" in t, "หญิง" in t or "ป้า" in t
-        out["folk"] = "any" if man == woman else "male" if man else "female"
+    if folk := folk_word(t):
+        out["folk"] = folk
+    elif man_word(t) and out.get("mode") == "presenter" and "cast" not in out:
+        out["man"] = True
     if look_word(t) and "conflict" not in out and out.get("mode", "presenter") == "presenter":
         out.update(mode="presenter", recipe=look_word(t))        # a review needs its reviewer: the look alone names the mode
     m = SECS_RE.search(t)

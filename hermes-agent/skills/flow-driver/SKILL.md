@@ -30,6 +30,8 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
 - **TRIAL (Fix 2026-11-24, next 🧑 / ✋ order only): a scene plate before shot 1** — Image tab, 0 credits,
   the set (+ her) with no product, used as shot 1's start frame: `/opt/data/skills/shopee-clip/references/scene-plate.md`.
   Switch back to the Video tab before `reserve`; it refuses shot 1 until `clipjob.py plate <job> used|skipped --why "…"`.
+- **Which Flow project to open:** the `project_id` field of `/opt/data/clips/flow-state/<id>.json` (the newest, `Shopee Affiliate`, is the shared one): open `https://flow.google.com/project/<project_id>` with `new_tab(...)`, then close the home tab from `/json/list`. `flow_chrome.py up` without a URL leaves Flow's home page only.
+- **Omni 10 s on the shared project (verified):** `flow_settings.py --seconds 10` through `uv run --with websocket-client` exits 0 and the trigger reads `Video · 360p · 10s`; the model is confirmed by opening the trigger and reading `button[aria-label="Select model family"]` (`Omni 1.2 Flash`), then closing the trigger with a real click. Only then open the picker.
 - **Model check before every `reserve`:** panel model = the shot's (`clipjob.py status` → `model`); credit line =
   `clipjob.py cost <job>` (Lite 10, no Length; Omni 360p 1/s). Status says Omni without `360p` (= 720p, 3/s)
   and Fix never said 720p → `clipjob.py model <job> omni`. A fresh project opens on Omni (30 cr):

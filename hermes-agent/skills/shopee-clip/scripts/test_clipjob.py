@@ -2941,6 +2941,15 @@ def folk(roster, monkeypatch, tmp_path):
     return roster
 
 
+def _cast_job(name, order="ตัวละครบ้านๆ", link="https://s.shopee.co.th/abc123", at="2026-12-04T20:00:00+07:00"):
+    """A job as intake leaves it: his order read by the real reader."""
+    import orderread
+    j = {"job": name, "mode": "presenter", "status": "open", "link": link, "created": at, "updated": at, "shots": [], "events": [],
+         "workdir": cj.DIR, "order": orderread.read(f"ลองดู ขวดนม {link} ทำคลิป shopee 10 วิ {order}")}
+    cj.save(j)
+    return j
+
+
 def test_folk_faces_stay_out_of_every_normal_roll(folk):
     fs = os.path.join(cj.FLOW_STATE, "p.json")                    # even when someone appends them to the roster
     d = json.load(open(fs, encoding="utf-8")); d["character_roster"] += ["น้องชัย", "น้องศรี"]
@@ -2955,11 +2964,12 @@ def test_folk_faces_stay_out_of_every_normal_roll(folk):
 @pytest.mark.parametrize("flag,name,look", [("--male", "น้องชัย", "Thai man in his 40s, thin moustache"),
                                             ("--female", "น้องศรี", "Thai woman in her 40s, low bun")])
 def test_folk_pick_names_the_face_and_new_takes_it(folk, capsys, flag, name, look):
+    j = _cast_job("kai-1")
     capsys.readouterr()
-    assert cj.main(["pick-character", "--folk", flag]) == 0
+    assert cj.main(["pick-character", "kai-1", "--folk", flag]) == 0
     out = json.loads(capsys.readouterr().out)
     assert (out["pick"], out["look"]) == (name, look) and "no recorded look" not in out["next"]
-    cj.character_check(name, folk)
+    cj.character_check(name, folk, j)
     assert cj.said_by_the_wrong_one("ดีค่ะ" if flag == "--male" else "ดีครับ", name)
     assert cj.board_names(f"🎬 Storyboard: x · 8 วิ · presenter {name}") == [name]
 
@@ -2967,14 +2977,68 @@ def test_folk_pick_names_the_face_and_new_takes_it(folk, capsys, flag, name, loo
 def test_folk_without_a_gender_takes_the_one_unused_longest(folk, capsys):
     with open(cj.CLIP_LOG, "a", encoding="utf-8") as f:
         f.write(json.dumps({"date": "2026-12-04", "character": "น้องชัย"}, ensure_ascii=False) + "\n")
-    capsys.readouterr()
-    assert cj.main(["pick-character", "--folk"]) == 0
+    _cast_job("kai-1"); capsys.readouterr()
+    assert cj.main(["pick-character", "kai-1"]) == 0              # his order says it: no flag needed
     assert json.loads(capsys.readouterr().out)["pick"] == "น้องศรี"
-    assert cj.main(["pick-character", "--folk", "--male"]) == 0   # one man: a face used today stays in
+    assert cj.main(["pick-character", "kai-1", "--folk", "--male"]) == 0   # one man: a face used today stays in
+
+
+LOOK_ORDERS = ["ตัวละครผู้หญิง รีวิวบ้านๆ", "ตัวละครผู้หญิง รีวิวถ่ายเอง", "ตัวละครผู้หญิง แนว UGC"]
+
+
+@pytest.mark.parametrize("order", LOOK_ORDERS)
+def test_the_look_of_the_clip_never_opens_the_folk_faces(folk, capsys, monkeypatch, order):
+    """toybox-kids + apron-webb-01 2026-12-30: «รีวิวบ้านๆ» was run as `pick-character --folk --female`, Fix changed น้องศรี by hand twice."""
+    j = _cast_job("toy-1", order); capsys.readouterr()
+    for args in (["--female", "--folk"], ["toy-1", "--folk"], ["toy-1", "--folk", "--female"]):
+        assert cj.main(["pick-character", *args]) == 1
+        err = capsys.readouterr().err
+        assert "did not ask for the บ้านๆ cast" in err and "normal roll" in err and "_OK" not in err
+    assert cj.main(["pick-character", "toy-1", "--seed", "1"]) == 0
+    assert json.loads(capsys.readouterr().out)["pick"] not in ("น้องศรี", "น้องชัย", "น้องคิม")
+    monkeypatch.setenv("CLIPJOB_CHAR_OK", "1")                    # IU's own override does not open them either
+    with pytest.raises(cj.Refused, match="did not ask"):
+        cj.character_check("น้องศรี", folk, j)
+
+
+def test_a_folk_pick_on_one_job_does_not_open_the_face_on_the_next(folk, capsys):
+    _cast_job("kai-1"); assert cj.main(["pick-character", "kai-1", "--female"]) == 0
+    with pytest.raises(cj.Refused, match="did not ask"):
+        cj.character_check("น้องศรี", folk, _cast_job("toy-1", LOOK_ORDERS[0], "https://s.shopee.co.th/other99"))
+
+
+def test_his_later_word_opens_them_and_reaches_the_swap_job(folk, capsys, monkeypatch):
+    says = []
+    monkeypatch.setattr(cj, "board_replies", lambda since, **k: [r for r in says if r[0] > since])
+    at = lambda hm: cj._epoch(f"2026-12-04T{hm}:00+07:00")  # noqa: E731
+    _cast_job("toy-1", LOOK_ORDERS[0]); two = _cast_job("toy-1-2", LOOK_ORDERS[0], at="2026-12-04T20:30:00+07:00")
+    for word, want in [("เอาตัวละครผู้หญิงคนอื่น", None), ("ขอตัวละครบ้านๆผู้หญิง", "female"), ("เปลี่ยนเป็นน้องศรี", "named"),
+                       ("ไม่เอาน้องศรี", None), ("ไม่เอาตัวละครบ้านๆ", None), ("รูปนี้ถ่ายเอง", None)]:
+        says[:] = [(at("20:10"), word)]                           # said on the first job, before -2 existed
+        got = cj.cast_said(two)
+        assert (got["named"] if want == "named" else got["folk"]) == ("น้องศรี" if want == "named" else want), word
+    says[:] = [(at("20:10"), "เปลี่ยนเป็นน้องศรี")]
+    capsys.readouterr(); assert cj.main(["pick-character", "toy-1-2"]) == 0
+    assert json.loads(capsys.readouterr().out)["pick"] == "น้องศรี"
+    cj.character_check("น้องศรี", folk, two)
+
+
+def test_the_job_names_a_man_by_itself(folk, capsys):
+    _cast_job("drill-1", "ตัวละครผู้ชาย 8 วิ"); capsys.readouterr()
+    assert cj.main(["pick-character", "drill-1"]) == 0
+    assert json.loads(capsys.readouterr().out)["pick"] == "น้องคิม"
+
+
+@pytest.mark.parametrize("words,man", [("ตัวละครผู้ชาย", True), ("presenter ชาย 8 วิ", True), ("ตัวละครผู้หญิง ฉากชายหาด", False), ("แม่กับลูกชาย", False),
+                                       ("ตัวละครผู้หญิง ใส่เสื้อผู้ชาย", False), ("ตัวละครเป็นแม่กับลูกชาย", False), ("presenter", False)])
+def test_order_words_name_a_man(words, man):
+    import orderread
+    assert bool(orderread.read("https://s.shopee.co.th/abc ทำคลิป shopee " + words).get("man")) == man
 
 
 @pytest.mark.parametrize("words,want", [("ใช้ตัวละครบ้านๆ", "any"), ("ตัวละครชายบ้านๆ 8 วิ", "male"), ("ตัวละครผู้หญิงแนวบ้าน ๆ", "female"),
-                                        ("ตัวละครผู้หญิง ฉากบ้านๆ", None), ("ตัวละครผู้หญิง ฉากในบ้าน", None), ("presenter", None)])
+                                        ("ตัวละครผู้หญิง ฉากบ้านๆ", None), ("ตัวละครผู้หญิง ฉากในบ้าน", None), ("presenter", None),
+                                        ("ตัวละครผู้หญิง ไม่เอาตัวละครบ้านๆ", None)])
 def test_order_words_name_the_folk_cast(words, want):
     import orderread
     got = orderread.read("https://s.shopee.co.th/abc ทำคลิป shopee " + words)

@@ -6149,3 +6149,14 @@ One question only, not the daily review: no `--pull`, no `mark.py`, clips not lo
 - **Proposals (not built, waiting for Fix):** 1 rename rc-9 to «รีวิวถ่ายเอง», the reader takes the new word and still takes «รีวิวบ้านๆ» · 2 `pick-character <job>` reads the order itself, `--folk` and a folk face at `board` / `new`
   refused unless his words name the บ้านๆ cast · 3 the four texts above say «ตัวละครบ้านๆ», never a bare «บ้านๆ».
 - Live reader today: «แนว UGC» and «แบบมือถือถ่าย» = rc-9 already; «รีวิวถ่ายเอง» = not read yet.
+
+## 2026-12-30 (8) 🛠 «รีวิวถ่ายเอง» = the look, never the cast (Fix: «ทำทั้งหมดเลย ใช้คำว่า รีวิวถ่ายเอง», proposals 1-3 of (7))
+- **Pull:** 6 live docs of IU (Flow project / tab / chip notes, bottle accessories, hands ledger, headline floor), ported. Router was 16,328 B: her two new paragraphs moved to `command-gotchas.md`, 15,360 B now (the
+  cap, no room left). Her line about "the folk pool" for a second woman came from this same mistake and is gone.
+- **1 Word:** rc-9 is «รีวิวถ่ายเอง» (`recipe.py`, board line, style card + `shotbuild` reader, `storyboard.md`). `orderread` takes it with รีวิว in front only («รูปนี้ถ่ายเอง» is a photo); «รีวิวบ้านๆ», UGC, «แบบมือถือถ่าย» still = rc-9.
+- **2 Gate:** `pick-character <job>` (it refused a job name before, which sent IU to `-h`). It reads Fix's words on that job, and on the first job of the same link for a `-2`: a man, the บ้านๆ cast, or the normal roll.
+  `--folk` without his word, or without a job, is refused; `board` and `new` refuse น้องศรี / น้องชัย the same way, `CLIPJOB_CHAR_OK` does not open them, and a pick on another job does not either.
+  `FOLK_RE` now hears «ไม่เอาตัวละครบ้านๆ».
+- **3 Texts:** `--folk` help, refusals, intake line ("the look of the clip, not its cast"), gotchas, storyboard, character-prompt, `folk.txt` header on the NAS.
+- **Checked:** 2342 tests on the Mac (22 skipped, no Raqm). Replay on 384 orders of 30 days, live reader against new: the only change is the new `man` key, on the ตัวละครผู้ชาย orders, all right.
+- **Watch:** first «รีวิวถ่ายเอง» order; first ตัวละครผู้ชาย order through `pick-character <job>`; first «ตัวละครบ้านๆ» order (must still give น้องศรี / น้องชัย).

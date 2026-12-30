@@ -14,7 +14,7 @@ presenter alone. **Unproven on a real order: Flow has never been asked to draw a
 - Hooks + hashtags: category **`kids`** (`templates/hooks.md`, `templates/hashtags.md`), with or without the cast.
 
 ## Cast
-- **Mother** = `clipjob.py pick-character` (the female pool, rotation as usual), her chip attached; the prompt calls
+- **Mother** = `clipjob.py pick-character <job>` (the female pool, rotation as usual), her chip attached; the prompt calls
   her "the mother (the attached character chip)". **She speaks every line.**
 - **Child** = no chip, no photo — a real child's picture is never a reference (house-rules). One look line, written
   for THIS product's age: a stroller → `a 1-year-old`, a car seat → its group's age, clothes → the size's age.

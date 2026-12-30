@@ -9,6 +9,7 @@
 - **Hook claims must match the product (IU 12-20, 12-26):** `pick-hook` rotates and knows no product facts (a co-op hook on a single-player
   game). A claim the listing does not support = another id of the same section, or a line for this product stamped `custom-<slug>-N`
   with the same `--hook-id` flag.
+- **Skincare / beauty hooks:** `perf.py pick-hook --category beauty` returns a valid id (`beauty-N`); use it and stamp that id.
 - **`vofit` counts characters:** a 10 s shot needs 95–120 (the last shot 95–115), 8 s = 76–96 / 76–92. Run it, do not count by eye.
 - **Never cut a helper's output with `head -c` (`pick-character`, 12-26):** `look` sits past the first ~800 bytes. A look written from memory
   (or another girl's: nextool-gemini-s30e) is refused by `shots`; the printed `look` and the one `shots` wants are the same line of female.txt.
@@ -17,6 +18,10 @@
   (kirby-switch2-2 12-26: `shots` refused them after his tap, the voice changed behind it). They also refuse a price that is not seconds × rate next to a
   model name (hwaoc-1226: 30 เครดิต for 10 s of Omni 360p).
 - **A new slug has no picture:** `intake_images.py <image> <workdir>` first; `photo --use` refuses until the workdir holds `img1.jpg`.
+- **Accessories the reference lacks get drawn in (feeding bottles, cups, pumps, kits):** Flow adds a part the picture does not show
+  (a teat/nipple on a bottle whose ref has a plain cap; idcheck tiles 4-7 said so). The `shape` and `product` lines must name the
+  closure or cap as it IS and forbid the missing accessory by name in `product` ("no teat, no nipple, plain cap only"); a bare
+  "bottle" lets the model pick a standard one. Check the teat/cap in `idcheck`'s sheet before `ready`, every shot.
 - **`photo --shape`:** English words, part by part, no digits (a Thai outline with สาม was refused as a digit). A numeral in the
   product's own name is a digit too: write `Switch Two` for "Switch 2" in `--shape`, in `shots.json` `shape`/`product`, and in the board's 🔎 line.
 - **`decide --text`** takes the button text as it came in, with its `· <job>` part.
@@ -111,8 +116,8 @@
 - **💳 line** = the `credits_line` value pasted verbatim (`--check` warns when it is missing).
 - **`cost <job>`** prices the job's planned shots and ignores every other flag, so before `new` it answers 0 (wrench-graphic
   12-19). Before `new`, leave the job out: `cost --model omni360 --seconds 8,6`. Never put a 0 on the board.
-- **`pick-character`** takes NO job argument; run it once per job (each run is a new roll) and copy the `pick` name and
-  that same run's `look` line into shots.json (`shots` refuses a look from another run). `--male` for ตัวละครผู้ชาย: a rotation,
+- **`pick-character <job>`** (the job since 12-30: it reads the cast from Fix's words); run it once per job (each run is a new roll) and copy the `pick` name and
+  that same run's `look` line into shots.json (`shots` refuses a look from another run). ตัวละครผู้ชาย = a rotation,
   not a roll, so it names the same man until a clip with him ships.
 - **Swapping a face Flow refused** (ergonoz-shaver 12-20): only after flow-driver `references/pitfalls.md` pinned the refusal on the
   CHARACTER chip (the same card also comes from the product picture or a plate): `clipjob.py face-refused <job> --why "<what Flow said,
@@ -220,7 +225,7 @@
   `clipjob.py rename JOB "<product>"`, then board and cover again. `MODEL_OK=1` only when another number is meant (a comparison).
 
 ## Order sequence and refusals (presenter / twin)
-- **Command order for a 🧑 job:** `intake` → `photo --use` → `pick-recipe --mode presenter` → `pick-character` (a job-less run) →
+- **Command order for a 🧑 job:** `intake` → `photo --use` → `pick-recipe --mode presenter` → `pick-character <job>` →
   `vofit --seconds …` per line → write `board.txt` + `shots.json` → `board --check` → `board --hook-id` (same flags) → send
   the board → `--check` again → ONE clarify with its `approval_question` → `new` → `size` → `shots` → `pack`. `new` refuses
   with «no storyboard on record» until the board is stamped (`--hook-id`, before the send) and answered.
@@ -262,8 +267,9 @@
   lines are new text: quote them back to him in one clarify before `gen_vo_natural` spends a take, then build.
 
 ## shots.json and pack
-- **🧑 shot spec:** each shot needs `vo` (the approved พากย์ line) and exactly one `hands` row per `action`, also when she holds the product all the time. Leave `extra` empty: a pill
-  there is refused as a style word (pills belong to the post).
+- **🧑 shot spec:** each shot needs `vo` (the approved พากย์ line) and exactly one `hands` row per `action`, also when she holds the product all the time. Leave `extra` empty of style words: any
+  pill, caption, subtitle, label or headline wording in a spec line outside the ON-SCREEN block is refused (`shots` prints the word; pills and
+  on-screen text belong to the post, so write them as `words on screen` or drop them). A headline on the board is still written on the board line, not in shots.json.
 - **`shape` and `product` count what the picture shows:** one sole with one strap = ONE sole. «exactly two» / «a pair» against a one-piece picture is refused, the refusal prints the words to use.
 - **🧑 footwear (`footrule.py`):** worn on her foot from the first frame, or one stands beside her foot and her hand points at it. Never a hand that holds a shoe; a sole = her foot lifted toward the camera.
 - **Finger counts 1-2-3:** one action per count, its seconds start at the spoken number (the gate prints them from the voice: copy). One action over 1-2-3 is refused.
@@ -273,6 +279,10 @@
   another listing image, or Flow draws the other variant.
 - `vofit`: one line per shot, and `--seconds` has one length per line (one shot = `--seconds 8`); 8 s = 76–92 chars,
   10 s = 95–115 chars, 4 / 5 / 6 s = 38–46 / 48–57 / 57–69. 🧑 only: a 📦 / ✋ line is sized for post (product-mode.md → Voiceover), where `fits` overshoots `vo_end`.
+- **Hands gate reads the ACTION text too:** the holding phrase (`in both hands`, `in left`) must appear in the action line itself, not only in the `hands` row, or the gate says `has no place` for a beat that is correct on the row. Any item a beat introduces (a toy dropped in, a second product) needs its own ledger row in every beat, or the beat is cut; the simplest passing spec keeps one product in both hands through all beats.
+- **Room word in the `set`:** `studio` (and other staged-set words) is refused on a home-review recipe (rc-9): name the real room of daily use with its plain props, `no studio` inside the sentence trips the same gate.
+- **`pick-character` rolls on every call:** a separate call can print a different `pick`, and its `next` line may name a third. Take the `pick` and the `look` from ONE printed output; if they disagree, run it again and use that run's pair only. «เอาคนอื่น» = one more run, same command.
+- **Swap of the character after the board tap** = a new board, not a shots.json edit: change the header, the shot's presenter description and the `look` together, re-run `--check`, stamp, send, and ask the approval again.
 - **Hands ledger:** every `hands` entry carries the literal `products = <item>` (same string every beat) plus each holder;
   without it = `missing product`. Fields are split on `;` only: write `left = …; right = …; products = …` with semicolons. A `·`
   or `/` between the fields swallows `products`, and `shots` reports `missing product` for a row that looks complete. A hand holding the product in every beat is written as holding it (`holds the <item>
@@ -343,7 +353,10 @@
 - **`intake … --order "<his order text, verbatim>"`** when state.db does not hold the message; without it the mode and length are not settled.
 - **Board text carries the `credits_line` from `--check` verbatim (its 💳 lines) BEFORE the stamp:** without it the check only warns, and the 💳
   figure is what Fix signs. The approval `clarify` = `approval_question` exactly as printed.
-- **Gender-only order (ตัวละครผู้ชาย): `pick-character --male` is the first and only pick.** It takes no job argument. «บ้านๆ» = `--folk`.
+- **Gender-only order (ตัวละครผู้ชาย): `pick-character <job>` gives the man; the first pick is the only one.**
+- **«รีวิวถ่ายเอง» (his word since 12-30; «รีวิวบ้านๆ» and UGC mean the same) = the LOOK of the clip, recipe rc-9, with a presenter of the normal roll.** Only
+  «ตัวละครบ้านๆ» or the face's own name = the บ้านๆ cast (น้องศรี / น้องชัย). 12-30: 2 of 5 «รีวิวบ้านๆ» orders got น้องศรี and he changed her both times;
+  `pick-character --folk`, `board` and `new` refuse her without his word on that job.
 - **`vofit --seconds` pairs with the lines in order** (one value per line); a mismatched count gives wrong windows. A 4 s line fits 38–46 chars:
   one selling point, re-run until `ok`.
 - **`clipjob.py size` takes only a listing figure WITH a unit** (`10 ซม`, `50-200 ซม`); a descriptive phrase is refused. Write the `size` words
@@ -366,6 +379,8 @@
 - `intake … --order "<his order text>"` when state.db lacks his message.
 
 ## Notes from live runs (12-29 evening, moved out of the router)
+- **Copy the approval question from `--check` JSON programmatically (dump `approval_question` with `json.dumps`), never retype it:** a hand-typed copy dropped the 💳 line and the gateway refused the clarify ("Send the board question exactly as printed").
+- **Pick and confirm the character before the board:** `pick-character <job>` is random on every call (pick and look come from the same output only), so take the name and the `look` line from ONE call and write both into the board's header and shot 1 before `--check`. A name must also exist in Flow's Characters list, not only in `/opt/data/clips/characters/` (`flow-driver` pitfalls → roster check): a local portrait Flow does not list cannot be attached. Check the roster before the board goes out; a swap after the board went out is a new job (`<job>-2`) with its own stamp, send and approval, and the old job is cancelled with its reason (no spend).
 - `pick-recipe <job> --mode presenter`: a job without a mode refuses without `--mode`. The board carries the recipe's `board_line` verbatim, every shot line `— กล้อง: <move>` (closed list), one `✂️ ตัดต่อ` line; the same `--recipe` goes to `--check`, the stamp and the send check.
 - `pick-character` once per job: each call advances the rotation, a second call gives another name than the one on the board.
 - 🧑 line lengths by seconds: 8 s = 76–92 chars, 6 s = 57–72, 4 s = 38–46. `short` = one more selling point, never filler.

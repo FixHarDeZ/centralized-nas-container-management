@@ -193,8 +193,8 @@ product rules above stay; the story, the camera and the acting change, one recip
 5. Write the recipe's beats, not rc-0's ลังเล → โชว์ → ยิ้ม under another name (`board --check` refuses it). Lite rules
    still hold: rc-3 "ใช้งานจริง" on Lite = the product used alone, no contact move. The ✏️ answer that changes the recipe =
    a new board in his recipe (`RECIPE_OK=1` when he picked one of the last 3).
-6. **rc-9 «รีวิวบ้านๆ แบบถ่ายเอง» (Fix 2026-12-30, 🧑 only) = when his words ask for that look** («รีวิวบ้านๆ», «แนว UGC», «แบบมือถือถ่าย»): `pick-recipe`
-   gives it by itself, and `board --check` refuses it without his word / another recipe against it. «ตัวละครบ้านๆ» is the cast (`--folk`), not this look;
+6. **rc-9 «รีวิวถ่ายเอง» (Fix 2026-12-30, 🧑 only) = when his words ask for that look** («รีวิวถ่ายเอง», the older «รีวิวบ้านๆ», «แนว UGC», «แบบมือถือถ่าย»): `pick-recipe`
+   gives it by itself, and `board --check` refuses it without his word / another recipe against it. It says nothing about the cast: the presenter is the normal roll, only «ตัวละครบ้านๆ» asks for a บ้านๆ face;
    both together are fine. The board still goes to him. What it changes:
    - The product is in use in her hand from frame 1 (no picking it up off a table: the lift rule) and she talks from the first second; one beat = one
      thing the listing sells, shown being used; the close is an invitation, no order.
@@ -280,7 +280,7 @@ each**, 4 buttons max. A timeout = ONE re-ask of the same question, then zero sp
 5. [R/P 4s] flat bags stacked neatly in the wardrobe, presenter smiles - before/after card
 
 ## Character pick (🧑)
-- **Each `pick-character` run is a fresh roll** (`--seed <int>` / `--male` only, never a job id): run it once and keep that name for the board,
+- **Each `pick-character` run is a fresh roll** (`pick-character <job>`): run it once and keep that name for the board,
   `new --character` and the look line in `shots.json`; a second run leaves the board with a face the job no longer uses.
 - **The look line in shots.json's `presenter` = the RECORDED look**, never re-described from the portrait:
   `pick-character` prints it as `look` (`characters/female.txt` for women, `male.txt` for men: `name | face, hair`).
@@ -289,17 +289,17 @@ each**, 4 buttons max. A timeout = ONE re-ask of the same question, then zero sp
   shoulder-length hair drew a stranger, Fix: "ตัวละครไม่ตรง เป็นใครก็ไม่รู้"). `look` null = describe the
   portrait's face + hair in one line, append it to that file, use it (`CLIPJOB_LOOK_OK=1` only when Fix OKs
   another face).
-- **«ตัวละครบ้านๆ» = `clipjob.py pick-character --folk [--male|--female]`** (Fix 2026-12-28; no gender named = no flag): น้องชัย / น้องศรี
-  from `characters/folk.txt`, never in the normal roll and never offered. Plain clothes, a lived-in set.
+- **«ตัวละครบ้านๆ» (that word, or the face's name) = `clipjob.py pick-character <job>` gives น้องชัย / น้องศรี** (Fix 2026-12-28)
+  from `characters/folk.txt`, never in the normal roll and never offered. «รีวิวถ่ายเอง» / «รีวิวบ้านๆ» is the look (rc-9): refused for these faces. Plain clothes, a lived-in set.
 - **A kids' product used with a child = mother + child** (`references/kids-mode.md`): the mother is this pick, the
   child is one `--kid` look line (no chip, no photo); name both on the board.
-- **Pick once per job:** `pick-character` takes no job argument, and a second run returns another name. `new --character` and the portrait lookup take the
+- **Pick once per job:** a second run returns another name. `new --character` and the portrait lookup take the
   name on the approved board.
 - **Same-day repeat (any gender):** settle outfit + setting against that character's OTHER clip from today: grep
   `/opt/data/clips/logs/clip-log.jsonl` for `"character": "<pick>"` rows dated today, read that job's `shot*.txt`,
   and take a DIFFERENT outfit colour/type AND a DIFFERENT setting — the `repeat_of` rule in the male section below
   applies to every face (the same shirt in the same shop twice reads as one clip run twice).
-- **`clipjob.py pick-character` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and
+- **`clipjob.py pick-character <job>` picks the face** (Fix 2026-12-05: every 12-04 job wrote its own python for it, and
   the flow-state note calls น้องบีม "MALE" while her portrait is a woman). It reads the FULL clip-log (never
   flow-state's `last_character_used`, never a filtered grep), drops `characters/male.txt` names (a male only when
   Fix names him), names without a portrait, every face used today and the newest clip's (only the newest when
@@ -322,7 +322,7 @@ each**, 4 buttons max. A timeout = ONE re-ask of the same question, then zero sp
   say "ไม่แนบ chip (บทเรียนงานคีม)") is RETIRED: airnub-screwdriver 12-12 ran ภูมิ prompt-only and Flow drew a
   stranger. A refusal now follows `flow-driver` `references/pitfalls.md` (swap the chip, then drop it and tell
   Fix in the delivery); a missing tile = prompt + look only, said on the board. **An order that names only the GENDER (ตัวละครผู้ชาย) counts as
-  the ask, never a clarify: `clipjob.py pick-character --male` picks the man, by rotation (the one whose last
+  the ask, never a clarify: `clipjob.py pick-character <job>` picks the man, by rotation (the one whose last
   clip is oldest; never shipped = first) — not by look fit — and `new` accepts THAT man only (6 h, no
   `CLIPJOB_CHAR_OK`; 12-07: pick น้องคิม, shipped ภูมิ, so คิม never ran while three men ran twice).**
   `CLIPJOB_CHAR_OK=1` stays for a person Fix NAMED. **His recorded look is the pick's `look`** (`characters/male.txt`

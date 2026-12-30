@@ -160,7 +160,7 @@ def _read(path):
 def fixed_blocks():
     """The fixed prompt text, read from the files that own it. A missing block raises: never a stale copy."""
     card = re.search(r"```\n(การ์ดสไตล์ \(.*?)\n```", _read(STYLE_CARD), re.S)
-    ugc = re.search(r"```\n(การ์ดสไตล์รีวิวบ้านๆ \(.*?)\n(Visual style:[^\n]*)\n```", _read(STYLE_CARD), re.S)
+    ugc = re.search(r"```\n(การ์ดสไตล์รีวิวถ่ายเอง \(.*?)\n(Visual style:[^\n]*)\n```", _read(STYLE_CARD), re.S)
     show = re.search(r"```\n(การ์ดสไตล์ภาพสินค้าล้วน \(.*?)\n```", _read(STYLE_CARD), re.S)
     post = re.search(r"```\n(ON-SCREEN TEXT: NONE.*?)\n(Audio \(Thai voiceover\): \"<exact Thai lines>\"(.*?))\n```",
                      _read(PRESENTER_POST), re.S)

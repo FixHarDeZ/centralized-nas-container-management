@@ -1,4 +1,4 @@
-"""rc-9 «รีวิวบ้านๆ แบบถ่ายเอง»: the home-review look, only on Fix's word (Fix 2026-12-30, on another maker's UGC prompt)."""
+"""rc-9 «รีวิวถ่ายเอง» (until 12-30 noon «รีวิวบ้านๆ แบบถ่ายเอง»): the home-review look, only on Fix's word (Fix 2026-12-30)."""
 import os
 import sys
 
@@ -11,13 +11,15 @@ import orderread  # noqa: E402
 import recipe  # noqa: E402
 import shotbuild  # noqa: E402
 
-HEAD = ("Set: ครัวบ้านจริง แสงจากหน้าต่าง\n😣 ปัญหาลูกค้า: หั่นผักช้า\n🎨 สูตร: รีวิวบ้านๆ แบบถ่ายเอง (rc-9)\n"
+HEAD = ("Set: ครัวบ้านจริง แสงจากหน้าต่าง\n😣 ปัญหาลูกค้า: หั่นผักช้า\n🎨 สูตร: รีวิวถ่ายเอง (rc-9)\n"
         "✂️ ตัดต่อ: โพสต์เบาๆ ซับ + pill จุดขาย 1 อัน @4\n")
 LINE = '1. [P 10 วิ] ถือมีดหั่นแครอทอยู่แล้ว คุยกับกล้องไปด้วย — พากย์: "…" — มือ: ขวา ถือมีด / ซ้าย จับแครอท — กราฟิก: headline "หั่นไวขึ้น" — กล้อง: มือถือ → ดันเข้า\n'
 LINK = "ลองดู ขาตั้งมือถือ รีวิวดีมาก https://s.shopee.co.th/abc ทำคลิป shopee 10 วิ "
 
 
 @pytest.mark.parametrize("words,look,folk", [
+    ("ตัวละครผู้หญิง รีวิวถ่ายเอง", True, None), ("ตัวละครผู้หญิง รีวิวแบบถ่ายเอง", True, None), ("ตัวละครบ้านๆผู้หญิง รีวิวถ่ายเอง", True, "female"),
+    ("ตัวละครผู้หญิง ไม่เอารีวิวถ่ายเอง", False, None), ("ตัวละครผู้หญิง รูปนี้ถ่ายเอง", False, None),
     ("ตัวละครผู้หญิง รีวิวบ้านๆ", True, None), ("ตัวละครผู้หญิง แนว UGC", True, None), ("รีวิวแนวบ้าน ๆ", True, None),
     ("ผู้หญิง ถ่ายแบบบ้านๆ", True, None), ("presenter แบบมือถือถ่าย", True, None), ("พรีเซนเตอร์ เหมือนถ่ายด้วยมือถือ", True, None),
     ("ตัวละครบ้านๆผู้หญิง รีวิวบ้านๆ", True, "female"), ("ตัวละครบ้านๆ แนว ugc", True, "any"),
@@ -33,6 +35,13 @@ def test_the_look_is_a_presenter_look():
     assert "recipe" not in orderread.read(LINK + "คลิปมือ รีวิวบ้านๆ")
     assert orderread.look_word("สีไม่ลอก ขอรีวิวบ้านๆ") == "rc-9"
     assert orderread.look_word("เปลี่ยนสูตรเป็นวล็อก", "rc-9") == "rc-9" and orderread.look_word("ไม่เอารีวิวบ้านๆ แล้ว", "rc-9") is None
+
+
+def test_no_text_of_the_look_says_the_cast_word():
+    """The card IU reads said «รีวิวบ้านๆ» and 2 of 5 orders got the บ้านๆ presenter (12-30)."""
+    assert recipe.card("rc-9")["board_line"] == "🎨 สูตร: รีวิวถ่ายเอง (rc-9)" and "บ้านๆ" not in str(recipe.card("rc-9"))
+    assert "บ้านๆ" not in shotbuild.build(_spec(look="ugc"), 1, 1, "presenter")
+    assert recipe.light_post(HEAD.replace("รีวิวถ่ายเอง", "รีวิวบ้านๆ แบบถ่ายเอง"))         # a board of this morning still reads
 
 
 def test_iu_never_rolls_it_and_it_never_counts_as_recent():

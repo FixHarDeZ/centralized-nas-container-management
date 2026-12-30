@@ -62,7 +62,7 @@ an ad. Positive wording only: naming the ad / the studio draws it, and the word 
 the product stands in the actions only, where the gates read it.
 
 ```
-การ์ดสไตล์รีวิวบ้านๆ (ใช้คงที่ทุกคลิปแบบนี้ ห้ามเปลี่ยน):
+การ์ดสไตล์รีวิวถ่ายเอง (ใช้คงที่ทุกคลิปแบบนี้ ห้ามเปลี่ยน):
 - โทนภาพแบบวิดีโอที่ถ่ายเองในชีวิตประจำวัน แสงธรรมชาติของที่นั้น สีตามจริง — ฉาก พื้นหลัง และแสง เหมือนกันทุกช็อตของคลิปเดียวกัน
 - Camera feel: light, natural hand-held sway through the whole clip, also while the camera moves closer; the product stays sharp and fully in frame.
 - จังหวะคลิป: สินค้าอยู่ในภาพตั้งแต่เฟรมแรก → โชว์จุดเด่น 1-2 ข้อในชีวิตประจำวัน → จบด้วยถือสินค้าโชว์เข้ากล้อง + ยิ้ม

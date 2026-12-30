@@ -81,7 +81,7 @@ RECIPES = {
              "cut": "ตัดฉับเข้าช็อต 2 · ข้อความไทยตัวใหญ่ · pill จุดขายทีละอัน"},
     # Fix 2026-12-30, on another maker's UGC prompt: «เราปรับเอาแบบเขามาใช้กับของเราได้ไหม เน้นว่าปรับให้เข้ากับระบบเรานะ». Only on his
     # word (orderread.LOOK_RE) until he has passed one clip in it; then `auto` can go True. `look` = its own style card (shotbuild)
-    "rc-9": {"th": "รีวิวบ้านๆ แบบถ่ายเอง", "modes": ("presenter",), "auto": False, "look": "ugc",
+    "rc-9": {"th": "รีวิวถ่ายเอง", "modes": ("presenter",), "auto": False, "look": "ugc",
              "beats": "เปิดมาสินค้าอยู่ในมือและกำลังใช้อยู่แล้ว พูดประโยคแรกเลย (ช่วงแรก ~1/5) → ใช้จริงให้เห็นผลทีละอย่าง (~1/3) → "
                       "ขยับเข้าใกล้ให้เห็นรายละเอียดกับจุดขาย (~1/3) → ชวนแบบเพื่อนบอกเพื่อน ถือโชว์เข้ากล้อง ยิ้ม (ช่วงท้าย ~1/5)",
              "camera": "มือถือ → ดันเข้า", "cut": "โพสต์เบาๆ: ซับ + headline 1 อัน + pill จุดขาย 1-2 อัน"},

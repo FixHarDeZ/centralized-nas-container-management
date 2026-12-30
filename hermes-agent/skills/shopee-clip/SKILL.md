@@ -80,14 +80,13 @@ on a face.
    🧑/✋: `clipjob.py pick-recipe <job>` (camera, cut: `templates/storyboard.md` → Recipe).
    Shots after the first chain from the previous shot's last frame, with the continuity block repeated.
    Wait for approval (standing; "don't ask me" never waives it): `clipjob.py board <job> --check` (fix what it
-   refuses/warns, paste `photo_line`, `shape_line`, `credits_line`) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone
-   (`S/send_status.py`) → `--check` again with the same `--recipe` → ONE `clarify` = `approval_question` verbatim
-   (`command-gotchas.md` → Board order).
+   refuses/warns, paste `photo_line`, `shape_line`, `credits_line` verbatim) → `board <job> --hook-id <id>`, same flags, BEFORE the send → send it alone
+   (`S/send_status.py "$(cat board.txt)"`) → `--check` again with the same `--recipe` → ONE `clarify` = `approval_question` dumped from
+   the JSON, never retyped (`command-gotchas.md` → Board order).
    Stamp the opener ACTUALLY on the board (one-way; `templates/storyboard.md`).
-   - 🧑: `clipjob.py pick-character` (female pool, not by hand). **`new` fixes the character for good:** name it
-     BEFORE the board; a swap = a new job (`<job>-2`) + board; Flow refused the face: `face-refused`. `new` refuses others without
-     `CLIPJOB_CHAR_OK=1`. Gender-only order (ตัวละครผู้ชาย, never a clarify) + look line: `templates/storyboard.md` →
-     Character pick. She speaks the Thai VO inside Flow.
+   - 🧑: `clipjob.py pick-character <job>` (cast from his words; name + `look` = ONE run). **`new` fixes it for good:** name it, and see it in
+     Flow's list, BEFORE the board; a swap = a new job (`<job>-2`) + board; Flow refused the face: `face-refused`. `new` refuses others without
+     `CLIPJOB_CHAR_OK=1`. `templates/storyboard.md` → Character pick. She speaks the Thai VO inside Flow.
    - 🧑 + child: cast + category in `references/kids-mode.md`.
    - 📦: no person, no hands: hero shots, macro, texture, lifestyle set. The prompt says **no speech** (VO is
      added in post); write the VO script into the storyboard.

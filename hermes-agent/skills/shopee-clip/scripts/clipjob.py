@@ -907,7 +907,7 @@ def cast_board_check(j, character=None):
         return
     for name in names:
         if name != j.get("character"):
-            character_check(name)
+            character_check(name, j=j)
 
 
 def vo_rate_check(j, k):
@@ -2390,16 +2390,50 @@ def jobs_with_character(name, day):
     return [n for _, n in sorted(out)]
 
 
-def character_check(name, t=None):
-    """`new --mode presenter --character`: a male name or a face the pool excludes is refused unless
-    CLIPJOB_CHAR_OK=1 (Fix named this person). A name outside the roster (created for this job) passes."""
+def cast_said(j):
+    """The cast Fix's own words ask for on this job: {"folk": male / female / any / None, "man": bool, "named": the บ้านๆ face he named or None}.
+    His order first, then what he wrote or tapped, from the first job of this link on: `<job>-2` starts after the words that made it."""
+    import orderread
+    order, faces = (j or {}).get("order") or {}, folk_lines()
+    said = {"folk": order.get("folk"), "man": bool(order.get("man")), "named": None}
+    if not j or not j.get("created"):
+        return said
+    since, key = _epoch(j["created"]), link_key(j.get("link"))
+    for f in glob.glob(os.path.join(DIR, "*.json")) if key else []:
+        o = read_dict(f)
+        if o.get("created") and link_key(o.get("link")) == key and 0 < _epoch(j["created"]) - _epoch(o["created"]) < 86400:
+            since = min(since, _epoch(o["created"]))
+    for _, txt in job_words(j, since):
+        said["folk"], said["man"] = orderread.folk_word(txt, said["folk"]), orderread.man_word(txt, said["man"])
+        for m in re.finditer("|".join(map(re.escape, faces)), txt) if faces else []:
+            said["named"] = None if NOT_THIS_FACE_RE.search(txt[:m.start()]) else m.group(0)
+    return said
+
+
+NOT_THIS_FACE_RE = re.compile(r"(?:ไม่|อย่า|เลิก|แทน|จาก|เปลี่ยน)(?:(?!เป็น|ด้วย)[^\n]){0,12}$")     # «เปลี่ยนเป็นน้องศรี» names her
+
+
+def folk_gate(j):
+    """A บ้านๆ face needs Fix's word for the cast on THIS job. toybox-kids + apron-webb-01 2026-12-30: «รีวิวบ้านๆ», the look of the clip,
+    was run as `pick-character --folk`, and he changed the face by hand both times. -> cast_said(j)."""
+    said = cast_said(j)
+    if not said["folk"] and not said["named"]:
+        raise Refused("Fix did not ask for the บ้านๆ cast on " + (j["job"] if j else "a named job") + ": only «ตัวละครบ้านๆ» or the face's name in his "
+                      "words opens characters/folk.txt. «รีวิวถ่ายเอง» / «รีวิวบ้านๆ» / UGC is the look of the clip (recipe rc-9), its presenter "
+                      f"comes from the normal roll: `clipjob.py pick-character {j['job'] if j else '<job>'}`")
+    return said
+
+
+def character_check(name, t=None, j=None):
+    """`board` and `new --mode presenter --character`: a male name or a face the pool excludes is refused unless
+    CLIPJOB_CHAR_OK=1 (Fix named this person). A name outside the roster (created for this job) passes. A บ้านๆ face
+    is judged on the words of job `j` alone (folk_gate): the last pick may be another job's."""
+    if name in folk_lines():
+        if folk_gate(j)["named"] == name or name == male_pick(t):
+            return
+        raise Refused(f"{name} is not the บ้านๆ face picked for this job: `clipjob.py pick-character {j['job']}` and use the one it prints")
     if os.environ.get("CLIPJOB_CHAR_OK"):
         return
-    if name in folk_lines():
-        if name == male_pick(t):
-            return
-        raise Refused(f"{name} is in characters/folk.txt, only for an order that says บ้านๆ: `clipjob.py pick-character --folk "
-                      "[--male|--female]` and use the face it picks; otherwise `clipjob.py pick-character`")
     if name in male_names():
         pick = male_pick(t)
         if name == pick:
@@ -2445,12 +2479,12 @@ def pick_character(male=False, seed=None, folk=False):
                 "`look` word-for-word (pack/reserve refuse a prompt without it)" if look else
                 f"; no recorded look: describe characters/{pick}.jpg face + hair in one line and append "
                 f"`{pick} | <look>` to characters/female.txt")
-    if male or folk:  # the order said "a man" / บ้านๆ: `new` takes this face only (no clarify, no CHAR_OK)
+    if male or folk:  # the order said "a man" / «ตัวละครบ้านๆ»: `new` takes this face only (no clarify, no CHAR_OK)
         os.makedirs(os.path.dirname(MALE_PICK) or ".", exist_ok=True)
         with open(MALE_PICK, "w", encoding="utf-8") as f:
             json.dump({"at": iso(), "pool": info["pool"], "pick": pick}, f, ensure_ascii=False)
     if folk:
-        nxt += "; บ้านๆ: plain everyday clothes and a lived-in home / shop / yard set, no studio, no glamour words"
+        nxt += "; บ้านๆ cast: plain everyday clothes and a lived-in home / shop / yard set, no studio, no glamour words"
     if male:
         look = character_look(pick) if folk else male_lines().get(pick) or ""
         extra["look"] = look or None
@@ -2993,9 +3027,9 @@ def read_order(j, text=None):
     say = MODE_TH[got["mode"]] + (" แม่+ลูก (--cast family, references/kids-mode.md)" if got.get("cast") else "")
     length = "" if got["mode"] == "gameplay" else f", {got['seconds']} s" if got.get("seconds") else ", 8 s (his default)"
     return (f"his order settles the mode{' and length' if length else ''}: {say}{length} — do NOT ask mode or length"
-            + (f"; บ้านๆ cast: `clipjob.py pick-character --folk{' --' + got['folk'] if got['folk'] != 'any' else ''}`, never the "
-               "normal roll" if got.get("folk") else "")
+            + (f"; he asked for the บ้านๆ cast: `clipjob.py pick-character {j['job']}` gives that face, never the normal roll" if got.get("folk") else "")
             + (f"; he asked for the home-review look: `clipjob.py pick-recipe {j['job']}` gives {got['recipe']}, never another recipe"
+               + ("" if got.get("folk") else f". That is the look of the clip, not its cast: the presenter is the normal `clipjob.py pick-character {j['job']}`")
                if got.get("recipe") else ""))
 
 
@@ -5077,7 +5111,7 @@ def recipe_board_check(j, rid):
         probs.append(cp)
     if recipe.UGC in (rid, said := recipe_said(j)) and rid != said and not os.environ.get(recipe.OVERRIDE):
         probs.append(f"Fix asked for the home-review look: `clipjob.py pick-recipe {j['job']}` gives {said}" if said else
-                     f"{rid} ({recipe.RECIPES[rid]['th']}) runs only when Fix asks for it (รีวิวบ้านๆ / UGC): take the one `pick-recipe` prints")
+                     f"{rid} ({recipe.RECIPES[rid]['th']}) runs only when Fix asks for it («รีวิวถ่ายเอง» / UGC): take the one `pick-recipe` prints")
         if said:
             probs[-1] += f" (he picked {rid} himself after that: {recipe.OVERRIDE}=1)"
     if rid == "rc-8" and not os.environ.get(recipe.OVERRIDE):
@@ -8228,9 +8262,10 @@ def main(argv=None):
     s.add_argument("account", choices=sorted(ACCOUNT_BTN))
     s = sub.add_parser("face-refused"); s.add_argument("job"); s.add_argument("--why", required=True)
     s = sub.add_parser("pick-character"); s.add_argument("--seed", type=int)
+    s.add_argument("job", nargs="?", help="always give it: Fix's words on this job name the cast (a man, the บ้านๆ faces), else the normal female roll")
     s.add_argument("--male", action="store_true", help="the order asks for a man (characters/male.txt)")
-    s.add_argument("--female", action="store_true", help="with --folk: the woman")
-    s.add_argument("--folk", action="store_true", help="the order says บ้านๆ (characters/folk.txt); alone = the one unused longest")
+    s.add_argument("--female", action="store_true", help="a woman (the normal roll)")
+    s.add_argument("--folk", action="store_true", help="only for an order that says «ตัวละครบ้านๆ», with its job; «รีวิวถ่ายเอง» / «รีวิวบ้านๆ» is the look of the clip, not the cast")
     s = sub.add_parser("wait"); s.add_argument("job"); s.add_argument("text")
     s = sub.add_parser("stage"); s.add_argument("job"); s.add_argument("text", metavar="name")
     s = sub.add_parser("plate"); s.add_argument("job"); s.add_argument("state", choices=PLATE_STATES)
@@ -8492,6 +8527,7 @@ def main(argv=None):
                 raise Refused(f"ref not found: {missing}" + (f" — intake wrote {', '.join(imgs)}; a photo that passed AS "
                                                             f"IS is that file (--ref {os.path.join(d, imgs[0])})"
                                                             if imgs else ""))
+            old = load(a.job) if os.path.exists(path_of(a.job)) else None
             if (a.mode == "presenter" and a.character and not character_image(a.character)
                     and not os.environ.get("CLIPJOB_NO_PORTRAIT_OK")):
                 raise Refused(f"no portrait {CHAR_DIR}/{a.character}.jpg — without it the identity check cannot compare "
@@ -8501,8 +8537,7 @@ def main(argv=None):
                               "and save its image there (flow-driver templates/character-prompt.md) "
                               "or pick a roster name that has one")
             if a.mode == "presenter" and a.character:
-                character_check(a.character)
-            old = load(a.job) if os.path.exists(path_of(a.job)) else None
+                character_check(a.character, j=old)
             board = board_gate(old, a.mode)
             sq = squat_hold({**(old or {}), "mode": a.mode, "product": a.product or (old or {}).get("product")})
             if sq:
@@ -8581,7 +8616,14 @@ def main(argv=None):
         if a.cmd == "pick-character":
             if a.male and a.female:
                 raise Refused("--male or --female, not both")
-            return out(pick_character((True if a.male else False if a.female else None) if a.folk else a.male, a.seed, a.folk))
+            j = load(a.job) if a.job else None
+            said = folk_gate(j) if a.folk else cast_said(j)
+            if a.folk or said["folk"] or said["named"]:
+                want = said["named"] in folk_men() if said["named"] else {"male": True, "female": False}.get(said["folk"])
+                res = pick_character(True if a.male else False if a.female else want, a.seed, True)
+            else:
+                res = pick_character(a.male or (said["man"] and not a.female), a.seed)
+            return out(res)
         if a.cmd == "face-refused":
             j = load(a.job); need_open(j)
             name = face_refused(j, a.why); save(j)
@@ -9013,7 +9055,7 @@ def main(argv=None):
         if a.cmd == "remode":
             j = remode(j, a.mode, a.fix); save(j)
             pic = "" if j.get("photo") else f"`clipjob.py photo {a.job} --use <the picture that shows it best>`, "
-            who = "`clipjob.py pick-character`, " if a.mode == "presenter" else ""
+            who = f"`clipjob.py pick-character {a.job}`, " if a.mode == "presenter" else ""
             rec = "" if a.mode == "product" else f"`clipjob.py pick-recipe {a.job}`, "
             return out({**summary(j), "switched": j["switched"],
                         "next": f"no question to Fix, go on in this turn: {pic}{who}{rec}board.txt anew for {MODE_TH[a.mode]} (templates/storyboard.md; the old board "
@@ -9023,7 +9065,7 @@ def main(argv=None):
             sw = to_presenter(j, a.why, a.unique, a.fix); save(j)
             pic = "" if j.get("photo") else f"`clipjob.py photo {a.job} --use <the picture that shows it best>`, "
             return out({**summary(j), "switched": sw,
-                        "next": f"no question to Fix, go on in this turn: {pic}`clipjob.py pick-character`, `clipjob.py pick-recipe {a.job}`, "
+                        "next": f"no question to Fix, go on in this turn: {pic}`clipjob.py pick-character {a.job}`, `clipjob.py pick-recipe {a.job}`, "
                                 f"board.txt (templates/storyboard.md, 🧑), `clipjob.py board {a.job} --check --recipe <rc-N>`, send it, stamp it, then the ONE "
                                 "clarify = `approval_question` (it says why the footage fell through)"})
         if a.cmd == "cancel":
