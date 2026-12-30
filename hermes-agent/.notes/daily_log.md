@@ -6205,3 +6205,10 @@ One question only, not the daily review: no `--pull`, no `mark.py`, clips not lo
   6. ✋ / cover: «ไม่ต้องถือ…» refused when the hand row holds that thing; «แบบสุ่ม» on the picture = no pattern promised.
   7. 🎬: a colour named in the order is checked against every window.
 - **LIVE at `09473f5c`** (sync with 0 open jobs, 2543 tests in the container): the resolve rule is out of the live router. Mark set, scratch of this review deleted.
+
+## 2026-12-30 (11) session closed (จบงาน)
+- (10) done: review logged, live edits ported with the link rule reversed, LIVE at `09473f5c`, mark 2026-12-30T14:28. Nothing half-built.
+- **Not fixed in code:** nothing refuses a wrong basket link yet, only the text says so. Fix got the two right links in the reply; the copy messages were NOT sent again and the two job files still hold the long link.
+- **Waiting for Fix (he closed without picking):** proposals 1-7 of (10), first 1 (link gate) + 2 (resend, repair job files); hchana free fix or new take (10 credits); any other clip whose link failed.
+  Still open from (6): cuktech `-rev` or reshoot, A/B clip, start+end still take, proposals 6-8.
+- **Next session:** `/hermes-clip-review` from the mark, `--pull` first; check `job.link` of every new job against his messages.
