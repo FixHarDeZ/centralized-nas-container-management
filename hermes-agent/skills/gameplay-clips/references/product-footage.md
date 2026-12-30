@@ -80,6 +80,11 @@ and `hook_id: "pft-N"`.
   of build_v5.
 - **Check titles and supers for prices.** One VITURE short is titled "…now available for $…". A price in the
   title often means a price card in the film.
+- **`source_check.py` lives in `gameplay-clips/scripts/`, not `shopee-clip/scripts/`** — `cd` there first (`cd /opt/data/skills/gameplay-clips/scripts`) or the call fails with `No such file`.
+- **Brand films with a subtitled band leave few clean seconds.** A film whose lower band (≈79–90 % of the frame) carries subtitles counts every box there as text, so its clean run shrinks to a few seconds. Check the lower band on the first `windows.py` run; when the sum of unique clean seconds across all official films is still ≤ 8 s, decide the route at once instead of running more sources.
+- **Gate-count rule:** `clipjob.py to-presenter` is refused whenever the counted unique clean seconds exceed 5 — over 5 s means build the short clip, not `to-presenter`. Count the uniques first, then choose the route the number allows.
+- **`to-presenter --unique 0` is refused until a real source attempt exists** (a `windows.py` table in the workdir, or a `ytget.py` give-up on a candidate). Run `source_check.py --search` first; zero official hits alone is not enough for the gate.
+- **An unbranded listing (brand absent, search returns only OEM clones and third-party reviews) has no official film of this model.** Ask Fix for the brand name or an official link in one line (`clipjob.py wait`) before switching route; a brand read off a packaging photo (power-adapter print) is a search term, not proof of an official film.
 - **Gate every candidate before downloading:**
   ```
   python3 <skill_dir>/scripts/source_check.py --search "ytsearch8:VITURE Pro 2 XR official" --model "Pro 2 XR" --brand VITURE

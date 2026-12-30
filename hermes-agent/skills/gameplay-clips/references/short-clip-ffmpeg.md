@@ -25,7 +25,13 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
    (mean > -40 dB), and frames at each phrase start and at the last second, read by vision for stray
    text, price, watermark, or subtitle clipping.
 
+## Verified 9:16 multi-window command (720x1280, window 720x405 at y 190)
+Each window: cut with `-an` (audio is rebuilt from VO), then one `filter_complex` branch per input:
+`[i:v]split[a][b];[a]scale=720:405,setsar=1[f];[b]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=24:2,eq=brightness=-0.12[g];[g][f]overlay=0:190,setsar=1,fps=30,format=yuv420p[vN]`
+then `[v0][v1]…concat=n=N:v=1:a=0[out]`, encoded with `-profile:v high -level 4.0 -pix_fmt yuv420p -r 30`. Check `ffprobe` duration after: a 3-window clip of 4.62+1.75+1.37 s came out at 7.77 s.
+
 ## Pitfalls (each one cost a run)
+- **`edge-tts` from this host can fail with close 1006 on turn.start; use `gen_vo_natural.py` with `engine: "gemini"` (key in /opt/data/.env) instead.**
 - **An ffmpeg filter label can be consumed only once.** Using `[vo]` both as the sidechain key and
   as the amix input produced a silent output with no error at `-v error`. Split first:
   `asplit=2[vo][vok]`, then key with `[vok]` and mix `[vo]`.
@@ -56,10 +62,16 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
 - **Window order for a short hook clip:** put the highest-motion window first (cold open), the still/logo-like window last, and keep the total equal to the sum of the window durations (no padding).
 - **Sticker + cover on a footage-only short clip:** a product photo on white cut by corner flood fill (`ImageDraw.floodfill`, thresh 32, MinFilter(3) on the mask) worked in one pass; `graphics_layer --check` then the real run; the output re-encodes audio, so re-check volumedetect afterwards.
 - **`cover_check.py` needs OCR deps**: run it as `uv run --with rapidocr-onnxruntime --with pillow --with numpy python cover_check.py cover_spec.json`; bare `python3` exits with `No module named rapidocr_onnxruntime`.
-- **Fonts for `ass=`**: copy only Itim-Regular.ttf and FredokaSB-Static.ttf into `fonts_only/` and pass `ass=subs.ass:fontsdir=fonts_only:shaping=complex`.
+- **Fonts for `ass=`**: the clip fonts live in `/opt/data/skills/gameplay-clips/fonts/` (Itim-Regular.ttf, FredokaSB-Static.ttf). Copy those two into `fonts_only/` and pass `ass=subs.ass:fontsdir=fonts_only:shaping=complex`. An empty `fonts_only/` renders silently in a fallback font, so `ls fonts_only` first.
+- **Short-clip VO recipe (verified):** `gen_vo_natural.py plan.json` with `engine: "gemini"`, `voice: "Leda"`, 2 phrases of 1–2 s each with `gap_after` 0.6 / 0.3 gives ~4.6 s of VO and ≥1 gap. Run it with `uv run --with numpy --with faster-whisper python …`. Subtitle style patch: rewrite the `Style:` line to the MarginV 465 / Bold 0 line above, then grep to confirm.
+- **`to-presenter` is refused once the counted clean footage is over 5 s.** The gate says "over 5 s = build", so a 7–8 s sum goes through this short-clip path (not 🧑). Fallback to 🧑 only at 5 s or less, or when the footage is gone (no windows table): then `to-presenter --unique N --why …`.
+- **A subtitled official source (burned lines in a band of the frame) counts as text for the whole band.** `windows.py` prints `SUBTITLED source`; the clean seconds left are only what sits outside that band, so a 50 s film can yield ~1–2 s.
+- **Thai subtitle check by vision is unreliable.** A vision read of a frame misreported the Thai subtitle words, so judge subtitle presence and placement by vision, but verify the words with `asr_th.py` on the VO, not by reading the burned text.
 - **Duck-only gate graph exits 234 unless `[vo]` is consumed**: end the branch with `[vo]anullsink`. Measure: RMS(mix) − RMS(duck-only) over each VO window ≥ 6 dB (P4R: 12.1 dB min).
-- **Cover sticker in graphics_layer: `x` is the LEFT edge** (`x + w_est ≤ 640`). A 490×544 crop at h=220 is w≈198, so x=410 keeps it clear of the right rail.
+- **Cover sticker in graphics_layer: `x`,`y` are the CENTRE of the sticker** (`x + (w_est+42)/2 ≤ 640`, same as cover-sticker.md). A landscape product sticker at h=240 has w_est≈518, so it needs x≈300 to clear the right rail; a crop at x=410 for w≈198 only works because its half-width is small. Run `graphics_layer --check` before the real run: it prints `layout OK` only when the rect fits.
+- **Sticker from a white-background listing photo (no ad salvage needed):** distance from white `|r−255|+|g−255|+|b−255| > 70` gives the mask; `MinFilter(3)` then `MaxFilter(3)`; `getbbox()` + 12 px pad; crop, `putalpha(mask)`, 2× LANCZOS. Check it by compositing on white and vision-reading the composite once (the device must be whole, no clipped edge, no halo).
 - **Cover = the poster** (`/opt/data/skills/shopee-clip/references/poster-cover.md`), hero from a footage-only render (no pills, no subs).
+- **Poster detail circle needs a square box:** `make_poster_cover.py` refuses a circle over a non-square picture (exit 2). Give the slot a square `box`, or set `"shape": "card"` to show the whole picture.
 
 ## Voice, subs and the box are not optional on a short clip
 - hyrule-aoc-dx (12-26, 7.4 s) went out as trailer music under one plain text box, with the box of the previous clip's game. `clipjob.py todo <job>` names what is missing;

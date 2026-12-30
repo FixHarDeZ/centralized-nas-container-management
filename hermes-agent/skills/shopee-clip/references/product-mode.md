@@ -116,6 +116,7 @@ uv run --with edge-tts --with faster-whisper --with numpy --with pillow \
   python /opt/data/skills/shopee-clip/scripts/product_build.py plan.json --workdir <workdir>
 ```
 `plan.json`: `{"shots": [<assemble-check files>], "vo": "vo_plan.json", "pills": [...], "xfade": 0.25}`. rc-8 (hard cut): `"xfade": 0.04` or leave the key out, 0.25 is refused.
+- **Worked plan for a 10 s ✋ clip (6+4 s shots, one take reused):** `{"shots": ["shot1_raw_720.mp4", "shot2_raw_720.mp4"], "vo": "vo_plan.json", "from_take": "take.wav", "tail": 2.1, "pills": [], "xfade": 0.04}` with `tail` = 10 − vo_end (vo_end 7.9 → tail 2.1). The default tail (1.6) ships 9.5 s for a 10 s order. Use the shot files from `assemble-check` (the `_720` versions), and rebuild if `v_dur` is short.
 - **Never for a 🧑 clip.** She speaks inside Flow, a voice laid over it no longer fits her lips (adda-butterbear 12-28, Fix: «เสียงกับปากเลยไม่ตรง»). 🧑 = `post_presenter.py`
   (`presenter-single-scene-post.md`): it keeps her voice and times subs and pills on it. `bed_speech_ok: true` with a voice cut out of the Flow file is no way round:
   that revision lost «ไซส์ 4-7» from the subs and the third pill. `product_build.py` refuses a 🧑 job itself, `deliver` a 🧑 report without `scenes` (`VOICE_OVER_OK=1` only when Fix asked for a voice over her).

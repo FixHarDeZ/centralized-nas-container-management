@@ -100,6 +100,9 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - Cover words are the last thing written and no gate reads them against the listing: tile all covers on one sheet and check every chip and sub line with the title (12-29: magnetic clamp, non-slip wheels).
 - Look for the order's own words («ตัวละครผู้หญิง», «คลิปมือ») inside the voice line: an instruction can turn into a claim (12-29 rs3).
 - The `look` verdict is stored only when it is not clean: counts of wrong / minor are no rate.
+- Compare each `job.link` with the links in Fix's messages: anything but his `s.shopee.co.th/…` is a broken 🛒 button (12-30: `shopee.co.th/opaanlp/…`, 2 clips), and `order_text` / `link_key` read nothing from it.
+- A live edit can be a mistake written down as a rule: before you port it, date IU's first use against the edit and run the claim against the code (12-30: "jobs store the resolved URL").
+- Read the board's product noun letter by letter against the listing picture: «แตงกว่า» went through cover, subs and voice (12-30).
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

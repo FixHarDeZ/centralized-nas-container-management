@@ -6167,3 +6167,41 @@ One question only, not the daily review: no `--pull`, no `mark.py`, clips not lo
 - **Not done:** the daily clip review. The mark is still 2026-12-30T00:19, so the next one covers all clips of 12-30 (spicebox, ivorybaby-bottle-1, toybox-kids-2, hchana-mask, apron-webb-01-2), the first five in rc-9.
 - **Still waiting for Fix (from (6)):** cuktech `-rev` or reshoot, A/B clip, start+end still take, proposals 6-8.
 - **Router is at its cap (15,360 B):** the next line into `shopee-clip/SKILL.md` needs one out.
+
+## 2026-12-30 (10) 🔎 review 12-30 00:19 → 14:16 (Fix: «หลังส่งคลิป link copy ที่ใช้ปักตะกร้าเสียมาหลายคลิปแล้ว»)
+8 delivered, 3 cancelled before any gen, 0 open. Omni 360p, 9 gens for 8 shots. **Built: nothing in code.** Docs ported with one rule reversed (below).
+- **The basket link, cause found.** `msi-claw-8-a2vm-g2` and `ai-motion-hands-1` hold and sent `https://shopee.co.th/opaanlp/<shop>/<item>` (the redirect target, query cut off) on the 🛒 button, IU chat and Secretary copy
+  (`deliver` and `mirror` both read `job.link`). Right links: `https://s.shopee.co.th/5AvDw4FWlE` and `https://s.shopee.co.th/3g6QD6fOFI`.
+  12:19 IU ran `curl -sIL` on the short link for a duplicate check and passed the result to `intake --link`; `skill_manage` then wrote it into the router as a rule ("the resolved long URL is what jobs store",
+  after 12:24, SKILL.md last written 13:20), so every later order would have had it. The mistake came first, the rule second: text alone does not stop it.
+  No gate: `deliver_problems` only asks for `https://`; `send_copy_buttons.build` the same; `new_job` / `intake_job` take any string.
+- **Side effects of the same link** (functions run on the live scripts): `order_text(long)` = "" and `link_key(long)` = None, so `intake` read no mode and no length (ai-motion: `mode: null`, 13:15 order «10 วิ» lost, clip 9.5 s),
+  `order_title` fell back to IU's wording, and at 13:05 `deliver` told IU that Fix's link belongs to no job, answered with `--not-mine`.
+- **How many:** all 472 job files checked: every other one holds the short link Fix sent. 19 short links of 12-28 → 12-30 all still redirect to a product. So the data shows 2 delivered clips, not more; asked Fix to name any other.
+  Not tested: how the pin screen in the Shopee app answers the long address.
+
+| job | mode | min | result |
+|---|---|---|---|
+| dewalit-impact-wrench | 🧑 20 s | 116 | ⚠ last sub reads «8 / 22 มม.»: whisper wrote `8-22`, «ถึง» = "not heard: no sub", `glue_ranges` skips a SKIPPED word. 3D left out on his «ก» (old board without the two phrases) |
+| spicebox | 🧑 rc-9 | 53 | ✅ one 🔁; `HEADLINE_OK=1` for a shorter headline, he was told after |
+| ivorybaby-bottle-1 | 🧑 rc-9 | 22 | ⚠ cover «Elephant Print» and voice «ลายช้างน่ารัก», the listing picture says «ลวดลายของขวดเป็นแบบสุ่ม»; the teat jumps on at 3.8 s (he approved the drift) |
+| toybox-kids-2 | 🧑 rc-9 | 49 (21 as `-2`) | ⚠ headline + pill dropped (no free place), subs 7-10 s lie on the print of the box; product same |
+| hchana-mask | 🧑 rc-9 | 25 | ❌ «แตงกว่า» for «แตงกวา» on cover, headline, sub, comment and in her voice; the listing picture has it right, IU's own 🔎 line too |
+| apron-webb-01-2 | 🧑 rc-9 | 69 (44 as `-2`) | ⚠ «ไม่กดบ่า» is headline and cover, the title only says «สายสะพายไหล่กว้าง»; chest logo gone |
+| msi-claw-8-a2vm-g2 | 🎬 | 48 | ❌ link · ⚠ 7.8 s, last window (6 s on) is a grey Claw, he ordered Glacier Blue; no words in the last 3 s |
+| ai-motion-hands-1 | ✋ | 54 | ❌ link · ⚠ «ไม่ต้องถือจอย» over a hand that holds the remote in the first and last beat, box = 2 remotes, clip = 3; speaker grille invented |
+
+- **Watch items:** rc-9 = five delivered, all approved, looks right (proven as a look). `pick-character <job>` / `folk_gate`, first «รีวิวถ่ายเอง» order, first 🧑 board with a 🧊 line (`insertvoice`): no such order after the sync, unproven.
+- **Needless questions, ai-motion:** 13:31 and 13:42 IU asked «ให้ไอยูรัน Flow เองเลย» after the board tap had already said 🤖 (he answered 1 twice, 13:39 and 13:43).
+- **3D survey:** next kinds `pump` (3 products), `phone` (3). Unknown: hchana-mask, apron-webb-01-2 (no inside; rows not added yet).
+- **Pull:** 6 live docs ported. Reversed: the resolve rule and "jobs store the RESOLVED URL" (now: his short link, letter for letter, `command-gotchas.md`). Dropped: "a paraphrase prints `mode: null`" (the long link did).
+  Three router lines moved to `command-gotchas.md`; router 15,360 B cap.
+- **Proposals (not built, waiting for Fix):**
+  1. Link gate, `clipjob.py`: `intake` / `new` / `deliver` / `mirror` refuse a link that is not in Fix's own messages and print the one that is; `send_copy_buttons` refuses `opaanlp`. Replay on all job files: only the 3 of today may fail.
+  2. Send the copy message of the two clips again with the right link (both chats) and repair the link in the job files.
+  3. Range word: `glue_ranges` takes a «ถึง» whisper wrote as `-` (dewalit; the 12-29 fix covers only a heard one).
+  4. Spelling gate on board, cover and caption for words that clash with the listing text / its picture (แตงกว่า / แตงกวา).
+  5. hchana `-rev`: subs, headline, cover and comment can be fixed for 0 credits; her voice keeps the wrong word unless shot again (10).
+  6. ✋ / cover: «ไม่ต้องถือ…» refused when the hand row holds that thing; «แบบสุ่ม» on the picture = no pattern promised.
+  7. 🎬: a colour named in the order is checked against every window.
+- Scratch of this review deleted.

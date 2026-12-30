@@ -218,6 +218,11 @@
   rope in metres) is skipped since 12-19; only a length = refused: give the BODY, or `--unknown`. Blade length: leave it out.
 - **`size --unknown` answers with `typical` when the kind has a standard size (12-28, `typicalsize.py`: game case, M.2 2280, mATX board, ATX PSU, DIMM,
   coin cell, sunglasses, gamepad, shoes).** Use it for the `size` words; a figure on the listing or the box wins. A shot off it is ⚠️, never a fail.
+- **The basket link is Fix's own short link, letter for letter** (`https://s.shopee.co.th/…` from his message) in `intake`, `new`, `link` and every message to him: it carries his affiliate
+  tracking and it is what the 🛒 button copies. Never store or send what it redirects to (`shopee.co.th/opaanlp/<shop>/<item>`): msi-claw-8-a2vm-g2 and ai-motion-hands-1 (12-30) went out with
+  that address and Fix could not pin the basket. With it `intake` cannot find his order either: `mode: null`, no length, no title check, a needless Q1.
+  Two short links, same product? `curl -sIL <short> | grep -i ^location` and compare the two `/<shop>/<item>`, for reading only; the job keeps the short one.
+  `deliver` says "Fix sent <link> … and no job holds it": look at the link of the job that link belongs to first. A long address there = that job's link is wrong, not a duplicate order.
 - **A `s.shopee.co.th` short link is walled** (verify page, no listing text): one `web_extract` try, then `size --unknown` and
   say so on the board; no retry loop.
 - **Model number = the listing title's, letter for letter** (comset 12-28: «MKT-02G2» on the cover, the board and the copy text, the shop prints MKT-0262). `intake --product`, `board --check` and `deliver`
@@ -390,3 +395,8 @@
 - `send_status.py` takes the message as its one positional argument; a flag such as `--help` is refused as a line for Fix.
 - **Lookalike brand after the render:** Flow may print the famous spelling. Read the printed brand on every tile at `ready`; another spelling than the reference = `--identity "drift:brand text <name>"`, Fix decides, never passed in silence.
 - **A lookalike brand on the reference (DEWALIT for DeWalt):** name both to Fix, ask whether to go on before the board goes out. Never write the imitated name in voice, pills, prompt or caption, never show its logo.
+
+## Notes from live runs (12-30 afternoon, moved out of the router)
+- A mode Fix names only later (a reply, a second order for the same product): `clipjob.py remode <job> <mode> --fix "<his exact words>"`. A paraphrase is refused as "not found in Fix's messages".
+- `deliver` refuses a comment or post-hook that repeats an earlier clip's line: write a new line from another angle and run it again.
+- `clipjob.py decide --text` wants the whole button text with the job slug (`🏁 จบงาน · <job>`); a bare `🏁 จบงาน` is refused as not a review button.
