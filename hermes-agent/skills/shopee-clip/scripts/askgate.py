@@ -61,6 +61,32 @@ def doubts_picture(text, choices):
     return bool(PICTURE_DOUBT_RE.search(both)) and len(modes) < 2 and not any(BOARD_RE.search(c) for c in choices)
 
 
+# "the picture you sent is not the product you linked". 12-29..12-31: 9 orders stopped on it, and every picture that could still be opened was the
+# listing's own: «ฟ้าหม่น» (the colour) was read as the brands «ฟาร์มชิค» and «พัคคิม», the ROG logo on its side as Z270, a clip-on fan as an oximeter
+NOT_IT = (r"ไม่ใช่(?!\s*(?:packshot|(?:รูป|ภาพ)\S{0,8}(?:เปล่า|คลีน|สะอาด)))|คนละ|ไม่ตรง(?!กัน)|ไม่มี(?:ชื่อ|โลโก้)|ไม่เห็นชื่อ|ผิด(?:ยี่ห้อ|รุ่น|สินค้า|แบรนด์|ตัว)|แต่\s*(?:แท็ก|ใน)?\s*(?:ลิงก์|ลิงค์|ลิสต์?|ออเดอร์|รายการ|ชื่อ(?!เรื่อง))")
+CLAIM_RE = re.compile(rf"{PIC}[^\n]{{0,140}}?(?:{NOT_IT})|(?:ไม่ตรง|คนละ\S{{0,10}})\s*(?:กับ)?\s*{PIC}", re.I)
+CLIP_RE = re.compile(r"(?<!ใส่)ใน(?:คลิป|วิดีโอ)|ช็อต|ชอต|เฟรม|เรนเดอร์|Flow|พรอม|prompt", re.I)       # the drawn product against the picture: another question
+WANT_RE = re.compile(rf"(?:ส่ง|ขอ|หา|เปลี่ยน)\s*{PIC}")
+AGAIN_RE = re.compile(r"ซ้ำ|เคยทำ|เพิ่งทำ")                                       # "made this one before, again?" with a remark on the picture
+SEVERAL_RE = re.compile(rf"{PIC}[^\n]{{0,40}}?(?:มี|เป็น)[^\n]{{0,20}}?(?:สอง|สาม|[2-9]\s*(?:แบบ|ใบ|กล่อง|สี|ขนาด|รุ่น|ตัว|ชิ้น))")     # which one of them: his
+
+
+def claims_other(text, choices=()):
+    """A question (or `wait` text) that tells Fix the picture he attached shows another product / brand / model than his order."""
+    both = text + " " + " ".join(choices)
+    if REGEN_RE.search(both) or RETRY_RE.search(both) or CLIP_RE.search(text) or SEVERAL_RE.search(text) or AGAIN_RE.search(text) \
+            or board_buttons(choices) or len({m for c in choices for m, rx in MODE_RE.items() if rx.search(c)}) > 1:
+        return False
+    return bool(CLAIM_RE.search(text) or any(re.search(rf"{PIC}[^\n]{{0,40}}?(?:ผิด|ไม่ใช่|ไม่ตรง)", c) for c in choices))
+
+
+def wants_another(text, choices=()):
+    """Asks for a picture although his own is there ("ขอรูปแว่น XREAL One พื้นขาว")."""
+    if CLIP_RE.search(text):                         # a screenshot of Flow's error, a frame of the clip
+        return False
+    return bool(WANT_RE.search(text + " " + " ".join(choices))) and doubts_picture(text, list(choices))
+
+
 OTHER_RE = re.compile(r"ไม่ใช่|คนละ|ไม่ตรง|แต่รูป|แต่ภาพ")
 
 
@@ -142,6 +168,12 @@ def kind(text, choices):
     return None
 
 
+# one wording for every place that hands IU his picture (intake_images.py, `photo`, this gate)
+HIS_PICTURE = ("Words on it are the colour / size of the option (ฟ้าหม่น, สีเทา, 1200ML), the maker's own brand on a shop-brand listing (eatkit, MM), "
+               "or misread lettering (ROG on its side is no Z270): never a reason to ask, and never a name for the board, voice or cover. "
+               "The product's name is the one in his order.")
+
+
 def verdict(k, ctx):
     """The refusal for one question of kind `k`, or None. ctx: {job, photo, secs, mode, flags, production, credit_line}: `mode` = named by
     his order; `flags` = the open flags of the newest report.json (None = no report)."""
@@ -153,6 +185,10 @@ def verdict(k, ctx):
         return (f"that claim rests on a guess: no outline of the picture was read. One vision_analyze on it with exactly: \"{SHAPE_Q}\" "
                 "Same form as the listing = it is the product, go on without asking. Still different = ask, and put the outline you "
                 "got into the question (form, parts, colours) instead of a tool name")
+    if k == "hispic" or k == "picture" and ctx.get("attached") and not ctx.get("picked"):
+        return (f"the picture came WITH his order: it is the product he sells, whatever you read on it. {HIS_PICTURE} Use it: "
+                f"`clipjob.py photo {job} --use <his picture>`, then the board; he sees the 🔎 line there, before any credit, and ✏️ "
+                "changes the picture")
     if k == "picture" and ctx.get("picked"):
         return (f"Fix already said «{ctx['picked']}»: that picture IS the product he sells, whatever it looks like to you (nailgun-1 "
                 "12-19: asked again after «ใช้รูปนี้แหละ», he cancelled the job). Use it: "
@@ -199,8 +235,8 @@ def verdict(k, ctx):
             return ("the picture is settled: use `ref1.jpg` and put the job's 📎 line on the board; never ask for a cleaner "
                     "one (no clean cutout for a sticker = build without the sticker)")
         return (f"a missing clean picture never stops a job: run `clipjob.py photo {job} --use <the picture that shows the "
-                "product best>` (price boxes are painted out) and go on. Only when NO picture shows the product, or it is a "
-                f"different product: `clipjob.py photo {job} --none \"<why>\"`, then ask him")
+                "product best>` (price boxes are painted out) and go on. Only an order that came with no picture at all: "
+                f"`clipjob.py photo {job} --none \"<why>\"`, then references/no-photo-sourcing.md")
     if k == "flag" and ctx.get("flags") == []:
         return ("report.json has no open flag: a note is not a question. Deliver now and put it on deliver's --notes when "
                 "he should know")
@@ -219,14 +255,16 @@ def gate(args, ctx, blocked=()):
             k = fk
         if ctx.get("outline") is False and says_other_product(text):
             k = "mismatch"
-        if ctx.get("picked") and not ctx.get("footage") and doubts_picture(text, choices):
+        if not ctx.get("footage") and (ctx.get("picked") and doubts_picture(text, choices) or ctx.get("attached") and wants_another(text, choices)):
             k = "picture"
+        if ctx.get("attached") and k != "board" and claims_other(text, choices):
+            k = "hispic"
         if ctx.get("credit_line") and board_buttons(choices) and not CREDIT_RE.search(text):
             k = "credit"
         why = verdict(k, ctx) if k else None
         if not why and k != "board" and ctx.get("size") and (why := ctx["size"](text + " " + " ".join(choices))):
             k = "size"
-        if why and list(blocked).count(k) < BLOCK_MAX:
+        if why and (k == "hispic" or list(blocked).count(k) < BLOCK_MAX):       # asked 6 times on one teether (12-30): this one never gets through
             msgs.append(f"Q{i} ({k}): {why}")
             kinds.append(k)
     if not msgs:

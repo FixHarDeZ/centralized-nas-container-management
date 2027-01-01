@@ -6212,3 +6212,22 @@ One question only, not the daily review: no `--pull`, no `mark.py`, clips not lo
 - **Waiting for Fix (he closed without picking):** proposals 1-7 of (10), first 1 (link gate) + 2 (resend, repair job files); hchana free fix or new take (10 credits); any other clip whose link failed.
   Still open from (6): cuktech `-rev` or reshoot, A/B clip, start+end still take, proposals 6-8.
 - **Next session:** `/hermes-clip-review` from the mark, `--pull` first; check `job.link` of every new job against his messages.
+
+## 2027-01-01 🔎+🛠 his product picture refused as «ไม่ตรงกับสินค้า» (Fix: «รู้สึกว่าแนบรูปสินค้าไปชอบถูกปฏิเสธว่าไม่ตรงกับสินค้าบ่อยมาก แก้ด้วย»)
+Only this complaint; not a per-clip review, **mark NOT moved** (still 12-30T14:28).
+- **He is right.** 12-29 → 12-31: 9 orders stopped on "the picture is another product". The 8 pictures that could still be opened were all the right ones; the 9th (S26 Ultra) is gone, unknown.
+  cuktech fan (gateway text "COMTECH Pulse Oximeter"), apron (logo "WG/NG" against WEBB), Fancino (maker `eatkit` printed on it), teether (colour «ฟ้าหม่น» read as «ฟาร์มชิค», then «พัคคิม»; he sent the
+  same file again), NSO (IU looked at the next order's tumbler, ~1 h), toothpicks (maker MM), Z890 HERO (turned ROG logo = "Z270"), JetKids (called YOYO).
+- **Causes.** (a) The ask-gate refused the question but its own text offered `photo --none, then ask him`: IU used that on 4 jobs; `wait` and 🎬 had no gate.
+  (b) `intake_images.py` copied every picture of ±90 s: 2 of 45 replayed jobs got a neighbour's picture (tumbler, NSO). (c) On 12-30 IU wrote its habit into the live router
+  ("a picture of another brand is never used silently … only his tap picks one").
+- **Built:** `askgate.claims_other` / `wants_another` + kind `hispic`: a question that calls his picture another product, or asks for another one while his order has one, is refused every time (no BLOCK_MAX); same for
+  `clipjob.py wait`; `photo --none` refused when his order carried a picture. `clipjob.order_pictures` / `his_pictures` read the pictures from his own message (+ bare pictures ≤ 120 s after).
+  `intake_images.py` takes the pictures of the job's own order message; the ±90 s sweep is only the fallback. Still open to him: which of several options, dup order, drawn clip against the picture.
+  A really wrong picture shows on the board's 📎 / 🔎 lines before any credit; he sends another = that one is used.
+- **Replay on 1,155 old questions:** every mismatch question of 12-29 → 12-31 is caught, dup / mode / shot questions pass. It would also have stopped 12-18 zentor and 12-19 Makita / nail gun, where the picture really was another tool:
+  those now go to the board instead of a question.
+- **Live edits ported** (13 files): (c) reversed, "drop a stale intake image" dropped (fixed in code), router text moved to `command-gotchas.md`, flow-driver's run order to `flow-browser-env.md`, 🎬 lines to `gameplay-pitfalls.md`.
+- **Side damage found:** the delivered `ivorybaby-teether-1` has «ยางกัดซิลิโคนพัคคิม» as cover title and basket search words: a brand nobody sells. Not fixed, needs his OK.
+- **Proposals, not built:** a gate for a brand on `--product` / cover that is not in the order title (WEBB, พัคคิม); link gate (12-30 (10) 1); 🎬 stickers made from the picture he sent instead of asking for a white-background one.
+- **Watch:** first order whose picture carries another name: no question, `photo --use`, board. First two orders within 90 s: the `rule` line `intake_images.py` prints says "came with THIS order" for both.

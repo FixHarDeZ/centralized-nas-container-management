@@ -34,7 +34,7 @@ and `hook_id: "pft-N"`.
   result set is not the candidate list.
 - **Confirm a PDP fetch before grepping it:** the curl can come back as a few-KB `noindex` bot shell instead of the
   page — check size/`noindex` first; a shell means fall back to the channel + search queries, no retry loop.
-- **Harvest the brand's PDP videos in the same pass as the channel search:** `curl -sL -A 'Mozilla/5.0' <product-page-url> -o page.html`, then extract every `.mp4` path AND every `videos/...` path that
+- **Harvest the brand's PDP videos in the same pass as the channel search:** `curl -sL -A 'Mozilla/5.0' <product-page-url> -o page.html`, then `grep -oE 'https?://[^"'"'"' ]+\.(mp4|webm)' page.html` (absolute CDN URLs are the usual form, often on a separate `resource.` host; a page with none may still carry `videos/...` paths below), then extract every `.mp4` path AND every `videos/...` path that
   carries no extension (poster / `section*` assets) and append `.mp4` to those, range-checking each with
   `curl -r 0-1000 -o /dev/null -w '%{http_code}'` (206 = exists, 404 = skip). One product page yielded 10
   official clips — a 4K hero film plus one short demo loop per feature — and every one went through
@@ -68,7 +68,9 @@ and `hook_id: "pft-N"`.
   For example, `@VITURE … query=pro%202` → "Introducing VITURE Pro 2 …" (50 s, 1080p) and "Sleek on Every Face"
   (32 s, 4K), both 16:9 and both passing the gate. Resolve `<Brand>` first from a video that already passed the gate —
   `uv tool run yt-dlp -j <that url>` → `channel_url` — because a guessed `@<Brand>` handle often 404s and the empty
-  result reads like "no official films exist".
+  result reads like "no official films exist". If the channel search 404s, do not stop there: `ytsearch15:<brand> <model> introducing launch film`
+  (plus the brand's name alone) returns the brand channel's own uploads among reviewer hits; read the `channel` field of each hit and
+  pass only the brand-channel ones to `source_check.py`. Plain model-name searches return reviewers only.
 - **When the brand has no official channel at all, take the brand store's own marketplace listing videos** —
   they are the brand's own asset, so they do not trip the third-party-reviewer ban. A video-detail page carries
   the file in its meta tags: `curl -sL -A 'Mozilla/5.0' '<marketplace video-detail URL>' | grep -o 'og:video:url[^,]*'`
@@ -78,6 +80,10 @@ and `hook_id: "pft-N"`.
   window, so a vertical short ends up tiny with bars. When only shorts exist, cut segments from them and build
   with `/opt/data/skills/shopee-clip/scripts/product_build.py` (full-frame 9:16 + the same VO recipe) instead
   of build_v5.
+- **Brand channel feature films are the usual source for a product with many features.** `ytsearch12:<brand> <model>
+  official film` returned the brand channel's per-feature films (15–36 s each) and `source_check.py` passed them all, while
+  the flagship film (212 s) was narrated. Each feature film gives only 1–6 s of clean footage after `windows.py`, so the
+  unique sum across 3–4 of them is the length budget; sum before deciding the route.
 - **Check titles and supers for prices.** One VITURE short is titled "…now available for $…". A price in the
   title often means a price card in the film.
 - **`source_check.py` lives in `gameplay-clips/scripts/`, not `shopee-clip/scripts/`** — `cd` there first (`cd /opt/data/skills/gameplay-clips/scripts`) or the call fails with `No such file`.
@@ -194,6 +200,12 @@ and `hook_id: "pft-N"`.
   turning, TV picture), not a lifestyle shot with no product in it.
 
 ## Step 6 — background and sticker
+- **Check a brand CMS image's pixel size and whether it shows the WHOLE device before cutting it.** Product-page assets are often
+  a 100 px thumbnail, a share card, or a partial close-up (one back-corner of the phone with the rest off-frame). Print
+  `Image.open(f).size` and run one vision read asking "whole device visible?" first. A partial or sub-300 px source cannot
+  make a sticker: use the picture his order carried (`"cut": "rect"`), never ask him for another one; an order without any picture = no sticker.
+- **Vision reads the phone's model and finish unreliably** (it named the wrong generation on the same photo). Use vision only for closed questions: "whole device visible?", "clipped edge?", "text on the product?". The model name comes from the listing and the brand page.
+- **A flood cut of a white-background full-device photo can clip the bottom and leave a light halo** (vision reported both on a whole phone). When the vision check fails the cutout, use `"cut": "rect"` on the photo cropped with margin: a product on its own white field reads as a card sticker and needs no alpha.
 - `bg.png` `--art`: the brand's product key visual, or a 1080p frame from the source (step 6 fallback).
 - The case-cover sticker becomes a **product cutout** from Fix's listing photo or the brand page,
   background removed (`/opt/data/skills/shopee-clip/references/product-image-prep.md` covers the cutout).

@@ -1550,26 +1550,100 @@ def set_link(j, url, product=None, not_mine=None):
         j["product"] = product
 
 
-def picture_words(j):
-    """Fix's own latest words that settle the job's picture ('ใช้รูปนี้แหละ'), typed or tapped, else None. Words older than `photo
-    --none` settle nothing: there was no picture to use after them."""
+def picture_say(j):
+    """Fix's latest word on the job's picture, typed or tapped: (True = use it / False = another one is coming, his words), or None."""
     p = j.get("photo") or {}
     since = _epoch(p["at"]) if p.get("verdict") == "none" and p.get("at") else _epoch(j["created"])
     for _, txt in reversed(job_words(j, since)):
         t = txt.removeprefix("clarify: ")
         if PICKED_RE.search(t):
-            return t[:80]
+            return True, t[:80]
         if UNPICK_RE.search(t):                              # another picture is coming: the older word is over
-            return None
+            return False, t[:80]
     return None
+
+
+def picture_words(j):
+    """Fix's own latest words that settle the job's picture ('ใช้รูปนี้แหละ'), typed or tapped, else None. Words older than `photo
+    --none` settle nothing: there was no picture to use after them."""
+    say = picture_say(j)
+    return say[1] if say and say[0] else None
+
+
+ORDER_PIC_LINE_RE = re.compile(r"@image:\s*(\S+)")          # how the gateway writes a picture into his message
+PIC_TAIL_S = 120                                            # a bare picture this soon after the order belongs to it
+
+
+def fix_rows(since, db=None):
+    """[(epoch, text)] of Fix's own messages, oldest first, or None when state.db cannot be read."""
+    db = db or HERMES_DB
+    if not os.path.exists(db):
+        return None
+    try:
+        c = sqlite3.connect(f"file:{db}?mode=ro", uri=True, timeout=2)
+        try:
+            rows = c.execute("SELECT timestamp, content FROM messages WHERE role='user' AND timestamp>=? ORDER BY timestamp, id",
+                             (since,)).fetchall()
+        finally:
+            c.close()
+    except sqlite3.Error:
+        return None
+    return [(ts, t) for ts, raw in rows if (t := fix_text(raw)) and not by_system(t)]
+
+
+def message_with(path, db=None):
+    """Fix's newest message that carries this picture file, or ""."""
+    name = os.path.basename(path)
+    return next((t for _, t in reversed(fix_rows(now() - 2 * 86400, db) or []) if name in t), "")
+
+
+def order_pictures(link=None, path=None, db=None, since=None):
+    """The pictures Fix sent WITH one order: the files named in his own message (by its Shopee link, else by a file it names), plus bare
+    picture messages right after it, up to his next order. None = no such message. By message, never by time: orders come a minute
+    apart, and on 12-30 a ±90 s sweep made the tumbler's picture img1.jpg of the Nintendo order (Fix was asked for that box for an hour)."""
+    key, name = link_key(link), os.path.basename(path or "")
+    rows = fix_rows(now() - 2 * 86400 if since is None else since, db) if key or name else None
+    at = [i for i, (_, t) in enumerate(rows) if (key in t if key else name in t)] if rows else []
+    if not at:
+        return None
+    first = at[-1]
+    out = ORDER_PIC_LINE_RE.findall(rows[first][1])
+    for ts, t in rows[first + 1:]:
+        if ts - rows[first][0] > PIC_TAIL_S or BASKET_RE.search(t) or ORDER_PIC_LINE_RE.sub("", t).strip():
+            break
+        out += ORDER_PIC_LINE_RE.findall(t)
+    return list(dict.fromkeys(out))
+
+
+def his_pictures(j, db=None):
+    """Every picture Fix attached to this job's order, or sent for it later before a shot was made (then a picture is Flow's refusal card)."""
+    p = j.get("photo") or {}
+    none_at = _epoch(p["at"]) if p.get("verdict") == "none" and p.get("at") else 0           # `photo --none` stands until he sends a new one
+    out = [] if none_at else order_pictures(j.get("link"), db=db, since=job_start(j) - 86400) or []
+    if not j.get("shots"):
+        out += [x for _, t in job_words(j, none_at or _epoch(j["created"])) for x in ORDER_PIC_LINE_RE.findall(t)]
+    return list(dict.fromkeys(out))
+
+
+def picture_settled(j, db=None):
+    """He attached a picture and has not said since that another one is coming."""
+    say = picture_say(j)
+    return bool(his_pictures(j, db)) and not (say and not say[0])
 
 
 def picture_wait_refusal(j, text):
     import askgate
-    if j.get("mode") not in (*FLOW_MODES, None) or not askgate.doubts_picture(text, []):
+    claim = askgate.claims_other(text)
+    if not claim and (j.get("mode") not in (*FLOW_MODES, None) or not askgate.doubts_picture(text, [])):
+        return None
+    if claim and picture_settled(j):
+        return askgate.verdict("hispic", {"job": j["job"]})
+    if j.get("mode") not in (*FLOW_MODES, None):
         return None
     said = picture_words(j)
-    return askgate.verdict("picture", {"job": j["job"], "picked": said}) if said else None
+    if not said and (j.get("shots") or not askgate.wants_another(text) or not picture_settled(j)):
+        return None
+    return askgate.verdict("picture", {"job": j["job"], "picked": said, "attached": True})
 
 
 def to_presenter(j, why, unique=None, fix=None):
@@ -2782,7 +2856,8 @@ def ask_gate(session, args, db=None, t=None):
     if not j and not last:
         return None                                              # not about a clip: every other skill asks freely
     named = orderread.read(last) if last else (j.get("order") or {})
-    ctx = {"job": j["job"] if j else None, "mode": named.get("mode"), "secs": named.get("seconds")}
+    ctx = {"job": j["job"] if j else None, "mode": named.get("mode"), "secs": named.get("seconds"),
+           "attached": bool(last and ORDER_PIC_LINE_RE.search(last)) if not j else None}
     if j and j.get("twin"):
         ctx["mode"] = j["mode"]                     # one order, two jobs: the shared order message names both
     if any(askgate.says_other_product(q) for q, _ in askgate.questions(args)):
@@ -2792,6 +2867,8 @@ def ask_gate(session, args, db=None, t=None):
         if j.get("mode") == "gameplay":
             ctx.update(footage=True, yt=yt_state(j), twin=j.get("twin"))
         ctx.update(picked=picture_words(j) if askgate.about_picture(args) else None, size=lambda q: size_refusal(j, q))
+        if askgate.about_picture(args) and not j.get("shots") or any(askgate.claims_other(*q) for q in askgate.questions(args)):
+            ctx["attached"] = picture_settled(j, db)
         ctx.update(photo=j.get("photo"), production=j.get("production"), flags=newest_flags(j["workdir"]))
     key = j["job"] if j else session or "-"
     log_ = read_dict(ASK_LOG)
@@ -5307,6 +5384,9 @@ def photo_pick(j, use=None, none=None):
     """`clipjob.py photo`: the picture IU chose becomes <workdir>/ref1.jpg, whatever it is (photopick.py), and the job
     says what it is. Fix 2026-12-14: the photo gate stopped orders over pictures that were all he could find."""
     need_open(j)
+    if none and (pics := his_pictures(j)) and picture_settled(j):
+        import askgate
+        raise Refused(f"his order came with {len(pics)} picture(s): " + askgate.verdict("hispic", {"job": j["job"]}))
     if none:
         j["photo"] = {"at": iso(), "verdict": "none", "why": none}
         log(j, f"photo: none of the pictures shows the product ({none})")
@@ -5316,7 +5396,7 @@ def photo_pick(j, use=None, none=None):
         if len(imgs) != 1:
             raise Refused(f"{len(imgs)} pictures in {j['workdir']}: name the one that shows the WHOLE product best, off the "
                           "intake sheet you already read: --use img1.jpg (a crop you made works too). An ad card is fine. "
-                          "Only when no picture shows this product: --none \"<why>\"")
+                          "Only an order that came with no picture at all: --none \"<why>\"")
         use = imgs[0]
     src = use if os.path.isabs(use) else os.path.join(j["workdir"], use)
     if not os.path.exists(src):
@@ -8155,7 +8235,7 @@ def main(argv=None):
     s = sub.add_parser("startframe"); s.add_argument("job"); s.add_argument("shot", type=int)
     s = sub.add_parser("photo"); s.add_argument("job")
     s.add_argument("--use", help="the picture that shows the whole product best (img2.jpg, or a crop in the workdir)")
-    s.add_argument("--none", help="why no picture shows this product (the only case Fix is asked)")
+    s.add_argument("--none", help="why there is none: only an order that came with no picture")
     s.add_argument("--shape", help="the outline of the ORDERED option, when the picture shows another colour / a pack")
     s = sub.add_parser("size"); s.add_argument("job"); s.add_argument("text", nargs="?", default="")
     s.add_argument("--unknown", help="why no size exists (no unit in the title or any image)")
@@ -8641,7 +8721,7 @@ def main(argv=None):
             sh = photo_shape(j) if row["verdict"] != "none" and (j.get("mode") in (None, *FLOW_MODES)) else None
             save(j)
             return out({"job": a.job, "photo": row,
-                        "next": ("ONE clarify: no picture shows this product — ask him for one (say what is missing)"
+                        "next": ("the order came with no picture: references/no-photo-sourcing.md; ONE clarify for a picture only when that ladder ends empty"
                                  if row["verdict"] == "none" else
                                  "the photo is settled: no question about it, no more crops. "
                                  + (f"Put this line on the board: {row['line']} " if row.get("line") else "")

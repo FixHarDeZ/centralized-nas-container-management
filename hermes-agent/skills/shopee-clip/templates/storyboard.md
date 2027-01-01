@@ -199,6 +199,8 @@ product rules above stay; the story, the camera and the acting change, one recip
    - The product is in use in her hand from frame 1 (no picking it up off a table: the lift rule) and she talks from the first second; one beat = one
      thing the listing sells, shown being used; the close is an invitation, no order.
    - `Set:` a real place of its use with that place's natural light, two or three plain props by name (`shots` refuses a studio / showroom set).
+   - The ✂️ line is the rc-9 wording exactly (`ตัดต่อ: โพสต์เบาๆ: ซับ + headline 1 อัน + pill จุดขาย 1-2 อัน`): `board --check` refuses any ✂️ line that names a punch zoom (`ซูม`) or sticker, so a board copied from an ad-look recipe fails here.
+   - A single 10 วิ ordered on rc-9 = one 10 s Omni shot, its พากย์ inside the 95–115-char window (`vofit`), not a 6+4 split.
      Every `กล้อง:` starts with `มือถือ`. `shots` swaps in the home-review style card by itself (`templates/style-card.md`).
    - พากย์ = a friend telling a friend what it does. Never "ใช้มาแล้ว … ดีจริง": she is no customer (`scripts/hookrule.py`).
    - ✂️ = subs + ONE short Thai headline (`กราฟิก: headline "…"` on its shot line, the graphic every Flow clip must have) + one or two pills. No punch

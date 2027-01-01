@@ -88,6 +88,12 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   the storyboard message so Fix can still switch to 📦 or 🎬 at zero spend.
 
 ## 10 s hands post (VO, build, cover)
+- **Gemini speaks ~10–13 ch/s on a ✋ post VO, faster than the board's vofit rate (~9.7).** Board lines that pass `vofit` can land at vo_end ~10 s on a 10 s clip. Size the post script to the window (vo_end 7.0–8.4) by its char count, not by the board line: ~66 Thai chars total in 2–3 phrases was the fit. Expect one fresh take; then re-time with `--from-take` (0 requests) by raising the first `gap_after` or trimming the last one.
+- **The opener gate reads the board's hook back from the VO.** `product_build` refuses when the board's opening phrase (😣 line, or the first board line's พากย์) is absent from the first VO phrase. Keep the board's exact hook as phrase 1, even when it makes the script longer, and cut elsewhere.
+- **A Gemini whole-script take can silently drop a phrase.** The run prints `phrases=N`: when N is below the plan's count, the take is unusable (a 5-phrase plan came back as 3, insert phrases missing). Check N before ASR; on a drop, switch that plan to `engine: edge` (Thai voice `th-TH-PremwadeeNeural`) and re-run, which keeps every phrase.
+- **Gate chain that the 10 s post needs, in order:** `gen_vo_natural` needs `--with numpy --with faster-whisper` on every run; `autogfx.py gfx` needs `--with "opencv-python-headless<4.11"` (newer cv2 has no face cascade and exits 1 with that message); `cover_check.py` needs `--with rapidocr-onnxruntime`.
+- **Insert with a mainboard:** `insert.json` needs `facts.slots` (count the memory slots on `ref1.jpg`, 2 or 4) and `facts.colour`, or `make` refuses. Its `steps` are 0-based phrase indices of the whole VO, and `make` writes `plan_3d.json` with `tail` set from the shipped length, so rerun `product_build` after adjusting `tail` only.
+- **Re-time before re-take:** a VO that ends 0.1–0.5 s late is fixed by `--from-take` with a smaller `gap_after` on the phrases before the last. Use the ASR check (`asr_th.py`) on the re-timed file, since its timings shift.
 0. **Verified 10 s run (6+4 s):** plan `vo_plan.json` with 3 phrases (gaps 0.55, 0.55, 0.30) gave vo_end 7.65 s, tail 2.35 → v_dur 10.03, flags 0. Copy `vo.mp3`/`subs.ass`/`subs.timeline.json` to `vo_src.mp3`/`subs_src.ass`/`subs_src.timeline.json` before the build. The headline belongs in shot 1 with its board line (at 7.8-9.8 it came when people had left: 7 of 13 ✋ clips, 12-28). Cover: `hero_pick.py shotK_raw.mp4 --times 1.5,2.5,3.5` gave a usable hero; `cover_check.py` needed no vision for a hero-only cover. `deliver` appends extra hashtags on its own, so keep the list short.
 1. **VO = 3 short phrases, not 4.** On a 10 s ✋ clip (two Omni shots, 6+4 s) 4 phrases ran `vo_end` 12.1 s, over DUR−1.6; 3 phrases of ~27 chars with gaps 0.55 landed 7.8 s. Window: `DUR−3 … DUR−1.6` (7.0–8.4 s) and `vo_end ≤ footage − 1 s`. Re-time with `gen_vo_natural.py vo_plan.json --from-take take.wav` (0 requests) before any new take.
    Gen: `uv run --with edge-tts --with faster-whisper --with numpy python <gameplay-clips>/scripts/gen_vo_natural.py vo_plan.json --take-out take.wav`. Check words with `<gameplay-clips>/scripts/asr_th.py vo.mp3` (not under shopee-clip).
@@ -98,6 +104,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 6. **Deliver notes:** when `gfx.json` draws the board headline, `--notes` must not say it is missing (deliver refuses). Name a gap only when it is real, e.g. no sticker because the only picture is an ad card. **Never pass `--style` on a ✋ job** (deliver refuses: `--style` is for 🎬 jobs only); the clip-log style is set by the mode.
 7. **3D insert on a fan / desk-fan / floor-fan board:** the gate adds a 🧊 line (5–6 s, 2 พากย์ phrases). Ask Fix whether to include it before the board; the clip length grows by that many seconds. Each insert phrase must be ≤ ~22 Thai characters (`insert3d.md` → Order of work 2); write the 🧊 phrases short on the board, because a long approved phrase forces a re-approval.
    Sequence: `insert3d.py offer JOB --write`, write `insert.json` (`after_shot`, `steps`, `facts`: fan = `inch`, `blades`, `colour`), `insert3d.py make plan.json insert.json` (needs a `plan.json` with the shot list first), then build `plan_3d.json`.
+   **Order for ✋ with an insert:** the VO take and its timings (`vo_plan.json` → `gen_vo_natural.py`, ASR check) come BEFORE `make`, because `make` needs the phrase times; the `make` output is then built into `plan_3d.json`. Doing `make` before the VO wastes a render.
    A build that comes out much shorter than planned (tixx-stand-fan-16 12-26: 6.7 of 16 s, shots lost at the one-frame cut) is fixed in the script since 12-27, and a wrong
    length is a FLAG. No re-encoding of shots by hand.
 8. **Mode switch on an existing job:** `clipjob.py remode <job> hands --fix "<his words>"`, in place (`run-mode-gates.md`). No `<job>-hands` slug.
@@ -105,6 +112,10 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 
 ## Ad-card ref on a ✋ job (common when the listing has only a banner photo)
 - `idcheck`'s pixel verdict `no-match` is expected for an ad-card ref. Judge identity from the vision read of the sheet, not from the pixel score.
+- **Letters on his picture read as another model number** (0/G, 6/G, 8/B; a turned ROG logo became "Z270", 12-31): the number on the board comes from the order
+  title, the picture is used as it is, and nothing about "another model" goes on the board or to Fix (`command-gotchas.md` → His picture).
+- **Motherboards count as PC parts for the 🧊 3D gate** (`insert3d` scene `mainboard`): the line adds 5–6 s, so a 10 วิ
+  order becomes ~16 s on the board; the `board --check` output carries the approval total.
 - `scan` sheets pick up upper-arm sleeves at the tile edges that the full-res frame shows as forearms only. Confirm at full res (1.5–4 s window) before flagging; when the vision gate blocks the third read of one picture, send the flag through `ready --frame flag:limbs:<times>` and let Fix's review decide.
 
 ## Pre-`new` gates for a ✋ order (run in this order; each refusal names the fix)

@@ -103,6 +103,8 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - Compare each `job.link` with the links in Fix's messages: anything but his `s.shopee.co.th/…` is a broken 🛒 button (12-30: `shopee.co.th/opaanlp/…`, 2 clips), and `order_text` / `link_key` read nothing from it.
 - A live edit can be a mistake written down as a rule: before you port it, date IU's first use against the edit and run the claim against the code (12-30: "jobs store the resolved URL").
 - Read the board's product noun letter by letter against the listing picture: «แตงกว่า» went through cover, subs and voice (12-30).
+- "The picture he sent is another product" in IU's words: open the picture yourself and compare it with the order (2027-01-01: 8 of 8 were right; a maker's name, a colour label or a
+  turned logo had been read as a brand). Since then `hispic` refuses it; grep for `photo --none` on orders that carry an `@image:`.
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

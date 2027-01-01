@@ -14,7 +14,7 @@ whether it stays. 📝 and 📦 jobs skip it.
 - **Never a product image.** Not a "clean-up", upscale, new angle or white-background redraw of the product:
   the image model redraws screens, buttons, prints and labels (the drift `idcheck`/`chipcheck`/frame-check
   exist to catch), and the buyer gets the real item. The product reaches Flow only as the REAL photo chip; a
-  small or busy ref is still fixed by asking Fix for a listing detail photo (`product-image-prep.md`).
+  small or busy ref is fixed by a crop (`product-image-prep.md`), not by asking Fix for another photo.
 - The identity references stay real: `idcheck` / `chipcheck` / `--identity` compare against the real product
   photo and the character portrait, never against the plate.
 

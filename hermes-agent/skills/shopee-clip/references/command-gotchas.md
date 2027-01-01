@@ -75,8 +75,8 @@
   `link … --not-mine "<his words>"`. The common case is a NEW order that arrives with its own link while another job is still
   delivering: `intake` that link first (it queues behind the open job), then re-run the blocked `deliver` — the refusal names the link.
 - **First look at his photo: never name the tool in the vision question** (12-19: "is it an impact wrench or a nail gun?" →
-  wrong product, wrong clip). The gate refuses and prints the outline question. «รูปไม่ตรงกับลิงก์» goes to Fix only
-  with the outline that was read.
+  wrong product, wrong clip). The gate refuses and prints the outline question. A picture he attached is never
+  questioned (→ His picture).
 - **Once `intake` settles the mode, no later `clarify` offers mode buttons** (🎬/🧑/📦/✋): the gateway refuses it. A
   blocked 🎬 job asks in plain text with the measured number and the options on one line.
 - **A direct question from Fix** ("ใช้ได้กี่วิ", "ทำยังไงต่อ") is answered in plain text with the real number, not a `clarify`.
@@ -104,15 +104,22 @@
 - **Read a spec off a poster from a crop of its panel** (`vision_analyze` with `region=`): a read of the whole poster invented another CPU, graphics card, board and
   power supply (comset 12-28). The listing text decides when the two differ.
 - **A model number is copied from the listing title, never read off the picture:** the title said «MKT- 0262», the card's block letters were read as «MKT-02G2», and that went
-  into the job name, board, cover, caption and the 🔎 search words, with «ตรงกับที่ฟิกพิมพ์» to Fix (12-28). They look different = ask him once, both as buttons.
+  into the job name, board, cover, caption and the 🔎 search words, with «ตรงกับที่ฟิกพิมพ์» to Fix (12-28). They look different = the title's number, without asking.
 - **`idcheck` says `look: wrong` = a real stop, an ad card as reference too:** `ready --identity drift:<part>`, and the parts named are the ones `look` lists. A second vision call of your own
   is no better: comset 12-28 told Fix "2 front fans instead of 3" (the picture has the same three) and left out the Ryzen 5 box of `look`.
 - **An ad card as the only reference** (matikaili, nailgun-1 12-19): it is a usable reference, and so is a shop's own CGI render
   (crop a corner watermark off first, the bottom 10 %, and read the crop again). Say the drift risk on the board's ⚠️ line before
   the tap. When the shot comes back as another product, read the prompt first: nailgun-1 ran the same words on two pictures and
   drew the same wrong nailer twice, because the words named the category and never the shape.
-- **Picture ≠ listing** (zentor 12-18: a pen case under a "tool bag" link): ask once with the listing name and the picture's
-  name as buttons, before any spend. The picture Fix picks is the product; the link only supplies price and basket.
+- **His picture IS the product (2027-01-01).** «แนบรูปสินค้าไปชอบถูกปฏิเสธว่าไม่ตรงกับสินค้าบ่อยมาก»: 12-29 → 12-31 nine orders stopped on "the picture is another
+  product", and every picture that could still be opened was the right one. What was taken for another product: the maker's name on the goods (`eatkit` on a
+  Fancino bag, MM on toothpicks), a colour label read as a brand («ฟ้าหม่น» → «ฟาร์มชิค», then «พัคคิม»), a turned logo (ROG → "Z270"), a name from the
+  gateway's own description (a clip fan → "COMTECH Pulse Oximeter"), and a neighbour order's picture.
+  - Sellers print other names than the listing title uses. Never ask him, never send `wait`, never `photo --none`: the gates refuse all three while his order
+    carries a picture. Go on: `photo --use`, and the board's 📎 + 🔎 lines show him what will be drawn before a credit is spent.
+  - Name, brand and model on the board, cover, voice and search words come from his order text, never from letters read off the picture (the teether clip
+    went out with «พัคคิม» on its cover, a brand nobody sells).
+  - He says himself that the picture is wrong, or sends another = use that one.
 - **💳 line** = the `credits_line` value pasted verbatim (`--check` warns when it is missing).
 - **`cost <job>`** prices the job's planned shots and ignores every other flag, so before `new` it answers 0 (wrench-graphic
   12-19). Before `new`, leave the job out: `cost --model omni360 --seconds 8,6`. Never put a 0 on the board.
@@ -131,6 +138,9 @@
     Flow drew it standing open). State or a colour wrong in the line = `photo <job> --shape "…"`.
   - `shots` puts the outline in the prompt as SHAPE by itself (a tool keeps the `shape` you wrote) and refuses `product` lines that
     contradict the picture: reword them. Never describe a product from memory or from its category.
+  - A picture that shows two sizes of one model (a 13L and an 11L side by side) makes the reader write both: `shots` then refuses
+    `product` lines that say "one bin". Set `photo --shape` to the ordered size, one piece, before the board, then write the 🔎 line and
+    `shape`/`product` from that same outline.
   - The picture shows another colour, a pack of two, or an option he did not order: `clipjob.py photo <job> --shape "<outline of the ordered
     one, in words, no digits>"`; then write the 🔎 line yourself.
   - The picture shows several pieces (a twin pack, a stack of rolls, a multi-view ad card showing folded and open): nothing goes into the
@@ -309,8 +319,12 @@
   still `packed` (his file not ingested yet) refuses with `shot K is packed, not submitted`: ingest first.
 - **After an `Orphan recovery: interrupted side-effecting tool may have executed` message, read `status` first:** the step may have
   run (the shot's `ready` or `ingest` landed) or not. Continue from the state it shows; never re-run the side-effecting command blind.
+  The one safe re-run: a `ready` interrupted while the shot still reads `submitted` (ingest landed, ready did not) → run `ready` again
+  with `timeout 560` and `> file` redirect; it is the only step that must not be skipped on that state.
 - **`ingest` with a reply whose tag is paraphrased or cut:** pass `--shot K` and the same text as `--reply-text`; do not retry the bare form.
 - **Post-production output dir:** `mkdir -p <job>/post` before copying the scene into it. A missing dir makes the shell redirect fail before the script starts, and a `nohup … &` wrapper is refused by the terminal tool: run the post command with `terminal(background=true, notify_on_complete=true)` directly.
+- **Board headline must be on the clip word for word:** `deliver` compares the board's `กราฟิก: headline "…"` with the headline `gfx.json` actually draws. A shortened headline (the one that fits the window) is refused, even when it reads fine. Order: first try the FULL board headline on the window the VO speaks it (`gfx --headline "<full>@T0-T1"`, then `graphics_layer --check`); a short window of 1.2 s or less is refused by `gfx`, and a full phrase can fit a later window the short one did not. Only when every candidate fails: `HEADLINE_OK=1` on deliver plus the lost words in `--notes`.
+- **Identity drift already approved on the review:** deliver still needs `--identity "drift:<what>@<s>"` and the same text in `--ack "<flag>=<Fix's call>"`; an approval tap on the review covers the ack, the identity string is still required.
 - **`decide --text` takes the FULL button label** (`✅ ผ่าน ช็อต 1 · <job>`); a bare `✅` is refused, `ready --approve` does not exist.
 - **Bedding, cloth, anything sold rolled or folded** (ergolab-duvet 12-20): `parts` ("as sold = rolled") and `scale` ("6× smaller") fail a
   quilt that is simply spread on the bed. Say in the review that it is the packed form against the used form, not a wrong product.
@@ -323,7 +337,9 @@
   goes — but its ASR under that contention takes minutes, so run it with `timeout 600` (a 180 s run dies mid-ASR and
   reads as a hang). Only when EVERY shot is approved, start `clipjob.py ai-wait <job>` in the background with
   `notify_on_complete` and end the turn (ingest's `next` says so); the post chain, `assemble-check` included, runs
-  when it exits.
+  when it exits. A post started during the upscale reads the pre-upscale file and must be rerun from `assemble-check`:
+  even a refused `assemble-check` does not stop a background `post_presenter` already launched, so launch the post only
+  after the ai-wait notification.
 - **Timeouts while the upscale runs (IU 12-21, downy-sunrise-4l):** `ready` took over 120 s and `ai-wait` ran past a 600 s cap,
   so a foreground call exits 124 and can leave the step half done. Run both as background jobs (`notify_on_complete`):
   `ai-wait` = `timeout 3600`, `ready` / `assemble-check` = `timeout 560`. A 124 is no failed shot: run `ai-wait` again.
@@ -371,10 +387,14 @@
 
 ## Moved from the router (12-29, size budget)
 - Never pass `--mode` to `intake` on your own: the mode word in his order decides (คลิปมือ / มือ+สินค้า = `hands`, ตัวละคร / presenter = `presenter`). A wrong `--mode` costs a cancel + re-intake under a new slug.
-- **The gateway's picture description can name the wrong product** (a fan read as a medical device). Read the picture yourself with `vision_analyze` before naming it on any board; a true mismatch with the listing = one `clarify` with the picture's name and the listing's as buttons, before any spend.
+- **The gateway's picture description can name the wrong product** (a fan read as a medical device). Read the picture yourself with `vision_analyze` before naming it on any board: the picture is the product he ordered, the description is what is wrong (→ His picture).
 - A board with a 🧊 line on a ✋ clip: its first phrase must hold shot 1 (see `insert3d.md` → Order of work, step 2).
 - `new` takes no `--recipe`: the recipe is set by the board stamp (`board --hook-id … --recipe …`), and `new` errors on it.
 - **Re-sending one shot's prompt after an edit:** `shots --spec` rewrites the file, then `pack <job> --shot K` (a plain `pack` refuses already-packed shots). Flow refusals of a prompt: remove brand and character names from the spec first, and drop the attached picture that can trigger them before a second send (`flow-driver/references/pitfalls.md` → prominent people).
+- `deliver --hook-id` must equal the id the board stamp recorded (`board.hooks` in the job JSON): a different id passes deliver
+  but the stamped line and the delivered line disagree. Read `board.hooks` first and reuse that id.
+- **Approval clarify timed out (30 min, no answer):** re-ask ONCE with a shorter question carrying the same `approval_question`
+  figures and the same buttons; no answer again = zero spend, end the turn.
 - `--hook-id` = the id `perf.py pick-hook --category <cat>` prints for this clip, not a default like `home-1` (a gadget clip stamped `home-1` on the board was an off-section hook). `deliver` refuses a post hook that repeats an earlier clip's line: grep `clip-log.jsonl` for its `post_hook` and write a new one from this product's own fact.
 - A link in his message that no open job holds blocks `deliver` of the current job: `intake` the other order first, then deliver.
 - **«prompt ไม่ผ่าน» / «ไม่ผ่าน» while Fix holds a prompt and no mp4 came back = Flow refused it, there is no clip to look at.** Do not ask what is wrong with the clip (`clarify` is refused since 12-30). His screenshot = `clipjob.py refused <job> K --card "<text on the card>"`. No card text: take brand and character names out of the spec, leave out the picture that
@@ -400,3 +420,24 @@
 - A mode Fix names only later (a reply, a second order for the same product): `clipjob.py remode <job> <mode> --fix "<his exact words>"`. A paraphrase is refused as "not found in Fix's messages".
 - `deliver` refuses a comment or post-hook that repeats an earlier clip's line: write a new line from another angle and run it again.
 - `clipjob.py decide --text` wants the whole button text with the job slug (`🏁 จบงาน · <job>`); a bare `🏁 จบงาน` is refused as not a review button.
+
+## Notes from live runs (12-31, moved out of the router)
+- 🎬: run `clipjob.py new` right after `intake`, before any `stage`, `todo` or build call: those refuse a job still at intake. `product-footage.md` lives in the
+  gameplay-clips skill: `skill_view("gameplay-clips", file_path="references/product-footage.md")`.
+- `photo --shape` takes words only, no digits: `1.2 litre` = `a large tumbler`. A picture with several sizes, colours or pieces: `photo <job> --shape "<the ordered one,
+  one piece>"` right after `photo --use`, before the board and `shots`; a shape changed after the board went out needs the board sent again.
+- A video frame as the picture gets the `card` verdict and keeps the video's own colour: only when no still exists, and the 📎 line says the colour may differ.
+- Fix corrects the product's look (colour, flap, tag): redo the picture, do not patch the prompt: `photo --use <his picture>`, `photo --shape "<outline>"`, correct
+  `shots.json` (`shape`, `product`, each action that names the part), `shots`, `pack <job> --shot K --ref <workdir>/ref1.jpg`.
+- Write the 💳 `credits_line` and 🔎 `shape_line` into board.txt before the check that counts: one `--check` to read the two strings, paste them, check again.
+  Never work out the credit figure by hand.
+- `shots.json`: `product`, `shape` and `size` describe the FRONT face as the 🔎 read says it; the word `label` is refused outside the ON-SCREEN block (`printed panel`).
+  The `presenter` line carries the job's recorded `look` word for word. Product beside her cheek, shoulder height or higher (the subs sit at chest height).
+- `pack` ends in `ConnectionResetError` / `URLError`: run the same `pack` once more without a pipe and see a message_id for each shot before you say it was sent.
+- A part flip (handle on the other side, symbols reversed) can slip past one read of the idcheck sheet: when idcheck prints `parts`, run its `ask_vision` on
+  `shotK_parts.jpg` before `ready`; a flip found later = `--identity drift:<part>@<s>`, never a silent `match`.
+- `assemble-check` refuses while the AI upscale runs: `clipjob.py ai-wait <job>` in the background, end the turn, check again when it wakes you.
+- Before `deliver`: final in `yuv420p` (else `ffmpeg -i final.mp4 -c:v libx264 -pix_fmt yuv420p -crf 18 -c:a aac -movflags +faststart final_yuv.mp4`), the planned
+  `post_hook` not yet in `clip-log.jsonl`, `--hashtags` = the product tags only (it adds its own; 6-8 in all).
+- Never run `graphics_layer.py` twice at once on one `final.mp4` ("Invalid NAL unit size"): one run, then `ffprobe` its length against `out.mp4`.
+- A question that was cancelled or timed out on the first open job holds the whole queue: ask it once more before you open more jobs.

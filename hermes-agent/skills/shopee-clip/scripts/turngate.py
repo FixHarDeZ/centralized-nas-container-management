@@ -88,7 +88,7 @@ def intake_step(j, said, epoch, open_names=()):
         return None
     job, sent = j["job"], (j.get("board") or {}).get("sent")
     if not sent:
-        pic = "" if j.get("photo") else f"`clipjob.py photo {job} --use <the picture that shows it best>` (any picture will do), "
+        pic = "" if j.get("photo") else f"`clipjob.py photo {job} --use <the picture that shows it best>` (the picture he attached IS the product), "
         mode = "" if j.get("mode") else "the mode (his order names none: one `clarify` with the Q1 buttons), "
         return ("ยังไม่ได้ส่งบอร์ดให้ฟิก",
                 f"the order is in and no board went out: {mode}{pic}board.txt (templates/storyboard.md), `clipjob.py board "

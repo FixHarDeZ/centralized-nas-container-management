@@ -31,6 +31,10 @@ Each window: cut with `-an` (audio is rebuilt from VO), then one `filter_complex
 then `[v0][v1]…concat=n=N:v=1:a=0[out]`, encoded with `-profile:v high -level 4.0 -pix_fmt yuv420p -r 30`. Check `ffprobe` duration after: a 3-window clip of 4.62+1.75+1.37 s came out at 7.77 s.
 
 ## Pitfalls (each one cost a run)
+- **libx264 rejects odd dimensions**: scaling a 16:9 window to 720 wide gives 405 high and the encoder fails with `height not divisible by 2`. Use `scale=720:404` (or another even height) for the window before encoding.
+- **`volumedetect` prints its `mean_volume` / `max_volume` at info level, so `-v error` hides them and the grep comes back empty** (looks like a silent file, is not). Run it as `ffmpeg -hide_banner -nostats -i out.mp4 -af volumedetect -vn -f null - 2>&1 | grep -E 'mean|max'`.
+- **Short VO plan that overruns the clip:** when the first Gemini take ends past `DUR − 1.6`, drop the trailing phrase(s) and re-run the plan (a 2-phrase take of ~4 s + ~2 s fit a 9.2 s clip; the 3-phrase take ran to 9.0 s and was refused). Keep `gap_after` ≥0.30 on the phrase that now ends the take.
+- **Proofread every Thai `say` string before the first Gemini request.** The take voices the text exactly as written, so a typo (a garbled word in the script) becomes an audible error and a paid re-take. Read the plan's `say` lines back once, check each word, and only then run `gen_vo_natural.py`.
 - **`edge-tts` from this host can fail with close 1006 on turn.start; use `gen_vo_natural.py` with `engine: "gemini"` (key in /opt/data/.env) instead.**
 - **An ffmpeg filter label can be consumed only once.** Using `[vo]` both as the sidechain key and
   as the amix input produced a silent output with no error at `-v error`. Split first:

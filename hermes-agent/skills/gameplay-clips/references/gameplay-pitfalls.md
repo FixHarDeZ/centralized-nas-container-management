@@ -199,5 +199,16 @@ frame check: แผ่นเดียว (cold open / seam / hero / ending / loo
   cover.jpg`; `cover_check.py` needs `--with rapidocr-onnxruntime --with numpy`), a caption without the listing's state word (PRE-ORDER / GAME KEY CARD), and a
   `--comment` that does not talk to the viewers (ไหม / ใคร / บ้าง / ?).
 
+## Live 12-31 (ported from SKILL.md, budget)
+- **Shopee takes 10-60 s.** Clean footage that adds up to less than 10 s: add a real official end card (`endcard_crop.py`, `"endcard": true`) or give the length in the
+  status line; no held frame, no length question (the ask-gate refuses it over 5 s).
+- **Case cropped from an ad card:** vision reads of the title on the art disagree between calls. The cover's title comes from the listing; `--notes` says the
+  sticker's title is unverified so Fix can look at the case before he posts.
+- **Official trailer with subtitles or narration on most of it** (announce trailer: ~6 s clean): before any presenter fallback look for the event demo capture (TGS,
+  Nintendo Direct) on the publisher's or platform holder's channel and run `windows.py --vtt … --hud-ok` (~100 s usable; footage-sourcing → TRIAL).
+- `gen_vo_natural.py` needs all its deps in one run: `uv run --with edge-tts --with numpy --with pillow --with faster-whisper python …`; a saved `gemini_take.wav` is reused
+  with `--from-take` at no API call.
+- **Copy before `deliver`:** a PRE-ORDER listing = the caption says พรีออเดอร์ (no date); `--comment` not already in `clip-log.jsonl` for the same game; no ลิงก์ / ใต้คลิป.
+
 ## Time box
 - `timebox` in `note`/`stage` output (150 work-min): past the box the clip-timebox plugin blocks ONE tool call (`BLOCKED ONCE (clip time box …)`), re-arming after ~60 more work-min — re-run that same call only when it builds from footage already counted (encode/build/gates/deliver qualify; new sources/downloads do not), send Fix one status line at the first block, and name what was cut in `deliver --notes`.

@@ -71,8 +71,8 @@ on a face.
 5. **Photo — the best picture there is, never a stop.** Pick it, then
    `clipjob.py photo <job> --use <img>`: it paints out price boxes, writes `ref1.jpg`, prints the board's 📎 line (ad card /
    small) + 🔎 line = the outline Flow gets: compare it (`command-gotchas.md` → Shape).
-   Ask him only when NO picture shows the product or its type/model/printed brand differs from the listing name (both as
-   buttons; `--none "<why>"` first). «ใช้รูปนี้» = settled. No picture came: `references/no-photo-sourcing.md` first. Only an ad card = drift risk on ⚠️.
+   **A picture he attached IS the product: never ask about it, never `--none`.** Words on it (maker, colour, logo) are no other
+   product: its name is his order's (`command-gotchas.md` → His picture). No picture came: `references/no-photo-sourcing.md`. Only an ad card = drift risk on ⚠️.
    Box/case crops, packshots, cutouts (a sticker needs one; none = no sticker): `references/product-image-prep.md`.
    More refs: `<workdir>/ref2.jpg …`.
    - **Real size:** `clipjob.py size <job> "<listing size>"` or `--unknown "<why>"` (BODY only, no tape/cable length; one figure = unknown).

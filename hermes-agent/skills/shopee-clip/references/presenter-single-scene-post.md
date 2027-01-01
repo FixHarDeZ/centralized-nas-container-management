@@ -10,6 +10,8 @@ face cascade.
    Pill tokens are whitespace-split: a spaced number counts as a word (`4 IN 1` = 3, refused). Write `4-IN-1` (one token) or drop a word.
    If `assemble-check` refuses while the AI upscale runs, start `clipjob.py ai-wait <job>` as a background job with notify and end the turn; `ai-skip` only when Fix says he is in a hurry. The file it prints is the one to copy (usually `shotK_a1.mp4`; no `_720` copy appears).
    **Family cast (a child in the clip):** the plan needs `"cast": "family"` BEFORE the first post run, or `deliver` refuses it (solo report). Any rerun of `post_presenter` makes `gfx`, `render`, `hero`, `cover` and `postsheet` stale: run the chain again from `gfx`.
+1b. **Single-scene run order that shipped clean:** `assemble-check` → copy to `W/scene1_raw.mp4` + `W/ref1.jpg`, write `W/plan.json` (one pill, placed where the presenter's face is not) → `post_presenter.py` (in `uv run`, output ~1 min) → `autogfx.py gfx --headline "<board headline>@<t0>-<t1>"` (pass the board headline on the FIRST run; a 1.2 s+ window near clip start worked on a close-up face) → `graphics_layer --check` → render → `hero_pick` + `cover_spec.json` + `make_poster_cover` → `postsheet --ref` → `todo` → `deliver`.
+   **Foreground `ready` can exceed the tool timeout (exit 124)** on a 10 s shot: redirect its output to a file in `cache/scratch`, run with `timeout 400`, then read the file. A timeout does not mean it failed.
 2. **Subs + pills** (1–2 min, background it and poll):
    `uv run -q --with faster-whisper --with numpy --with pillow --with pythainlp python S/post_presenter.py W/plan.json --workdir W --out out.mp4`
    (`--out` is taken from `--workdir`: the bare name; a relative `W/out.mp4` becomes `W/W/out.mp4` and ffmpeg dies with exit 254).
@@ -39,6 +41,8 @@ face cascade.
    Never a frame of `final.mp4`: it carries the sub and the pill, `deliver` refuses it.
    `make_poster_cover` needs `title` as a list of 1–2 lines; a bare string fails with `title needs 1 or 2 lines`. Minimum spec: `{"hero":"<abs hero.jpg>","title":["<product, short>","<one benefit>"],"sub":"<2–4 words>","chips":["…","…"],"theme":"auto"}`. Then `cover_check.py <spec>` (pixels, no vision; a hero-only cover needs no vision call).
    `hero_pick.py` runs under `--with numpy` too (plain `--with pillow` fails with `No module named numpy`).
+   Hero source = the `shotK_a1.mp4` path `assemble-check` printed, even after an AI upscale; `hero.jpg` then goes in the workdir root. Pass it as an ABSOLUTE path: a relative `../shotK_raw.mp4` answers `unreadable` from `hero_pick`.
+   Run `hero_pick` with `--times` as one comma list before `make_poster_cover`, and check its rows: a `sharp` value near 50 at one moment means a motion-blur frame, pick the others.
    `cover_check.py` needs OCR: run it as `uv run -q --with pillow --with numpy --with "opencv-python-headless<4.11" --with rapidocr-onnxruntime python S/cover_check.py <spec>` (plain `uv run --with pillow` dies with `No module named 'rapidocr_onnxruntime'`).
    `make_poster_cover.py` writes `cover_sheet.jpg` next to the cover: look at it once, the cover is the only output a viewer sees before the clip.
 6. **Identity:** `uv run --with pillow python S/postsheet.py W/final.mp4 --out W/postsheet.jpg --ref W/ref1.jpg --every 1.5`, one vision
