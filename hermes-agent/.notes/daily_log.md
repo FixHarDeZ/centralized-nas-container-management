@@ -6236,3 +6236,8 @@ Only this complaint; not a per-clip review, **mark NOT moved** (still 12-30T14:2
 - **LIVE at `5f0a11a1`** (09:15, 0 open jobs, 2582 tests in the container; all tracked live files = repo; the live gate refuses the mismatch question and passes the others). No new live edits since the first pull.
   zentor-toolbag-10s ran before the sync and was not questioned. NAS scratch deleted.
 - `flow-driver/scripts/flow_insert_prompt.py` exists only live (IU's own, 12-28), the sync keeps it; `flow-browser-env.md` names it now. Take it into the repo at the next review.
+
+## 2027-01-01 (2) session closed (Fix: «ไม่มีงานค้างแล้ว»)
+- The picture rule is LIVE at `5f0a11a1`, pushed, nothing half-built. Old clips stay as they are.
+- **Not built, no answer from Fix:** brand gate (a brand on `--product` / cover that is not in the order title), link gate (12-30 (10) 1), 🎬 sticker from the picture he sent.
+- **Next session:** full `/hermes-clip-review` from mark 2026-12-30T14:28, `--pull` first; watch the first order whose picture carries another name; take `flow_insert_prompt.py` into the repo.
