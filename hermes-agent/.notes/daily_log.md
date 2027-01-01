@@ -6402,3 +6402,21 @@ opened with `--seconds 10`), the brand ban once more (see (6)), the cancelled `c
 **LIVE 2027-01-01 20:41** (`synced at b5711ad`, 0 open jobs before, bimosonic-10 delivered 20:32 untouched, no restart; container tests 2681 passed, 35 skipped). md5 of the 10 changed files = repo; the live functions refuse both specs and `--seconds 10`. The two wrong rules of (6) are gone from the router.
 **Watch:** first refusal of each gate and what IU does next · how often a sliver of hair asks Fix for a tap (2 of 48 clean shots in the replay; too often = ask only from 1 s on) · first big-product shot 2 on a render.
 **Still open from before:** link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
+
+## 2027-01-01 (8) 🛠 bimosonic-10 + hanse-uv-10 rebuilt with her own voice; no voice-over on a ✋ face that talks (Fix: «Bimosonic เสียงพากผิดไปหมด แก้งานให้หน่อย เหมือนคลิปฮันเซ่ก่อนหน้านี้เหมือนกัน ทำไมไม่ใช้เสียงจากต้นฉบับ เสียงพูดเลยไม่ตรงปาก») · code `be74c392` + `9751a0b1`
+**What was wrong.** (a) Both: Flow drew a woman who says one Thai line in shot 1 (bimosonic 4.4-7.1 s «สะอาดหมดจดด้วยระบบอัลตราโซนิคค่ะ», hanse 4.1-7.1 s «ตู้อบฆ่าเชื้อขวดนมใช้งานง่ายมากๆ ค่ะ»). IU cut the shots to 6+4 s with `ffmpeg -an`, the command of
+our own `product-mode.md`: her sound was gone before `product_build` ran, so `bed_speech` heard nothing, and a Gemini voice went over her lips. The one builder that keeps her voice (`post_presenter.py`) refused every ✋ job.
+(b) bimosonic only: Gemini 3.8 read its style tag aloud («Cheerful, casual, like telling a friend» 0-3 s); `tempo` 1.35 squeezed the Thai to fit, and every sub ran off the voice. Nothing compared the take with the script.
+**The clips** (`reopen` → `deliver`, 0 credits, both chats): her shot with its own sound (0-7.3 / 0-7.7 s) + the best of shot 2 (bimosonic 3.05-5.75: close-up with the real label; hanse 5.2-7.5: lid opens, light on), 10.04 s each, no TTS, board words as headlines over the
+seconds without speech. ASR of the delivered files: her line once, complete, at the seconds of the raw file. No freeze, no silence. bimosonic ends on 2.7 s of machine hum about 7 dB under her voice (offered to lower it).
+`deliver` refused two headlines of mine that were not on hanse's board; redrawn with the board's words.
+**Built.**
+1. `hervoice.py` (new): Thai speech in a shot + her face in the picture at those seconds (`gates.person.seen`). `ready` asks it beside the other reads and keeps the answer (`talks` on the shot); Fix reads her words next to the seconds of her face. `product_build`, `deliver`, `todo`
+   and the 🔢 answer then name `post_presenter.py` and refuse a voice-over. Reads the shot's own file, never the plan's cut. Speech without a face stays as it was (bed muted, voice-over on top). 🧑 / 📦 untouched.
+2. `post_presenter.wrong_builder` lets a ✋ plan through when a scene has a `script`; all scenes `silent` is still refused, and a `script` nobody speaks is a FLAG.
+3. `vo_split.read_aloud`: 10+ letters before the script's first words = the take is asked for again without the style, once, then GATE FAIL. Replay on the 39 takes still on the NAS: bimosonic's, and imou-sd32's first take (it holds a line the plan had dropped). 37 clean.
+4. Docs: `product-mode.md` cuts with sound now; `hands-mode.md` → She speaks; `natural-vo.md`.
+Tests: `test_review_0101d.py`. Mac: 2518 + 142 + 40 + 8 passed, 22 skipped (Raqm).
+**Limits:** Opus gives no answer on faces = no face recorded, a voice-over can still go over her lips. The retake is proven on saved takes and a stub, not on a live Gemini call.
+**Watch:** first ✋ shot with a talking face after today (what Fix is told, which builder IU takes) · first `TAKE AGAIN` in a VO log.
+**LIVE 2027-01-01 21:25** (`synced at 9751a0b1`, 0 open jobs, no restart; container tests 2698 passed, 35 skipped). md5 of the 6 changed scripts = repo; the live `hervoice.ask` hears speech in a real file. The redelivered files are `finals/<job>-rev.mp4`, the plain names are the old versions.

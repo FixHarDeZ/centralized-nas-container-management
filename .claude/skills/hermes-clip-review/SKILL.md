@@ -110,6 +110,8 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - 🎬 subs against the voice: characters per second per phrase in `subs*.timeline.json`; one phrase at 7 next to one at 29 = the times are wrong (bedbox).
 - faster-whisper on the Mac: `uv run --no-project --python 3.11 --with faster-whisper --with 'av<14'`, else `metadata_errors`.
 - A clip with hours between his go and the first gen: `grep 'turn gate:' /opt/data/logs/agent.log*` at the minute the turn ended says why nobody went on (toothpick 12-30, 7 h: «not about a clip job»).
+- Run whisper on every ✋ / 📦 final and on the raw shots, and compare with `vo_plan.json` and her lips: a frame sheet shows neither a style tag read aloud nor a voice over a mouth that says something else
+  (2027-01-01: bimosonic + hanse stood in this review's log as picture faults only; Fix heard the voice). `ffmpeg -an` in IU's cut = the build never heard the shot.
 - ✋ + 3D clips built since 2027-01-01 (4) may end on `shotK_b.mp4`, the rest of the shot before the insert: that is the builder, not a doubled shot.
 - ✋ with a woman in it: read the actions in `shots.json` for 🧑 words (`looks at the camera`, `speaks`, `smiles`) and look for a 🧑 spec written earlier in the same session (2027-01-01: dodo → hanse → bimosonic).
 - Compare the board's shot seconds with `job.shots[].seconds` AND the `new` call: `--seconds 10` on two shots = 2 × 10 s, and no later line notices, because the plan itself says 10.
