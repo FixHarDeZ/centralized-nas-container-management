@@ -108,9 +108,9 @@ on a face.
      Each video from Fix: `clipjob.py ingest <job> <file> --reply-text "<quote as received>" --caption "<his caption>"`
      (`terminal(background=true, notify=true)`, no `&`); no tag or no reply → `--shot K` (several waiting: ask which).
      `ingest` sharpens 360p itself (AI, 28–48 min); he says "เอาเร็ว" → `clipjob.py ai-skip <job>`. Never send him to another app.
-     **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <file>`, NO
-     vision/idcheck/scan (approved at once). His text names a defect or a redo = `decide --text "🔁 …"`, never
-     `ready`. `--raw` = the path `ingest` printed. `🔢 N รอบ` tap → `clipjob.py tries <job> --tap "<text>"`; ✅/🔁 → `decide --text`. Rules: `references/prompt-pack.md`.
+     **Fix's file IS his review:** `ingest` FIRST, then `clipjob.py ready <job> K --raw <path it printed>`, NO
+     vision/idcheck/scan (approved at once; ✋ + a face = his ✅/🔁). His text names a defect or a redo = `decide --text "🔁 …"`, never
+     `ready`. `🔢 N รอบ` tap → `clipjob.py tries <job> --tap "<text>"`; ✅/🔁 → `decide --text`. Rules: `references/prompt-pack.md`.
    - 🤖: load skill `flow-driver` and follow it. It calls `reserve`/`submitted`/`submit-failed`/`trouble`.
      Shot K≥2 starts on `clipjob.py startframe <job> K`: do its `next`; `reserve` refuses without that chip.
      🤖 file (yours, or Fix sends the mp4): `shotK_raw.mp4` → step 10, never `ingest`.

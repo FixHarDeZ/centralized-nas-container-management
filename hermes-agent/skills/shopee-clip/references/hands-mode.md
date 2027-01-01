@@ -18,7 +18,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **Product in a holding hand on every beat:** a row that says `right = points …` with `products = … in right hand` is a floating product. Put the product in the hand
   that holds it, and name the pointing hand on its own row.
 - **rc-8 board checklist (what `board --check` refuses):** shot 1's camera is written exactly `กล้อง: ถอยเร็ว → ดันเร็ว`; the board carries a `😣 ปัญหาลูกค้า:` line, and the พากย์ (added in post, Flow itself stays silent) opens on it; a 3D ask line (`🧊❓…`) goes under a ✂️ line when the listing gives no torque/voltage figure.
-- **Shot 2 (big product: ≥45 cm, or countertop / waist-high / standing on the floor):** nobody can tilt it, and shot 2 starts from shot 1's last
+- **Shot 2 (big product: ≥45 cm, or countertop- / microwave-sized, waist-high, standing on the floor):** nobody can tilt it, and shot 2 starts from shot 1's last
   frame. So its first `hands` row and first action hold only what that frame shows: a hand keeps shot 1's last words (`the left hand is still
   on …`), a hand that is not in the frame is `none`. Look at the frame `startframe` makes and rerun `shots` when it differs from the plan
   (hanze-uv35 ended with no hand, its row had two). Never `both hands already hold …` there. The camera does the move; one hand may slide / open / point in a later beat. `shots` checks it.
@@ -54,8 +54,10 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   person at all** (an empty establishing or result shot). Hands appear only in the close-up beats. Never
   write "the rack kept whole in frame" on a beat that also has hands.
 - **No face, no head, no body, no mirror or screen reflection of a person**, in any frame. No action says `looks at the camera`, `smiles` or `speaks`: those words come from a 🧑 spec and Flow draws the whole woman
-  (hanse-uv-10, bimosonic-10 2027-01-01: a face in nearly every second). Write what the hands do. Never start a ✋ spec from a 🧑 job's shots.json. No character
+  (hanse-uv-10, bimosonic-10 2027-01-01: a face in nearly every second). Write what the hands do. `shots`, `pack` and `reserve` refuse such words (also `her face`, `the presenter`, a filled `presenter` field) since 01-01 (7). Never start a ✋ spec from a 🧑 job's shots.json. No character
   chip is attached (`--character` is not used).
+- **A face in the file that comes back stops the shot** (Opus reads a frame per 0.5 s; a sliver of hair at the edge counts). 📝: `ready` answers `pass: false`, Fix has the
+  seconds and ✅/🔁: end the turn, never approve it yourself. A new file from him without a tap = his 🔁, `ingest` takes it. 🤖: gate `person` fails.
 - Every prompt carries the 📦 audio line (**no speech, no voiceover, no music, natural ambient sound
   only**) and the no-on-screen-text block from `presenter-post.md`. The voice is added in post, so there is
   no lip-sync and no Flow speech to check.

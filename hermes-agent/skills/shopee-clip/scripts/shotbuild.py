@@ -40,6 +40,7 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import facelessrule  # noqa: E402
 import footrule  # noqa: E402
 import liftrule  # noqa: E402
 import recipe  # noqa: E402
@@ -226,6 +227,8 @@ def spec_problems(spec, mode, n_shots):
         probs.append(flip)
     if mode == "product":
         probs += showcase.spec_problems(spec)
+    if mode == "hands":
+        probs += facelessrule.spec_problems(spec)
     for k, s in enumerate(shots, 1):
         acts = s.get("actions") or []
         if not acts:

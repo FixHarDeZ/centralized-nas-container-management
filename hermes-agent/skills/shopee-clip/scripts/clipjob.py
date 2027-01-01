@@ -718,7 +718,7 @@ def vofit(lines, secs):
 
 
 BOARD_VO_RE = re.compile(r"พากย์[^:：\"“]*[:：]?\s*(.*?)(?=\s[—–-]\s*(?:มือ|กราฟิก|สินค้า)|$)")
-BOARD_SECS_RE = re.compile(r"\[[^\]]*?(\d{1,2})(?:\s*[–-]\s*\d{1,2})?\s*วิ")
+BOARD_SECS_RE = re.compile(r"\[[^\]]*?(\d{1,2})(?:\s*[–-]\s*(\d{1,2}))?\s*วิ")
 
 
 def board_vo(text):
@@ -3601,6 +3601,8 @@ def reserve(j, k, last_reserve, t=None, chips=None):
     plate_check(j, k)
     squat_model_check(j, k)
     letter_wall_check(j, k)
+    faceless_check(j, k)
+    shot_length_check(j, k)
     shots_gate_check(j, k)
     if k > 1:
         prev = shot(j, k - 1)
@@ -4282,7 +4284,9 @@ def ingest(j, k, path, credits=None, tries=None):
     elif s["state"] not in ("pending", "packed", "regen_approved", "in_review"):
         raise Refused(f"shot {k} is {s['state']}; cannot take a file for it" + (f": his file is in already. He turned it down = `clipjob.py decide {j['job']} {k} regen` "
                       "first, then this one" if own_file(s) else ""))
-    if s["state"] == "in_review":
+    if s["state"] == "in_review" and own_file(s) and j["production"] == "prompt":
+        log(j, f"shot {k}: Fix sent a new file instead of a tap — it replaces the one in review")
+    elif s["state"] == "in_review":
         raise Refused(f"shot {k} already has a file in review — Fix taps 🔁 first, then sends the new one")
     n = len(s["attempts"]) + 1
     dst = os.path.join(j["workdir"], f"shot{k}_a{n}{os.path.splitext(path)[1] or '.mp4'}")
@@ -4814,15 +4818,62 @@ def model_advice(j):
     return literule.advice(j.get("product") or "", refs or j.get("refs") or [])
 
 
-def board_seconds(j):
-    """The seconds each shot line of board.txt promises (`1. [P 8 วิ]`; `8–10 วิ` = 8). [] = no board, or a shot line
+def board_ranges(j):
+    """(least, most) seconds of each shot line of board.txt: `[P 8 วิ]` = (8, 8), `[P 8–10 วิ]` = (8, 10). [] = no board, or a shot line
     without a length."""
     try:
         with open(os.path.join(j["workdir"], "board.txt"), encoding="utf-8") as f:
             found = [BOARD_SECS_RE.search(ln) for ln in f.read().splitlines() if BOARD_SHOT_RE.match(ln)]
     except (OSError, KeyError, TypeError):
         return []
-    return [int(m.group(1)) for m in found] if found and all(found) else []
+    return [(int(m.group(1)), int(m.group(2) or m.group(1))) for m in found] if found and all(found) else []
+
+
+def board_seconds(j):
+    """The seconds each shot line of board.txt promises (`1. [P 8 วิ]`; `8–10 วิ` = 8)."""
+    return [a for a, _ in board_ranges(j)]
+
+
+def new_length_check(j, seconds, shots, model):
+    """`new --seconds` is the board he passed, or nothing. hanse-uv-10 and bimosonic-10 2027-01-01: board 6+4 วิ ≈10 เครดิต, IU typed
+    `--seconds 10 --shots 2` = 10 s EACH, and he rendered 20 s for 20 credits."""
+    board = board_ranges(j)
+    if not seconds or not board or model == "lite":
+        return
+    secs, lines = parse_seconds(seconds, shots, model or "omni"), "+".join(str(a) if a == b else f"{a}-{b}" for a, b in board)
+    if len(secs) == len(board) and all(a <= s <= b for s, (a, b) in zip(secs, board)):
+        return
+    raise Refused(f"--seconds {seconds} --shots {shots} opens {'+'.join(map(str, secs))} = {sum(secs)} s, and the board Fix passed says {lines} s. --seconds is the "
+                  "length of EACH shot, not of the clip. Leave it out: `new` takes the lengths from the board's shot lines. He asked for another length = "
+                  "write it on those lines first")
+
+
+def shot_length_check(j, k):
+    """pack / reserve: nothing is rendered longer than the board he passed, unless he typed that length after it. Lite has one length only."""
+    board, s = board_ranges(j), shot(j, k)
+    if not board or shot_model(s) not in OMNI:
+        return
+    sec, n = shot_seconds(s), len(board)
+    if len(all_shots(j)) == n:
+        if sec <= board[k - 1][1]:
+            return
+        over = f"shot {k} is set to {sec} s, its line on the board says {board[k - 1][1]} s"
+    else:                                                    # reshaped: another number of shots, so the clip as a whole
+        total = sum(shot_seconds(x) for x in j["shots"] if not x["attempts"] or x is s)        # a file he sent has its own length
+        if total <= sum(b for _, b in board):
+            return
+        over = f"the {len(j['shots'])} shots are {total} s, the board says {sum(b for _, b in board)} s"
+    import orderread
+    at = (j.get("board") or {}).get("answer_at")
+    said = {int(n) for _, t in (job_words(j, _epoch(at)) if at else []) for n in orderread.SECS_RE.findall(t)}
+    if said & {sec, sum(shot_seconds(x) for x in j["shots"])}:
+        return
+    cost = gen_credits(shot_model(s), sec)
+    raise Refused(f"{over}: Fix passed that length and its price, this one costs {cost} credits a gen (hanse-uv-10 01-01: 6+4 s came out as 20 s). "
+                  + ("Set it back: " + (f"`clipjob.py reshape {j['job']} --shots {n} --seconds {','.join(str(a) for a, _ in board)}`"
+                                        if not any(x["attempts"] for x in j["shots"]) else
+                                        f"`clipjob.py model {j['job']} {shot_model(s)} --shot {k} --seconds {board[min(k, n) - 1][0]}`"))
+                  + ", then `shots` again. A longer clip is his call: he says it, you write it on the board's shot line")
 
 
 def named_seconds(j):
@@ -6911,6 +6962,15 @@ def hands_gate(hc):
     return {"ok": True, "warn": True, "note": f"เห็นมือเกิน 2 ข้าง วินาทีที่ {spans([o['s'] for o in over])}" + (f" ({where})" if where else "")}
 
 
+def person_gate(j, hc):
+    """✋: a person's face or head in the picture -> a failed gate with the seconds, else None. hanse-uv-10 and bimosonic-10 2027-01-01: a whole
+    presenter in a hands clip, and the 📝 file was approved the moment it came back."""
+    seen = (hc or {}).get("faces") or []
+    if j.get("mode") != "hands" or not seen:
+        return None
+    return {"ok": False, "note": f"คลิปมือแต่เห็นหน้าคน วินาทีที่ {spans(seen)}", "seen": seen}
+
+
 def pixel_summary(px):
     return {"verdict": (px or {}).get("verdict"), "flags": pixel_flags(px), **({"sheet": px["sheet"]} if
                                                                                 (px or {}).get("sheet") else {})}
@@ -6948,7 +7008,7 @@ def cmd_idcheck(j, k, raw):
         + (f" parts: {'; '.join(parts['flags'])}" if parts["flags"] else f" parts: {parts['verdict']}")
         + (f" shape: {'; '.join(shape['flags']) or shape['verdict']}" if shape else "")
         + f" look: {look.get('error') or '; '.join([look['verdict'], *look['differences']])}"
-        + (f" hands: {count.get('error') or (hands_gate(count) or {}).get('note') or 'ok'}" if count else ""))
+        + (f" hands: {count.get('error') or '; '.join(g['note'] for g in (hands_gate(count), person_gate(j, count)) if g) or 'ok'}" if count else ""))
     q = id_question(min(len(j["refs"]), 2), times, body=j.get("mode") in HANDS_MODES) + (seen := showrule.look_for({**j, "must_show": [
         r for r in j.get("must_show") or [] if r.get("shot") == k]}))
     nxt = (f"ONE vision_analyze on the sheet, then clipjob.py ready {j['job']} {k} --raw {raw} "
@@ -6978,6 +7038,9 @@ def cmd_idcheck(j, k, raw):
     if over := hands_gate(count):
         nxt += (f" — HAND COUNT (Opus): {over['note']}. Look at those seconds yourself; you see it too = --frame flag:limbs:<seconds>. `ready` tells "
                 "Fix either way: never say the shot passed everything")
+    if face := person_gate(j, count):
+        nxt += (f" — A PERSON IN A ✋ SHOT (Opus): {face['note']}. `ready` fails the shot on it and Fix decides: say it in the message, and look in "
+                f"shot{k}.txt for the words that asked for her")
     return {"shot": k, "sheet": sheet, "pixel": px, "parts": parts, **({"shape": shape} if shape else {}), "look": look,
             **({"hands": count} if count else {}), "ask_vision": q, "next": nxt}
 
@@ -7083,7 +7146,7 @@ def cmd_shots(j, spec_path):
     for k in ks:
         bad = [f"style word(s) outside the ON-SCREEN block: {', '.join(hits[k])} — reword the spec"] if hits[k] else []
         for chk in (cta_order_check, name_check, look_check, cast_check, spec_check, shade_check, vo_rate_check, hands_check,
-                    lite_action_check, letter_wall_check):
+                    lite_action_check, letter_wall_check, faceless_check):
             try:
                 chk(j, k)
             except Refused as e:
@@ -7170,6 +7233,18 @@ def letter_wall_check(j, k):
     import shotbuild
     with open(path, encoding="utf-8") as f:
         why = shotbuild.letter_wall(f.read())
+    if why:
+        raise Refused(f"shot {k} ({path}): {why}")
+
+
+def faceless_check(j, k):
+    """✋: no numbered action puts a person in front of the camera (pack / reserve: a file written before the rule or by hand)."""
+    path = os.path.join(j["workdir"], f"shot{k}.txt")
+    if j.get("mode") != "hands" or not os.path.exists(path):
+        return
+    import facelessrule
+    with open(path, encoding="utf-8") as f:
+        why = facelessrule.prompt_problem(f.read())
     if why:
         raise Refused(f"shot {k} ({path}): {why}")
 
@@ -7288,6 +7363,8 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
         lite_action_check(j, k)
         squat_model_check(j, k)
         letter_wall_check(j, k)
+        faceless_check(j, k)
+        shot_length_check(j, k)
         shots_gate_check(j, k)
         with open(os.path.join(wd, f"shot{k}.txt"), encoding="utf-8") as f:
             asks_frame = START_FRAME_RX.search(f.read())
@@ -7312,7 +7389,8 @@ def cmd_pack(j, only, no_send, no_start_frame=False, new_refs=()):
                   "วิธีใช้: เซฟรูปอ้างอิงด้านล่างไปแนบใน Flow (Ingredients) → ก๊อป prompt ของแต่ละช็อต "
                   "→ gen ใน Flow → กด reply ข้อความ prompt ของช็อตนั้นแล้วแนบ mp4 กลับมา "
                   "(ส่งแบบ 'ไฟล์' จะได้ไม่โดนบีบ ไม่เกิน 20 MB)\n"
-                  "ไฟล์ที่ส่งกลับมา = ฟิกรีวิวแล้ว ไอยูใช้เลย ไม่ถามซ้ำ\n"
+                  "ไฟล์ที่ส่งกลับมา = ฟิกรีวิวแล้ว ไอยูใช้เลย ไม่ถามซ้ำ"
+                + (" (ยกเว้นเห็นหน้าคนในคลิปมือ จะถามก่อน)" if j.get("mode") == "hands" else "") + "\n"
                   "gen กี่รอบกว่าจะได้ไฟล์นี้ พิมพ์ใน caption ตอนส่ง เช่น 'รอบ 3' (ไว้วัดว่า Lite/Omni เพี้ยนบ่อยแค่ไหน)"
                   + ("\nก่อนส่งกลับดูให้ครบทั้งคลิป: แขน/มือเกิน 2 ข้าง หรือสินค้าลอยไม่มีมือ/พื้นรอง = gen ใหม่"
                      if j.get("mode") in HANDS_MODES else "")
@@ -7379,8 +7457,9 @@ def send_review(j, k):
     s = shot(j, k)
     gates, file, total = s["gates"], s["file"], len(j["shots"])
     cap = f"รีวิวช็อต {k}/{total} · {j['product']}"[:1000]
-    rc, out, err = run(["env", "SMALL_OK=1", "python3", os.path.join(HERE, "send_clip.py"), file, cap, CHAT,
-                        f"{j['job']}_shot{k}_review"])           # a raw 360p shot to look at, not a file to post
+    rc, out, err = (0, "", "") if fix_reviewed(j, k) else run(               # his own file is right above in the chat
+        ["env", "SMALL_OK=1", "python3", os.path.join(HERE, "send_clip.py"), file, cap, CHAT,
+         f"{j['job']}_shot{k}_review"])           # a raw 360p shot to look at, not a file to post
     if rc:
         raise Refused(f"shot send FAILED: {out[-300:]} {err[-300:]}")
     lines = [f"🎬 รีวิวช็อต {k}/{total} · {j['product']}", ""]
@@ -7393,6 +7472,8 @@ def send_review(j, k):
     if gates.get("hands"):
         lines += ["", "⚠️ คลิปนี้เห็นมือเกิน ดูวินาทีข้างบนก่อนกดผ่านนะคะ"]
     failed = [n for n, g in gates.items() if g.get("ok") is not True]
+    if "person" in failed:
+        lines += ["", "❌ โหมดคลิปมือไม่ควรเห็นหน้าคน แก้ใน post ไม่ได้ ไอยูแนะนำ 🔁 ถ้ารับได้กดผ่านได้เลย"]
     seen_only = failed == ["identity"] and (gates.get("look") or {}).get("warn") and not count
     lines += ["", "⚠️ สินค้าต่างจากรูปตามข้อบน ข้ออื่นผ่านครบ ฟิกดูแล้วเลือกได้เลย รับได้ = ผ่าน" if seen_only else
               ("ผ่านข้ออื่นครบ" if gates.get("hands") else "ผ่านทุกข้อ") if gates_passed(gates) else "⚠️ มีข้อไม่ผ่าน ไอยูแนะนำ gen ใหม่",
@@ -7465,15 +7546,21 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
         gates["look"] = look
     if over := hands_gate((shot(j, k).get("idcheck") or {}).get("hands")):
         gates["hands"] = over
+    if face := person_gate(j, (shot(j, k).get("idcheck") or {}).get("hands")):
+        gates["person"] = face
     mark_ready(j, k, file, gates)
     res = {"shot": k, "pass": gates_passed(gates), "file": os.path.abspath(file), "gates": gates}
     if not no_send:
-        save(j)                              # the checks are done: keep them even when the send fails
-        try:
-            send_review(j, k)
-        except Refused as e:
-            raise Refused(f"{e} — the shot IS in review; send it with: clipjob.py ready {j['job']} {k} --resend") from None
+        send_review_kept(j, k)
     return res
+
+
+def send_review_kept(j, k):
+    save(j)                                  # the checks are done: keep them even when the send fails
+    try:
+        send_review(j, k)
+    except Refused as e:
+        raise Refused(f"{e} — the shot IS in review; send it with: clipjob.py ready {j['job']} {k} --resend") from None
 
 
 def pixel_gate(j, k, identity, pixel_ok):
@@ -7579,7 +7666,8 @@ def fix_reviewed(j, k):
 
 def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
     """Fix 2026-11-22: a 📝 reply is his review — the shot is approved now, no ✅/🔁 message. Only the gates that
-    change the file (probe, the repeated-line cut) run; a note goes to Fix only when one of them found something."""
+    change the file (probe, the repeated-line cut) run; a note goes to Fix only when one of them found something.
+    One exception (his go 2027-01-01): a face in a ✋ shot. That one waits `in_review` for his ✅/🔁."""
     gates, file = auto_gates(j, k, raw)
     gates["frame"] = frame
     if identity_arg:
@@ -7596,7 +7684,16 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
             gates["look"]["note"] += " — ดูก่อนโพสต์ อยากได้ใหม่บอกไอยูได้ค่ะ"
     if over := hands_gate(hc.result()):
         gates["hands"] = {**over, "note": over["note"] + " — ดูก่อนโพสต์"}
+    if face := person_gate(j, hc.result()):
+        gates["person"] = face
     mark_ready(j, k, file, gates)
+    if face:
+        log(j, f"shot {k} waits for Fix: {face['note']}")
+        if not no_send:
+            send_review_kept(j, k)
+        return {"shot": k, "pass": False, "file": os.path.abspath(file), "gates": gates,
+                "next": "Fix has the seconds and the ✅/🔁 buttons: end the turn and wait for his tap, never approve it yourself. ✅ = `decide --text`, go on. 🔁 = "
+                        f"`decide --text`, take the person out of shots.json, `shots`, `pack {j['job']} --shot {k}`"}
     decide(j, k, "approve")
     log(j, f"shot {k} approved: {FIX_REVIEWED}")
     notes = [f"{n}: {g['note']}" for n, g in gates.items() if g.get("note") and g["note"] != FIX_REVIEWED]
@@ -8692,6 +8789,11 @@ def main(argv=None):
                 if a.model in OMNI or model_of((board or {}).get("answer"), ((old or {}).get("order") or {}).get("model")) in OMNI:
                     raise Refused(squat_refusal(sq))
                 a.model = "lite"
+            if old and a.seconds and a.mode in FLOW_MODES:
+                picked = a.model or model_of((board or {}).get("answer"), (old.get("order") or {}).get("model"))
+                new_length_check(old, a.seconds, a.shots, picked)
+                if board_ranges(old):
+                    a.model = picked or "omni360"        # as without --seconds: a length of his board is no Lite plan
             if old and not a.seconds and a.mode in FLOW_MODES and len(bs := board_seconds(old)) == a.shots \
                     and any(x != LITE_SECONDS for x in bs):
                 # the lengths he approved on the board (pliers / adjwrench 12-17: 10 s boards opened as 8 s Lite)
@@ -9137,7 +9239,8 @@ def main(argv=None):
                         "start_frame_sent": sent_sf if sf and sf["file"] else None,
                         **({"start_frame": {kk: sf[kk] for kk in ("from", "faceless", "unchecked")}} if sf else {}),
                         "next": (f"clipjob.py ready {a.job} {k} --raw {dst} — Fix's reply is his review: no vision, no "
-                                 "idcheck, the shot is approved at once" if fix_reviewed(j, k) else
+                                 "idcheck, the shot is approved at once" + (" unless a face shows in it" if j["mode"] == "hands" else "")
+                                 if fix_reviewed(j, k) else
                                  f"vision-check frames, then clipjob.py ready {a.job} {k} --raw {dst} --frame …")})
         if a.cmd == "scan":
             res = cmd_scan(j, a.shot, a.raw); save(j)

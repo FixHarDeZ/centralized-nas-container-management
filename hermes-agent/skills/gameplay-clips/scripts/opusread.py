@@ -11,7 +11,7 @@ Usage:
   opusread.py subs <sheet.jpg> [<sheet.jpg> ...]    tiles labelled `#<n>`
     -> {"tiles": [{"n": 12, "text": "...", "kind": "sub|title|logo|hud|scene"}]}
   opusread.py hands <scan sheet> [<scan sheet> ...]  clipjob.py scan_sheets: 10 unlabelled tiles a sheet, one per 0.5 s, one person at most
-    -> {"tiles": 12, "over": [{"s": 1.5, "hands": 3, "where": "<Thai, short>"}]}
+    -> {"tiles": 12, "over": [{"s": 1.5, "hands": 3, "where": "<Thai, short>"}], "faces": [0.5, 1.0]}   faces = a real person's face or head
     Why (2026-12-25): a third hand in rolling-cart-4tier (2.8 of 4 s) and hanze-uv35 went to Fix as "ผ่านครบ". Replay over 98 ✋ / 🧑 shots:
     4 flagged, all four true by eye (also fingertips at the frame edge in ergonoz-shaver-2 and screw-extractor-13pcs).
   Any failure (no login, no quota, timeout, no JSON) -> {"error": "..."}, exit 0: the caller goes on without it.
@@ -57,8 +57,10 @@ ASK_HANDS = (
     "frame can show at most TWO hands. Look at every tile on its own and list each separate hand or forearm you can really see, also half "
     "hidden behind the product, cut by the frame edge, small or blurred: where it is and which way its arm comes from. Then count them. Do "
     "not count a reflection or a picture printed on the product. A black tile is empty: leave it out. When a tile has more than two, "
-    "\"extra\" = in plain Thai, at most 40 characters, where the hand that does not belong is. Answer JSON only: "
-    "{\"tiles\": [{\"n\": 1, \"hands\": [\"left edge, on the handle\", \"...\"], \"count\": 2, \"extra\": \"\"}]}")
+    "\"extra\" = in plain Thai, at most 40 characters, where the hand that does not belong is. "
+    "\"face\" = true when any part of the head of a real person in the scene is in the tile (face, chin, hair, the back of the head), also cut by the "
+    "frame edge or blurred; a face printed on a product or a box, a doll, a toy, a screen or a reflection is false. Answer JSON only: "
+    "{\"tiles\": [{\"n\": 1, \"hands\": [\"left edge, on the handle\", \"...\"], \"count\": 2, \"extra\": \"\", \"face\": false}]}")
 TILES_PER_SHEET, TILE_S = 10, 0.5
 
 
@@ -143,22 +145,25 @@ def subs(sheets, ask=ask):
 
 
 def hands(sheets, ask=ask):
-    """Tiles with more than two hands -> {"tiles": read, "over": [{"s", "hands", "where"}]}. A sheet that cannot be read is an error: a
+    """Tiles with more than two hands, and the seconds with a face -> {"tiles": read, "over": [{"s", "hands", "where"}], "faces": [s]}. A sheet that cannot be read is an error: a
     half-read shot must not look clean."""
     with ThreadPoolExecutor(4) as ex:
         got = list(ex.map(lambda s: ask(s, ASK_HANDS).get("tiles") or [], sheets))
-    over, read = [], 0
+    over, faces, read = [], [], 0
     for i, tiles in enumerate(got):
         for t in tiles:
             if not isinstance(t, dict) or not str(t.get("n", "")).isdigit() or not str(t.get("count", "")).isdigit():
                 continue
             read += 1
+            at = (i * TILES_PER_SHEET + int(t["n"]) - 1) * TILE_S
+            if t.get("face") is True:
+                faces.append(at)
             if int(t["count"]) > 2:
-                over.append({"s": (i * TILES_PER_SHEET + int(t["n"]) - 1) * TILE_S, "hands": int(t["count"]),
+                over.append({"s": at, "hands": int(t["count"]),
                              "where": " ".join(str(t.get("extra") or "").split())[:60]})
     if not read:
         raise RuntimeError("no tile was read")
-    return {"tiles": read, "over": over}
+    return {"tiles": read, "over": over, "faces": sorted(faces)}
 
 
 def main(argv=None):

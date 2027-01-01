@@ -80,6 +80,6 @@ def test_hands_over_two_come_back_with_their_second():
     sheets = {"a": {"tiles": [{"n": 1, "count": 2}, {"n": 4, "count": 3, "extra": " ขอบ  ขวา "}, {"n": "x", "count": 9}]},
               "b": {"tiles": [{"n": "2", "count": "4"}]}}
     assert o.hands(["a", "b"], ask=lambda s, q: sheets[s]) == {"tiles": 3, "over": [{"s": 1.5, "hands": 3, "where": "ขอบ ขวา"},
-                                                                                {"s": 5.5, "hands": 4, "where": ""}]}
+                                                                                {"s": 5.5, "hands": 4, "where": ""}], "faces": []}
     with pytest.raises(RuntimeError):
         o.hands(["a"], ask=lambda s, q: {"tiles": []})

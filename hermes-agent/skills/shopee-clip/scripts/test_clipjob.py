@@ -281,9 +281,7 @@ def test_tag_round_trip_and_ingest_flow():
     dst = cj.ingest(j, 2, "/tmp/s2.mp4")
     assert dst.startswith(j["workdir"] + "/") and dst.endswith("shot2_a1.mp4")
     assert cj.shot(j, 2)["state"] == "submitted"
-    cj.mark_ready(j, 2, "/tmp/s2.mp4", {"probe": {"ok": True}})
-    with pytest.raises(cj.Refused, match="already has a file"):
-        cj.ingest(j, 2, "/tmp/s2b.mp4")
+    cj.mark_ready(j, 2, "/tmp/s2.mp4", {"probe": {"ok": True}})      # his file waits only for a face in a ✋ shot: a new one is his 🔁 (test_review_0101c)
     cj.decide(j, 2, "regen")
     cj.ingest(j, 2, "/tmp/s2b.mp4")
     assert [a["via"] for a in cj.shot(j, 2)["attempts"]] == ["prompt", "prompt"]

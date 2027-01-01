@@ -240,7 +240,10 @@ def standing_board_problems(text, sets=()):
 # five hand-sized ✋ jobs with the same change of hands between the shots stayed clean.
 BIG_CM = 45
 BIG_RE = re.compile(r"\b(?:counter-?top[- ]sized|(?:ankle|knee|thigh|hip|waist|chest|shoulder|head)[- ]high|floor[- ]standing|"
-                    r"(?:standing|stands)\s+(?:\w+\s+)?on\s+(?:the|all)\s+(?:\w+\s+){0,2}(?:floor|wheels|grass|ground)|outstretched\s+(?:fore)?arms)\b", re.I)
+                    r"(?:standing|stands)\s+(?:\w+\s+)?on\s+(?:the|all)\s+(?:\w+\s+){0,2}(?:floor|wheels|grass|ground)|outstretched\s+(?:fore)?arms|"
+                    # hanse-uv-10 and bimosonic-10 2027-01-01: «about as wide as a microwave oven» was read as hand-sized
+                    r"microwave(?:[- ]oven)?[- ]sized|(?<!half )(?<!third )(?<!quarter )(?<!not )as\s+(?:wide|big|large|tall|deep|long)\s+as\s+(?:an?|the)\s+(?:\w+\s+)?"
+                    r"(?:microwave|oven)|(?:wider|bigger|larger|taller)\s+than\s+(?:an?|the)\s+(?:\w+\s+)?(?:microwave|oven))\b", re.I)
 MOVED_RE = re.compile(r"\bboth\s+hands\b[^.;]*?\b((?:tilt|lift|rais|pick)(?:s|es|ed|ing|e)?)\b", re.I)      # one hand may tilt a handle
 
 

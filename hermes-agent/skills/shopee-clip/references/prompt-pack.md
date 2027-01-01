@@ -100,6 +100,9 @@ nothing to attach in Ingredients (a job never packed whole has no record of what
   link-line check) plus the pixel check (`prodcheck.py`, 0 vision: a product band that changes colour inside
   the shot), approves the shot and sends NO ✅/🔁 keyboard; a message goes to Fix only when one of them found
   something (ℹ️, no buttons — kiiz/cal-d 2026-11-25 shipped box drift with no product read at all). When every shot is approved, go straight to post.
+  One exception (his go 2027-01-01): a ✋ file with a person's face or head in it is NOT approved; he gets the seconds with ✅/🔁 and you wait for the tap.
+- **No gen is longer than the board he passed** (hanse-uv-10 01-01: `new --shots 2 --seconds 10` = 10 s EACH, 20 credits for a 10-credit board). `new` refuses other
+  `--seconds` than the board's lines, `pack` / `reserve` refuse a shot over its line. He asks for a longer one = write it on the board's shot line, then `reshape` / `model --seconds`.
 - **`ready` approves even when the text he sent names a defect** (`--frame` does not stop it; shio-uncle-boss 12-28 «ช็อต 1 มือเกินตอนแรก»). Read his message first:
   a defect or a redo word = `decide --text "🔁 …"`, never `ready`. A shot approved by mistake: `clipjob.py decide JOB K regen`. Never hand-edit the job JSON.
   **🔁 on his own file** works in `submitted` and `approved` alike (since 12-29): `decide JOB K regen`, tell him the shot is not used and what to change, `pack JOB --shot K`, then `ingest` his
