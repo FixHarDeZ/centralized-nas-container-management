@@ -6460,3 +6460,7 @@ count and Opus' wording of a logo differ, as they do between two runs of the old
 `OOMKilled=true` since). And I did not re-check open jobs before the last scans: 2 jobs had opened, IU's heavy steps may have waited for my lock up to ~7 min.
 Trials belong in a throwaway container with its own memory limit.
 Tests: `test_windows.py` +7. Mac: 149 + 2518 + 8 passed, 22 skipped (Raqm).
+**LIVE 2027-01-01 ~23:15** (`synced at 1059a2df`, 0 open jobs, no restart; container tests 2705 passed, 35 skipped; md5 of the changed files = repo; the live script ran on a real
+trailer piece). Both seagull jobs were delivered first. IU's 3 live doc edits ported: a closed panel's `360p` trigger = Omni (added: `720p` proves nothing), `flow_upload_ref.py`
+takes the first project tab, what `BUSY … heavy.lock` means.
+**Watch:** `windows` seconds in heavy-log against before (median 93.7 s over all runs).
