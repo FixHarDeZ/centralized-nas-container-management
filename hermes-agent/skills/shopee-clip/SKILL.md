@@ -97,8 +97,8 @@ on a face.
    gates (a gate line = fix the spec, rerun) — never copy an old job's files. Fit VO first: `clipjob.py vofit "<line>"… --seconds 8,8`; every 🧑 line inside `fits` (8 s = 76–92 chars); `board --check` refuses outside it. A board's ⚠️ line carries its สำรอง — write THAT beat, not the risky one
    (`templates/clip-prompt.md`). **Character / น้อง… names only inside the
    quoted voiceover** (Flow paints them; `pack`/`reserve` refuse). Hands ledger: one product name, the same string in every beat, each holder named. Order voice (dialect/persona) binds even if the board's VO omits it. Then:
-   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni --seconds 8,6] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job).
-   Credits: `clipjob.py cost <job>`; a later switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed.
+   `clipjob.py new <job> --mode presenter|product|hands --product "…" --link <url> --shots N [--model omni] [--ref <workdir>/ref1.jpg [--ref …]] [--character <name>]` (🧑 only; fills in the intake job). No `--seconds`: the board's count.
+   Credits: `clipjob.py cost <job>`; switch = `clipjob.py model`; later `--product` / plan `product` = the `--ref` path you passed.
 8. **Who runs Flow = his tap on the board.** `new` reads it, sets production + model and prints `next`; do that now.
    No driver in his answer = 📝 (zero spend). He changes his mind: `clipjob.py production <job> prompt|auto`.
    "ขอ prompt" / "gen เอง" mid-🤖 = `production <job> prompt` + `pack`, NEVER a .txt.
@@ -127,7 +127,7 @@ on a face.
     - Read `report.json` + every `FLAG:`, then ONE sheet `S/postsheet.py --out <s>.jpg` with every burned
       element at `--at <start+0.3>=<label>` (`references/frame-check.md`), then the cover:
       `S/hero_pick.py <raw shot>` + `S/make_poster_cover.py` (`references/poster-cover.md`; a hero cut from the finished clip is refused).
-12. **Deliver — one command, nothing else sends the final clip:**
+12. **Deliver: one command, nothing else sends it:**
     `clipjob.py deliver <job> --final <final.mp4> --report <report.json> --gfx <gfx.json> --hashtags "<tags>" --cover <cover.jpg> --caption "<Thai caption>" --post-hook "<new line>" --comment "<new line>" --hook-id <id> --category <cat> [--identity match|drift:<what>@<s>] [--notes "…"] [--ack "<flag>=<Fix's call>"]`
     Flow refuses the last shot twice: `clipjob.py drop-shot <job> K --why …`.
     `--identity` is required with refs; 📝 = one `postsheet.py --ref` read (`references/frame-check.md` → Product identity).

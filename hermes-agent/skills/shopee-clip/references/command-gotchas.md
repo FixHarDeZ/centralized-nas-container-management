@@ -420,6 +420,8 @@
 - A mode Fix names only later (a reply, a second order for the same product): `clipjob.py remode <job> <mode> --fix "<his exact words>"`. A paraphrase is refused as "not found in Fix's messages".
 - `deliver` refuses a comment or post-hook that repeats an earlier clip's line: write a new line from another angle and run it again.
 - `clipjob.py decide --text` wants the whole button text with the job slug (`🏁 จบงาน · <job>`); a bare `🏁 จบงาน` is refused as not a review button.
+- `deliver --caption` may not be empty (`missing --caption`). Fix gave none = a short Thai product caption from the listing title, not the hook.
+- **Flow refused a 📝 prompt and Fix sent no card text:** ask for the words of the card; meanwhile a new prompt without the brand and without the ad-card picture is one try (dodo-soft-10 2027-01-01 passed so; both were changed at once, so which one helped is unknown). No general ban: haier-shaver-hd21 said «ไฮเออร์» in the voice the same day and passed on its first gen.
 
 ## Notes from live runs (12-31, moved out of the router)
 - 🎬: run `clipjob.py new` right after `intake`, before any `stage`, `todo` or build call: those refuse a job still at intake. `product-footage.md` lives in the

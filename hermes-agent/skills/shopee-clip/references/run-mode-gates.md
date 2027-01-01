@@ -60,6 +60,7 @@ asked for.
 - A message Fix sent BEFORE the stamp is not an approval, whatever it says: it was queued while the intake turn
   ran (plaid 11-23: "ไอยูทำใน flow ให้เลยนะ" typed before the board existed, replayed after it, 60 cr spent on a
   board he never saw). Ask the clarify and wait.
+- **The `clarify` came back `cancelled`, then Fix replies to that same question and names a choice («ผมกดเอง», hanse-uv-10 2027-01-01):** that reply is the answer. `board --check`, then `new`; no second board, no second question.
 - **Stamped late — the stamp went out AFTER Fix already answered the approval clarify** (you sent the board,
   asked, got the tap, and only then ran `board`): `new` refuses with `no reply from Fix since the board went out at
   <time>` although his approval is real, because the gate can only see replies newer than the stamp. Do NOT re-run

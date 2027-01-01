@@ -111,6 +111,10 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - faster-whisper on the Mac: `uv run --no-project --python 3.11 --with faster-whisper --with 'av<14'`, else `metadata_errors`.
 - A clip with hours between his go and the first gen: `grep 'turn gate:' /opt/data/logs/agent.log*` at the minute the turn ended says why nobody went on (toothpick 12-30, 7 h: «not about a clip job»).
 - ✋ + 3D clips built since 2027-01-01 (4) may end on `shotK_b.mp4`, the rest of the shot before the insert: that is the builder, not a doubled shot.
+- ✋ with a woman in it: read the actions in `shots.json` for 🧑 words (`looks at the camera`, `speaks`, `smiles`) and look for a 🧑 spec written earlier in the same session (2027-01-01: dodo → hanse → bimosonic).
+- Compare the board's shot seconds with `job.shots[].seconds` AND the `new` call: `--seconds 10` on two shots = 2 × 10 s, and no later line notices, because the plan itself says 10.
+- Haar + skin on a ✋ clip calls a pork slice a face (chashu): count it, then look. `textsweep`'s «8888» can be the product's own display.
+- Before you tell Fix "do not render shot 2 yet", read the job again: a review takes longer than his next gen (2027-01-01).
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

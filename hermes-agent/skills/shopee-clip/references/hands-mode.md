@@ -8,7 +8,7 @@ product is tried while a voice explains). `clipjob.py new --mode hands`; clip-lo
 
 ## Standing recipe: rc-8 จ่อ ถอย ดัน แล้วตัดฉับ (Fix 2026-12-23 «ชอบครับ บันทึกได้เลย»)
 `pick-recipe` returns it for every ✋ job; another recipe only when Fix names one (`RECIPE_OK=1`). Model on
-`work/corsair-cx750-hands` (board, shots.json) while it exists. 10 s = Omni 6+4 (`new --model omni --seconds 6,4`).
+`work/corsair-cx750-hands` (board, shots.json) while it exists. 10 s = Omni 6+4 (`new --model omni`: without `--seconds` it takes the 6 and 4 of the board).
 The board's headline is drawn word for word (`deliver` refuses other words, presenter-graphics.md).
 - **Shot 1:** (0-1.5 s) the product fills the frame from frame 1, both hands on its sides → (1.5-4 s) snappy pull-back,
   high angle, the hands set it down in a richly dressed set → (4-6 s) snappy push-in to the selling point, one finger
@@ -24,6 +24,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   (hanze-uv35 ended with no hand, its row had two). Never `both hands already hold …` there. The camera does the move; one hand may slide / open / point in a later beat. `shots` checks it.
   Why (12-25): rolling-cart-4tier ended shot 1 with a hand on the rim, shot 2 said `both hands already hold the top handles`; Flow kept the
   hand on the rim and drew a new one on the handle, three hands for 2.8 of 4 s. Not yet proven on a render.
+- **Every item named in a beat needs a place in that beat's ledger, including items inside or on the product.** A lid, a rack's contents, or bottles in a cabinet each need `in left` / `in right` / `both` / `on <surface>` in every beat where the action names them. A lid that a hand closes must be `in left` on that row, and a free hand cannot hold it (`handsrule` refuses `… has no place`, or `… but that hand is free`). Write the surface as `on the lower rack`, not a bare `inside`.
+- **Board shot lines for ✋ are checked literally:** the headline line is `กราฟิก: headline "<ไทย>"` on its own line (the refusal names the rc-8 rule), and each shot line carries `มือ: ซ้าย <…> / ขวา <…> · สินค้า <อยู่ไหน>` before its พากย์.
 - **A `left =` / `right =` row speaks of that one hand.** `left = … with both hands already up` + a right row = three hands, and Flow drew three
   (hanze-uv35 12-25). Refused.
 - **The set is dressed for the product** (RGB desk + tools for PC parts, a full counter for kitchen things), never a bare
@@ -51,7 +53,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **A product too big for a close-up (floor rack, shelf, cabinet) is shown whole only in beats with NO
   person at all** (an empty establishing or result shot). Hands appear only in the close-up beats. Never
   write "the rack kept whole in frame" on a beat that also has hands.
-- **No face, no head, no body, no mirror or screen reflection of a person**, in any frame. No character
+- **No face, no head, no body, no mirror or screen reflection of a person**, in any frame. No action says `looks at the camera`, `smiles` or `speaks`: those words come from a 🧑 spec and Flow draws the whole woman
+  (hanse-uv-10, bimosonic-10 2027-01-01: a face in nearly every second). Write what the hands do. Never start a ✋ spec from a 🧑 job's shots.json. No character
   chip is attached (`--character` is not used).
 - Every prompt carries the 📦 audio line (**no speech, no voiceover, no music, natural ambient sound
   only**) and the no-on-screen-text block from `presenter-post.md`. The voice is added in post, so there is
@@ -95,7 +98,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **Insert with a mainboard:** `insert.json` needs `facts.slots` (count the memory slots on `ref1.jpg`, 2 or 4) and `facts.colour`, or `make` refuses. Its `steps` are 0-based phrase indices of the whole VO, and `make` writes `plan_3d.json` with `tail` set from the shipped length, so rerun `product_build` after adjusting `tail` only.
 - **Re-time before re-take:** a VO that ends 0.1–0.5 s late is fixed by `--from-take` with a smaller `gap_after` on the phrases before the last. Use the ASR check (`asr_th.py`) on the re-timed file, since its timings shift.
 0. **Verified 10 s run (6+4 s):** plan `vo_plan.json` with 3 phrases (gaps 0.55, 0.55, 0.30) gave vo_end 7.65 s, tail 2.35 → v_dur 10.03, flags 0. Copy `vo.mp3`/`subs.ass`/`subs.timeline.json` to `vo_src.mp3`/`subs_src.ass`/`subs_src.timeline.json` before the build. The headline belongs in shot 1 with its board line (at 7.8-9.8 it came when people had left: 7 of 13 ✋ clips, 12-28). Cover: `hero_pick.py shotK_raw.mp4 --times 1.5,2.5,3.5` gave a usable hero; `cover_check.py` needed no vision for a hero-only cover. `deliver` appends extra hashtags on its own, so keep the list short.
-1. **VO = 3 short phrases, not 4.** On a 10 s ✋ clip (two Omni shots, 6+4 s) 4 phrases ran `vo_end` 12.1 s, over DUR−1.6; 3 phrases of ~27 chars with gaps 0.55 landed 7.8 s. Window: `DUR−3 … DUR−1.6` (7.0–8.4 s) and `vo_end ≤ footage − 1 s`. Re-time with `gen_vo_natural.py vo_plan.json --from-take take.wav` (0 requests) before any new take.
+1. **Each VO phrase must start inside the shot that shows its words** (the build's `LEAD` gate allows about 1 s early). On a 6+4 clip, the phrase that belongs to shot 2 needs its start at or after ~5 s: size the `gap_after` of the phrase before it so it lands there, then re-time with `--from-take` (0 requests) before building. A phrase said over the previous shot gets refused.
+   **VO = 3 short phrases, not 4.** On a 10 s ✋ clip (two Omni shots, 6+4 s) 4 phrases ran `vo_end` 12.1 s, over DUR−1.6; 3 phrases of ~27 chars with gaps 0.55 landed 7.8 s. Window: `DUR−3 … DUR−1.6` (7.0–8.4 s) and `vo_end ≤ footage − 1 s`. Re-time with `gen_vo_natural.py vo_plan.json --from-take take.wav` (0 requests) before any new take.
    Gen: `uv run --with edge-tts --with faster-whisper --with numpy python <gameplay-clips>/scripts/gen_vo_natural.py vo_plan.json --take-out take.wav`. Check words with `<gameplay-clips>/scripts/asr_th.py vo.mp3` (not under shopee-clip).
 2. **Build with prebuilt keys:** copy the outputs to distinct names (`vo_src.mp3`, `subs_src.ass`, `subs_src.timeline.json`) and each approved shot to `shotK_raw.mp4`. Plan: `{"shots": [...], "vo_mp3": "vo_src.mp3", "vo_ass": "subs_src.ass", "tail": DUR − vo_end, "xfade": 0.04, "pills": []}`. `v_dur` on stdout must equal DUR.
 3. **Headline:** `autogfx.py gfx out.mp4 --report report.json --out gfx.json --headline "<board words>@T0-T1"` (`report.json` comes from the build; it knows where each shot is, so `gfx` looks in the board's shot first, beside the product and in smaller letters too, and `deliver` refuses another shot). Then `graphics_layer.py out.mp4 gfx.json final.mp4 --report report.json --check`, then the same command without `--check`.
@@ -124,7 +128,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 - **A storyboard change after the tap restarts the approval.** Rewrite shots.json, `shots`, board.txt (`write_file` needs a full read first), `board --check`, stamp, send, and a fresh clarify. The earlier approval does not carry over to the new beats.
 - **Copy `credits_line` from the `board --check` JSON verbatim** into board.txt (the 💳 / Flow-balance lines). A hand-written credits line drifts from the file the gate reads.
 - **Listing with no dimensions (weight only, e.g. 500 กรัม):** `clipjob.py size <job> --unknown "listing gives only the weight, no dimensions"`; the `size` words in shots.json still say it against the hand.
-- **Hands shots carry no `vo` key.** The voiceover is added in post; `shots` refuses a `vo` inside a ✋ shot. VO length is checked with `vofit` before the board (6 s ≈ 57–72 chars, 4 s ≈ 38–46 chars; 73 chars on 6 s is refused as "Flow drops the end").
+- **Hands shots carry no `vo` key.** The voiceover is added in post; `shots` refuses a `vo` inside a ✋ shot. VO length on a ✋ board is NOT checked with `vofit` (it measures 🧑 speech and rates every ✋ line short or long). Size it by the `## 10 s hands post` window (vo_end 7.0–8.4 s, about 60–66 Thai chars in 3 phrases) and re-time with `--from-take`.
 - **`set` must open with 3+ named things from the product's world** (e.g. a bowl of rice, chopsticks, a pot of broth, green onions), then the surface. A bare "clean … counter" opening is refused.
 - **Avoid the word `label`** in any spec line; write `printed text` or `front side`. `shots` refuses the word as a style word.
 - **Shot 2's first action says `already holds`** (the gate looks for `already … hold / held / in` and no lift or pick-up verb): `the right hand already holds the <product> between its fingertips …, then <the action>`.
@@ -143,8 +147,8 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 4. Write `shots.json` and `board.txt` in the job workdir (`board` takes no `--file`; it reads `board.txt` there).
 5. `board <job> --check --mode hands --recipe rc-8` → paste its `credits_line` and `shape_line` verbatim into board.txt (the check warns `does not quote credits_line` / asks for `shape_line` until they are there; copy the 🔎 line from `shape_line`, never from memory) → re-run `--check` until `warning` is gone → `board <job> --hook-id <id> --mode hands --recipe rc-8` (stamp) → `send_status.py "$(cat board.txt)"` → `--check` again → one `clarify` with `approval_question` as printed.
    - **3D insert gate on GPU / fan / monitor / PC-part products:** `--check` refuses until a `🧊 แทรก 3D 5-6 วิ: …` line sits under the ✂️ line; copy the `board_line` from its `insert3d` block verbatim. That line adds 5–6 s on top of the ordered length (a 10 วิ order → ~16 s clip). Put the total on the board so Fix's approval covers it.
-6. After the tap: `new <job> --mode hands … --shots N --model omni --seconds 6,4 --ref <workdir>/ref1.jpg` (no `--recipe`: `new` rejects it, the recipe rides on the stamp), then `shots <job> --spec <workdir>/shots.json`, then `pack <job>` (📝) or `reserve` (🤖).
-- `vofit` ranges are in chars: 6 s ≈ 57–69, 4 s ≈ 38–46. Verify each VO line with `clipjob.py vofit --seconds N "<line>"` before the board; a line that reads fine can still be `too long` or `short`.
+6. After the tap: `new <job> --mode hands … --shots N --model omni --ref <workdir>/ref1.jpg` (no `--recipe`: `new` rejects it, the recipe rides on the stamp). `--seconds` stays out: `new` reads the board. `--seconds 10` on a 6+4 board made both shots 10 s, 20 credits for a 10-credit board (hanse-uv-10 and bimosonic-10, 2027-01-01). Then `shots <job> --spec <workdir>/shots.json`, then `pack <job>` (📝) or `reserve` (🤖).
+- ✋ board VO is sized by the post window, not by `vofit` (see the VO-length bullet in the shots list above).
 - **A ✋ review Fix passes with a noted drift** (idcheck drift on a listing photo that is an ad card): record it with `ready <job> K --raw <file> --frame pass --identity drift:<what>` so the approval carries the caveat into deliver's `--identity` line. The drift note is for Fix's review, not a reason to regen on its own.
 - **Shot 1 hand plan:** a row "both hands hold the product" with no side named invites a third hand from the bottom edge (shio-uncle-boss 12-28). Write each hand's side
   ("one hand on each side of the product") and "no other hand or arm in frame" in the 0–1.5 s beat.
@@ -159,7 +163,7 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
 ## Board send and stamp order (✋ and every mode)
 - Stamp before the send: `board <job> --hook-id <id> --mode hands --recipe rc-8`. Then add `photo_line`, `shape_line` and `credits_line` to board.txt verbatim (`board --check` warns until they are there).
 - Send the whole board as one message: `python3 send_status.py "$(cat board.txt)"` works for multi-line text, despite the one-line docstring; `--help` is refused as a line for Fix.
-- The `vofit` windows for 10 s ✋ shots are about 57–72 chars for a 6 s shot 1 and 38–46 chars for a 4 s shot 2 (Thai). Short lines fail `vofit` with "speech ends early"; add a true selling point from the listing, never filler.
+- Each ✋ board VO line must carry a true selling point from the listing; never pad with filler to reach a length.
 
 ## Frame check, per shot (in addition to `frame-check.md`)
 **🤖: `clipjob.py scan <job> K --raw <file>` first; `ready` refuses a ✋ shot without it** (📝: Fix's reply is

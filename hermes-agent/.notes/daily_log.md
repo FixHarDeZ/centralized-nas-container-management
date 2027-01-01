@@ -6342,3 +6342,41 @@ Tests: `test_review_0101b.py`, 3 more in `test_vo_split.py`; 2432 + 142 passed, 
 **LIVE 2027-01-01 13:41** (`synced at 68d2206`, 0 live edits pulled, 0 open jobs before and after, no restart). md5 of the 7 scripts = repo; the live functions give the three subs, both numbers and the own-use hit above.
 **Watch:** first «ASR read again» on a real take · a sub break that still reads wrong (send the line) · first refusal of own use, and whether IU rewrites it or asks.
 **Still open from before:** link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
+
+## 2027-01-01 (6) 🔎 review 10:49 → 19:31 (`/hermes-clip-review`, Fix: «2 คลิปล่าสุดบอกว่าทำคลิปมือแต่ได้เป็นคลิปพรีเซ็นเตอร์ แถม 10 [วิ] กลายเป็นคลิป 20 วิ»)
+Both complaints are right. 4 delivered, 1 open (`bimosonic-10`, upscale running until ~20:37): **no sync, no restart, no code built.** Live edits ported to the repo, two of them corrected (below).
+
+| job | mode | min | result |
+|---|---|---|---|
+| hanse-uv-10 | ✋ 📝 | 132 | ❌ her face in 7 of 10 sampled frames (from 3 s on); 2 × 10 s rendered for a 6+4 board, 20 credits for 10, half thrown away; the delivered file is 10.0 s; `look` wrong on both shots (lid on hinges, in shot 2 a second lid floats over the closed one) |
+| bimosonic-10 | ✋ 📝 | open | ❌ shot 1 face in 10 of 10 frames; shot 2 face 0-2.9 s, then 7 s with no face (apron only) and the right logo; 2 × 10 s again |
+| dodo-soft-10 | 🧑 📝 | 117 | ⚠ a second small pouch pours in the first 3 s and stands on the cover; small print garbled |
+| haier-shaver-hd21 | 🧑 🤖 | 53 | ⚠ taller and thinner with the cap on, right shape once it is off (he was told and passed it) |
+| deli-digital-safe | 🧑 🤖 | 77 | ✅ |
+
+**Causes**
+1. **Face.** The actions of both specs say `she looks at the camera and speaks the opening line` (shot 1) and `smiles warmly at the camera` (shot 2). The same words stand in dodo-soft-10's 🧑 spec, written earlier in the same session, and the first hanse draft
+   had a `vo` on each shot: very likely the ✋ spec was modelled on the 🧑 one. bimosonic then repeats hanse's beats and `size` line. `hands-mode.md` forbids a face and was read at 16:26 (mimo; Haiku took over the session at 16:51 and wrote both specs without
+   opening it again). Haiku made good 6+4 ✋ clips on 12-30/31, so the model alone is not the cause.
+   No gate: `shotbuild.spec_problems` refuses person words for 📦 (`showcase.people_hits`) and nothing for ✋.
+2. **Nobody told him.** 📝 files go through `ready_reviewed`, which returns before the ✋ `scan` demand; `hand_count` and `look_at` (Opus) saw every half second and are not asked about a face. IU wrote «ผ่านการตรวจแล้ว» for all four shots.
+3. **20 s.** IU ran `new … --shots 2 --model omni --seconds 10` on both; one number counts for every shot → [10, 10]. Without `--seconds`, `new` takes the 6 and 4 off the board; a typed value wins over the board without a word. The pack then said
+   «10 วิ · 10 เครดิต» twice while the board he approved said 10 credits in all, and `long_file_line` stayed silent because the plan itself said 10. The other ✋ jobs since 12-25 were 6+4 (one cancelled 8+8).
+4. Side finding: a countertop machine with no known size counts as hand-sized (`recipe.BIG_RE` knows `countertop-sized`, not `as wide as a microwave oven`), so `shots` demanded `both hands already hold the …` for both, the line hands-mode.md forbids for big products.
+
+**Measured for the proposals:** person words (`smile`, `looks at the camera`, `speaks`, `her face / cheek …`) on 67 ✋ specs in state.db: 3 hits = these two + `nextool-gemini-s30e` (`her cheek`, cancelled). Haar + skin on 28 ✋ finals: chashu-hands-10s 4 of 10 frames
+«face» = the pork slice. Haar alone is no gate.
+
+**Live edits (4 files).** Ported: pills, ledger places, phrase starts, trim before the build, phrase keys, ✋ voice length is not a `vofit` matter (`vo_board_check` is 🧑 only, checked). **Not ported, wrong:**
+- «a shot after a hard cut never opens with hands already holding the product»: the refusal says the opposite (shot 2 MUST open so).
+- «No brand or maker name in any shot prompt, VO included»: rests on one refusal with no card text, where brand and ad picture went out together; haier said «ไฮเออร์» the same day and passed on its first gen. Kept as one try in `command-gotchas.md`.
+Router 15,355 B: says now «no `--seconds`». **Both wrong rules are still LIVE until the next sync.** The NAS clone's working tree still holds the pulled edits: `git checkout -- hermes-agent/skills` there, then `make hermes-skills`, once bimosonic is closed.
+
+**Watch items:** no 🎬, no 3D insert, no order approved in a turn about another clip in this range: still unproven. Digits: «ล็อก 4 แบบ» was there before the sync. IU asked about the text «8888» on bimosonic: that is the machine's own display, a false alarm of `textsweep`.
+
+**Proposals (not built, waiting for Fix)**
+1. `shots` + `pack` refuse a ✋ prompt in which a person looks, smiles or speaks, or her face / head is named. Would have stopped both before a credit was spent.
+2. `new` refuses `--seconds` that differ from the board's shot lines; `pack` refuses a total over the board's credits. Both clips.
+3. Opus' hand count also answers «is a face or head in the picture, at which seconds?»; on ✋ the shot is not approved by itself: 📝 he gets «เห็นหน้า 3-10 วิ» with 🔁, 🤖 the gate fails.
+4. Big countertop machines (microwave-sized) follow the big-product shot 2.
+Still open from before: link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
