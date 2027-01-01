@@ -105,6 +105,10 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - Read the board's product noun letter by letter against the listing picture: «แตงกว่า» went through cover, subs and voice (12-30).
 - "The picture he sent is another product" in IU's words: open the picture yourself and compare it with the order (2027-01-01: 8 of 8 were right; a maker's name, a colour label or a
   turned logo had been read as a brand). Since then `hispic` refuses it; grep for `photo --none` on orders that carry an `@image:`.
+- Frame sheets hide sound and stillness: run `silencedetect=n=-60dB:d=1` and `freezedetect=n=-50dB:d=0.7` (crop off the subs) on every final (2027-01-01: 3 🎬 clips with a dead end, one 4 s freeze).
+- `--ack "<flag>=…"` in IU's `deliver` call is IU's own word, not Fix's: list them and measure what each one claims.
+- 🎬 subs against the voice: characters per second per phrase in `subs*.timeline.json`; one phrase at 7 next to one at 29 = the times are wrong (bedbox).
+- faster-whisper on the Mac: `uv run --no-project --python 3.11 --with faster-whisper --with 'av<14'`, else `metadata_errors`.
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

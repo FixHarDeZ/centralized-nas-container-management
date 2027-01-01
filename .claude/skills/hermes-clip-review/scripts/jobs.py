@@ -1,7 +1,7 @@
 """Clip jobs touched since the last review: mode, model, shots, gates, attempts, key events.
    python3 jobs.py [--since 2026-12-10T12:00]   (default: the marker mark.py wrote, else 36 h ago)"""
 import json, glob, os, sys, datetime
-MARK = "/opt/data/cache/scratch/.last-clip-review"
+MARK = "/opt/data/clips/logs/.last-clip-review"
 since = None
 if "--since" in sys.argv:
     since = sys.argv[sys.argv.index("--since") + 1]

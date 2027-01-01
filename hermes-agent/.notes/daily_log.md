@@ -6241,3 +6241,64 @@ Only this complaint; not a per-clip review, **mark NOT moved** (still 12-30T14:2
 - The picture rule is LIVE at `5f0a11a1`, pushed, nothing half-built. Old clips stay as they are.
 - **Not built, no answer from Fix:** brand gate (a brand on `--product` / cover that is not in the order title), link gate (12-30 (10) 1), 🎬 sticker from the picture he sent.
 - **Next session:** full `/hermes-clip-review` from mark 2026-12-30T14:28, `--pull` first; watch the first order whose picture carries another name; take `flow_insert_prompt.py` into the repo.
+
+## 2027-01-01 (3) 🔎 review 12-30 14:28 → 01-01 10:47 (`/hermes-clip-review`, no complaint given)
+32 delivered (27 Flow + 5 🎬), 2 cancelled before any gen (`xbx-a01`, `xbx-one`), 2 open at the end (`deli-digital-safe`, `haier-shaver-hd21`): **no sync, no restart**. Omni 360p, 36 gens for 35 shots, no 🔁.
+Fix complained about no clip. `--pull`: no new live edits. **Nothing built in the clip skills.** All 32 watched as frame sheets, transcribed (whisper large-v3-turbo, Mac), measured with `freezedetect` / `silencedetect`; `look.py` on the 27.
+
+| job | mode | min | result |
+|---|---|---|---|
+| gigabyte-x870e-aero-dark-wood | ✋ 🤖 | 141 | ❌ picture stands still 10.4 → 14.5 s, silent from 12.6 s; of shot 1 (6 s paid) 2.5 s is shown |
+| xbx-one-pro | 🎬 | 36 | ❌ no sound at all from 5.8 s of 14.6 s (-91 dB); voice says «แว่น XREAL วันนี้», never «One Pro» |
+| xbx-1s | 🎬 | 134 | ❌ no sound at all from 6.8 s of 13.1 s |
+| stokke-bedbox | 🎬 | 25 | ❌ subs 2-4 come 3-4 s after the voice (line 2 spoken at 3.6 s, its sub at 7.6) |
+| ivorybaby-teether-1 | 🧑 🤖 | 64 | ❌ sub «มีเสีย / งกรุ๊งกริ๊ง» and «ยอด / หัว»; «พัคคิม» known, left |
+| s26-ultra-footage | 🎬 | 65 | ⚠ silent from 6.7 s of 9.2 s; sticker has a white box (his choice) |
+| rs3-destinies-preorder | 🎬 | 70 | ⚠ Korean menu text under the subs at 4-6 s; «Romancing SaGa / 3 รีเมค» |
+| skg-qs500-10s | 🧑 🤖 | 42 | ⚠ a second round remote on a cable is invented (`look` wrong, he was told and passed it); pill over her fringe |
+| camel-mite-vacuum | 🧑 🤖 | 59 | ⚠ the cylinder stands upright from 6.5 s (`look` wrong, he passed it); sub «แรงดูดหมื่นสี่» |
+| ivorybaby-cable-tie | 🧑 📝 | 77 | ⚠ no release tab on the head, the clip sells «กดหัวล็อกถอด» |
+| stokke-jetkids-backpack | 🧑 🤖 | 71 | ⚠ «รีวิวใช้เองจริง», «เราลองใช้มาเองแล้ว», «สายสะพายนุ่ม ใส่สบายทั้งวัน»: in no listing text |
+| trash-bin-10s | 🧑 📝 | 204 | ⚠ «มือไม่ต้องแตะ» while her hand lifts the lid at 2.5 s |
+| apron-cat-10s | 🧑 📝 | 174 | ⚠ subs on the cat print; a separate towel the listing does not have |
+| ivorybaby-sippy-cup | 🧑 📝 | 64 | ⚠ sub «หลอดเอียงใบ / นี้มีหูจับ» |
+| zentor-toolbag-10s | 🧑 🤖 | 39 | ⚠ sub «กระเป๋าผ้า / หนาซิป»; second green loop at times, 03 and logo gone |
+| camel-air-purifier | 🧑 🤖 | 27 | ⚠ pill over her hair; «กรองเฮป้าสิบสาม» |
+| oil-spray-10s | 🧑 📝 | 59 | ⚠ oil gone from the bottle after ~5 s, ml marks garbled |
+| tumbler-premium-1 | 🧑 🤖 | 36 | ⚠ handle on the other side (flagged, he passed it) |
+| nso-membership-1 | 🧑 🤖 | 102 | ⚠ small print garbled, glare in the first frame |
+| next-cpu-i5-12400f-hands | ✋ 🤖 | 37 | ⚠ sticker «ARTIAE» for «Advice»; last 1.8 s stands still |
+| shoe-wash-bag | 🧑 🤖 | 39 | ⚠ shorter and boxier than the listing |
+| maximus-z890-hero | ✋ 📝 | 80 | ⚠ last 1.4 s stands still and is silent |
+| star-acne, fancino, toothpick, dishwash-gloves, stripe-apron, pe-gloves, sink-basket, camel-mite-vacuum-2, trimui-brick-pro-2, skg-u-pillow | 🧑 | 23-140, toothpick 517 | ✅ (trimui: left stick gone late in the raw, hidden by the insert) |
+
+**Causes**
+1. **Silent end, 🎬.** The three clips took the direct ffmpeg path (`short-clip-ffmpeg.md`): two phrases for 9-15 s and the film's own sound left out, so after the voice the track is digital zero. `deliver` compares
+   the length of audio and video only. Of the 8 🎬 finals still on disk 4 end like this (also msi-claw-8-a2vm-g2, 3.2 s).
+2. **Frozen end, ✋ with a 3D insert.** `insert3d.lay_shots` cuts shot 1 where the insert starts; only a one-shot clip goes on with the rest after it (`resume`), with two shots the rest is thrown away. `product_build`
+   raised its flag («last frame frozen that long») and `deliver` refused; IU closed it with `--ack … =frames still move at 11-14 s (checked), no freeze` and told Fix the same. `freezedetect`: 10.37 s to the end.
+   `open_flags` takes any text after `=` as his decision.
+3. **Late subs.** `gen_vo_natural.py` printed GATE WARN (cuts inside words) and 7.0 / 15.2 / 18.2 / 29.2 / 24.9 / 13.5 characters per second; a warning stops nothing. Max ÷ min over 2.6 = this clip only, among the workdirs since 12-10.
+4. **Sub line breaks.** `split_thai` trusts newmm: «เสียงกรุ๊งกริ๊ง» is cut as เสีย + งกรุ๊ง; no rule keeps «ใบนี้», «ผ้าหนา», «แบบพกพา» together. 9 bad breaks in 7 of 27 clips.
+5. **Numbers.** `display_numbers` leaves «หมื่นสี่» (= 14,000) and «เฮป้าสิบสาม» as words.
+6. **JetKids.** `claimrule` has no class for "we used it ourselves"; comfort words are left out on purpose since 12-25.
+
+**Watch items**
+- His picture (`hispic`): deli and haier, the first two orders after the sync, went to the board with no question about the picture. Neither is known to carry another name, so that case is still unproven.
+- «รีวิวถ่ายเอง»: many, all rc-9, no บ้านๆ face; «ตัวละครผู้ชายบ้านๆ» = น้องชัย. Proven. First 🧑 board with a 3D insert: trimui, good. Proven.
+- Basket links: 32 of 32 are the link Fix sent.
+- Overrides in IU's calls: only `HEADLINE_OK` (8 clips; the exit its own refusal offers when no place is free) and `PART_OK` (zentor).
+- deli: approved 🤖 at 10:23, IU was attaching the character when the Haier order came in at 10:28 and broke the turn off; nothing submitted, no credits spent, still waiting at 10:47. haier: 🎬 order, no official film, turned into 🧑 and Fix approved that board.
+- toothpick 517 min = the picture question of 12-30 23:07, fixed since. «ต่อ» / «ทำอยู่ปะ» twice, 32 auto-continues.
+- 3D survey: next kinds `cable` (3, but one of them is the cable TIE, a wrong match) and `pump` (3).
+
+**Review tooling:** the mark lay in `cache/scratch`, which the cleaner empties; now `/opt/data/clips/logs/.last-clip-review`. `flow_insert_prompt.py` taken into the repo as it is live.
+
+**Proposals (not built, waiting for Fix)**
+1. 🎬 `deliver` / `todo` measure the finished file: no sound for 1.5 s or more = refused; the ffmpeg recipe keeps the film's sound under the voice. Would have stopped 4 clips.
+2. ✋ + 3D: shot 1 goes on after the insert when the last shot is too short (0 credits), and a «last frame frozen» flag cannot be closed by IU's own `--ack`. gigabyte; shortens the still end of z890 and next-cpu.
+3. Voice rates more than 2.6× apart = `gen_vo_natural` takes the line times from a whisper pass or refuses. bedbox.
+4. Sub breaks: never next to a token that is no word, never before «นี้», never between a noun and its describing word. 7 clips.
+5. Subs in digits: «14,000», «HEPA 13».
+6. «ใช้เองจริง» / «ลองใช้มาเองแล้ว» on board, voice or cover = refused unless Fix wrote it. jetkids.
+Still open from before: link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
