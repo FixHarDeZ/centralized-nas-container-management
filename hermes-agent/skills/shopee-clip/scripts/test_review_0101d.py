@@ -74,12 +74,39 @@ def test_the_builder_stops_before_it_makes_a_voice(tmp_path, monkeypatch):
 
 
 def test_fix_is_told_what_she_says_next_to_her_face(tmp_path, monkeypatch):
-    monkeypatch.setattr(hervoice, "ask", lambda f: HER)
     j = job(tmp_path, None)
-    face = cj.her_voice(j, 1, "x.mp4", {"ok": False, "note": "คลิปมือแต่เห็นหน้าคน วินาทีที่ 0-10", "seen": SEEN})
+    face = cj.her_voice(j, 1, {"ok": False, "note": "คลิปมือแต่เห็นหน้าคน วินาทีที่ 0-10", "seen": SEEN}, HER)
     assert "เธอพูดว่า «สะอาดหมดจด" in face["note"] and "ใช้เสียงเธอ" in face["note"] and j["shots"][0]["talks"] == HER
-    monkeypatch.setattr(hervoice, "ask", lambda f: {})
-    assert cj.her_voice(j, 1, "x.mp4", {"note": "n", "seen": SEEN})["note"] == "n"
+    assert cj.her_voice(j, 1, {"note": "n", "seen": SEEN}, {})["note"] == "n"
+
+
+def test_todo_and_the_tap_name_the_builder_that_keeps_her_voice(tmp_path, monkeypatch):
+    """Without a report `todo` sent IU to gen_vo_natural.py: one of ten TTS requests a day, for a voice the build then refuses."""
+    monkeypatch.setattr(cj, "job_words", lambda *a, **k: [])
+    j = job(tmp_path)
+    for said in (cj.voice_problems(j)[0], cj.tries_next(j)):
+        assert "post_presenter.py" in said and "gen_vo_natural" not in said
+    quiet = job(tmp_path, {})
+    for said in (cj.voice_problems(quiet)[0], cj.tries_next(quiet)):
+        assert "gen_vo_natural" in said
+
+
+def test_a_script_nobody_speaks_is_a_flag():
+    """wrong_builder lets a ✋ plan with a `script` in: on a silent shot post_presenter itself must stop it."""
+    import voiceflags
+    said = {"text": HER["text"], "status": "SKIPPED", "free_status": "SKIPPED", "ratio": 0, "t0": 0, "t1": 1}
+    flags, _ = voiceflags.judge([said], [], 1.0, "", HER["text"])
+    assert any("most of the line is not the script" in f for f in flags)
+
+
+def test_the_speech_check_gives_up_soon_when_another_heavy_job_runs(monkeypatch):
+    seen = {}
+
+    def run(cmd, **kw):
+        seen.update(kw)
+        return subprocess.CompletedProcess(cmd, 75, "", "BUSY")
+    monkeypatch.setattr(hervoice.subprocess, "run", run)
+    assert hervoice.ask("x.mp4") == {"error": "IndexError"} and seen["env"]["HEAVY_WAIT_S"] == "20" and seen["timeout"] <= 90
 
 
 def test_the_presenter_post_takes_a_hands_clip_that_speaks(tmp_path, monkeypatch):

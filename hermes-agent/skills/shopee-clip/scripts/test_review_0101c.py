@@ -4,6 +4,7 @@ import json
 import os
 
 import facelessrule as fr
+import hervoice
 import pytest
 import recipe
 import shotbuild
@@ -219,6 +220,7 @@ def returned(home, monkeypatch, count, mode="hands", production="prompt"):
     monkeypatch.setattr(cj, "prod_check", lambda *a: {"verdict": "ok"})
     monkeypatch.setattr(cj, "look_at", lambda *a: None)
     monkeypatch.setattr(cj, "hand_count", lambda *a: count)
+    monkeypatch.setattr(hervoice, "ask", lambda f: {})
     monkeypatch.setattr(cj, "ad_card_gate", lambda *a: None)
     cj.save(j)
     return j, str(raw), sent

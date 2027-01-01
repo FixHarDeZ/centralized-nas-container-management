@@ -13,6 +13,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASK_S = 90
+WAIT_S = "20"          # another heavy job holds the lock: answer "error" soon, the build asks again
 
 
 def heard(file):
@@ -32,7 +33,7 @@ def heard(file):
 
 def ask(file):
     """heard() in its own `uv run` (clipjob's python has no whisper) -> its dict, {"error": …} when it could not run."""
-    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")}
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "VIRTUAL_ENV")} | {"HEAVY_WAIT_S": WAIT_S}
     try:
         p = subprocess.run(["uv", "run", "-q", "--no-project", "--with", "faster-whisper", "--with", "numpy", "python", os.path.abspath(__file__), file],
                            capture_output=True, text=True, timeout=ASK_S, env=env)
@@ -71,4 +72,6 @@ def problem(j):
 
 
 if __name__ == "__main__":
+    import heavylock
+    heavylock.acquire("hervoice")
     print(json.dumps(heard(sys.argv[1]), ensure_ascii=False))

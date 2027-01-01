@@ -205,6 +205,7 @@ def ready_prompt(home, monkeypatch, look):
     monkeypatch.setattr(cj, "auto_gates", lambda j, k, raw: ({}, raw))
     monkeypatch.setattr(cj, "prod_check", lambda *a: {"verdict": "ok"})
     monkeypatch.setattr(cj, "hand_count", lambda *a: None)
+    monkeypatch.setattr("hervoice.ask", lambda f: {})
     monkeypatch.setattr(cj, "ffprobe", lambda p: {"dur": 6.0})
     monkeypatch.setattr(cj, "id_sheet", lambda raw, refs, out, dur: (out, []))
     monkeypatch.setattr(cj, "opus_look", lambda sheet, n: look)
