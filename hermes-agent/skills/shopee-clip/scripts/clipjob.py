@@ -4834,23 +4834,39 @@ def board_seconds(j):
     return [a for a, _ in board_ranges(j)]
 
 
+def passed_ranges(j):
+    """The lengths of the board Fix was sent: kept at the stamp, so a later edit of board.txt moves nothing. Older jobs have only the file."""
+    return [tuple(r) for r in (j.get("board") or {}).get("ranges") or []] or board_ranges(j)
+
+
+def typed_seconds(j):
+    """Every length Fix typed since the board went to him."""
+    import orderread
+    at = (j.get("board") or {}).get("sent")
+    return {int(n) for _, t in (job_words(j, _epoch(at)) if at else []) for n in orderread.SECS_RE.findall(t)}
+
+
+LONGER = "Another length is his call: he types it himself, or a new board goes to him (`clipjob.py board`). An edit of board.txt changes nothing here"
+
+
 def new_length_check(j, seconds, shots, model):
     """`new --seconds` is the board he passed, or nothing. hanse-uv-10 and bimosonic-10 2027-01-01: board 6+4 วิ ≈10 เครดิต, IU typed
     `--seconds 10 --shots 2` = 10 s EACH, and he rendered 20 s for 20 credits."""
-    board = board_ranges(j)
+    board = passed_ranges(j)
     if not seconds or not board or model == "lite":
         return
     secs, lines = parse_seconds(seconds, shots, model or "omni"), "+".join(str(a) if a == b else f"{a}-{b}" for a, b in board)
     if len(secs) == len(board) and all(a <= s <= b for s, (a, b) in zip(secs, board)):
         return
+    if (said := typed_seconds(j)) and (sum(secs) in said or len(secs) == len(board) and all(a <= s <= b or s in said for s, (a, b) in zip(secs, board))):
+        return
     raise Refused(f"--seconds {seconds} --shots {shots} opens {'+'.join(map(str, secs))} = {sum(secs)} s, and the board Fix passed says {lines} s. --seconds is the "
-                  "length of EACH shot, not of the clip. Leave it out: `new` takes the lengths from the board's shot lines. He asked for another length = "
-                  "write it on those lines first")
+                  "length of EACH shot, not of the clip. Leave it out: `new` takes the lengths from that board. " + LONGER)
 
 
 def shot_length_check(j, k):
     """pack / reserve: nothing is rendered longer than the board he passed, unless he typed that length after it. Lite has one length only."""
-    board, s = board_ranges(j), shot(j, k)
+    board, s = passed_ranges(j), shot(j, k)
     if not board or shot_model(s) not in OMNI:
         return
     sec, n = shot_seconds(s), len(board)
@@ -4863,17 +4879,14 @@ def shot_length_check(j, k):
         if total <= sum(b for _, b in board):
             return
         over = f"the {len(j['shots'])} shots are {total} s, the board says {sum(b for _, b in board)} s"
-    import orderread
-    at = (j.get("board") or {}).get("answer_at")
-    said = {int(n) for _, t in (job_words(j, _epoch(at)) if at else []) for n in orderread.SECS_RE.findall(t)}
-    if said & {sec, sum(shot_seconds(x) for x in j["shots"])}:
+    if typed_seconds(j) & {sec, sum(shot_seconds(x) for x in j["shots"])}:
         return
     cost = gen_credits(shot_model(s), sec)
     raise Refused(f"{over}: Fix passed that length and its price, this one costs {cost} credits a gen (hanse-uv-10 01-01: 6+4 s came out as 20 s). "
                   + ("Set it back: " + (f"`clipjob.py reshape {j['job']} --shots {n} --seconds {','.join(str(a) for a, _ in board)}`"
                                         if not any(x["attempts"] for x in j["shots"]) else
                                         f"`clipjob.py model {j['job']} {shot_model(s)} --shot {k} --seconds {board[min(k, n) - 1][0]}`"))
-                  + ", then `shots` again. A longer clip is his call: he says it, you write it on the board's shot line")
+                  + ", then `shots` again. " + LONGER)
 
 
 def named_seconds(j):
@@ -8750,7 +8763,7 @@ def main(argv=None):
             rcp = {}
             if a.recipe and j["mode"] in HANDS_MODES:
                 rcp = {"recipe": a.recipe, "recipes": [*((j.get("board") or {}).get("recipes") or []), {"id": a.recipe, "at": t}]}
-            j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **rcp, **({"advice": adv} if adv else {})}
+            j["board"] = {"sent": t, "hook_id": a.hook_id, "hooks": hooks, **({"ranges": rg} if (rg := board_ranges(j)) else {}), **rcp, **({"advice": adv} if adv else {})}
             log(j, f"board sent (hook {a.hook_id}" + (f", recipe {a.recipe})" if rcp else ")"))
             spec_scan(j); save(j)
             nxt = ("NOW send the board from board.txt as its own message (send_status.py), then one clarify with "
@@ -8792,9 +8805,9 @@ def main(argv=None):
             if old and a.seconds and a.mode in FLOW_MODES:
                 picked = a.model or model_of((board or {}).get("answer"), (old.get("order") or {}).get("model"))
                 new_length_check(old, a.seconds, a.shots, picked)
-                if board_ranges(old):
-                    a.model = picked or "omni360"        # as without --seconds: a length of his board is no Lite plan
-            if old and not a.seconds and a.mode in FLOW_MODES and len(bs := board_seconds(old)) == a.shots \
+                if passed_ranges(old) and {int(x) for x in re.findall(r"\d+", a.seconds)} != {LITE_SECONDS}:
+                    a.model = picked or "omni360"        # as without --seconds: a board of other lengths is no Lite plan
+            if old and not a.seconds and a.mode in FLOW_MODES and len(bs := [x for x, _ in passed_ranges(old)]) == a.shots \
                     and any(x != LITE_SECONDS for x in bs):
                 # the lengths he approved on the board (pliers / adjwrench 12-17: 10 s boards opened as 8 s Lite)
                 picked = a.model or model_of((board or {}).get("answer"), (old.get("order") or {}).get("model"))

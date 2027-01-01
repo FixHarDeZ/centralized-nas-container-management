@@ -144,13 +144,58 @@ def test_a_long_file_of_shot_one_does_not_hold_shot_two(home):
 
 def test_his_own_words_open_a_longer_shot(home, monkeypatch):
     j = job(home, [10, 10])
-    j["board"] = {"answer_at": "2027-01-01T17:00:00+07:00"}
+    j["board"] = {"sent": "2027-01-01T17:00:00+07:00"}
     said = ["ผ่านค่ะ"]
     monkeypatch.setattr(cj, "job_words", lambda j, since, rows=None: [(since + 9, t) for t in said])
     with pytest.raises(cj.Refused):
         cj.shot_length_check(j, 1)
     said.append("เอาเป็น 20 วินาทีเลย")
     cj.shot_length_check(j, 1)
+
+
+def test_a_board_edited_after_his_tap_opens_nothing(home, monkeypatch, capsys):
+    """The stamp keeps the lengths: 6+4 passed, then board.txt says 10+10."""
+    longer = BOARD.replace("6 วิ]", "10 วิ]").replace("4 วิ]", "10 วิ]")
+    j = job(home, [10, 10])
+    j["board"] = {"sent": "2027-01-01T17:00:00+07:00", "ranges": [[6, 6], [4, 4]]}
+    (home / "board.txt").write_text(longer, encoding="utf-8")
+    assert cj.board_seconds(j) == [10, 10]
+    for k in (1, 2):
+        with pytest.raises(cj.Refused, match="An edit of board.txt"):
+            cj.shot_length_check(j, k)
+    with pytest.raises(cj.Refused, match=r"6\+4 s"):
+        cj.new_length_check(j, "10", 2, "omni360")
+    monkeypatch.setattr(cj, "typed_seconds", lambda j: {20})
+    cj.new_length_check(j, "10", 2, "omni360")
+    cj.shot_length_check(j, 1)
+
+
+def test_the_stamp_keeps_the_lengths_and_new_opens_on_them(home, monkeypatch, capsys):
+    wd = home / "w"
+    wd.mkdir()
+    assert cj.main(["intake", "uv", "--product", UV, "--workdir", str(wd)]) == 0
+    (wd / "board.txt").write_text(BOARD, encoding="utf-8")
+    for name in [n for n in dir(cj) if n.endswith("_board_check") or n in ("board_hands_check", "board_numbers_check")]:
+        monkeypatch.setattr(cj, name, lambda *a, **k: None)
+    monkeypatch.setattr(cj, "model_advice", lambda j: {})
+    assert cj.main(["board", "uv", "--mode", "product", "--hook-id", "gadget-2"]) == 0
+    assert cj.load("uv")["board"]["ranges"] == [[6, 6], [4, 4]]
+    (wd / "board.txt").write_text(BOARD.replace("6 วิ]", "10 วิ]"), encoding="utf-8")
+    monkeypatch.setattr(cj, "board_gate", lambda old, mode: {**old["board"], "answer": "ผ่าน", "answer_at": cj.iso()})
+    ref = home / "ref1.jpg"
+    ref.write_bytes(b"r")
+    assert cj.main(["new", "uv", "--mode", "product", "--product", UV, "--shots", "2", "--ref", str(ref), "--workdir", str(wd)]) == 0
+    j = cj.load("uv")
+    assert [s["seconds"] for s in j["shots"]] == [6, 4] and j["board"]["ranges"] == [[6, 6], [4, 4]]
+
+
+def test_an_eight_second_board_keeps_the_default_model(home, monkeypatch, capsys):
+    board = "1. [P 8 วิ] ถือโชว์\n"
+    assert opened(home, monkeypatch, board=board, answer="ผ่าน", shots=1) == 0
+    want = cj.load("uv")["shots"][0]
+    os.remove(os.path.join(cj.DIR, "uv.json"))
+    assert opened(home, monkeypatch, "--seconds", "8", board=board, answer="ผ่าน", shots=1) == 0
+    assert cj.load("uv")["shots"][0] == want
 
 
 def test_a_reshaped_or_dropped_plan(home):
