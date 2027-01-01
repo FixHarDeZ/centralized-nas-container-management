@@ -12,7 +12,8 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
    after a scene change, end ≥0.5 s before one.
 2. **Check the source audio of that exact window** before designing the mix:
    `ffmpeg -ss T -t D -i src -af volumedetect -vn -f null -`. A window can be completely silent
-   (-91 dB) when the trailer's music starts later. Then the clip is VO-only; say so in the delivery.
+   (-91 dB) when the trailer's music starts later. Then take the sound of another clean window of the film,
+   or write the voice to the end of the clip: 1.5 s without any sound is refused (xbx-one-pro 12-31).
 3. **Generate VO per phrase** with `uv run --with edge-tts python script.py` (not `uv tool run`),
    record each phrase's real duration with ffprobe, place phrase starts at known times, and assert
    `last_end <= DUR - 1.0`. Use the same start times for the subtitle `Dialogue` events.
@@ -22,11 +23,12 @@ recipe and the traps. Template: `templates/short_clip_build.py` (copy, edit the 
 6. **Encode once** with the output flags from SKILL.md (`-profile:v high -level 4.0 -pix_fmt yuv420p
    -movflags +faststart`, AAC 48k stereo, `-r 30`).
 7. **Verify:** `ffprobe` (duration equal for v and a, 30/1), `volumedetect` on the OUTPUT
-   (mean > -40 dB), and frames at each phrase start and at the last second, read by vision for stray
+   (mean > -40 dB), `silencedetect=n=-50dB:d=1.5` on it (must find nothing: the mean of a clip that is silent after the voice
+   still looks fine, and `deliver` refuses it), and frames at each phrase start and at the last second, read by vision for stray
    text, price, watermark, or subtitle clipping.
 
 ## Verified 9:16 multi-window command (720x1280, window 720x405 at y 190)
-Each window: cut with `-an` (audio is rebuilt from VO), then one `filter_complex` branch per input:
+Each window: cut with `-an` and cut its sound beside it (`-vn`, same `-ss/-t`; it goes under the VO, steps 2 and 5), then one `filter_complex` branch per input:
 `[i:v]split[a][b];[a]scale=720:405,setsar=1[f];[b]scale=720:1280:force_original_aspect_ratio=increase,crop=720:1280,boxblur=24:2,eq=brightness=-0.12[g];[g][f]overlay=0:190,setsar=1,fps=30,format=yuv420p[vN]`
 then `[v0][v1]…concat=n=N:v=1:a=0[out]`, encoded with `-profile:v high -level 4.0 -pix_fmt yuv420p -r 30`. Check `ffprobe` duration after: a 3-window clip of 4.62+1.75+1.37 s came out at 7.77 s.
 

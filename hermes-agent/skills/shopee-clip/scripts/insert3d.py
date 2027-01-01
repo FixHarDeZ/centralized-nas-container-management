@@ -1247,9 +1247,15 @@ def check_secs(d):
                    "phrases over it (2 phrases, about 40-45 Thai characters in all)")
 
 
-def lay_shots(durs, xf, after, t0, t1):
+REST_MIN = 1.0           # s of still picture at the end worth a cut back to the shot
+
+
+def lay_shots(durs, xf, after, t0, t1, end=None):
     """Where the insert goes between b-roll shots. -> {"cut": seconds kept of shot `after`, "start", "resume": the same shot goes on
-    from here (one-shot clip) or None}. The footage before it ends at its seam: longer is trimmed, a little shorter opens it earlier."""
+    from here (one-shot clip) or None, "rest": (from, to) of shot `after` that closes the clip when the shots after the insert end before `end`, or None}.
+    gigabyte-x870e 2026-12-31: 3.5 s of shot 1 were thrown away and the last frame stood still for 4 s. At the end and not right after the insert: there
+    it would push shot 2 behind the line that is said over it.
+    The footage before it ends at its seam: longer is trimmed, a little shorter opens it earlier."""
     if not 1 <= after <= len(durs):
         raise Stop(f"after_shot {after}: plan.json has {len(durs)} shot(s)")
     seam = sum(durs[:after]) - xf * after                 # the insert may start here at the latest
@@ -1269,7 +1275,13 @@ def lay_shots(durs, xf, after, t0, t1):
         if durs[-1] - cut < 1.2:
             raise Stop(f"nothing is left of shot {after} to close the clip after the insert ({durs[-1] - cut:.1f} s): the insert is never last. "
                        "Start it earlier")
-    return {"cut": round(cut, 3), "start": round(t0, 3), "resume": resume and round(resume, 3)}
+    rest = None
+    if resume is None and end is not None:
+        short = end - (t1 + sum(durs[after:]) - xf * (len(durs) - after - 1))
+        left = durs[after - 1] - cut
+        if short >= REST_MIN and left >= 1.2:
+            rest = (round(cut, 3), round(cut + min(left, short + xf), 3))
+    return {"cut": round(cut, 3), "start": round(t0, 3), "resume": resume and round(resume, 3), "rest": rest}
 
 
 def band_subs(ass_text, start, end):
@@ -1653,7 +1665,8 @@ def make(plan_path, ins_path, wait_s=150):
         if why:
             raise Stop(why)
         shots, fps = [P(s) for s in plan["shots"]], 30
-        lay = lay_shots([ffdur(s) for s in shots], xf, int(ins.get("after_shot") or 0), t0, t1)
+        lay = lay_shots([ffdur(s) for s in shots], xf, int(ins.get("after_shot") or 0), t0, t1,
+                        tl[-1]["end"] + float(plan.get("tail", product_build.TAIL_S)))
         t0 = lay["start"]
         t1 += xf
         under, lead = (shots[int(ins["after_shot"]) - 1], lay["cut"] - xf), xf      # the insert starts xf before the shot's cut
@@ -1687,6 +1700,11 @@ def make(plan_path, ins_path, wait_s=150):
             b = os.path.join(d, f"shot{n}_b.mp4")
             cut_file(shots[n - 1], b, lay["resume"], None)
             tail = [b]
+        elif lay["rest"]:
+            b = os.path.join(d, f"shot{n}_b.mp4")
+            cut_file(shots[n - 1], b, *lay["rest"])
+            tail = [*tail, b]
+            out["insert3d"]["rest"] = n + len(tail)          # its place in `shots`: product_build does not take it for a shot of the board
         out["shots"] = [*shots[:n - 1], a, got["file"], *tail]
         out["insert3d"].update(index=n, voice=[tl[0]["start"], tl[-1]["end"]])
     dst = os.path.join(base, "plan_3d.json")

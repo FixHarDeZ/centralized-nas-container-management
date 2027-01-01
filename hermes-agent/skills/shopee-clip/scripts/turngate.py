@@ -107,6 +107,14 @@ def intake_step(j, said, epoch, open_names=()):
             f"Fix answered the board ({go[:60]!r}): `clipjob.py new {job} …` now, then what its `next` says")
 
 
+def board_answered(j, said, epoch):
+    """Fix gave his go on this order's board and the job was never started. toothpick-ivorybaby-1 2026-12-30 23:35: the turn began with the ✅ of the clip
+    before, the board question named the product and not the slug, his answer was a button: «not about a clip job», and the order stood still for 7 h."""
+    sent = (j.get("board") or {}).get("sent")
+    step = sent and intake_step(j, said, epoch)
+    return bool(step) and any(ts > epoch(sent) and BOARD_GO_RE.search(t) and not REVISE_RE.search(t) and not bare_go_on(t) for ts, t in said)
+
+
 def his_line(text):
     """His words without the picture attached to them."""
     return re.sub(r"@image:\S+", " ", text or "").strip()
@@ -384,7 +392,8 @@ def decide(jobs, turn, told, epoch):
     # call read as another subject, and the clip stood still for 74 min
     if not (turn.get("nudged") or any(j["job"] in turn["calls"] or j["job"] in last or j["job"] in start for j in jobs)
             or CLIP_NOTICE_RE.search(start) or CLIP_TAP_RE.search(last) or STALL_RE.search(last)
-            or ABOUT_RE.search(last) or any(j.get("_file") or j.get("_tap") or j.get("_refused") for j in jobs)):
+            or ABOUT_RE.search(last) or any(j.get("_file") or j.get("_tap") or j.get("_refused")
+                                                  or board_answered(j, j.get("_said", turn["said"]), epoch) for j in jobs)):
         return {"allow": True, "why": "the turn was not about a clip job"}
     why = "no open Flow job is IU's move"
     for j in jobs:

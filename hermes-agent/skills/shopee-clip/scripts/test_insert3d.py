@@ -752,7 +752,7 @@ def test_window_follows_the_voice():
 
 def test_lay_shots():
     a = i3.lay_shots([8, 8], 0.04, 1, 4.7, 10.0)                              # the long first shot is trimmed to the seam
-    assert a == {"cut": pytest.approx(4.74), "start": 4.7, "resume": None}
+    assert a == {"cut": pytest.approx(4.74), "start": 4.7, "resume": None, "rest": None}
     b = i3.lay_shots([4, 8], 0.04, 1, 4.7, 10.0)                              # a little short: the insert opens earlier
     assert b["cut"] == 4 and b["start"] == pytest.approx(3.96)
     c = i3.lay_shots([8], 0.04, 1, 4.7, 10.0)                                 # one shot: split, and it goes on where it stopped

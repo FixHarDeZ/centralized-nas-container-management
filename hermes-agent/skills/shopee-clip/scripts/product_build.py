@@ -201,6 +201,15 @@ def shot_spans(shots, durs, xf, total, skip=None):
     return [r for r in out if r["end"] > r["start"]]
 
 
+def board_spans(shots, durs, xf, total, ins3):
+    """shot_spans without the 3D insert and without the rest of a shot that closes the clip (insert3d.lay_shots): that is no shot of the board, no line
+    waits for it and no headline goes there."""
+    rest = (ins3 or {}).get("rest")
+    keep = len(shots) if rest is None else rest
+    return [{**r, "end": min(r["end"], round(sum(durs[:keep]) - xf * (keep - 1), 2))} if rest is not None else r
+            for r in shot_spans(shots[:keep], durs[:keep], xf, total, (ins3 or {}).get("index"))]
+
+
 def shot_at(durs, xf, t):
     """Final-timeline t -> (shot index, seconds into that shot); past the footage = the held last frame."""
     off = 0.0
@@ -265,6 +274,9 @@ def pill_faces(pills, shots, durs, xf, wd):
     for i, fs in zip(owner, found):
         out.setdefault(i, []).extend(fs or [])
     return out
+
+
+TAIL_S = 1.6               # s of picture after the last word
 
 
 def fit(footage_s, vo_end, tail):
@@ -354,17 +366,17 @@ def lead_problem(board, timeline, spans, total):
     return ""
 
 
-def shown_flags(durs, xf, total, board="", missing=(), skip=None):
+def shown_flags(durs, xf, total, board="", missing=(), skip=()):
     """A shot the voice is too short for. tixx-carpet-17000 2026-12-26: 5.6 s of voice on 6 + 4 s, shot 2 (the dual tank, the point of the machine)
     was on screen for 1.3 s and `fit` said nothing (it speaks up from 4 s cut). A Lite file is always ~8 s, so the board's seconds count when shorter."""
     secs = [int(m.group(1)) if (m := BOARD_SECS_RE.search(ln)) else None for ln in boardread.shots(board)]
-    real = [k for k in range(len(durs)) if k != skip]
+    real = [k for k in range(len(durs)) if k not in skip]
     plan = dict(zip(real, secs)) if len(secs) == len(real) else {}
     out, at = [], 0.0
     for k, d in enumerate(durs):
         shown = max(0.0, min(d, total - at))
         want = min(d, plan.get(k) or d)
-        if k != skip and shown < HALF * want:
+        if k not in skip and shown < HALF * want:
             out.append(f"shot {k + 1} is on screen {shown:.1f} s of its {want:.1f} s: the voice ends too early. Give the voice a phrase for it"
                        + (f", the board has {', '.join('«' + m + '»' for m in missing[:3])} and nobody says it" if missing else "")
                        + ", or trim the shots before it")
@@ -742,13 +754,14 @@ def main():
     xf = float(plan.get("xfade", 0.25))
     durs = [ffdur(s) for s in shots]
     footage = sum(durs) - xf * (len(shots) - 1)
-    total, hold, fit_flags = fit(footage, vo_end, float(plan.get("tail", 1.6)))
+    total, hold, fit_flags = fit(footage, vo_end, float(plan.get("tail", TAIL_S)))
     board = board_of(base)
     missing = unsaid(board, timeline) if marks is None else []
-    ins_at = (plan.get("insert3d") or {}).get("index")
-    if marks is None and (why := opener_problem(board, timeline) or lead_problem(board, timeline, shot_spans(shots, durs, xf, total, ins_at), footage)):
+    ins3 = plan.get("insert3d") or {}
+    spans = board_spans(shots, durs, xf, total, ins3)
+    if marks is None and (why := opener_problem(board, timeline) or lead_problem(board, timeline, spans, footage)):
         sys.exit(why)
-    shown = shown_flags(durs, xf, total, board, missing, ins_at) if marks is None else []      # 🎬 film cuts cost nothing, the last one is trimmed
+    shown = shown_flags(durs, xf, total, board, missing, (ins3.get("index"), ins3.get("rest"))) if marks is None else []      # 🎬 film cuts cost nothing, the last one is trimmed
     flags += shown or fit_flags                              # the same cut, named by shot
     if missing and not shown:
         notes.append(f"the board's voice has {', '.join('«' + m + '»' for m in missing[:3])} and this voice says nothing like it: a selling point Fix passed? "
@@ -880,7 +893,7 @@ def main():
               "pills": [(p["start"], p["end"], p["text"]) for p in pills],
               "subs": [(round(e["start"], 2), round(e["end"], 2), e.get("sub", e.get("say", ""))) for e in timeline]}
     if marks is None:
-        report["shot_spans"] = shot_spans(shots, durs, xf, total, ins3["index"] if ins3 else None)
+        report["shot_spans"] = spans
     if ins3:
         report["insert3d"] = {"start": round(ins3["start"], 2), "end": round(ins3["start"] + ins3["dur"], 2),
                               "scene": ins3["scene_name"], "texts": ins3["texts"]}

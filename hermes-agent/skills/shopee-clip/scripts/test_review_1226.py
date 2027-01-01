@@ -251,13 +251,13 @@ def test_the_boards_seconds_count_for_a_lite_file():
     """Two Lite files are 8 s each whatever the board gave them."""
     assert pb.shown_flags([8.0, 8.0], 0.25, 11.5, BOARD) == []                    # 3.75 of the board's 4 s
     assert pb.shown_flags([8.0, 8.0], 0.25, 11.5) and not pb.shown_flags([6.0, 4.0], 0.25, 9.0, BOARD)
-    assert pb.shown_flags([6.0, 5.5, 4.0], 0.04, 12.0, BOARD, skip=1) != [] and pb.shown_flags([6.0, 4.0, 5.5], 0.04, 10.5, BOARD, skip=2) == []
+    assert pb.shown_flags([6.0, 5.5, 4.0], 0.04, 12.0, BOARD, skip=(1,)) != [] and pb.shown_flags([6.0, 4.0, 5.5], 0.04, 10.5, BOARD, skip=(2,)) == []
 
 
 def test_a_film_cut_is_not_a_paid_shot():
     """product_build also cuts 🎬 films (`marks`): the flag and the note are for shots of Flow."""
     src = open(os.path.join(HERE, "product_build.py"), encoding="utf-8").read()
-    assert "ins_at) if marks is None else []" in src and "unsaid(board, timeline) if marks is None else []" in src
+    assert 'ins3.get("rest"))) if marks is None else []' in src and "unsaid(board, timeline) if marks is None else []" in src
 
 
 # ---------------------------------------------------------------- 6. a count and a date stay whole

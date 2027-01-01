@@ -6132,7 +6132,7 @@ ACK_FIX_RE = re.compile(r"\bfix\b|ฟิก|เขาเลือก", re.I)
 GO_AHEAD_RE = re.compile(r"ส่ง|ผ่าน|รับได้|ใช้|เลย|โอเค|\bok|ไม่เป็นไร|ปกติ", re.I)       # words that settle a flag, not any words of his
 
 
-def ack_source(j, value):
+def ack_source(j, value, since=None):
     """Who settled a flag: his own words since the job started, nobody (the question timed out), or IU on evidence. Every
     `--ack` went into the log as "accepted by Fix", also hoco-pm150's (12-20), which IU had cleared by measuring."""
     def flat(s):
@@ -6143,10 +6143,23 @@ def ack_source(j, value):
     if re.match(r"\s*IU\b", value):
         return "cleared by IU"
     v = flat(value)
-    for _, txt in job_words(j, job_start(j)):
+    for _, txt in job_words(j, job_start(j) if since is None else since):
         if any(len(p) >= 4 and p in v and GO_AHEAD_RE.search(p) for p in map(flat, re.split(r"[()·|,;\n]", txt.removeprefix("clarify: ")))):
             return "accepted by Fix"
     return "accepted by Fix, says IU (his words not found)" if ACK_FIX_RE.search(value) else "cleared by IU"
+
+
+FROZEN_RE = re.compile(r"last frame frozen")
+
+
+def still_end_flags(j, flags, acks):
+    """The flag of a still end that Fix himself has not let through. gigabyte-x870e 2026-12-31: IU closed it with «frames still move at 11-14 s (checked), no
+    freeze» and told Fix the same; the picture stood still from 10.4 s to the end."""
+    rows = [str(f) for f in flags if FROZEN_RE.search(str(f))]
+    if not rows:
+        return []
+    seen = max([_epoch(e["ts"]) for e in j.get("events") or [] if re.match(r"(?:decide|ready|ingest) shot", e["msg"])], default=None)
+    return open_flags(rows, [a for a in acks if ack_source(j, a[1], seen) == "accepted by Fix"])
 
 
 def ack_notes(j, acks):
@@ -6482,7 +6495,11 @@ def deliver_problems(j, report, gfx, tags, acks=(), footage=False):
             probs.append("shot(s) " + ", ".join(stale) + " start on a frame that was regenerated — Fix has not "
                          "chosen keep/regen for them yet")
     probs += [p for _, p in kit_items(j, report, gfx, footage)]
-    flags = open_flags([*(report.get("flags") or []), *lost_lines(j, report)], acks)
+    still = still_end_flags(j, report.get("flags") or [], acks)
+    if still:
+        probs.append(f"{still[0]}. Your own look does not close this one. 3D insert in the clip: `insert3d.py make` again, it lays the rest of the shot at the end "
+                     "(0 credits). Else fewer words in the voice or another shot. Only when Fix, told that the picture stands still, says send it: --ack with his words")
+    flags = open_flags([*(f for f in report.get("flags") or [] if not FROZEN_RE.search(str(f))), *lost_lines(j, report)], acks)
     if flags:
         probs.append(f"report has {len(flags)} FLAG(s) Fix has not decided on (tell him, then --ack '<flag>=<his call>'): "
                      + " | ".join(flags)[:600])
@@ -7910,6 +7927,27 @@ def black_tail_problems(final):
             f"(`python3 {HERE}/adtail.py <raw>`), rerun the post"] if b is not None else []
 
 
+SILENT_S = 1.5            # 2026-12-30: 4 of the 8 🎬 finals on disk went over it, the other 4 have no gap of 1.2 s
+
+
+def silent_problems(j, final):
+    """xbx-one-pro 2026-12-31 had no sound at all for the last 8.8 of 14.6 s. IU had measured the mean of the whole file (-25 dB) and `deliver` only
+    compared the lengths of sound and picture."""
+    if kit.said_silent([t for _, t in job_words(j, job_start(j))]):
+        return []
+    try:
+        p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", final, "-vn", "-af", f"silencedetect=n=-50dB:d={SILENT_S}", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    gaps = list(zip(re.findall(r"silence_start: (-?[\d.]+)", p.stderr), re.findall(r"silence_duration: ([\d.]+)", p.stderr)))
+    if not gaps:
+        return []
+    return ["no sound at all " + ", ".join(f"from {max(0.0, float(a)):.1f} s for {float(d):.1f} s" for a, d in gaps) + ": the film's own sound was left out (cut with "
+            "-an?). Lay the sound of the same windows under the voice, ducked (gameplay-clips/references/short-clip-ffmpeg.md steps 2 and 5). Those windows are "
+            "silent in the source = the sound of another clean window of the film, or a phrase more in the voice"]
+
+
 def job_paths(j, a, names=("final", "report", "gfx", "cover")):
     """A relative file arg that is not there from the shell's cwd is read from the job workdir: Hermes runs from
     /opt/data, so a bare `--cover cover.jpg` was refused as missing (live note, 2026-11-29)."""
@@ -8001,6 +8039,8 @@ def cmd_deliver(j, a):
         probs.append("cover: " + cover_problem(j, a.cover))
     if j["mode"] in FLOW_MODES and os.path.exists(a.final):
         probs += black_tail_problems(a.final)
+    if j["mode"] == "gameplay" and os.path.exists(a.final):
+        probs += silent_problems(j, a.final)
     if j["mode"] == "gameplay" and os.path.exists(a.final) and not os.environ.get("ENDCARD_OK"):
         probs += endcard_problems(a.final, endcard_rect(j, a.final))
     if a.style == "footage" and gfx and os.path.exists(a.final) and not endcard_rect(j, a.final):
