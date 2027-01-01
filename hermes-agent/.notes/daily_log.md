@@ -6361,7 +6361,8 @@ Both complaints are right. 4 delivered, 1 open (`bimosonic-10`, upscale running 
    No gate: `shotbuild.spec_problems` refuses person words for 📦 (`showcase.people_hits`) and nothing for ✋.
 2. **Nobody told him.** 📝 files go through `ready_reviewed`, which returns before the ✋ `scan` demand; `hand_count` and `look_at` (Opus) saw every half second and are not asked about a face. IU wrote «ผ่านการตรวจแล้ว» for all four shots.
 3. **20 s.** IU ran `new … --shots 2 --model omni --seconds 10` on both; one number counts for every shot → [10, 10]. Without `--seconds`, `new` takes the 6 and 4 off the board; a typed value wins over the board without a word. The pack then said
-   «10 วิ · 10 เครดิต» twice while the board he approved said 10 credits in all, and `long_file_line` stayed silent because the plan itself said 10. The other ✋ jobs since 12-25 were 6+4 (one cancelled 8+8).
+   «10 วิ · 10 เครดิต» twice while the board he approved said 10 credits in all, and `long_file_line` stayed silent because the plan itself said 10. Not new: `hanze-uv35` (12-24) and `msi-spatium-m461` (12-25) were opened with
+   the same `--seconds 10` on a 6+4 board and nobody saw it, because those shots were billed 6 and 4 credits. Every ✋ job between them and today: 6+4 (one cancelled 8+8).
 4. Side finding: a countertop machine with no known size counts as hand-sized (`recipe.BIG_RE` knows `countertop-sized`, not `as wide as a microwave oven`), so `shots` demanded `both hands already hold the …` for both, the line hands-mode.md forbids for big products.
 
 **Measured for the proposals:** person words (`smile`, `looks at the camera`, `speaks`, `her face / cheek …`) on 67 ✋ specs in state.db: 3 hits = these two + `nextool-gemini-s30e` (`her cheek`, cancelled). Haar + skin on 28 ✋ finals: chashu-hands-10s 4 of 10 frames
@@ -6376,7 +6377,7 @@ Router 15,355 B: says now «no `--seconds`». **Both wrong rules are still LIVE 
 
 **Proposals (not built, waiting for Fix)**
 1. `shots` + `pack` refuse a ✋ prompt in which a person looks, smiles or speaks, or her face / head is named. Would have stopped both before a credit was spent.
-2. `new` refuses `--seconds` that differ from the board's shot lines; `pack` refuses a total over the board's credits. Both clips.
+2. `new` refuses `--seconds` that differ from the board's shot lines; `pack` refuses a total over the board's credits. Both clips, and the two of 12-24/25.
 3. Opus' hand count also answers «is a face or head in the picture, at which seconds?»; on ✋ the shot is not approved by itself: 📝 he gets «เห็นหน้า 3-10 วิ» with 🔁, 🤖 the gate fails.
 4. Big countertop machines (microwave-sized) follow the big-product shot 2.
 Still open from before: link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
