@@ -6464,3 +6464,10 @@ Tests: `test_windows.py` +7. Mac: 149 + 2518 + 8 passed, 22 skipped (Raqm).
 trailer piece). Both seagull jobs were delivered first. IU's 3 live doc edits ported: a closed panel's `360p` trigger = Omni (added: `720p` proves nothing), `flow_upload_ref.py`
 takes the first project tab, what `BUSY … heavy.lock` means.
 **Watch:** `windows` seconds in heavy-log against before (median 93.7 s over all runs).
+
+**จบงาน 2027-01-01 (session close).** Done today and live: (8) her own voice in bimosonic-10 + hanse-uv-10, redelivered to both chats; (9) smear measured, not integrated;
+(10) faster `windows.py`. All committed and pushed, skills `synced at 1059a2df`, no restart.
+**Open, waits for Fix:** lower bimosonic's machine hum in the last 2.7 s (0 credits, offered twice, no answer).
+**Not checked by me:** the two seagull clips of tonight; the gate said `minor` on both (airfryer: lid handle a big U, rim clear-grey instead of cream; multicooker: lid
+knob round instead of a long bar). Look at them in the next clip review.
+**Older open items:** link gate, brand gate, 🎬 sticker from his picture, items of 12-30 (6).
