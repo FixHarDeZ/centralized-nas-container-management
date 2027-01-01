@@ -41,9 +41,13 @@ def chat(tmp_path, monkeypatch):
     return make
 
 
-def job(code, name="teether", mode="presenter", ago=900, **kw):
+def job(code, name="teether", mode="presenter", ago=900, copied=True, **kw):
+    w = os.path.join(cj.DIR, "w" if copied else "empty")
+    os.makedirs(w, exist_ok=True)
+    if copied:
+        open(os.path.join(w, "img1.jpg"), "wb").close()                       # intake_images.py ran
     j = {"job": name, "mode": mode, "status": "open", "product": "IVORYBABY ยางกัดซิลิโคน", "link": f"https://s.shopee.co.th/{code}",
-         "created": cj.iso(cj.now() - ago), "updated": cj.iso(), "events": [], "workdir": os.path.join(cj.DIR, "w"), "stage": "intake", **kw}
+         "created": cj.iso(cj.now() - ago), "updated": cj.iso(), "events": [], "workdir": w, "stage": "intake", **kw}
     with open(os.path.join(cj.DIR, name + ".json"), "w", encoding="utf-8") as f:
         json.dump(j, f)
     return j
@@ -149,6 +153,19 @@ def test_his_own_word_that_another_picture_comes_opens_it_again(chat):
     chat((900, order("IVORYBABY ยางกัดซิลิโคน", "4VfXmS3KHk", TEETHER)), (300, "เดี๋ยวส่งรูปใหม่ให้"))
     j = job("4VfXmS3KHk")
     assert cj.photo_pick(j, none="he sends another")["verdict"] == "none" and cj.picture_wait_refusal(j, WAITS[0]) is None
+
+
+def test_a_picture_that_is_gone_can_be_asked_for_again(chat, tmp_path):
+    """The originals live about a day: no file and no copy = --use has nothing to take, so the other ways must open."""
+    pic = tmp_path / "img_1.jpg"
+    pic.write_bytes(b"x")
+    db = chat((900, order("IVORYBABY ยางกัดซิลิโคน", "4VfXmS3KHk", str(pic))))
+    j = job("4VfXmS3KHk", copied=False)
+    assert cj.picture_settled(j) and "came WITH his order" in cj.ask_gate("s", call(*CLAIMS[5]), db=db)
+    pic.unlink()
+    assert not cj.picture_settled(j) and "came WITH his order" not in (cj.ask_gate("s", call(*CLAIMS[5]), db=db) or "")
+    assert cj.picture_wait_refusal(j, "ไฟล์รูปหมดอายุแล้ว ขอรูปสินค้าอีกครั้งค่ะ") is None
+    assert cj.photo_pick(j, none="the file is gone")["verdict"] == "none"
 
 
 def test_a_picture_belongs_to_the_message_it_came_in(chat):

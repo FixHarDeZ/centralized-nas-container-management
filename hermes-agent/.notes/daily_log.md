@@ -6224,10 +6224,13 @@ Only this complaint; not a per-clip review, **mark NOT moved** (still 12-30T14:2
 - **Built:** `askgate.claims_other` / `wants_another` + kind `hispic`: a question that calls his picture another product, or asks for another one while his order has one, is refused every time (no BLOCK_MAX); same for
   `clipjob.py wait`; `photo --none` refused when his order carried a picture. `clipjob.order_pictures` / `his_pictures` read the pictures from his own message (+ bare pictures ≤ 120 s after).
   `intake_images.py` takes the pictures of the job's own order message; the ±90 s sweep is only the fallback. Still open to him: which of several options, dup order, drawn clip against the picture.
-  A really wrong picture shows on the board's 📎 / 🔎 lines before any credit; he sends another = that one is used.
+  A really wrong picture shows on the board's 📎 / 🔎 lines before any credit; he sends another = that one is used. 🎬 has no board: there he would see it only in the finished clip (0 credits).
+  No dead end: when the original is gone (about a day) and the workdir has no copy, the question, `wait` and `--none` open again.
+- **Checked on the NAS** with the real `ask_gate` / `wait` / `photo --none` on a copy of the jobs (open zentor-toolbag-10s): mismatch and "white background" refused, dup question and «รอฟิกกด ✅» pass.
 - **Replay on 1,155 old questions:** every mismatch question of 12-29 → 12-31 is caught, dup / mode / shot questions pass. It would also have stopped 12-18 zentor and 12-19 Makita / nail gun, where the picture really was another tool:
   those now go to the board instead of a question.
 - **Live edits ported** (13 files): (c) reversed, "drop a stale intake image" dropped (fixed in code), router text moved to `command-gotchas.md`, flow-driver's run order to `flow-browser-env.md`, 🎬 lines to `gameplay-pitfalls.md`.
 - **Side damage found:** the delivered `ivorybaby-teether-1` has «ยางกัดซิลิโคนพัคคิม» as cover title and basket search words: a brand nobody sells. Not fixed, needs his OK.
 - **Proposals, not built:** a gate for a brand on `--product` / cover that is not in the order title (WEBB, พัคคิม); link gate (12-30 (10) 1); 🎬 stickers made from the picture he sent instead of asking for a white-background one.
 - **Watch:** first order whose picture carries another name: no question, `photo --use`, board. First two orders within 90 s: the `rule` line `intake_images.py` prints says "came with THIS order" for both.
+- **Rollout: pushed, NOT live yet** (07:56: skg-u-pillow-10s and zentor-toolbag-10s open). When 0 jobs are open: `--pull`, port what is new, `git checkout -- hermes-agent/skills` in the clone, `make hermes-skills`.

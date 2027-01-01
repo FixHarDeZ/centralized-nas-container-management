@@ -1626,9 +1626,11 @@ def his_pictures(j, db=None):
 
 
 def picture_settled(j, db=None):
-    """He attached a picture and has not said since that another one is coming."""
+    """He attached a picture that can still be opened, and has not said since that another one is coming. The originals go after
+    about a day: with no copy in the workdir either, asking him to send it again is the only way on."""
     say = picture_say(j)
-    return bool(his_pictures(j, db)) and not (say and not say[0])
+    his = his_pictures(j, db)
+    return bool(his) and not (say and not say[0]) and (bool(order_images(j)) or any(os.path.exists(x) for x in his))
 
 
 def picture_wait_refusal(j, text):
