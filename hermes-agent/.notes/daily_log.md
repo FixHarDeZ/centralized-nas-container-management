@@ -6382,20 +6382,21 @@ Router 15,355 B: says now «no `--seconds`». **Both wrong rules are still LIVE 
 4. Big countertop machines (microwave-sized) follow the big-product shot 2.
 Still open from before: link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
 
-## 2027-01-01 (7) 🛠 the 4 proposals of (6) built (Fix: «ที่แนะมาทำทั้งหมด งานเดิมไม่ต้องแก้ทำต่อให้จบ») · code `8ba558ef`
+## 2027-01-01 (7) 🛠 the 4 proposals of (6) built (Fix: «ที่แนะมาทำทั้งหมด งานเดิมไม่ต้องแก้ทำต่อให้จบ») · code `8ba558ef` + `f0c0717f`
 hanse-uv-10 and bimosonic-10 stay as they are; bimosonic goes on to its post by itself.
 1. **No person in a ✋ prompt** (`facelessrule.py`, new). `shots` reads `presenter`, `set`, actions, hands and `extra` of the spec; `pack` / `reserve` read the numbered actions of `shot<K>.txt` (a file edited by hand). Refused: smiles, looks at the camera,
    speaks the line, she turns to the camera, her face / head / hair …, `the presenter`, ยิ้ม / มองกล้อง, a filled `presenter` field. Passes: «she turns it toward the camera», «no face», «her hair dryer», «face out of frame».
    Replay on 69 ✋ specs: the two bad ones and `nextool-gemini-s30e` (`her cheek`, cancelled). On 404 job records with the live data: the same three.
 2. **No gen longer than the board** (`clipjob.new_length_check`, `shot_length_check`). `new` takes only the board's own seconds (a value inside `8–10 วิ` passes; Lite keeps its 8; the refusal says that --seconds is per shot). `pack` / `reserve` refuse a shot over
-   its board line, or a reshaped plan over the board's total, unless Fix typed that length after his answer on the board. No override is printed. A long file he sends for shot 1 does not hold shot 2.
-   Side fix: `new --seconds 6,4` without `--model` took Lite and was refused; with a board it now opens on Omni 360p, the same as without `--seconds`.
+   its board line, or a reshaped plan over the board's total, unless Fix typed that length after the board went out. The lengths are kept on the job at the stamp (`board.ranges`): an edit of board.txt
+   after his tap opens nothing (jobs stamped before this have only the file). No override is printed. A long file he sends for shot 1 does not hold shot 2.
+   Side fix: `new --seconds 6,4` without `--model` took Lite and was refused; with a board of other lengths than 8 s it now opens on Omni 360p, the same as without `--seconds` (an 8 s board keeps the default model).
 3. **A face stops a ✋ shot** (`opusread.hands` → `faces`, `clipjob.person_gate`, gate `person`). 📝: the shot stays `in_review`, Fix gets one text with the seconds and ✅/🔁 (not his own file again); a new file without a tap replaces it. 🤖: the gate fails. No answer from
    Opus = approved as before. 🧑 is not touched. Replay with the new question on 50 ✋ shots + 3 🧑: 7 flagged, checked by eye: hanse ×2, bimosonic ×2, `asus-x870e-dark-hero` shot 1 (half a face 0-4 s, delivered, nobody had seen it), and two slivers of hair at the
    edge for 0.5 s (`tixx-water-dispenser-10b`, `tixx-carpet-cleaner-h8`). No false face; the pork slice of chashu and the reflection of a woman in the black dispenser were left out. The three-hand answers are the same as before on every shot that had one.
 4. **Microwave-sized = big** (`recipe.BIG_RE`): `as wide / big as a microwave oven`, `microwave-sized`, `wider than a toaster oven`; not `half as wide as`, `smaller than`. Of 69 specs only hanse and bimosonic change. Run on their specs, `standing_spec_problems` refuses shot 2's `both hands already hold`.
 
-Tests: `test_review_0101c.py` (57); two old ones changed on purpose (`test_tag_round_trip_and_ingest_flow`: a second file for his own shot in review is taken; `test_opusread`: the `faces` key). Whole suite green on the Mac, 2462 + 142 + 40 + 8 passed.
+Tests: `test_review_0101c.py` (60); two old ones changed on purpose (`test_tag_round_trip_and_ingest_flow`: a second file for his own shot in review is taken; `test_opusread`: the `faces` key). Whole suite on the Mac with all dependencies (`uv --system-certs`): 2501 + 142 + 40 + 8 passed, 22 skipped (all Raqm, posters).
 **NOT LIVE yet (20:00):** bimosonic-10 (upscale of shot 2, then post) and nextool-s0-footage (🎬) are open. Sync = no open job → `--pull` and compare → `git checkout -- hermes-agent/skills` in the NAS clone → `make hermes-skills`. The two wrong live rules of (6) stand until then.
 **Watch:** first refusal of each gate and what IU does next · how often a sliver of hair asks Fix for a tap (2 of 48 clean shots in the replay; too often = ask only from 1 s on) · first big-product shot 2 on a render.
 **Still open from before:** link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
