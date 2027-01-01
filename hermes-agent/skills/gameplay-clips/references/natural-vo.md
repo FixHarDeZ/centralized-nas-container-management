@@ -58,6 +58,8 @@ Apply the warm EQ chain from SKILL.md pitfalls ("เสียงเหมือ�
   `GATE WARN: … likely INSIDE a word` (pause <0.15 s, or too few pauses) = Gemini ran two lines
   together: **check the take's envelope before acting** — decode it and print 10 ms RMS around the cut; digital silence straddling the cut means the pause is real and whisper's word boundaries (which run long) only made it look mid-word, so keep the take and re-gap with `--from-take` (a re-gen on that guess burns a request for nothing). Speech on both sides inside the dip is the real defect: fix by joining those two lines into one phrase, not by nudging gaps.
   Never use per-phrase mode (`"mode": "phrase"`) on the free tier: it burns 6 requests per clip.
+- `ASR read again: …` = Whisper lost a stretch of the take (stokke-bedbox 12-31: 10 s, subs 3-4 s late); the second reading is used. Still lost, or one line
+  over 2.6× faster than another = `GATE FAIL`, nothing written: run `asr_th.py` on the take, then a new take.
 - The raw take is saved (`--take-out`). Re-time or re-gap with `--from-take` at **0 requests**.
 - A burst of noise after the last word = a take from 12-17 … 12-24 (Gemini's WAV read as bare sound). `--from-take` cuts it off; no new take.
 - Fallback models when one is 429: `gemini-3.8-flash-tts` → `gemini-3.1-flash-tts-preview` →

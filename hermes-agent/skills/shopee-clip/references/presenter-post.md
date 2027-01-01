@@ -37,6 +37,9 @@ Outputs: `subs.ass`, `pills.txt`, `out.mp4` (mastered, FB-safe High/yuv420p, fas
   interpolated time, a digit heard as its reading, a stray syllable under 0.3 s): no probe, no clarify, no `--ack`. A phrase
   Flow never said: its sub is already removed. A flag that is still there = a spoken price / link, a script that is mostly
   different, or a sub over a face: ask him once. The probe recipes below are for such a flag, or for a sub that looks wrong.
+- **Where a sub breaks = `scripts/linebreak.py`** (before มี / ให้ / จน / กับ, after นี้ / เลย; never inside a word, a name of the listing title, or before หนา /
+  พกพา / นี้). A break that still reads wrong: a name goes in the plan's `keep_words`; a rule is fixed there with a test. Numbers show as digits:
+  หมื่นสี่ → 14,000, เฮป้าสิบสาม → HEPA 13, พันห้า → 1,500 only when the title has 1500.
 - **Diff `subs.ass` against the plan's script FIRST (free, one grep) — the burned line is DERIVED, not copied.**
   Phrase text runs through `glue_numbers` → `thainum.display_numbers`, which rewrites Thai number words into
   digits, so a reading glued inside a longer word (the `ห้า` of `ห้าม` with the `มล` unit lookahead behind it)

@@ -35,11 +35,12 @@ plan.json:
 }
 Outputs in workdir: subs.ass, pills.txt, out.mp4 (mastered), report.json, [sheet.jpg]
 """
-import argparse, json, math, os, re, shutil, subprocess, sys, unicodedata
+import argparse, functools, json, math, os, re, shutil, subprocess, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import countcue  # noqa: E402
+import linebreak  # noqa: E402
 import thainum  # noqa: E402
 import voiceflags  # noqa: E402
 GP = os.path.normpath(os.path.join(HERE, "..", "..", "gameplay-clips"))
@@ -314,6 +315,7 @@ def drawn_w(s):
     return asssize.width(s, os.path.join(FONTS, "Itim-Regular.ttf"), 48)
 
 
+TITLE = [""]              # the product name of the job: its compounds stay in one piece, its numbers settle «พันห้า» (job_title)
 KEEP = []                 # plan "keep_words": brand / product names a subtitle line never breaks inside
 
 
@@ -383,20 +385,38 @@ def glue_latin_numbers(words):
     return out
 
 
-def thai_words(s):
+# sound and loan words of product clips newmm does not know: one of them turned «เสียงกรุ๊งกริ๊ง» into เสีย|งกรุ๊ง|กริ๊ง (ivorybaby-teether-1 2026-12-31)
+MORE_WORDS = {"กรุ๊งกริ๊ง", "เมนบอร์ด", "การ์ดจอ", "ซิลิโคน", "เซรามิก", "มาส์ก", "เมทัลชีท", "เคเบิ้ลไทร์", "พรีออเดอร์", "รีเมค", "กระดองเต่า", "ขวดเครื่องปรุง", "วัดไข้"}
+
+
+@functools.lru_cache(maxsize=2)
+def _dictionary(keep):
     try:
-        from pythainlp.tokenize import word_tokenize
         from pythainlp.corpus import thai_words as corpus
         from pythainlp.util import dict_trie
     except ImportError:
+        return None, None
+    known = frozenset(corpus()) | MORE_WORDS | set(keep)
+    return known, dict_trie(known)
+
+
+def known_words():
+    """(the dictionary of thai_words, its trie), (None, None) without pythainlp."""
+    return _dictionary(tuple(KEEP))
+
+
+def thai_words(s):
+    try:
+        from pythainlp.tokenize import word_tokenize
+    except ImportError:
         return glue_latin_numbers(clusters(s))
-    known = set(corpus()) | set(KEEP)
-    return glue_latin_numbers(glue_names(word_tokenize(s, engine="newmm", custom_dict=dict_trie(known)), known))
+    known, trie = known_words()
+    return glue_latin_numbers(glue_names(word_tokenize(s, engine="newmm", custom_dict=trie), known))
 
 
 def split_thai(s):
-    """Split one long Thai phrase into 2 lines at a word boundary near the middle (never inside a cluster)."""
-    words = thai_words(s)
+    """Split one long Thai phrase into 2 lines at a word boundary: near the middle, and where a reader takes a breath (linebreak.py)."""
+    words, known = thai_words(s), known_words()[0]
     best, bi = None, None
     acc = ""
     for k in range(1, len(words)):
@@ -405,7 +425,8 @@ def split_thai(s):
         if not safe_break(acc.rstrip(), rest.lstrip()):
             continue
         wide = max(text_w(acc), text_w(rest))
-        cost = (wide > SUB_ROOM, thainum.keep_together(acc, rest), wide)      # a bad place only when there is no other that fits
+        # a bad place only when there is no other that fits
+        cost = (wide > SUB_ROOM, thainum.keep_together(acc, rest), wide + (linebreak.penalty(words, k, known, TITLE[0]) if known else 0))
         if best is None or cost < best:
             best, bi = cost, acc
     return [bi.rstrip(), s[len(bi):].lstrip()] if bi else [s]
@@ -471,14 +492,14 @@ def glue_ranges(phr):
     return out
 
 
-def glue_numbers(phr):
+def glue_numbers(phr, known=()):
     """Subtitle phrases with numbers as viewers read them: digits, and a count never split from its unit.
     cal-d-protein-1mo 2026-11-25: "…8 ปีขึ้นไป 20" / "กรัมโปรตีน" landed in two sub events. A phrase that is only
     a number joins the next phrase (t0 of the number, t1 of the unit); every text goes through display_numbers.
     Returns new dicts: the report keeps the script's own phrases."""
     out = []
     for p in glue_ranges(phr):
-        q = dict(p, text=thainum.display_numbers(p["text"]))
+        q = dict(p, text=thainum.display_numbers(p["text"], known))
         prev = out[-1] if out else None
         if (prev and prev.get("_num") and q["status"] != "SKIPPED" and prev["status"] != "SKIPPED"):
             prev.update(text=prev["text"] + " " + q["text"], t1=q["t1"], _num=False,
@@ -660,6 +681,14 @@ def wrong_builder(wd):
     return next((f"{j['job']} is a {j['mode']} job: {p}" for p in clipjob.voice_problems(j, {"subs": []})), None)
 
 
+def job_title(wd):
+    """The listing title of the job this folder belongs to, "" outside a job."""
+    import clipjob
+    import insert3d
+    j = insert3d.job_of(os.path.abspath(wd))
+    return f"{clipjob.order_title(j)} {j.get('product') or ''}" if j else ""
+
+
 def board_pills_problem(pdir, plan):
     """The board's pills that no scene of the plan carries (boardread.pills_lost) -> what to do, "" when all are there."""
     import boardread
@@ -709,6 +738,7 @@ def main():
     model_pref = plan.get("model", "auto")
     report = {"scenes": [], "flags": []}
     KEEP[:] = [w for w in plan.get("keep_words", []) if w]
+    TITLE[0] = job_title(wd)
 
     # ---- per scene: trim, ASR, align
     gstart, events, pills = 0.0, [], []
@@ -783,7 +813,7 @@ def main():
         # silence snapping: speech edges from silencedetect beat Whisper's cross-attention times
         starts = [b for a_, b in sil]           # speech resumes
         ends = [a_ for a_, b in sil]            # speech stops
-        evs = build_events(glue_kept(glue_connectors(glue_numbers(phr))))
+        evs = build_events(glue_kept(glue_connectors(glue_numbers(phr, thainum.values(TITLE[0])))))
         nsnap = 0
         for e in evs:
             s = snap(e["t0"], starts, 0.30)

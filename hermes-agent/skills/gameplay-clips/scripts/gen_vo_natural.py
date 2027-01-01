@@ -188,10 +188,37 @@ def align_bounds(fr):
     heavylock.acquire("gen_vo_natural")
     st = np.frombuffer(fr, np.int16).reshape(-1, 2).mean(1)
     mono16 = st[::3].astype(np.float32) / 32768.0           # 48k -> 16k
-    segs, _ = WhisperModel("small", device="cpu", compute_type="int8").transcribe(
-        mono16, language="th", word_timestamps=True)
-    words = [(w.word, w.start, w.end) for sg in segs for w in sg.words]
-    rep = vo_split.repeats(words, [ph["say"] for ph in P["phrases"]])
+    model = WhisperModel("small", device="cpu", compute_type="int8")
+    says, total, runs = [ph["say"] for ph in P["phrases"]], len(st) / SR, vo_split.pauses(st, SR)
+
+    def hear(**how):
+        segs, _ = model.transcribe(mono16, language="th", word_timestamps=True, **how)
+        return [(w.word, w.start, w.end) for sg in segs for w in sg.words]
+
+    def judge(words):
+        """-> (cuts, what is wrong with them or "")."""
+        gone = vo_split.lost(words, total, runs) if words else total
+        if gone > vo_split.LOST_S:
+            return None, f"the ASR lost {gone:.1f} s of the take"
+        cuts = cut_take(words, says, runs, st)
+        fast = vo_split.spread(cuts, total, says)
+        return cuts, f"one line is read {fast:.1f}x faster than another (healthy takes: under 2)" if fast > vo_split.SPREAD_MAX else ""
+    cuts, why = judge(hear())
+    if why:                   # stokke-bedbox: the second reading, without the text before it, found every line
+        print(f"ASR read again: {why}")
+        cuts, why = judge(hear(temperature=0, condition_on_previous_text=False))
+    if why:
+        sys.exit(f"GATE FAIL: {why}, twice: the subs would come seconds off the voice (stokke-bedbox 2026-12-31). Nothing written; the raw take is kept "
+                 "(--take-out / --from-take file). Run asr_th.py on that take: a line left out or read twice shows up this way too. "
+                 "Then ask for a new take (one request, without --from-take)")
+    return cuts
+
+
+def cut_take(words, says, runs, st):
+    """Where the whole take is cut into the plan's lines, from the ASR words of one reading."""
+    import numpy as np
+    import vo_split
+    rep = vo_split.repeats(words, says)
     if rep and not os.environ.get("VO_REPEAT_OK"):     # oppo-watch-5 2026-12-06: the hook spoken twice shipped
         for r in rep:
             print(f"GATE FAIL: the take says '{r['text']}' {len(r['at'])}x (at {r['at']} s), the script fewer times")
@@ -199,9 +226,8 @@ def align_bounds(fr):
                  "kept (--take-out / --from-take file): cut the extra utterance into take_clean.wav, rerun with "
                  "--from-take take_clean.wav (natural-vo.md → duplicate utterance), or request a new take. "
                  "VO_REPEAT_OK=1 only after LISTENING and hearing it once (an ASR echo).")
-    est = vo_split.estimate_bounds(words, [ph["say"] for ph in P["phrases"]])
-    runs = vo_split.pauses(st, SR)
-    chosen = vo_split.pick(runs, est, vo_split.text_fit(runs, words, [ph["say"] for ph in P["phrases"]]))
+    est = vo_split.estimate_bounds(words, says)
+    chosen = vo_split.pick(runs, est, vo_split.text_fit(runs, words, says))
     if chosen is None:  # fewer real pauses than boundaries: old snap, loudly
         print(f"GATE WARN: only {len(runs)} pauses for {len(est)} boundaries -> quietest-point snap; "
               "a cut may sit inside a word: listen to every boundary / ASR it")

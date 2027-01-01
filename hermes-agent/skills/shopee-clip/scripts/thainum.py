@@ -89,13 +89,13 @@ def merge_digit_tokens(words):
 # ---------------------------------------------------------------- display (subtitles show digits)
 UNITS = sorted("""ปี เดือน วัน สัปดาห์ อาทิตย์ ชั่วโมง นาที วินาที วิ กรัม กิโลกรัม กิโล มิลลิกรัม มก มิลลิลิตร มล ลิตร ซอง
 ชิ้น ขวด กล่อง หลอด แพ็ค แพ็ก ชุด คู่ อัน ตัว คน ครั้ง เท่า สี รส แบบ ช่อง ด้าน ขนาด ระดับ โหมด เกม นิ้ว เซนติเมตร
-ซม เมตร วัตต์ องศา ปุ่ม ข้อ ใบ แผ่น ม้วน เม็ด แคปซูล ลูก ช่อ ห้อง ชั้น เครื่อง""".split(), key=len, reverse=True)
+ซม เมตร วัตต์ องศา ปุ่ม ข้อ ใบ แผ่น ม้วน เม็ด แคปซูล ลูก ช่อ ห้อง ชั้น เครื่อง มิติ ก้อน""".split(), key=len, reverse=True)
 NUM_WORDS = re.compile("((?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|ยี่|สิบ|เอ็ด|ร้อย|พัน|หมื่น)+)(?=(?:"
                        + "|".join(UNITS) + "))")
 # a subtitle break here cuts one thing in two. akam-4g-solar-cam 2026-12-24: "4G 2 / เลนส์ 3 จอ" and "แต่ไม่ / อยากเดินสายไฟ";
 # wireless-mic-amp: "บลูทูธ / 5.4 เสียงดังใส"
 COUNTED = (*UNITS, "เลนส์", "จอ", "ล้าน", "แสน", "หมื่น", "พัน", "ร้อย", "พอร์ต", "โวลต์", "แอมป์", "เปอร์เซ็นต์", "บาท", "กิกะ", "เมกะ", "หัว",
-           "ใบพัด", "แกน", "ไมค์", "เฟรม")
+           "ใบพัด", "แกน", "ไมค์", "เฟรม", "มม")
 COUNTED_RE = re.compile("(?:" + "|".join(sorted(map(re.escape, COUNTED), key=len, reverse=True)) + r")(?!\s*(?:นี้|นั้น|ไหน))")   # LGA 1700 / กล่องนี้
 NOT_RE = re.compile(r"(?:^|[^\u0e40-\u0e44])(?:(?<!หรือ)ไม่|อย่า|ห้าม)$")
 VERSION_RE = re.compile(r"(?:บลูทูธ|เวอร์ชัน|เวอร์ชั่น|รุ่น|ไวไฟ|เจน)$")
@@ -123,6 +123,14 @@ def many_unit(left, right):
     return m.group(0) if m else ""
 
 
+# «…สติ๊กเกอร์มี 2 ขนาด 900 กับ / 1200 มล.» (tumbler-premium-1), «ชุดบล็อกกระแทก 8 / 22 มม.» (dewalit: the board's 8-22 lost its dash), review 2027-01-01
+# «ค่าขึ้นใน | 1 วินาที» (deli-ir-thermo), «พรีออเดอร์แล้ว ส่ง | 4 กุมภาพันธ์» (rs3): the word before a number belongs to it
+LINKED_RE = re.compile(r"(?:\d\s*(?:กับ|ถึง|และ|หรือ)|ใน|ส่ง|แค่|เพียง|ตั้งแต่|ราคา)$")
+RANGE_L, RANGE_R = re.compile(r"(?:^|\s)\d[\d.,]*$"), re.compile(r"\d[\d.,]*\s*(?:" + "|".join(map(re.escape, COUNTED)) + ")")
+# «แก้วหัดดื่มหลอดเอียงใบ / นี้มีหูจับ» (ivorybaby-sippy-cup): the line may not open on the word that points back
+POINT_RE = re.compile(r"(?:นี้|นั้น|โน้น|ๆ)")
+
+
 def keep_together(left, right):
     """True when a line (or subtitle) must not end with `left` and go on with `right`: a count and what it counts, a negation and its
     verb, a version number and its name, a model number and its Ti / Pro / Max."""
@@ -134,6 +142,8 @@ def keep_together(left, right):
     if a[-1].isdigit() and (COUNTED_RE.match(b) or DAY_MONTH_RE.match(b)) or b[0].isdigit() and (VERSION_RE.search(a) or SERIES_RE.search(a)):
         return True
     if a[-1].isascii() and a[-1].isalnum() and MODEL_TAIL_RE.match(b):
+        return True
+    if POINT_RE.match(b) or b[0].isdigit() and LINKED_RE.search(a) or RANGE_L.search(a) and RANGE_R.match(b):
         return True
     return bool(NOT_RE.search(a)) and not b[0].isascii()
 
@@ -179,11 +189,46 @@ def _is_own_word(spans, text, s, e):
     return any(a == s for a, b in spans) and any(b == e for a, b in spans)
 
 
-def display_numbers(text):
+# camel-mite-vacuum 2026-12-30: «แรงดูดหมื่นสี่» (14,000) stayed in words, twice. The digit after a bare หมื่น / แสน / พัน counts the next
+# place down: หมื่นสี่ = 14,000, พันห้า = 1,500. With a digit in front (สองพันห้า) it is 2,005 as well as 2,500: left alone
+SHORT = {"พัน": 1000, "หมื่น": 10000, "แสน": 100000}
+_ONE = "|".join(DIG[2:])
+SHORT_RE = re.compile("".join(f"(?<!{d})" for d in DIG[1:]) + rf"(พัน|หมื่น|แสน)({_ONE})(?!สิบ|ร้อย|พัน|หมื่น|แสน|ล้าน)")
+HEPA_RE = re.compile(r"เฮป้?า\s*(?:เอช\s*)?((?:หนึ่ง|สอง|สาม|สี่|ห้า|หก|เจ็ด|แปด|เก้า|ยี่|สิบ|เอ็ด)+|\d+)")      # camel-air-purifier: «กรองเฮป้าสิบสาม»
+
+
+def short_value(m):
+    return SHORT[m.group(1)] + DIG.index(m.group(2)) * SHORT[m.group(1)] // 10
+
+
+def display_short(text, known=()):
+    """«แรงดูดหมื่นสี่» -> «แรงดูด 14,000», «กรองเฮป้าสิบสาม» -> «กรอง HEPA 13». พัน is also the verb (พันสองรอบ): only when `known` (the numbers of
+    the listing title) has the value."""
+    def spaced(m, out, s):
+        a = " " if m.start() and not s[m.start() - 1].isspace() else ""
+        return a + out + (" " if m.end() < len(s) and not s[m.end()].isspace() else "")
+
+    def hepa(m):
+        n = m.group(1) if m.group(1).isdigit() else word_to_int(m.group(1))
+        return spaced(m, f"HEPA {n}", text) if n else m.group(0)
+    text = HEPA_RE.sub(hepa, text)
+    spans = token_spans(text)
+
+    def short(m):
+        n = short_value(m)
+        if (m.group(1) == "พัน" and n not in known) or not _is_own_word(spans, text, m.start(), m.end()):
+            return m.group(0)
+        return spaced(m, f"{n:,}", text)
+    return SHORT_RE.sub(short, text)
+
+
+def display_numbers(text, known=()):
     """A spelled count before a unit shows as digits on screen: หนึ่งปีขึ้นไป -> 1 ปีขึ้นไป, สามพันมิลลิกรัม ->
     3,000 มิลลิกรัม (promom-cal-d-kiiz 2026-11-25: the sub read หนึ่งปีขึ้นไป under a 1 ปีขึ้นไป label). Only an
     exact Thai reading followed by a unit word changes, or a day 1-31 before a month name (สิบธันวาคม -> 10 ธันวาคม);
-    the VO line itself is not touched. A reading glued INSIDE a word never changes (ห้ามลืม stays ห้ามลืม)."""
+    the VO line itself is not touched. A reading glued INSIDE a word never changes (ห้ามลืม stays ห้ามลืม).
+    `known`: the numbers of the listing title (display_short)."""
+    text = display_short(text, known)
     spans = token_spans(text)
 
     def sub(m):
@@ -229,7 +274,8 @@ def values(text, least=10):
         w = m.group()
         if w in _MAGNITUDE[1:]:
             continue
-        n = word_to_int("หนึ่ง" + w if w.startswith(_MAGNITUDE[1:]) else w)
+        short = SHORT_RE.fullmatch(w)
+        n = short_value(short) if short else word_to_int("หนึ่ง" + w if w.startswith(_MAGNITUDE[1:]) else w)
         if n is not None and n >= least:
             out.add(n)
     return out

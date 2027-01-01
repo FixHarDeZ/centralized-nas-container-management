@@ -30,6 +30,13 @@ import boardread
 PERSONAL = re.compile(r"ใช้มา(?:สัก|หนึ่ง|นาน|ตั้ง|ได้|\s*\d)|ลองใช้มา|ขอยอมรับ|ยอมรับ(?:ตรง|เลย)|บอกตรง\s*ๆ?|"
                       r"บอกเลยว่าติด|ติดใจมาก|ซื้อมาแล้วใช้|ใช้ทุกวันจริง|หยิบมาใส่บ่อย|สั่งซ้ำแล้ว|"
                       r"ครั้งแรกที่ลอง|เพื่อนทักว่าทำอะไรมา|มีคนถามว่าซื้อที่ไหน")
+# stokke-jetkids-backpack 2026-12-31: «เราลองใช้กระเป๋าเป้ตัวนี้มาเองแล้วค่ะ» passed PERSONAL (the product stood between ลองใช้ and มา), the board was headed
+# «รีวิวใช้เอง» and the caption said «รีวิวใช้เองจริง»; Fix had written none of it. Read on the board, the shot prompt and everything `deliver` sends.
+# Not a claim: «รีวิวถ่ายเอง» (his name for a filming style), «ใช้แล้วทิ้ง», «ลองใช้ให้ดู», «ใครเคยลองใช้…», «เด็กใช้เองได้», «ซื้อไว้ใช้เอง»
+WHO = r"(?<!ที่)(?<!เพื่อน)(?<!พวก)(?:เรา|ผม|หนู|ฉัน|แม่|พี่|น้อง)(?:เอง)?\s*(?:ก็|ได้|เคย)?\s*"
+OWN_USE = re.compile(r"(?<!เคย)ลองใช้[^\n\"“”?!]{0,40}?มา(?:เอง|แล้ว|หลาย)|รีวิว(?:จาก)?(?:การ|คน|ผู้)?ใช้(?:งาน)?(?:เอง|จริง)|ใช้เองจริง|ใช้เองทุกวัน|ใช้เองมา|"
+                     + WHO + r"(?:ลองแล้ว(?!มา)|(?:ลอง)?ใช้(?:เอง(?!ได้)|ประจำ|[^\n\"“”?!]{0,30}?มา(?:เอง|แล้ว|นาน|หลาย|ตลอด)))|^\s*ลองแล้ว(?!มา)")
+OWN_NOT = re.compile(r"(?:ไม่|อย่า|ห้าม|งด|เลิก)[^\n]{0,24}$")
 # the stock product templates retired 2026-12-12 (hooks.md) — distinctive fragments, matched on the OPENER only:
 # a selling point later in the line ("แมตช์ได้หลายลุค") is fine, opening the clip on it is the repeat Fix hears
 STOCK = re.compile(r"มีไม่กี่ชิ้น|มีบ่กี่ชิ้น|หนึ่งในนั้น|ดูแพงขึ้นทันที|ชนะขาด|เล็กแค่ฝ่ามือ|ทำได้เยอะเกินคาด|"
@@ -57,6 +64,21 @@ def applies(hook_id="", product="", mode=""):
     if mode == "gameplay" or NOT_PRODUCT_ID.match(hook_id or ""):
         return False
     return not GAME_PRODUCT.search(product or "")
+
+
+def own_use(text):
+    """The words that say somebody on the team used the product: [str]."""
+    t = str(text or "").replace("\\N", " ")
+    return list(dict.fromkeys(m.group(0).strip() for m in OWN_USE.finditer(t) if not OWN_NOT.search(t[:m.start()])))
+
+
+def own_use_problems(texts, his=()):
+    """texts = [(where, words)], his = what Fix typed for this clip: his own words make it true. -> [reason]"""
+    if any(own_use(t) for t in his):
+        return []
+    found = [f"{where} «{h}»" for where, t in texts for h in own_use(t)]
+    return [f"{', '.join(found)}: says somebody here used the product. Nobody did, and Fix did not write it (stokke-jetkids 2026-12-31). "
+            "Say what the listing says, or what the picture shows"] if found else []
 
 
 def problems(board, hook_id="", product="", mode=""):

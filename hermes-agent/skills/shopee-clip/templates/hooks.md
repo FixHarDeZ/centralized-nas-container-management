@@ -161,7 +161,9 @@ lines (feature boasts, "ใช้มาสักพัก…ติด", "…ใ�
 6. **Bespoke line = `custom-<slug>-N`, still problem-first** (the 😣 line is required either way).
 **Gate:** `clipjob.py board` (stamp AND `--check`) refuses a product board with no `😣 ปัญหาลูกค้า:` line, a personal-use
 claim in any พากย์, or shot 1 opening on a retired stock line (`scripts/hookrule.py`; game / gph / pft / 🎬 footage boards
-are skipped). `CLIPJOB_HOOK_OK=1` only when Fix wrote the line himself — note it in the job.
+are skipped). `CLIPJOB_HOOK_OK=1` only when Fix wrote the line himself — note it in the job. "We used it ourselves" («เราลองใช้…มาเองแล้ว»,
+«รีวิวใช้เองจริง») is refused on the board's first line, voice and graphics, in the shot prompt, and at `deliver` in caption, hook, comment, cover,
+graphics and a voice made in post; only his own typed words open it. «รีวิวถ่ายเอง» is a filming style, no claim.
 ถ้อยคำที่เลิกใช้แล้ว (สินค้า, id เดิมถูกลบ 2026-12-12 ห้ามพูด — gadget-1..6, home-1..6, beauty-1..6, fashion-1..6, food-1..6,
 kids-1..6): "ของชิ้นเล็กที่ทำให้โต๊ะทำงานดูแพงขึ้นทันที", "ใช้มาสักพักแล้ว ขอยอมรับตรงๆ ว่าติด",
 "สเปกเทียบกับรุ่นที่คนนิยม ตัวนี้ชนะขาด", "อันนี้เล็กแค่ฝ่ามือ แต่ทำได้เยอะเกินคาด", "ใครยังทำแบบเดิมอยู่ ดูอันนี้ก่อน",

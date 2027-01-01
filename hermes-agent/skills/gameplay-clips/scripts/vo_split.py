@@ -32,6 +32,31 @@ SLOPE = 0.3         # s of pause length worth giving up per s of distance from t
 REAL_PAUSE = 0.15   # s; a cut in a shorter run is likely inside a word -> warn
 
 
+# stokke-bedbox 2026-12-31: Whisper lost the take at 6.3 s and gave one letter 10.6 s ('้' 6.32-16.96); every boundary after it slid and subs 2-4
+# came 3-4 s after the voice. The longest word of the 18 healthy takes of 12-25..01-01 is 1.0 s
+LOST_S = 2.0
+# the fastest line over the slowest: 1.9 at most on 30 healthy clips, 4.2 on bedbox
+SPREAD_MAX = 2.6
+SPREAD_LETTERS = 12  # a shorter line («เดี๋ยวนะ») is drawn out on purpose: not judged
+
+
+def lost(words, total, runs=()):
+    """Longest stretch (s) of the take the ASR gives no usable word for: a word longer than LOST_S, or voice with no word on it at all."""
+    at, worst = 0.0, 0.0
+    for a, b in [*((a, b) for _, a, b in words if b - a <= LOST_S), (total, total)]:
+        quiet = sum(max(0.0, min(a, y) - max(at, x)) for x, y in runs)
+        worst = max(worst, a - at - quiet)
+        at = max(at, b)
+    return round(worst, 2)
+
+
+def spread(cuts, total, says):
+    """Fastest line over slowest (letters per second) when the take is cut at `cuts`; 1.0 when fewer than two lines are long enough to judge."""
+    edges = [0.0, *cuts, total]
+    rate = [n / max(0.01, b - a) for a, b, n in ((a, b, len(x.replace(" ", ""))) for a, b, x in zip(edges, edges[1:], says)) if n >= SPREAD_LETTERS]
+    return round(max(rate) / min(rate), 2) if len(rate) > 1 else 1.0
+
+
 def pauses(mono, sr):
     """Quiet runs of a mono float/int take -> [(start_s, end_s)]."""
     win = int(FRAME * sr)

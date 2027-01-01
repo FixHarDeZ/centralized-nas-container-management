@@ -4654,6 +4654,7 @@ def cta_order_check(j, k):
         import hookrule
         if hookrule.applies("", j.get("product") or "", j.get("mode") or ""):
             why = hookrule.prompt_problem(ctarule.voiceover(text))
+    why = why or "; ".join(own_use_check(j, [("the voice line", ctarule.voiceover(text))]))
     if why:
         raise Refused(f"shot {k} ({path}): {why}. แก้ prompt แล้วสั่งใหม่ (CTA_OK=1 เฉพาะเมื่อฟิกสั่งให้มีประโยคลิงก์เอง "
                       "หรือคำที่โดนไม่ใช่การบอกลิงก์ เช่น สินค้าเป็นตะกร้า / บลิ้งค์ — บอกฟิกใน delivery)")
@@ -5239,10 +5240,34 @@ def words_board_check(j):
     if not os.environ.get(claimrule.OVERRIDE):
         probs += claimrule.inbuilt_problems(f"{order_title(j)} {j.get('product') or ''}", [*boardread.voice(text), *boardread.drawn(text)])
     probs += claimrule.health_problems(order_title(j), [("the board", text)])
+    probs += own_use_check(j, [("the board's first line", text.strip().split("\n")[0]), *(("the voice line", x) for x in boardread.voice(text)),
+                               *(("graphics", x) for x in boardread.drawn(text))])
     if not os.environ.get(repeatrule.OVERRIDE):
         probs += repeatrule.problems(text, recent_boards(j, repeatrule.WINDOW))
     if probs:
         raise Refused(f"{path}: " + "; ".join(probs))
+
+
+def his_typed(j):
+    """What Fix typed for this clip: the message with its link, then his words up to his next order. Never a button or the seller's share text."""
+    key, start = link_key(j.get("link")), job_start(j)
+    rows = board_replies(start - 2 * 86400, cut=4000, j=j) or []
+    return [own_words(t) for ts, t in [*(r for r in rows if r[0] <= start and key and key in r[1]), *job_words(j, start, rows)] if not t.startswith("clarify: ")]
+
+
+def own_use_check(j, texts):
+    """hookrule.own_use_problems; state.db is read only when something says so."""
+    import hookrule
+    return hookrule.own_use_problems(texts, his_typed(j)) if any(hookrule.own_use(t) for _, t in texts) else []
+
+
+def own_use_deliver_problems(j, a, gfx):
+    """Everything that can still be changed: the words of the post, the cover, the graphics, a voice made in post. A line Flow spoke is paid: the board
+    and the shot prompt are where it is caught."""
+    texts = [("caption", a.caption), ("post hook", a.post_hook), ("comment", a.comment), ("cover", cover_words(a.cover)), *(("graphics", x) for x in _texts(gfx))]
+    if j.get("mode") != "presenter":
+        texts += [("voice", x.get("say")) for x in read_dict(os.path.join(j.get("workdir") or "", "vo_plan.json")).get("phrases") or [] if isinstance(x, dict)]
+    return own_use_check(j, [(w, x) for w, x in texts if x])
 
 
 def hook_board_check(j, hook_id=""):
@@ -8052,6 +8077,7 @@ def cmd_deliver(j, a):
     probs += model_deliver_problems(j, a, report, gfx)
     probs += claim_deliver_problems(j, a, report, gfx)
     probs += health_deliver_problems(j, a, report, gfx)
+    probs += own_use_deliver_problems(j, a, gfx)
     probs += identity_problems(j, a.identity)
     probs += headline_note_problems(a.notes, gfx)
     probs += link_problems(j)

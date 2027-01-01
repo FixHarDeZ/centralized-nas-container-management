@@ -176,3 +176,53 @@ def test_a_weak_text_match_changes_nothing():
              (" สุดสุด", 2.94, 3.72)]
     runs = [(0.75, 0.83), (1.7, 1.77), (2.13, 2.42), (2.61, 2.77), (3.38, 3.5)]
     assert vs.pick(runs, [2.92], vs.text_fit(runs, words, says))[0][0] == pytest.approx(2.275)
+
+
+# stokke-bedbox 2026-12-31: Whisper "small" gave one letter 10.6 s and nothing for the rest; subs 2-4 came 3-4 s after the voice
+def test_a_stretch_the_asr_lost_is_measured():
+    heard = [("ก", i * 0.3, i * 0.3 + 0.3) for i in range(20)]                            # 0-6 s
+    assert vs.lost([*heard, ("้", 6.0, 16.9), ("เลย", 17.0, 17.4)], 17.4) >= 10
+    assert vs.lost(heard, 10.0) == 4.0 and vs.lost(heard, 10.0, [(6.0, 9.8)]) < 0.5       # silence is not lost voice
+    assert vs.lost([("ก", 6.0, 6.5)], 6.5) == 6.0                                         # the opening dropped
+
+
+def test_lines_read_at_unlike_speeds_are_measured():
+    says = ["ก" * 40, "ข" * 40, "เดี๋ยวนะ"]
+    assert vs.spread([3.0, 6.0], 10.0, says) == 1.0                                       # the drawn-out short line is not judged
+    assert vs.spread([6.0, 7.5], 10.0, says) == 4.0
+
+
+def test_gen_vo_reads_a_lost_take_again_and_refuses_when_it_stays_lost(tmp_path):
+    """The real script, with a Whisper that loses the take on the first reading."""
+    import json, shutil, subprocess, sys, wave
+    import numpy as np
+    import pytest
+    if not shutil.which("ffmpeg"):
+        pytest.skip("no ffmpeg")
+    sr, lines = 48000, [(0.2, 2.2), (2.8, 4.8), (5.4, 7.4)]
+    t = np.arange(int(7.6 * sr)) / sr
+    x = np.sin(2 * np.pi * 220 * t) * 9000 * sum(((t >= a) & (t < b)) for a, b in lines)
+    with wave.open(str(tmp_path / "take.wav"), "wb") as w:
+        w.setnchannels(1); w.setsampwidth(2); w.setframerate(sr); w.writeframes(x.astype("<i2").tobytes())
+    says = ["เดินทางกับลูกทีไรเหนื่อยทุกที", "ตัวนี้ลูกขี่ได้ลากได้เลยนะ", "แปลงเป็นเตียงให้ลูกนอนได้ด้วย"]
+    (tmp_path / "plan.json").write_text(json.dumps({"engine": "gemini", "phrases": [{"say": s, "sub": s, "gap_after": 0.3} for s in says]}, ensure_ascii=False))
+    (tmp_path / "stub").mkdir()
+    (tmp_path / "stub" / "faster_whisper.py").write_text("import os, types\nN = types.SimpleNamespace\nSAYS, AT = " + repr((says, lines)) + """
+def word(w, a, b): return N(word=w, start=a, end=b)
+GOOD = [word(c, a + (b - a) * i / len(s), a + (b - a) * (i + 1) / len(s)) for s, (a, b) in zip(SAYS, AT) for i, c in enumerate(s)]
+LOST = GOOD[:10] + [word('x', GOOD[9].end, 7.4)]
+class WhisperModel:
+    def __init__(self, *a, **k): pass
+    def transcribe(self, *a, **k): return [N(words=GOOD if 'temperature' in k and not os.environ.get('DEAF') else LOST)], None
+""")
+    script = os.path.join(HERE, "gen_vo_natural.py")
+
+    def go(**env):
+        return subprocess.run([sys.executable, script, "plan.json", "--from-take", "take.wav"], cwd=tmp_path, capture_output=True, text=True,
+                              env={**os.environ, "PYTHONPATH": str(tmp_path / "stub"), "HEAVY_LOCK_HELD": "1", **env})
+    r = go(DEAF="1")
+    assert r.returncode == 1 and "twice" in r.stderr and not (tmp_path / "subs.ass").exists(), r.stdout + r.stderr
+    r = go()
+    assert r.returncode == 0 and "ASR read again" in r.stdout, r.stdout + r.stderr
+    tl = json.loads((tmp_path / "subs.timeline.json").read_text())
+    assert [round(e["end"] - e["start"]) for e in tl] == [2, 2, 2]
