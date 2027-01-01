@@ -6233,4 +6233,6 @@ Only this complaint; not a per-clip review, **mark NOT moved** (still 12-30T14:2
 - **Side damage found:** the delivered `ivorybaby-teether-1` has «ยางกัดซิลิโคนพัคคิม» as cover title and basket search words: a brand nobody sells. Left as it is: Fix «งานเก่าไม่ต้องแก้».
 - **Proposals, not built:** a gate for a brand on `--product` / cover that is not in the order title (WEBB, พัคคิม); link gate (12-30 (10) 1); 🎬 stickers made from the picture he sent instead of asking for a white-background one.
 - **Watch:** first order whose picture carries another name: no question, `photo --use`, board. First two orders within 90 s: the `rule` line `intake_images.py` prints says "came with THIS order" for both.
-- **Rollout: pushed, NOT live yet** (07:56: skg-u-pillow-10s and zentor-toolbag-10s open). When 0 jobs are open: `--pull`, port what is new, `git checkout -- hermes-agent/skills` in the clone, `make hermes-skills`.
+- **LIVE at `5f0a11a1`** (09:15, 0 open jobs, 2582 tests in the container; all tracked live files = repo; the live gate refuses the mismatch question and passes the others). No new live edits since the first pull.
+  zentor-toolbag-10s ran before the sync and was not questioned. NAS scratch deleted.
+- `flow-driver/scripts/flow_insert_prompt.py` exists only live (IU's own, 12-28), the sync keeps it; `flow-browser-env.md` names it now. Take it into the repo at the next review.
