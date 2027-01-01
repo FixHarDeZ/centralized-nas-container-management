@@ -26,6 +26,9 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   hand on the rim and drew a new one on the handle, three hands for 2.8 of 4 s. Not yet proven on a render.
 - **Every item named in a beat needs a place in that beat's ledger, including items inside or on the product.** A lid, a rack's contents, or bottles in a cabinet each need `in left` / `in right` / `both` / `on <surface>` in every beat where the action names them. A lid that a hand closes must be `in left` on that row, and a free hand cannot hold it (`handsrule` refuses `… has no place`, or `… but that hand is free`). Write the surface as `on the lower rack`, not a bare `inside`.
 - **Board shot lines for ✋ are checked literally:** the headline line is `กราฟิก: headline "<ไทย>"` on its own line (the refusal names the rc-8 rule), and each shot line carries `มือ: ซ้าย <…> / ขวา <…> · สินค้า <อยู่ไหน>` before its พากย์.
+  Write them into the first draft, not after a refusal:
+  `1. [P 6 วิ] จ่อ: <set + product on the surface> · มือ: ซ้าย <…> / ขวา <…> · สินค้า <อยู่ไหน> — พากย์: "<line>" — กล้อง: ถอยเร็ว → ดันเร็ว`, then
+  `2. [P 4 วิ] ฉากเดิม ตัดฉับ: มือ: … · สินค้า … — พากย์: "<line>" — กล้อง: ดันเร็ว` with `กราฟิก: headline "<ไทยสั้น>"` under it.
 - **A `left =` / `right =` row speaks of that one hand.** `left = … with both hands already up` + a right row = three hands, and Flow drew three
   (hanze-uv35 12-25). Refused.
 - **The set is dressed for the product** (RGB desk + tools for PC parts, a full counter for kitchen things), never a bare
