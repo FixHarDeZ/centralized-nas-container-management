@@ -6324,3 +6324,21 @@ deli + haier were both delivered before the build (11:31, 11:17); the gate named
 Tests: `test_review_0101.py` (10), whole suite 2382 passed, 30 skipped (Mac). **LIVE 2027-01-01 12:01** (sync ran its own suite first, ~5 min; 0 open jobs, no restart needed: the plugin calls `clipjob.py` fresh). Live functions run on the real finals: 4 refused, rs3 + bedbox pass; md5 of the 4 scripts = repo.
 **Watch:** first order approved in a turn about another clip · first 🎬 refusal for sound, and what IU does when the source is silent · first ✋ + 3D with two shots: does the cut back to shot 1 look natural.
 **Not built:** 3 (late subs), 4 (sub breaks), 5 (digits), 6 («ลองใช้มาเองแล้ว»).
+
+## 2027-01-01 (5) 🛠 proposals 3-6 of (3) built (Fix: «ทำ 3-6 ได้เลย») · code `68d22066`
+Test set = the real subs, boards, voice plans and takes of 95 work folders still on the NAS (copied read-only to the Mac). Two causes in (3) were wrong and are corrected here.
+
+3. **Late subs: Whisper lost the take, the voice was fine.** bedbox: one «word» 6.3 → 16.9 s, so every boundary after it slid. (Not «rates more than 2.6× apart»: that was the symptom.) `gen_vo_natural` now measures the stretch with no word
+   (`vo_split.lost`, > 2 s) and the spread between lines (`vo_split.spread`, > 2.6), reads once more with `temperature=0, condition_on_previous_text=False`, and refuses when it stays wrong; no mp3 / ass is written. Real script on the
+   bedbox take: cuts 3.41 / 7.36 / 10.93 / 14.08 / 18.3 (shipped: 7.36 / 10.93 / 14.08 / 15.5 / 18.3). The other 18 takes: 0.1-0.5 s lost, no second reading; rs3 and samsung give byte-equal subs. `initial_prompt` is no help: it drops the opening.
+4. **Sub breaks** (`linebreak.py`, used by `post_presenter.split_thai`): the middle of the line was all that counted. Now px of penalty per place: free before มี / ให้ / จน / กับ and after นี้ / เลย, dear before หนา / พกพา / เอง or after แบบ / ลาย /
+   กับ, dearest inside a dictionary word or a compound of the listing title (เครื่องโกนหนวด). `thainum.keep_together`: นี้, «900 กับ 1200», «8 22 มม.», «ค่าขึ้นใน 0.5 วินาที». Replay of 53 🧑 clips, 208 subs: every changed line read, all the bad ones of (3) gone.
+5. **Digits**: หมื่นสี่ → 14,000, เฮป้าสิบสาม → HEPA 13, มิติ and ก้อน as units; พันห้า → 1,500 only when the title has 1500 (พัน is also a verb). `thainum.values` read หมื่นสี่ as 10,004 and would have refused the right sub beside it: fixed.
+6. **«ลองใช้มาเองแล้ว»**: a gate existed since 12-12 (`hookrule.PERSONAL`; (3) said there was none) and missed it because the product stood between ลองใช้ and มา. `hookrule.own_use` reads the board (first line, voice, graphics), the shot prompt and, at `deliver`, caption,
+   hook, comment, cover, graphics and a voice made in post. A line Flow spoke is paid and passes `deliver`. Opens only on words Fix typed (not the seller's share text, not a button, not «อย่าพูดว่า…»); no env override. 1,194 sent texts: 2 hits, both true (jetkids, huawei-freebuds-se5max).
+
+**Not reached:** ✋ / 📦 / 🎬 subs are typed by IU in `vo_plan.json` (`\n` and all); 4 and 5 work on 🧑 only.
+Tests: `test_review_0101b.py`, 3 more in `test_vo_split.py`; 2432 + 142 passed, 30 skipped (Mac). Real `post_presenter` on three finals: subs as wanted (the final render step cannot run with the Mac's ffmpeg; frames burned by hand).
+**LIVE 2027-01-01 13:41** (`synced at 68d2206`, 0 live edits pulled, 0 open jobs before and after, no restart). md5 of the 7 scripts = repo; the live functions give the three subs, both numbers and the own-use hit above.
+**Watch:** first «ASR read again» on a real take · a sub break that still reads wrong (send the line) · first refusal of own use, and whether IU rewrites it or asks.
+**Still open from before:** link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
