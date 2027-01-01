@@ -109,6 +109,7 @@ Helpers: `S=.claude/skills/hermes-clip-review/scripts`; every one runs in `herme
 - `--ack "<flag>=…"` in IU's `deliver` call is IU's own word, not Fix's: list them and measure what each one claims.
 - 🎬 subs against the voice: characters per second per phrase in `subs*.timeline.json`; one phrase at 7 next to one at 29 = the times are wrong (bedbox).
 - faster-whisper on the Mac: `uv run --no-project --python 3.11 --with faster-whisper --with 'av<14'`, else `metadata_errors`.
+- A clip with hours between his go and the first gen: `grep 'turn gate:' /opt/data/logs/agent.log*` at the minute the turn ended says why nobody went on (toothpick 12-30, 7 h: «not about a clip job»).
 
 ## Gotchas
 - zsh does not split `$J`: pass job names as an array (`J=(a b)`).

@@ -6243,7 +6243,7 @@ Only this complaint; not a per-clip review, **mark NOT moved** (still 12-30T14:2
 - **Next session:** full `/hermes-clip-review` from mark 2026-12-30T14:28, `--pull` first; watch the first order whose picture carries another name; take `flow_insert_prompt.py` into the repo.
 
 ## 2027-01-01 (3) 🔎 review 12-30 14:28 → 01-01 10:47 (`/hermes-clip-review`, no complaint given)
-32 delivered (27 Flow + 5 🎬), 2 cancelled before any gen (`xbx-a01`, `xbx-one`), 2 open at the end (`deli-digital-safe`, `haier-shaver-hd21`): **no sync, no restart**. Omni 360p, 36 gens for 35 shots, no 🔁.
+32 delivered (27 Flow + 5 🎬), 2 cancelled before any gen (`xbx-a01`, `xbx-one`), 2 open at the end (`deli-digital-safe`, `haier-shaver-hd21`): **no sync, no restart**. Omni 360p, 27 Flow clips = 30 shots, every one passed on its first gen.
 Fix complained about no clip. `--pull`: no new live edits. **Nothing built in the clip skills.** All 32 watched as frame sheets, transcribed (whisper large-v3-turbo, Mac), measured with `freezedetect` / `silencedetect`; `look.py` on the 27.
 
 | job | mode | min | result |
@@ -6258,7 +6258,7 @@ Fix complained about no clip. `--pull`: no new live edits. **Nothing built in th
 | skg-qs500-10s | 🧑 🤖 | 42 | ⚠ a second round remote on a cable is invented (`look` wrong, he was told and passed it); pill over her fringe |
 | camel-mite-vacuum | 🧑 🤖 | 59 | ⚠ the cylinder stands upright from 6.5 s (`look` wrong, he passed it); sub «แรงดูดหมื่นสี่» |
 | ivorybaby-cable-tie | 🧑 📝 | 77 | ⚠ no release tab on the head, the clip sells «กดหัวล็อกถอด» |
-| stokke-jetkids-backpack | 🧑 🤖 | 71 | ⚠ «รีวิวใช้เองจริง», «เราลองใช้มาเองแล้ว», «สายสะพายนุ่ม ใส่สบายทั้งวัน»: in no listing text |
+| stokke-jetkids-backpack | 🧑 🤖 | 71 | ⚠ «รีวิวใช้เองจริง», «เราลองใช้มาเองแล้ว», «สายสะพายนุ่ม ใส่สบายทั้งวัน»: not in the title or on the listing picture |
 | trash-bin-10s | 🧑 📝 | 204 | ⚠ «มือไม่ต้องแตะ» while her hand lifts the lid at 2.5 s |
 | apron-cat-10s | 🧑 📝 | 174 | ⚠ subs on the cat print; a separate towel the listing does not have |
 | ivorybaby-sippy-cup | 🧑 📝 | 64 | ⚠ sub «หลอดเอียงใบ / นี้มีหูจับ» |
@@ -6273,32 +6273,37 @@ Fix complained about no clip. `--pull`: no new live edits. **Nothing built in th
 | star-acne, fancino, toothpick, dishwash-gloves, stripe-apron, pe-gloves, sink-basket, camel-mite-vacuum-2, trimui-brick-pro-2, skg-u-pillow | 🧑 | 23-140, toothpick 517 | ✅ (trimui: left stick gone late in the raw, hidden by the insert) |
 
 **Causes**
-1. **Silent end, 🎬.** The three clips took the direct ffmpeg path (`short-clip-ffmpeg.md`): two phrases for 9-15 s and the film's own sound left out, so after the voice the track is digital zero. `deliver` compares
-   the length of audio and video only. Of the 8 🎬 finals still on disk 4 end like this (also msi-claw-8-a2vm-g2, 3.2 s).
+1. **Silent end, 🎬.** The three clips took the direct ffmpeg path (`short-clip-ffmpeg.md`): two phrases for 9-15 s. For both Xbox clips IU cut the official film with `-an`
+   and mixed `vo.mp3` + `apad` alone, so after the voice the track is digital zero (S26: the cut command was not read). Step 5 of the recipe already says to duck the film's sound; step 2 allows voice only when the
+   source is silent. IU's own check was `volumedetect` over the whole file (-25 dB, looks fine). `deliver` compares the length of audio and video only. Of the 8 🎬 finals still on disk 4 end like this (also msi-claw-8-a2vm-g2, 3.2 s).
 2. **Frozen end, ✋ with a 3D insert.** `insert3d.lay_shots` cuts shot 1 where the insert starts; only a one-shot clip goes on with the rest after it (`resume`), with two shots the rest is thrown away. `product_build`
    raised its flag («last frame frozen that long») and `deliver` refused; IU closed it with `--ack … =frames still move at 11-14 s (checked), no freeze` and told Fix the same. `freezedetect`: 10.37 s to the end.
    `open_flags` takes any text after `=` as his decision.
-3. **Late subs.** `gen_vo_natural.py` printed GATE WARN (cuts inside words) and 7.0 / 15.2 / 18.2 / 29.2 / 24.9 / 13.5 characters per second; a warning stops nothing. Max ÷ min over 2.6 = this clip only, among the workdirs since 12-10.
+3. **Late subs.** `gen_vo_natural.py` printed GATE WARN (cuts inside words) and 7.0 / 15.2 / 18.2 / 29.2 / 24.9 / 13.5 characters per second; a warning stops nothing. Max ÷ min over 2.6 = this clip only, of the 31 clips since 12-10 that still have a timeline.
 4. **Sub line breaks.** `split_thai` trusts newmm: «เสียงกรุ๊งกริ๊ง» is cut as เสีย + งกรุ๊ง; no rule keeps «ใบนี้», «ผ้าหนา», «แบบพกพา» together. 9 bad breaks in 7 of 27 clips.
 5. **Numbers.** `display_numbers` leaves «หมื่นสี่» (= 14,000) and «เฮป้าสิบสาม» as words.
 6. **JetKids.** `claimrule` has no class for "we used it ourselves"; comfort words are left out on purpose since 12-25.
+7. **Toothpick stood still 7 h after his go.** 23:35:34 he tapped «ผ่าน + ให้ไอยูกด», 23:35:37 IU wrote «ไอยูกำลังเริ่มรอบ Flow ต่อค่ะ» and ended the turn; nothing until his «ต่อ» at 06:39. `agent.log` 23:35:50: `turn gate: ends: the turn
+   was not about a clip job`. `turngate.decide` looks for the job's slug in the turn's calls, in his last words and in the row that began the turn: the turn began with the ✅ of NSO, the board question names the product and not the slug, and his
+   answer is a button text. Replayed on the Mac with the repo's `turngate.py`: allow as it was; the same job with the turn counted as a clip turn = `continue` («ฟิกตอบบอร์ดแล้ว ยังไม่ได้เริ่มงาน»). 1 harmful of 6 such verdicts in this range.
 
 **Watch items**
 - His picture (`hispic`): deli and haier, the first two orders after the sync, went to the board with no question about the picture. Neither is known to carry another name, so that case is still unproven.
 - «รีวิวถ่ายเอง»: many, all rc-9, no บ้านๆ face; «ตัวละครผู้ชายบ้านๆ» = น้องชัย. Proven. First 🧑 board with a 3D insert: trimui, good. Proven.
 - Basket links: 32 of 32 are the link Fix sent.
-- Overrides in IU's calls: only `HEADLINE_OK` (8 clips; the exit its own refusal offers when no place is free) and `PART_OK` (zentor).
-- deli: approved 🤖 at 10:23, IU was attaching the character when the Haier order came in at 10:28 and broke the turn off; nothing submitted, no credits spent, still waiting at 10:47. haier: 🎬 order, no official film, turned into 🧑 and Fix approved that board.
-- toothpick 517 min = the picture question of 12-30 23:07, fixed since. «ต่อ» / «ทำอยู่ปะ» twice, 32 auto-continues.
+- Overrides in IU's calls: only `HEADLINE_OK` (8 clips; the exit its own refusal offers when no place is free) and `PART_OK=1` (zentor: after 4 refusals, without Fix's word, and the refusal text offers it; the flagged word was not read).
+- deli: approved 🤖 at 10:23, IU was attaching the character when the Haier order came in at 10:28 and broke the turn off; nothing submitted, no credits spent, still waiting at 10:52. The gate is not asked after a broken-off turn; it should name deli when the haier turn ends (not seen yet). haier: 🎬 order, no official film, turned into 🧑 and Fix approved that board.
+- toothpick 517 min: cause 7, not the picture question. «ต่อ» / «ทำอยู่ปะ» twice, 36 auto-continues.
 - 3D survey: next kinds `cable` (3, but one of them is the cable TIE, a wrong match) and `pump` (3).
 
 **Review tooling:** the mark lay in `cache/scratch`, which the cleaner empties; now `/opt/data/clips/logs/.last-clip-review`. `flow_insert_prompt.py` taken into the repo as it is live.
 
 **Proposals (not built, waiting for Fix)**
-1. 🎬 `deliver` / `todo` measure the finished file: no sound for 1.5 s or more = refused; the ffmpeg recipe keeps the film's sound under the voice. Would have stopped 4 clips.
+1. 🎬 `deliver` / `todo` measure the finished file: no sound for 1.5 s or more = refused, and the refusal says what to do: put the film's sound back under the voice; source silent = longer voice or a music bed. Would have stopped 4 clips.
 2. ✋ + 3D: shot 1 goes on after the insert when the last shot is too short (0 credits), and a «last frame frozen» flag cannot be closed by IU's own `--ack`. gigabyte; shortens the still end of z890 and next-cpu.
 3. Voice rates more than 2.6× apart = `gen_vo_natural` takes the line times from a whisper pass or refuses. bedbox.
 4. Sub breaks: never next to a token that is no word, never before «นี้», never between a noun and its describing word. 7 clips.
 5. Subs in digits: «14,000», «HEPA 13».
 6. «ใช้เองจริง» / «ลองใช้มาเองแล้ว» on board, voice or cover = refused unless Fix wrote it. jetkids.
+7. `turngate.decide`: a turn in which Fix answered a board counts as a clip turn, whatever it began with. toothpick, 7 h. **Build first, it is the smallest.**
 Still open from before: link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
