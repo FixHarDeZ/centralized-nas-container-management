@@ -6420,3 +6420,27 @@ Tests: `test_review_0101d.py`. Mac: 2518 + 142 + 40 + 8 passed, 22 skipped (Raqm
 **Limits:** Opus gives no answer on faces = no face recorded, a voice-over can still go over her lips. The retake is proven on saved takes and a stub, not on a live Gemini call.
 **Watch:** first ✋ shot with a talking face after today (what Fix is told, which builder IU takes) · first `TAKE AGAIN` in a VO log.
 **LIVE 2027-01-01 21:25** (`synced at 9751a0b1`, 0 open jobs, no restart; container tests 2698 passed, 35 skipped). md5 of the 6 changed scripts = repo; the live `hervoice.ask` hears speech in a real file. The redelivered files are `finals/<job>-rev.mp4`, the plain names are the old versions.
+
+## 2027-01-01 (9) 🔎 smear (github.com/alecharmon/smear v0.1.0) as a faster ffmpeg: measured, NOT integrated
+
+Fix asked to integrate it ("เขาว่า command option ใช้แบบเดียวกับ FFmpeg ได้เลย"). Release binary (sha256 checked) ran only in throwaway containers
+(image `hermes-agent`, `--network none`, `--cap-drop ALL`, scratch mount ro), never in `hermes-gateway`. No code, image or skill changed.
+It takes ffmpeg's arguments, and hands the whole command to the real ffmpeg when it cannot or does not want to do it (`SMEAR_SAY=1` says which and why).
+
+| our command | ffmpeg | smear | who did it |
+|---|---|---|---|
+| final build (xfade + ass + drawtext + ducking) | 8.55 s | 8.52 s | ffmpeg: "the filter graph needs other streams" |
+| cut + x264 medium crf 18 level 4.0 | 4.79 s | 5.33 s | ffmpeg: "an explicit encoder level" (without the level: "medium, other qualities is a job for ffmpeg") |
+| upscale 360 -> 720 | 5.83 s | 5.88 s | ffmpeg |
+| tile sheet, gray frames, f32le mono, silencedetect | 0.14-0.51 s | same | ffmpeg |
+| PNG frame, AV1 1080p trailer (24 of the 180 in `windows.py`) | 0.477 s | 0.466 s | ffmpeg: "av1: one picture is a job for ffmpeg" |
+| PNG frame, our H.264 720p clip | 0.334 s | 0.097 s | smear, pixels identical 24/24 |
+| remux copy / wav 16k / volumedetect | 0.12-0.14 s | 0.01-0.02 s | smear, same readings |
+
+Forced (`SMEAR_USE=ours`, no level; one run each): 6 s cut 3.04 s vs 3.90 s at equal SSIM (0.9945); veryfast 4.14 s vs 1.62 s.
+Source files found by name in the workdirs: 13 of 15 are AV1 1080p, so the one step with many grabs gains nothing.
+Profile of real steps (shim on PATH; wall time of ffmpeg calls, a pipe-fed call includes waiting for python): post_presenter 40.1 s, 24 calls 13.3 s (final graph 7.2);
+build_v5 71.9 s (final graph 63.5, fed by python); windows 271.3 s, 188 calls 106.4 s, of which 180 single PNG grabs, one process each.
+**Why not:** saves a few tenths of a second per small call, nothing on the long ones; a 2-day-old third-party binary next to the age key and `.env` is not worth that.
+**Retest when** a release does AV1 grabs, `medium`/`level` x264 or multi-input graphs (xfade, ass, sidechaincompress) itself.
+**Proposal, not built (waits for Fix):** `windows.py` writes its work frames as BMP: 0.477 -> 0.321 s each, pixels identical, about 28 s of 271. Grabs side by side = more, not measured.
