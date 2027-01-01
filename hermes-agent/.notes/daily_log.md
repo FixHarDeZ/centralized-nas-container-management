@@ -6307,3 +6307,20 @@ Fix complained about no clip. `--pull`: no new live edits. **Nothing built in th
 6. «ใช้เองจริง» / «ลองใช้มาเองแล้ว» on board, voice or cover = refused unless Fix wrote it. jetkids.
 7. `turngate.decide`: a turn in which Fix answered a board counts as a clip turn, whatever it began with. toothpick, 7 h. **Build first, it is the smallest.**
 Still open from before: link gate, brand gate, 🎬 sticker from his own picture, items of 12-30 (6).
+
+## 2027-01-01 (4) 🛠 proposals 7, 1, 2 of (3) built (Fix: «ทำตามแนะนำเลย เริ่มจากแก้งานค้างหลังตอบบอร์ด») · code `2bcfda78`
+deli + haier were both delivered before the build (11:31, 11:17); the gate named deli by itself when haier's turn ended (11:17:52 `continues job=deli-digital-safe`).
+
+1. **An approved board is never left standing** (`turngate.board_answered`, used by `decide`): an order whose board got his go and was never started counts as the turn's subject, whatever the turn began with. «หยุดก่อน»
+   after the go still holds, an answer that is no go starts nothing. Replay of toothpick 12-30 through `clipjob.turn_gate` with a state.db: `continue … clipjob.py new toothpick-ivorybaby-1`.
+2. **🎬 without sound is refused** (`clipjob.silent_problems`, `deliver` only, not `todo`): 1.5 s or more under -50 dB in the finished file. All 114 finals on disk measured first: hits exactly s26-ultra, msi-claw, xbx-1s, xbx-one-pro; the other
+   🎬 finals have no gap of 1.2 s. 🎬 only: a ✋ clip whose Flow sound was muted for speech has a silent tail by design. The refusal says where to take the sound from; only Fix's words for a silent clip open it.
+   `short-clip-ffmpeg.md` steps 2, 7 and the multi-window command say the same.
+3. **✋ + 3D: no still end.** `insert3d.lay_shots(…, end)` gives back `rest`: when the shots after the insert end 1 s or more before the clip does, the unused part of the shot before the insert closes the clip (0 credits). At the END and not right
+   after the insert, else shot 2 comes late to its own line (12-28). `plan_3d.json` marks it (`insert3d.rest`), `product_build.board_spans` keeps it out of the headline / lead / shown checks.
+   Test build on the Mac (real `make` + `product_build`, drawn insert): old = frozen from 14.0 of 16.4 s, new = no freeze, no flag.
+4. **«last frame frozen» is closed by Fix only** (`clipjob.still_end_flags`): `--ack` needs words he wrote after the last shot was judged; IU's own look or his board tap do not count. Other flags as before.
+
+Tests: `test_review_0101.py` (10), whole suite 2382 passed, 30 skipped (Mac). **LIVE 2027-01-01 12:01** (sync ran its own suite first, ~5 min; 0 open jobs, no restart needed: the plugin calls `clipjob.py` fresh). Live functions run on the real finals: 4 refused, rs3 + bedbox pass; md5 of the 4 scripts = repo.
+**Watch:** first order approved in a turn about another clip · first 🎬 refusal for sound, and what IU does when the source is silent · first ✋ + 3D with two shots: does the cut back to shot 1 look natural.
+**Not built:** 3 (late subs), 4 (sub breaks), 5 (digits), 6 («ลองใช้มาเองแล้ว»).
