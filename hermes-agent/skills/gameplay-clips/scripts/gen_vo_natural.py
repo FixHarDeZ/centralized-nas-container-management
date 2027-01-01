@@ -174,6 +174,10 @@ def gemini_whole():
     return fr
 
 
+class ReadAloud(Exception):
+    """The take says something before the script's first words."""
+
+
 def align_bounds(fr):
     """Phrase boundaries in the whole take: ASR word timestamps (faster-whisper small) mapped by
     cumulative script-character proportion give an estimate per boundary; the cut is then the middle
@@ -197,6 +201,8 @@ def align_bounds(fr):
 
     def judge(words):
         """-> (cuts, what is wrong with them or "")."""
+        if extra := vo_split.read_aloud(words, says):
+            raise ReadAloud(extra)
         gone = vo_split.lost(words, total, runs) if words else total
         if gone > vo_split.LOST_S:
             return None, f"the ASR lost {gone:.1f} s of the take"
@@ -244,6 +250,22 @@ def cut_take(words, says, runs, st):
             print(f"GATE WARN: boundary {i}->{i + 1} at {c:.2f}s sits in a {ln:.2f}s dip = likely INSIDE a word "
                   "(Gemini ran the lines together); listen there before shipping")
     return [c for c, _ in chosen]
+
+
+def whole_take():
+    """-> (frames, phrase boundaries), frames None = every Gemini model out of quota. A take that speaks its style tag is asked for once more without the tag."""
+    for last in (False, True):
+        fr = gemini_whole()
+        if fr is None:
+            return None, []
+        try:
+            return fr, align_bounds(fr)
+        except ReadAloud as e:
+            if last or args.from_take or not P.get("style"):
+                sys.exit(f"GATE FAIL: the take says «{e}» before the script's first words (bimosonic-10 2027-01-01: the style tag was read aloud and shipped). Nothing written. "
+                         "Ask for a new take: one request, without --from-take, `style` left out of the plan")
+            print(f"TAKE AGAIN: it says «{e}» before the script: the style was read aloud. New request without the style")
+            P["style"] = ""
 
 
 def synth_edge(ph):
@@ -319,13 +341,13 @@ def main():
     global ENGINE
     whole = None
     if ENGINE == "gemini" and P.get("mode", "whole") == "whole":
-        whole = gemini_whole()
+        whole, bounds = whole_take()
         if whole is None:
             print("FALLBACK: all Gemini models out of quota -> edge-tts plan A (per-phrase rate/pitch + warm EQ)")
             ENGINE = "edge"
             P["voice"] = P.get("edge_voice", "th-TH-PremwadeeNeural")
     if whole is not None:
-        cuts = [0] + [int(b * SR) for b in align_bounds(whole)] + [len(whole) // 4]
+        cuts = [0] + [int(b * SR) for b in bounds] + [len(whole) // 4]
         pieces = [whole[4 * a:4 * b] for a, b in zip(cuts, cuts[1:])]
         print("align bounds:", [round(c / SR, 2) for c in cuts[1:-1]])
     # tempo / pause squeeze are Gemini fitting knobs; edge (incl. fallback) is already brisk

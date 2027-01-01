@@ -667,7 +667,8 @@ def main():
     def P(p):
         return p if os.path.isabs(p) else os.path.join(base, p)
 
-    if why := builder_problem(job_record(wd)):
+    import hervoice
+    if why := builder_problem(job_record(wd)) or hervoice.problem(job_record(wd)):
         sys.exit(why)
     plan["xfade"], why = seam(plan, job_recipe(wd))
     if why:

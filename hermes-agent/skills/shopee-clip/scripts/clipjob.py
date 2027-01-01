@@ -6389,6 +6389,10 @@ def flow_voice_problems(j, report):
         # adda-butterbear-slipper 12-28: product_build.py muted her own voice and a Gemini one went over her lips («เสียงกับปากเลยไม่ตรง»)
         return ["this report is not from post_presenter.py: a 🧑 clip keeps the voice Flow gave her, the other builder lays a voice over her lips. "
                 "Build it again with post_presenter.py (references/presenter-single-scene-post.md). VOICE_OVER_OK=1 only when Fix asked for a voice-over on top of her"]
+    if report and not report.get("scenes"):
+        import hervoice
+        if why := hervoice.problem(j):
+            return [why]
     if report.get("subs") or kit.said_no_voice([t for _, t in job_words(j, job_start(j))]):
         return []
     how = BUILD_VOICE if j["mode"] != "presenter" else ("a scene marked `silent` has none: give it its `prompt` / `script` in the post_presenter plan and run it again")
@@ -6984,6 +6988,15 @@ def person_gate(j, hc):
     return {"ok": False, "note": f"คลิปมือแต่เห็นหน้าคน วินาทีที่ {spans(seen)}", "seen": seen}
 
 
+def her_voice(j, k, file, face):
+    """A face in a ✋ shot: does she speak? Kept on the shot (hervoice.talking reads it at the build) and told to Fix next to the seconds of her face."""
+    import hervoice
+    t = shot(j, k)["talks"] = hervoice.ask(file)
+    if hervoice.on_her_face(t, face["seen"]):
+        face["note"] += f" · เธอพูดว่า «{t['text']}» วินาทีที่ {t['t0']:.1f}-{t['t1']:.1f} ถ้าให้ผ่าน คลิปจะใช้เสียงเธอ ไม่ใส่เสียงพากย์ทับ"
+    return face
+
+
 def pixel_summary(px):
     return {"verdict": (px or {}).get("verdict"), "flags": pixel_flags(px), **({"sheet": px["sheet"]} if
                                                                                 (px or {}).get("sheet") else {})}
@@ -7560,7 +7573,7 @@ def cmd_ready(j, k, raw, frame_arg, no_send, resend=False, identity_arg=None, pi
     if over := hands_gate((shot(j, k).get("idcheck") or {}).get("hands")):
         gates["hands"] = over
     if face := person_gate(j, (shot(j, k).get("idcheck") or {}).get("hands")):
-        gates["person"] = face
+        gates["person"] = her_voice(j, k, file, face)
     mark_ready(j, k, file, gates)
     res = {"shot": k, "pass": gates_passed(gates), "file": os.path.abspath(file), "gates": gates}
     if not no_send:
@@ -7698,7 +7711,7 @@ def ready_reviewed(j, k, raw, frame, identity_arg, no_send):
     if over := hands_gate(hc.result()):
         gates["hands"] = {**over, "note": over["note"] + " — ดูก่อนโพสต์"}
     if face := person_gate(j, hc.result()):
-        gates["person"] = face
+        gates["person"] = her_voice(j, k, file, face)
     mark_ready(j, k, file, gates)
     if face:
         log(j, f"shot {k} waits for Fix: {face['note']}")

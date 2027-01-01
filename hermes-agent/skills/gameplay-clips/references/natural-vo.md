@@ -70,6 +70,9 @@ Apply the warm EQ chain from SKILL.md pitfalls ("เสียงเหมือ�
   - 2.5 obeys `Read aloud in a <how> tone:\n<text>`.
   - 3.8 + tag on a single phrase improvised an extra "โอ้โห". The whole-script call followed the script
     exactly. **Always ASR the take before building.**
+  - The tag form is read aloud too, now and then: bimosonic-10 (01-01) shipped «Cheerful, casual, like telling a friend» before the first line, and `tempo` 1.35 squeezed the rest to fit.
+    The script hears it since: `TAKE AGAIN` = it asked once more without the style by itself; `GATE FAIL: the take says «…»` = a new take, `style` left out. A `tempo` over 1.07 that you need to
+    fit a take is the sign that the take holds more than the script.
 - Gemini speaks slower and breathes more: the same 6 lines took 20.0 s raw vs 15.6 s on edge. Fit a
   deadline with `max_inner_pause` (0.18) and `tempo` (≤1.07). Cut words before going above 1.07, or it
   sounds rushed again.

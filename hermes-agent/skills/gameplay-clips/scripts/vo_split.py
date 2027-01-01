@@ -192,6 +192,25 @@ def _letters(text):
     return [(c, i) for i, c in enumerate(text) if _KEEP.match(c)]
 
 
+# letters the take says before the script begins, minus script letters the ASR missed: 1 at most on 37 healthy takes of 12-25..01-01, 32 on bimosonic-10
+LEAD_LETTERS = 10
+
+
+def read_aloud(words, says):
+    """What the voice says before the script's first words, "" when it starts with them. bimosonic-10 2027-01-01: Gemini 3.8 read its own style tag aloud («Cheerful, casual, like
+    telling a friend, คราบฝังลึก…»), the Thai was squeezed to 1.35x to fit and every sub ran ahead of the voice (Fix: «เสียงพากผิดไปหมด»)."""
+    letters, owner = [], []
+    for i, (text, _, _) in enumerate(thainum.merge_digit_tokens(words)):
+        for c, _ in _letters(text):
+            letters.append(c)
+            owner.append(i)
+    script = "".join(c for c, _ in _letters(" ".join(says)))
+    first = next((b for b in difflib.SequenceMatcher(None, "".join(letters), script, autojunk=False).get_matching_blocks() if b.size >= 3), None)
+    if first is None or first.a - first.b < LEAD_LETTERS:
+        return ""
+    return "".join(t for t, _, _ in thainum.merge_digit_tokens(words)[:owner[first.a]]).strip()
+
+
 def repeats(words, says, n=REPEAT_N):
     """-> [{"text", "at": [t0, ...]}] for every n-letter run the take says more times than the script does.
     words: [(text, t0, t1)] from Whisper; says: the plan's `say` lines."""

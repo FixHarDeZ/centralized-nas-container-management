@@ -671,10 +671,13 @@ def scene_720(path, wd):
 SEAM_PAD = "tpad=stop_mode=clone:stop_duration=0.2,"      # product_build.SEAM_PAD: a one-frame xfade loses a shot that ends a hair early
 
 
-def wrong_builder(wd):
-    """✋ / 📦 shots are silent on purpose: this script makes them a clip with no voice (two on 2026-12-26). None when the job is 🧑 or he wants no voice."""
+def wrong_builder(wd, scenes=()):
+    """✋ / 📦 shots are silent on purpose: with every scene `silent` this script makes them a clip with no voice (two on 2026-12-26). None when the job is 🧑,
+    when he wants no voice, or when a scene has a `script` / `prompt`: Flow drew a woman who talks and her own voice stays (bimosonic-10 + hanse-uv-10 2027-01-01)."""
     import clipjob
     import insert3d
+    if any(not s.get("silent") for s in scenes):
+        return None
     j = insert3d.job_of(wd)
     if not j or j.get("mode") not in ("hands", "product"):
         return None
@@ -719,7 +722,7 @@ def main():
     plan = json.load(open(a.plan, encoding="utf-8"))
     pdir = os.path.dirname(os.path.abspath(a.plan))
     wd = os.path.abspath(a.workdir or pdir)
-    if why := wrong_builder(wd):
+    if why := wrong_builder(wd, plan["scenes"]):
         sys.exit("REFUSED: " + why)
     if why := board_pills_problem(pdir, plan):
         sys.exit("REFUSED: " + why)

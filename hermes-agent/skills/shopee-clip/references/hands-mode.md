@@ -61,9 +61,16 @@ The board's headline is drawn word for word (`deliver` refuses other words, pres
   chip is attached (`--character` is not used).
 - **A face in the file that comes back stops the shot** (Opus reads a frame per 0.5 s; a sliver of hair at the edge counts). 📝: `ready` answers `pass: false`, Fix has the
   seconds and ✅/🔁: end the turn, never approve it yourself. A new file from him without a tap = his 🔁, `ingest` takes it. 🤖: gate `person` fails.
+- **She speaks: her own voice stays** (Fix 2027-01-01, bimosonic-10 + hanse-uv-10: «ทำไมไม่ใช้เสียงจากต้นฉบับ เสียงพูดเลยไม่ตรงปาก»). When Fix passes a ✋ shot with a face that talks,
+  `ready` has stored her words and seconds (`talks` on the shot), and `product_build.py` and `deliver` refuse a voice-over on that job. Build it with `post_presenter.py`:
+  1. Cut each `shotK_a1.mp4` with its sound (`-c:a aac`), her shot from its start until ≥0.2 s after her last word, even when that is longer than the board's seconds; the other shot gives the rest of the ordered length.
+  2. `post/plan.json`: her shot `"script": "<what she says>"` (the Thai words with right spelling, not the ASR's), every other shot `"silent": true`, `"trim": 0, "tail_trim": false, "xfade": 0.04, "seam_whoosh": false`.
+  3. No TTS anywhere in the clip, not in the silent seconds either: a second voice before hers is the same fault. The silent seconds carry the board's headline and pill words (`autogfx.py gfx --headline`, one per stretch).
+  4. Transcribe the final: her line once, complete, at the same seconds as in the raw file.
+  `VOICE_OVER_OK=1` only when Fix asked for a voice over her.
 - Every prompt carries the 📦 audio line (**no speech, no voiceover, no music, natural ambient sound
-  only**) and the no-on-screen-text block from `presenter-post.md`. The voice is added in post, so there is
-  no lip-sync and no Flow speech to check.
+  only**) and the no-on-screen-text block from `presenter-post.md`. The voice is added in post; Flow may still draw
+  a woman who talks: She speaks, above.
 - The reference photo is the Ingredient on every shot. Shots after the first chain from the previous
   shot's last frame, as in 🧑/📦, and their prompt repeats the continuity block: the SAME room, wall, floor
   and light, and the same load state of the product (what stands on which tier). A beat that needs another
