@@ -1,6 +1,10 @@
 """Unit tests for windows.py's pure parts (span maths + OCR rules); no media, no models."""
 import importlib.util
 import os
+import threading
+import time
+
+import pytest
 
 os.environ["OPUSREAD_OFF"] = "1"      # no test may call Claude on Fix's subscription: `claude` is on PATH on both machines
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -362,3 +366,66 @@ def test_look_text_reads_sheets_and_reports(monkeypatch, tmp_path):
 def test_look_text_off_or_without_windows_changes_nothing():
     assert w.look_text("s", [{"start": 0, "end": 2}], "s") == {"error": "off"}
     assert w.look_text("s", [], "s") == {"spans": [], "hits": []}
+
+
+# ---- several frames at a time (2027-01-01: one after the other was 205 of the 254 s of a scan)
+@pytest.fixture
+def four(monkeypatch):
+    monkeypatch.setattr(w, "frame_jobs", lambda src: 4)
+
+
+def _grab(src, t, out, dur=None):
+    time.sleep(0.05 if t == 0 else 0)       # the first frame is the last one ready
+    with open(out, "w") as f:
+        f.write(str(t))
+    return t != 3
+
+
+def _text(f):
+    with open(f) as fh:
+        return fh.read()
+
+
+def test_each_frame_keeps_the_order_and_leaves_nothing(four, tmp_path):
+    times = [0, 1, 2, 3, 2, 5, 6, 7, 8, 9]      # 2 comes twice, 3 has no frame
+    got = w.each_frame("x", times, str(tmp_path / "_win_"), _text, grab=_grab)
+    assert got == [None if t == 3 else str(t) for t in times]
+    assert not list(tmp_path.iterdir())
+
+
+def test_the_first_error_stops_the_rest(four, tmp_path):
+    seen = []
+
+    def use(f):
+        seen.append(f)
+        time.sleep(0.01)
+        raise RuntimeError("ocr died")
+    with pytest.raises(RuntimeError, match="ocr died"):
+        w.each_frame("x", range(1, 60), str(tmp_path / "_win_"), use, grab=_grab)
+    assert len(seen) < 30
+    assert not list(tmp_path.iterdir())
+
+
+def test_an_engine_reads_one_frame_at_a_time(four, monkeypatch, tmp_path):
+    class Engine:
+        def __init__(self):
+            self.lock = threading.Lock()
+
+        def __call__(self, f):
+            assert self.lock.acquire(blocking=False), "two frames in one engine"
+            time.sleep(0.002)
+            self.lock.release()
+            return [([[0, 0], [9, 0], [9, 9], [0, 9]], "t" + _text(f), 0.9)], None
+    monkeypatch.setattr(w, "grab", _grab)
+    monkeypatch.setattr(w, "frame_size", lambda f: (1920, 1080))
+    raw = {}
+    out = w.ocr_frames("x", list(range(20)), w.Readers(Engine), str(tmp_path), raw=raw)
+    assert list(out) == [str(t) for t in range(20)]
+    assert out["3"][0]["text"] == w.GRAB_FAILED and "3" not in raw
+    assert all(out[str(t)][0]["text"] == f"t{t}" for t in range(20) if t != 3)
+
+
+@pytest.mark.parametrize("probe, jobs", [("1920,1080\n", 4), ("720,1280\n", 4), ("3840,2160\n", 1), ("", 1)])
+def test_a_4k_source_is_read_one_frame_at_a_time(monkeypatch, probe, jobs):
+    monkeypatch.setattr(w.subprocess, "run", lambda *a, **k: type("P", (), {"stdout": probe})())
+    assert w.frame_jobs("x.mp4") == jobs

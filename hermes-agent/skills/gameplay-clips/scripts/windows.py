@@ -51,8 +51,10 @@ Exit 0 always when it ran; the last line says USABLE (>= 15 s), SHORT (> 5 s: en
 to Fix, Fix 2026-12-18) or STOP (<= 5 s). SKILL.md "Length" sums the unique seconds over the official sources.
 """
 import argparse
+import concurrent.futures
 import json
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -542,6 +544,8 @@ def wash_stats(src):
 
 EOF_GAP = 0.1        # ffmpeg cannot seek a frame at t == duration: probe this much before the end
 GRAB_FAILED = "<frame grab failed>"
+FRAME_JOBS = 4       # frames worked on at the same time; 6 was no faster on the NAS (4 cores, 8 threads)
+OCR_ENGINES, OCR_THREADS = 2, 2     # 4 engines are 5 % faster and hold 2.0 GB for 1.3; the container has 4 GB, Chrome and the gateway live there too
 
 
 def grab_time(t, dur):
@@ -550,7 +554,7 @@ def grab_time(t, dur):
 
 
 def grab(src, t, out, dur=None):
-    """One frame -> PNG (the mjpeg encoder refuses the tv-range yuv of a plain libx264 re-encode, which
+    """One frame -> `out`, BMP or PNG (the mjpeg encoder refuses the tv-range yuv of a plain libx264 re-encode, which
     killed every grab on 2026-11-18). -> True when the file was written."""
     if os.path.exists(out):
         os.remove(out)
@@ -559,22 +563,65 @@ def grab(src, t, out, dur=None):
     return os.path.exists(out) and os.path.getsize(out) > 0
 
 
+def frame_jobs(src):
+    """FRAME_JOBS, or 1 for a source over 1080p (or of unknown size): a 4K AV1 decoder holds 342 MB for 100."""
+    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of",
+                          "csv=p=0", src], capture_output=True, text=True).stdout
+    size = [int(x) for x in re.findall(r"\d+", out)[:2]]
+    return FRAME_JOBS if len(size) == 2 and size[0] * size[1] <= 1920 * 1200 else 1
+
+
+def each_frame(src, times, stem, use, dur=None, grab=None):
+    """[use(file) of the frame at every time, None where there is no frame], in the order of `times`, `frame_jobs` at a time.
+    A file lives only as long as its `use`. The first error stops the rest and is raised.
+    One frame after the other was 205 of the 254 s of a 54 s AV1 trailer (stokke-bedbox 2027-01-01). BMP = the pixels of the
+    PNG without the packing, 0.32 s a frame for 0.48."""
+    grab = grab or globals()["grab"]
+
+    def one(i, t):
+        f = f"{stem}{i}.bmp"        # by place: the same time may come twice
+        try:
+            return use(f) if grab(src, t, f, dur) else None
+        finally:
+            if os.path.exists(f):
+                os.remove(f)
+
+    with concurrent.futures.ThreadPoolExecutor(frame_jobs(src)) as pool:
+        jobs = [pool.submit(one, i, t) for i, t in enumerate(times)]
+        try:
+            return [j.result() for j in jobs]
+        except BaseException:
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
+class Readers:
+    """A few RapidOCR engines behind one callable: one engine on all cores spends much of its time waiting for itself (1.33 s a
+    frame, two of two threads 1.05 s, same boxes and scores). An engine keeps state in a call, so each serves one frame at a time."""
+    def __init__(self, make, n=OCR_ENGINES):
+        self.free = queue.Queue()
+        for _ in range(n):
+            self.free.put(make())
+
+    def __call__(self, f):
+        ocr = self.free.get()
+        try:
+            return ocr(f)
+        finally:
+            self.free.put(ocr)
+
+
 def ocr_frames(src, times, ocr, scratch, dur=None, raw=None):
     """A failed grab counts as text (dirty): an unreadable frame is never called clean. `raw` (a dict) also gets every
     detector box of each frame, the unread ones too; the map itself keeps READ_MIN and up, as RapidOCR's own default does."""
     out = {}
-    for t in times:
-        f = os.path.join(scratch, f"_win_{t}.png")
-        if not grab(src, t, f, dur):
+    got = each_frame(src, times, os.path.join(scratch, "_win_"), lambda f: (ocr(f)[0], frame_size(f)), dur)
+    for t, read in zip(times, got):
+        if read is None:
             print(f"WARN: no frame at {t}s — marked dirty", file=sys.stderr)
             out[str(t)] = [{"text": GRAB_FAILED, "score": 1.0}]
             continue
-        try:
-            found, _ = ocr(f)
-            fw, fh = frame_size(f)
-        finally:
-            if os.path.exists(f):
-                os.remove(f)
+        found, (fw, fh) = read
         out[str(t)] = [{"text": txt.strip(), "score": round(float(sc), 3), **box_h(box, fh)}
                        for box, txt, sc in (found or []) if txt.strip() and float(sc) >= READ_MIN]
         if raw is not None and fw:
@@ -584,16 +631,15 @@ def ocr_frames(src, times, ocr, scratch, dur=None, raw=None):
 
 def sheet(src, wins, out, scratch, cols=6, tile_w=300, dur=None):
     from PIL import Image, ImageDraw, ImageFont
-    tiles = []
-    for w in wins:
-        for t in w["tiles"]:
-            f = os.path.join(scratch, f"_ws_{t}.png")
-            if not grab(src, t, f, dur):
-                continue
-            im = Image.open(f).convert("RGB")
-            os.remove(f)
-            im.thumbnail((tile_w, tile_w))
-            tiles.append((f"W{w['n']} {t:.1f}", im))
+
+    def small(f):
+        with Image.open(f) as im:
+            im = im.convert("RGB")
+        im.thumbnail((tile_w, tile_w))
+        return im
+    want = [(w["n"], t) for w in wins for t in w["tiles"]]
+    ims = each_frame(src, [t for _, t in want], os.path.join(scratch, "_ws_"), small, dur)
+    tiles = [(f"W{n} {t:.1f}", im) for (n, t), im in zip(want, ims) if im]
     if not tiles:
         return None
     th = max(im.size[1] for _, im in tiles)
@@ -625,22 +671,21 @@ def look_times(wins, most=LOOK_MAX):
     return out[:most], step
 
 
-def look_sheets(src, times, stem, dur=None, grab=grab):
+def look_sheets(src, times, stem, dur=None, grab=None):
     """LOOK_TILES frames per sheet, each labelled `#<n>` (n = its place in `times`), wide enough to read a subtitle."""
     from PIL import Image, ImageDraw, ImageFont
     try:
         font = ImageFont.truetype("DejaVuSans-Bold.ttf", 22)
     except OSError:
         font = ImageFont.load_default(size=22)
+
+    def tile(f):
+        with Image.open(f) as im:
+            return im.convert("RGB").resize((LOOK_W, max(1, round(LOOK_W * im.height / im.width))))
+    got = list(enumerate(each_frame(src, times, f"{stem}_look_", tile, dur, grab)))
     files = []
     for i in range(0, len(times), LOOK_TILES):
-        ims = []
-        for n, t in enumerate(times[i:i + LOOK_TILES], i):
-            f = f"{stem}_look_{n}.png"
-            if grab(src, t, f, dur):
-                with Image.open(f) as im:
-                    ims.append((n, im.convert("RGB").resize((LOOK_W, max(1, round(LOOK_W * im.height / im.width))))))
-                os.remove(f)
+        ims = [(n, im) for n, im in got[i:i + LOOK_TILES] if im]
         if not ims:
             continue
         th = max(im.height for _, im in ims) + 28
@@ -810,7 +855,7 @@ def scan(a):
     cand = [s for s in subtract([(0.0, dur)], speech + dark + wash) if s[1] - s[0] >= a.min]
 
     from rapidocr_onnxruntime import RapidOCR
-    ocr = RapidOCR(text_score=0.0)          # unread boxes too: `raw`; the map keeps READ_MIN
+    ocr = Readers(lambda: RapidOCR(text_score=0.0, intra_op_num_threads=OCR_THREADS))          # unread boxes too: `raw`; the map keeps READ_MIN
     raw, seed = {}, {}
     ocr_map = ocr_frames(a.src, ocr_grid(cand, a.ocr_step), ocr, scratch, dur, raw)
     ocr_frames(a.src, seed_times(speech), ocr, scratch, dur, seed)

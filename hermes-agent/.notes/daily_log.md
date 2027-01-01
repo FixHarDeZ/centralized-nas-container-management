@@ -6444,3 +6444,19 @@ build_v5 71.9 s (final graph 63.5, fed by python); windows 271.3 s, 188 calls 10
 **Why not:** saves a few tenths of a second per small call, nothing on the long ones; a 2-day-old third-party binary next to the age key and `.env` is not worth that.
 **Retest when** a release does AV1 grabs, `medium`/`level` x264 or multi-input graphs (xfade, ass, sidechaincompress) itself.
 **Proposal, not built (waits for Fix):** `windows.py` writes its work frames as BMP: 0.477 -> 0.321 s each, pixels identical, about 28 s of 271. Grabs side by side = more, not measured.
+
+## 2027-01-01 (10) 🛠 `windows.py` scans a trailer about a quarter faster, same result (Fix: "ทำเร่งขั้นสแกน")
+
+Phases of one scan (stokke-bedbox, 54 s AV1 1080p): OCR of 87 frames 155 s, Opus sheets' 95 frames 43 s, whisper 21-52 s, the rest 25 s. BMP alone (the
+proposal of (9)) would not have shown: fetched next to a one-engine OCR the frames only took its cores (43.2 s -> 43.9 s for 24).
+- `each_frame`: 4 workers, each fetches its frame (BMP), uses it, deletes it; order kept, first error stops the rest.
+- `Readers`: 2 RapidOCR engines of 2 threads (one on all cores 1.33 s a frame, two 1.05 s, four 1.00 s with 0.7 GB more).
+- `frame_jobs`: a source over 1080p, or of unknown size, goes one frame at a time as before (4K AV1 decoder = 342 MB).
+**Measured, old -> new, full scans in pairs:** 253.5 -> 202.4 s, 300.6 -> 217.8 s (whisper alone moves 20 s between runs). Real memory peak 1.3 -> 2.0 GB.
+Same table, `_speech.vtt` and sheet byte for byte; OCR boxes and scores and the Opus sheets equal on a second trailer (nextool) too. Only whisper's segment
+count and Opus' wording of a logo differ, as they do between two runs of the old script.
+`peak_mb` in heavy-log counts a forked child's shared pages twice (4794 logged for a real 2.0 GB): do not read it as an OOM risk without `RssAnon` per process.
+**My mistakes:** a 4K test encode in `hermes-gateway` hit the 4 GB fence; the kernel killed that ffmpeg only (`oom_kill 1`, `docker inspect` shows
+`OOMKilled=true` since). And I did not re-check open jobs before the last scans: 2 jobs had opened, IU's heavy steps may have waited for my lock up to ~7 min.
+Trials belong in a throwaway container with its own memory limit.
+Tests: `test_windows.py` +7. Mac: 149 + 2518 + 8 passed, 22 skipped (Raqm).
