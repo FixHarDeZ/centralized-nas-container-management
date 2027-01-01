@@ -37,6 +37,8 @@ The source of truth is the repo (`hermes-agent/skills/`); every sync overwrites 
   and Fix never said 720p → `clipjob.py model <job> omni`. A fresh project opens on Omni (30 cr):
   switch BEFORE typing (`references/flow-browser-env.md` → Model switch); `reserve` cannot see it. Omni length:
   `scripts/flow_settings.py --seconds N` before EVERY shot (it persists; exit 0 = Flow shows N).
+  The family button exists only while the panel is open. Panel closed: a trigger with `360p` and the shot's seconds = Omni (Lite has no 360p);
+  `720p` proves nothing, open the panel.
 - **What hangs in the prompt box = `scripts/chip_read.py` ONLY (pixels):** exit 0 ok, 1 fix the attach,
   3 = ONE vision read, 5 = no live box. Recipe: `references/flow-browser-env.md` → chip's name.
 - **Clicks that change nothing = routing:** CDP pointer events, `templates/character-prompt.md` → Running the create flow.
